@@ -1,0 +1,39 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% load i18n socialaccount %}
+
+{% block head_title %}{% trans "Sign In" %}{% endblock %}
+
+{% block content %}
+<h1>Entrar</h1>
+<p class="muted">
+  ¿No tienes cuenta?
+  <a href="{{ signup_url }}">Regístrate</a>
+</p>
+
+<form class="auth-form" method="post" action="{% url 'account_login' %}">
+  {% csrf_token %}
+  {{ redirect_field }}
+  {{ form.non_field_errors }}
+  {% for field in form %}
+    <p>
+      {% if field.field.widget.input_type == "checkbox" %}
+        {{ field }} {{ field.label_tag }}
+      {% else %}
+        {{ field.label_tag }}
+        {{ field }}
+      {% endif %}
+      {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+      {{ field.errors }}
+    </p>
+  {% endfor %}
+  <button type="submit">Entrar</button>
+</form>
+
+{% get_providers as socialaccount_providers %}
+{% if socialaccount_providers %}
+  <div class="social-login">
+    <p class="muted">O continúa con</p>
+    {% include "socialaccount/snippets/provider_list.html" with process="login" %}
+  </div>
+{% endif %}
+{% endblock %}

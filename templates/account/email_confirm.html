@@ -1,0 +1,21 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% load i18n %}
+
+{% block head_title %}{% trans "Confirm Email Address" %}{% endblock %}
+
+{% block content %}
+<h1>Confirmar email</h1>
+{% if confirmation %}
+  <p>
+    Confirma que <strong>{{ confirmation.email_address.email }}</strong>
+    es tu dirección de correo.
+  </p>
+  <form method="post" action="{% url 'account_confirm_email' confirmation.key %}">
+    {% csrf_token %}
+    <button type="submit">Confirmar</button>
+  </form>
+{% else %}
+  <p class="empty">Este enlace de confirmación no es válido o ya expiró.</p>
+  <p><a href="{% url 'account_email' %}">Solicitar un nuevo enlace</a></p>
+{% endif %}
+{% endblock %}

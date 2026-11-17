@@ -1,0 +1,16 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% load i18n %}
+
+{% block head_title %}{% trans "Verify Your Email Address" %}{% endblock %}
+
+{% block content %}
+<h1>Revisa tu email</h1>
+<p>
+  Te hemos enviado un enlace de confirmación. Ábrelo para activar tu cuenta
+  de manager.
+</p>
+<p class="muted">
+  En desarrollo local el mensaje aparece en la consola del servidor
+  (o en la carpeta configurada si usas el backend de ficheros).
+</p>
+{% endblock %}

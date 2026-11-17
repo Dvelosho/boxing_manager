@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Panel del manager — JuegoBoxeo{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <h1>Panel de {{ user.display_name|default:user.email }}</h1>
+  <p class="muted">
+    {% if user.country %}{{ user.country }} · {% endif %}
+    Saldo: {{ user.balance }}
+  </p>
+
+  <div class="stat-row">
+    <div class="stat">
+      <span class="label">Gimnasios</span>
+      <span class="value">{{ gym_count }}</span>
+    </div>
+    <div class="stat">
+      <span class="label">Boxers activos</span>
+      <span class="value">{{ active_boxers|length }}</span>
+    </div>
+    <div class="stat">
+      <span class="label">Recursos disponibles</span>
+      <span class="value">{{ total_resources }}</span>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Resumen de gimnasios</h2>
+  {% if gyms %}
+    <ul class="list-plain">
+      {% for gym in gyms %}
+        <li>
+          <strong>{{ gym.nombre }}</strong>
+          <span class="muted">
+            — nivel {{ gym.nivel }},
+            {{ gym.recursos }} recursos,
+            {{ gym.active_boxer_count }} boxers activos
+            {% if gym.ubicacion %}· {{ gym.ubicacion }}{% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">Aún no tienes gimnasios. Podrás crearlos en una fase posterior.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Boxers activos</h2>
+  {% if active_boxers %}
+    <ul class="list-plain">
+      {% for boxer in active_boxers %}
+        <li>{{ boxer.nombre }} <span class="muted">({{ boxer.gym.nombre }})</span></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">No hay boxers activos en tus gimnasios.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Próximos combates</h2>
+  {% if upcoming_matches %}
+    <ul class="list-plain">
+      {% for match in upcoming_matches %}
+        <li>{{ match }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">No hay combates programados todavía.</p>
+  {% endif %}
+</section>
+{% endblock %}

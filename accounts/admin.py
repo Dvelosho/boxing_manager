@@ -9,14 +9,40 @@ class UserAdmin(DjangoUserAdmin):
     fieldsets = DjangoUserAdmin.fieldsets + (
         (
             "Manager profile",
-            {"fields": ("display_name", "balance", "bio")},
+            {
+                "fields": (
+                    "display_name",
+                    "country",
+                    "terms_accepted",
+                    "terms_accepted_at",
+                    "balance",
+                    "bio",
+                )
+            },
+        ),
+    )
+    add_fieldsets = DjangoUserAdmin.add_fieldsets + (
+        (
+            "Manager profile",
+            {
+                "fields": (
+                    "display_name",
+                    "country",
+                    "terms_accepted",
+                    "email",
+                )
+            },
         ),
     )
     list_display = (
         "username",
         "display_name",
         "email",
+        "country",
+        "terms_accepted",
         "balance",
         "is_staff",
     )
-    search_fields = ("username", "display_name", "email")
+    list_filter = ("terms_accepted", "is_staff", "is_active")
+    search_fields = ("username", "display_name", "email", "country")
+    readonly_fields = ("terms_accepted_at",)

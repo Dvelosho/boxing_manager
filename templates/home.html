@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}JuegoBoxeo — Inicio{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <h1>JuegoBoxeo</h1>
+  <p class="muted">Gestiona tu gimnasio, tus boxers y tus combates.</p>
+  {% if user.is_authenticated %}
+    <div class="hero-actions">
+      <a class="btn" href="{% url 'accounts:dashboard' %}">Ir al panel</a>
+    </div>
+  {% else %}
+    <div class="hero-actions">
+      <a class="btn" href="{% url 'account_signup' %}">Crear cuenta de manager</a>
+      <a class="btn btn-secondary" href="{% url 'account_login' %}">Ya tengo cuenta</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
