@@ -1,0 +1,45 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}JuegoBoxeo{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="{% url 'accounts:home' %}">JuegoBoxeo</a>
+    <nav class="nav">
+      {% if user.is_authenticated %}
+        <a href="{% url 'accounts:dashboard' %}">Panel</a>
+        <span class="muted">{{ user.display_name|default:user.email }}</span>
+        <form method="post" action="{% url 'account_logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="secondary">Cerrar sesión</button>
+        </form>
+      {% else %}
+        <a href="{% url 'account_login' %}">Entrar</a>
+        <a href="{% url 'account_signup' %}">Registrarse</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main>
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li class="{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <a href="{% url 'accounts:terms' %}">Términos y condiciones</a>
+  </footer>
+  {% block extra_body %}{% endblock %}
+</body>
+</html>

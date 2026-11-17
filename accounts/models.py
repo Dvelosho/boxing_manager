@@ -8,6 +8,7 @@ mechanics in dedicated apps (economy, matches, etc.).
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 
 
 class User(AbstractUser):
@@ -17,6 +18,20 @@ class User(AbstractUser):
         max_length=100,
         blank=True,
         help_text="Public name shown in the UI (falls back to username).",
+    )
+    country = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Country or region of the manager.",
+    )
+    terms_accepted = models.BooleanField(
+        default=False,
+        help_text="Whether the manager accepted the terms and conditions.",
+    )
+    terms_accepted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the terms were accepted.",
     )
     balance = models.DecimalField(
         max_digits=12,
@@ -32,3 +47,9 @@ class User(AbstractUser):
 
     def __str__(self) -> str:
         return self.display_name or self.username
+
+    def accept_terms(self) -> None:
+        """Mark terms as accepted and stamp the acceptance time."""
+        self.terms_accepted = True
+        if self.terms_accepted_at is None:
+            self.terms_accepted_at = timezone.now()

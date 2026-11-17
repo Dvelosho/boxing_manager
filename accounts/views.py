@@ -1,3 +1,58 @@
+"""Manager-facing views: home, dashboard, terms."""
+
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q, Sum
 from django.shortcuts import render
 
-# Create your views here.
+from boxers.models import Boxer
+from gyms.models import Gym
+
+
+def home(request):
+    """Landing: point visitors to login/register or the dashboard."""
+    return render(request, "home.html")
+
+
+def terms(request):
+    """Simple terms & conditions page linked from registration."""
+    return render(request, "terms.html")
+
+
+@login_required
+def dashboard(request):
+    """
+    Manager dashboard: gym summary, active boxers, resources, upcoming matches.
+    Matches stay empty until the matches app gains a rich model.
+    """
+    user = request.user
+    gyms = (
+        Gym.objects.filter(manager=user)
+        .annotate(
+            active_boxer_count=Count("boxers", filter=Q(boxers__activo=True)),
+            boxer_count=Count("boxers"),
+        )
+        .order_by("nombre")
+    )
+    gym_summary = gyms.aggregate(
+        gym_count=Count("id"),
+        total_resources=Sum("recursos"),
+    )
+    active_boxers = (
+        Boxer.objects.filter(gym__manager=user, activo=True)
+        .select_related("gym")
+        .order_by("nombre")
+        .only("id", "nombre", "gym_id", "gym__nombre")
+    )
+    upcoming_matches: list = []  # stub — matches app has no fight model yet
+
+    return render(
+        request,
+        "dashboard/dashboard.html",
+        {
+            "gyms": gyms,
+            "gym_count": gym_summary["gym_count"] or 0,
+            "total_resources": gym_summary["total_resources"] or 0,
+            "active_boxers": active_boxers,
+            "upcoming_matches": upcoming_matches,
+        },
+    )

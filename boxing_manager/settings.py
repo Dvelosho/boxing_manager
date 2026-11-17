@@ -1,8 +1,8 @@
 """
 Django settings for boxing_manager (JuegoBoxeo).
 
-Database defaults to PostgreSQL via env vars. Set DATABASE_URL or the
-DB_* variables (see .env.example). Optional SQLite fallback: DJANGO_DB=sqlite.
+Database defaults to PostgreSQL via env vars. Optional SQLite fallback:
+DJANGO_DB=sqlite. Auth uses django-allauth (email confirmation + Google OAuth).
 """
 
 import os
@@ -34,6 +34,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.sites",
+    # Auth (django-allauth)
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
     # Domain apps
     "accounts",
     "gyms",
@@ -51,6 +57,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = "boxing_manager.urls"
@@ -58,7 +65,7 @@ ROOT_URLCONF = "boxing_manager.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -117,8 +124,91 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Custom user (manager) model — must be set before first migrate
 AUTH_USER_MODEL = "accounts.User"
+
+# ---------------------------------------------------------------------------
+# Sites (required by django-allauth)
+# ---------------------------------------------------------------------------
+SITE_ID = 1
+
+# ---------------------------------------------------------------------------
+# Authentication — session auth via django-allauth
+# ---------------------------------------------------------------------------
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+
+LOGIN_REDIRECT_URL = "/dashboard/"
+LOGOUT_REDIRECT_URL = "/"
+LOGIN_URL = "/accounts/login/"
+
+ACCOUNT_ADAPTER = "accounts.adapters.AccountAdapter"
+SOCIALACCOUNT_ADAPTER = "accounts.adapters.SocialAccountAdapter"
+
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_UNIQUE_EMAIL = True
+ACCOUNT_USER_MODEL_USERNAME_FIELD = "username"
+ACCOUNT_LOGOUT_ON_GET = False  # POST + CSRF for logout
+ACCOUNT_SESSION_REMEMBER = True
+
+ACCOUNT_FORMS = {
+    "signup": "accounts.forms.ManagerSignupForm",
+}
+SOCIALACCOUNT_FORMS = {
+    "signup": "accounts.forms.ManagerSocialSignupForm",
+}
+
+# Google OAuth — credentials from env (optional; also configurable via admin SocialApp)
+_GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+_GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "SCOPE": ["profile", "email"],
+        "AUTH_PARAMS": {"access_type": "online"},
+        "OAUTH_PKCE_ENABLED": True,
+    }
+}
+if _GOOGLE_CLIENT_ID and _GOOGLE_CLIENT_SECRET:
+    SOCIALACCOUNT_PROVIDERS["google"]["APPS"] = [
+        {
+            "client_id": _GOOGLE_CLIENT_ID,
+            "secret": _GOOGLE_CLIENT_SECRET,
+            "key": "",
+        }
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Email — console/file for local; SMTP via env for production-like setups
+# ---------------------------------------------------------------------------
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_FILE_PATH = os.environ.get("EMAIL_FILE_PATH", str(BASE_DIR / "sent_emails"))
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL",
+    "JuegoBoxeo <noreply@juegoboxeo.local>",
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() in {
+    "1",
+    "true",
+    "yes",
+}
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "false").lower() in {
+    "1",
+    "true",
+    "yes",
+}

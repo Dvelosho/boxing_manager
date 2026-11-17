@@ -1,0 +1,45 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% load i18n socialaccount %}
+
+{% block head_title %}{% trans "Signup" %}{% endblock %}
+
+{% block content %}
+<h1>Registro de manager</h1>
+<p class="muted">
+  ¿Ya tienes cuenta?
+  <a href="{{ login_url }}">Entrar</a>
+</p>
+
+<form class="auth-form" method="post" action="{% url 'account_signup' %}">
+  {% csrf_token %}
+  {{ redirect_field }}
+  {{ form.non_field_errors }}
+  {% for field in form %}
+    <p>
+      {% if field.name == "terms_accepted" %}
+        {{ field }}
+        <label for="{{ field.id_for_label }}">
+          Acepto los
+          <a href="{% url 'accounts:terms' %}" target="_blank" rel="noopener">términos y condiciones</a>
+        </label>
+      {% elif field.field.widget.input_type == "checkbox" %}
+        {{ field }} {{ field.label_tag }}
+      {% else %}
+        {{ field.label_tag }}
+        {{ field }}
+      {% endif %}
+      {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+      {{ field.errors }}
+    </p>
+  {% endfor %}
+  <button type="submit">Crear cuenta</button>
+</form>
+
+{% get_providers as socialaccount_providers %}
+{% if socialaccount_providers %}
+  <div class="social-login">
+    <p class="muted">O regístrate con</p>
+    {% include "socialaccount/snippets/provider_list.html" with process="login" %}
+  </div>
+{% endif %}
+{% endblock %}

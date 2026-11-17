@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% block head_title %}{% endblock %} — JuegoBoxeo{% endblock %}
+
+{% block content %}
+<section class="panel">
+  {% block content_inner %}{% endblock %}
+</section>
+{% endblock %}
