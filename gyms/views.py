@@ -73,13 +73,9 @@ def gym_detail(request: HttpRequest, pk: int) -> HttpResponse:
 @login_required
 @require_POST
 def gym_train(request: HttpRequest, pk: int) -> HttpResponse:
-    """Stub train action — economy / training loop comes later."""
+    """Jump to the gym training hub (weekly planners per boxer)."""
     gym = get_object_or_404(Gym, pk=pk, manager=request.user)
-    messages.info(
-        request,
-        f"Entrenamiento en «{gym.nombre}» — próximamente (calidad actual: {gym.calidad_entrenamiento}).",
-    )
-    return redirect("gyms:detail", pk=gym.pk)
+    return redirect("training:gym_hub", gym_id=gym.pk)
 
 
 @login_required

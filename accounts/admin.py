@@ -13,6 +13,7 @@ class UserAdmin(DjangoUserAdmin):
                 "fields": (
                     "display_name",
                     "country",
+                    "timezone",
                     "terms_accepted",
                     "terms_accepted_at",
                     "balance",
@@ -39,6 +40,7 @@ class UserAdmin(DjangoUserAdmin):
         "display_name",
         "email",
         "country",
+        "timezone",
         "terms_accepted",
         "balance",
         "is_staff",

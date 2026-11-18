@@ -45,10 +45,7 @@
     {% if not gym.is_at_capacity %}
       <a class="btn" href="{% url 'boxers:create' gym.pk %}">Fichar boxer</a>
     {% endif %}
-    <form method="post" action="{% url 'gyms:train' gym.pk %}">
-      {% csrf_token %}
-      <button type="submit">Entrenar</button>
-    </form>
+    <a class="btn" href="{% url 'training:gym_hub' gym.pk %}">Entrenar</a>
     <a class="btn btn-secondary" href="{% url 'accounts:dashboard' %}">Volver al panel</a>
   </div>
 </section>
@@ -63,6 +60,9 @@
           <a href="{% url 'boxers:detail' boxer.pk %}"><strong>{{ boxer.nombre }}</strong></a>
           {% if boxer.apodo %}<span class="muted">«{{ boxer.apodo }}»</span>{% endif %}
           <span class="muted">· {{ boxer.get_estado_display }}</span>
+          {% if boxer.activo %}
+            · <a href="{% url 'training:weekly' boxer.pk %}">Planificar</a>
+          {% endif %}
           {% if not boxer.activo %}<span class="muted">(inactivo)</span>{% endif %}
         </li>
       {% endfor %}

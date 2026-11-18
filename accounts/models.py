@@ -40,6 +40,15 @@ class User(AbstractUser):
         help_text="Credits / money available to the manager.",
     )
     bio = models.TextField(blank=True, help_text="Optional short profile text.")
+    timezone = models.CharField(
+        max_length=64,
+        default="Europe/Madrid",
+        blank=True,
+        help_text=(
+            "Official IANA timezone for the manager (rest-at-21:00 training "
+            "resolution). Assumption: defaults to Europe/Madrid when blank."
+        ),
+    )
 
     class Meta:
         verbose_name = "manager"
