@@ -158,6 +158,9 @@ class GymViewsTests(TestCase):
         gym = create_starter_gym(manager=self.user, nombre="Acciones", ubicacion="Cádiz")
         train = self.client.post(reverse("gyms:train", kwargs={"pk": gym.pk}))
         self.assertEqual(train.status_code, 302)
+        self.assertEqual(
+            train.url, reverse("training:gym_hub", kwargs={"gym_id": gym.pk})
+        )
         buy = self.client.post(
             reverse("gyms:buy_upgrade", kwargs={"pk": gym.pk}),
             {"upgrade_code": "capacity_plus_1"},

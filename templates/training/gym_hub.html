@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Entrenamiento — {{ gym.nombre }}{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <h1>Entrenamiento · {{ gym.nombre }}</h1>
+  <p class="muted">
+    Elige un boxer para abrir su plan semanal. El impacto se aplica a las 21:00
+    (zona {{ manager_timezone }}).
+  </p>
+
+  {% if boxers %}
+    <ul class="list-plain">
+      {% for boxer in boxers %}
+        <li>
+          <a href="{% url 'training:weekly' boxer.pk %}">
+            <strong>{{ boxer.display_name }}</strong>
+          </a>
+          <span class="muted">· {{ boxer.get_estado_display }} · energía {{ boxer.energia }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">No hay boxers activos. Ficha uno para planificar entrenamiento.</p>
+  {% endif %}
+
+  <div class="hero-actions">
+    {% if not gym.is_at_capacity %}
+      <a class="btn" href="{% url 'boxers:create' gym.pk %}">Fichar boxer</a>
+    {% endif %}
+    <a class="btn btn-secondary" href="{% url 'gyms:detail' gym.pk %}">Volver al gimnasio</a>
+  </div>
+</section>
+{% endblock %}

@@ -9,6 +9,7 @@ Django app for the JuegoBoxeo boxing-manager game.
 | `accounts` | Custom `User` (manager), registration, login, dashboard |
 | `gyms` | Gyms owned by managers (create flow, detail, starter rules) |
 | `boxers` | Boxers (skills, physique, create flow, profile; capacity enforced) |
+| `training` | Daily sessions + weekly planner; rest-at-21:00 skill resolution |
 | `equipment` | Placeholder for gear |
 | `matches` | Placeholder for fights |
 | `economy` | Placeholder for economy systems |
@@ -69,7 +70,7 @@ Notes:
 ```bash
 DJANGO_DB=sqlite python manage.py migrate
 DJANGO_DB=sqlite python manage.py runserver
-DJANGO_DB=sqlite python manage.py test accounts gyms boxers
+DJANGO_DB=sqlite python manage.py test accounts gyms boxers training
 ```
 
 Prefer PostgreSQL for normal development.
@@ -90,7 +91,9 @@ Session auth via **django-allauth** (CSRF-protected login/logout).
 | `/gyms/<id>/` | Gym detail (info, boxers, facilities, staff, upgrade stubs) |
 | `/gyms/<id>/boxers/create/` | Fichar boxer (skill pool; respects gym capacity) |
 | `/boxers/<id>/created/` | Summary after creating a boxer |
-| `/boxers/<id>/` | Boxer profile (radar, status, fight/training stubs) |
+| `/boxers/<id>/` | Boxer profile (radar, status, fight history, training link) |
+| `/boxers/<id>/training/` | Weekly training planner (DnD sessions, overtraining alerts) |
+| `/gyms/<id>/training/` | Gym training hub (pick a boxer to plan) |
 | `/terms/` | Terms & conditions (linked from signup) |
 
 ### Registration fields
@@ -165,10 +168,11 @@ See [`.env.example`](.env.example). Summary:
 
 ## Models
 
-- **User** (`accounts.User`): `AbstractUser` + `display_name`, `country`, `terms_accepted`, `terms_accepted_at`, `balance`, `bio`
+- **User** (`accounts.User`): `AbstractUser` + `display_name`, `country`, `timezone` (IANA; default **Europe/Madrid**), `terms_accepted`, `terms_accepted_at`, `balance`, `bio`
 - **Gym**: `manager` → User (M:1), `nombre`, `ubicacion`, `descripcion`, `logo`, `nivel`, `recursos`, `capacidad_maxima` (starter **2**), `calidad_entrenamiento`, staff slots `kinesiologo` / `nutricionista`, upgrade counters, `fecha_creacion`
 - **GymFacility**: installations belonging to a gym (seeded on create: ring, bags, locker)
-- **Boxer**: `gym` → Gym (M:1); basics (`nombre`, `apodo`, `edad`, `peso`, `estatura`, `alcance`, `categoria_peso`, optional `foto`); technical skills 0–100 (`jab`, `cross`, `hook`, `uppercut`, `defensa`, `movimiento`); JSON flags `tecnicas_aprendidas` / `combos_aprendidos` for later learnable techniques & combos; physical attrs (`fuerza`, `vitalidad`, `velocidad`, `agilidad`); status (`energia`, `moral`, `salud`, `estado` resting/training/injured); training stubs; `activo`, `fecha_alta`. New boxers blocked when gym is at capacity.
+- **Boxer**: `gym` → Gym (M:1); basics (`nombre`, `apodo`, `edad`, `peso`, `estatura`, `alcance`, `categoria_peso`, optional `foto`); technical skills 0–100 (`jab`, `cross`, `hook`, `uppercut`, `defensa`, `movimiento`); JSON flags `tecnicas_aprendidas` / `combos_aprendidos` for later learnable techniques & combos; physical attrs (`fuerza`, `vitalidad`, `velocidad`, `agilidad`); status (`energia`, `moral`, `salud`, `estado` resting/training/injured); training counters; `activo`, `fecha_alta`. New boxers blocked when gym is at capacity.
+- **WeeklyPlan / DailyPlan / TrainingSession** (`training`): per-boxer ISO-week plan; day shells; timed sessions (`tecnica` / `fisico` / `sparring` / `descanso`) with energy cost, injury risk, cooldown, stub `learning_rate_multiplier`, and `expected_impacts` applied at rest-at-21:00.
 
 `AUTH_USER_MODEL = "accounts.User"`.
 
@@ -185,9 +189,45 @@ Starter gym rules:
 
 - Creation form: name, nickname, weight category, optional photo, **40-point** skill pool on top of base **20** per core skill
 - Physical attrs / age / size randomized within sensible ranges for the chosen weight class
-- Profile page: avatar, personal data, SVG skill radar, fight-history empty state, training stub, activity state
+- Profile page: avatar, personal data, SVG skill radar, fight-history empty state, training link, activity state
 - Technique/combo catalogs live as Python constants + JSON slug lists on the boxer so later rounds can teach moves (e.g. double jab + evasion + hook) and drive pre-fight instructions — no fight simulation UI yet
 - Links from gym detail and dashboard when the gym has free slots
+
+## Training (Phase 5)
+
+Daily schedule + weekly planner for each boxer.
+
+### Mechanics
+
+- Session types: **técnica**, **físico**, **sparring**, **descanso**
+- Manager sets **from–to** time windows (day divided into parts); each session spends energy, has intensity-based injury risk, and enforces a cooldown between non-rest blocks
+- **Sparring** capped at **once per ISO week**
+- **Técnica** trains core skills and/or technique/combo catalog slugs (ties into `tecnicas_aprendidas` / `combos_aprendidos`)
+- `learning_rate_multiplier` is a **stub** (default `1.00`) — **TODO: gym equipment formulas**; do not invent full equipment math yet
+- Overtraining alerts when daily energy spend is high, projected energy drops too low, or several high-intensity blocks run without rest
+- Injured boxers may only plan **descanso**
+
+### Timezone + rest-at-21:00
+
+**Assumption:** each manager’s official clock is `User.timezone` (IANA name). If blank/missing, the app uses **`Europe/Madrid`**.
+
+When local time is **≥ 21:00**, that local calendar day’s planned sessions are applied (skills/status deltas from `expected_impacts`, injury rolls, activity state → resting unless injured).
+
+Callable service: `training.services.resolve_rest_at_21`.
+
+Management command (schedule hourly via cron):
+
+```bash
+python manage.py resolve_training_rest
+python manage.py resolve_training_rest --force          # ignore the 21:00 gate
+python manage.py resolve_training_rest --manager-id 1
+python manage.py resolve_training_rest --boxer-id 3
+```
+
+### Planner UI
+
+- `/boxers/<id>/training/` — weekly calendar, HTML5 drag-and-drop palette, expected impact preview, overtraining alerts, form fallback
+- Linked from boxer profile and gym detail / `/gyms/<id>/training/`
 
 ## Dashboard
 
