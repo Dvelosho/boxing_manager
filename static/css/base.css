@@ -133,8 +133,10 @@ main {
 .auth-form input[type="text"],
 .auth-form input[type="email"],
 .auth-form input[type="password"],
+.auth-form input[type="number"],
 .auth-form input[type="file"],
 .auth-form input[type="checkbox"],
+.auth-form select,
 .auth-form textarea {
   font: inherit;
 }
@@ -142,6 +144,8 @@ main {
 .auth-form input[type="text"],
 .auth-form input[type="email"],
 .auth-form input[type="password"],
+.auth-form input[type="number"],
+.auth-form select,
 .auth-form textarea {
   width: 100%;
   max-width: 420px;
@@ -304,4 +308,119 @@ button.secondary {
   padding: 0 1.25rem 2rem;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.boxer-hero-row {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 0.75rem;
+}
+
+.boxer-photo {
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.boxer-photo-placeholder {
+  display: grid;
+  place-items: center;
+  background: #fafaf9;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 1.75rem;
+}
+
+.skill-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.skill-grid .skill-point {
+  margin: 0;
+}
+
+.skill-grid input[type="number"] {
+  max-width: 100%;
+}
+
+.pool-ok {
+  color: var(--ok);
+}
+
+.pool-bad {
+  color: var(--danger);
+}
+
+.radar-wrap {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+  gap: 1rem;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .radar-wrap {
+    grid-template-columns: 1fr;
+  }
+}
+
+.skill-radar {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+}
+
+.radar-ring {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.radar-axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.radar-value {
+  fill: rgba(180, 83, 9, 0.28);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.radar-label {
+  fill: var(--muted);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.skill-summary {
+  max-width: 280px;
+}
+
+.flush {
+  margin-top: 0;
+}
+
+.stat .value.value-sm {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.state-resting {
+  color: var(--ok);
+}
+
+.state-training {
+  color: var(--accent);
+}
+
+.state-injured {
+  color: var(--danger);
 }

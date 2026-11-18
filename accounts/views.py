@@ -45,7 +45,7 @@ def dashboard(request):
         Boxer.objects.filter(gym__manager=user, activo=True)
         .select_related("gym")
         .order_by("nombre")
-        .only("id", "nombre", "gym_id", "gym__nombre")
+        .only("id", "nombre", "apodo", "gym_id", "gym__nombre")
     )
     upcoming_matches: list = []  # stub — matches app has no fight model yet
 
