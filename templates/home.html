@@ -9,6 +9,7 @@
   {% if user.is_authenticated %}
     <div class="hero-actions">
       <a class="btn" href="{% url 'accounts:dashboard' %}">Ir al panel</a>
+      <a class="btn btn-secondary" href="{% url 'gyms:create' %}">Crear gimnasio</a>
     </div>
   {% else %}
     <div class="hero-actions">

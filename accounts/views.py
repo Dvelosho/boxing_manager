@@ -2,7 +2,7 @@
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 
 from boxers.models import Boxer
 from gyms.models import Gym
@@ -22,14 +22,18 @@ def terms(request):
 def dashboard(request):
     """
     Manager dashboard: gym summary, active boxers, resources, upcoming matches.
+    Managers with no gym are redirected into the create-gym flow.
     Matches stay empty until the matches app gains a rich model.
     """
     user = request.user
+    if not Gym.objects.filter(manager=user).exists():
+        return redirect("gyms:create")
+
     gyms = (
         Gym.objects.filter(manager=user)
         .annotate(
-            active_boxer_count=Count("boxers", filter=Q(boxers__activo=True)),
-            boxer_count=Count("boxers"),
+            annotated_active_boxers=Count("boxers", filter=Q(boxers__activo=True)),
+            annotated_boxers=Count("boxers"),
         )
         .order_by("nombre")
     )
