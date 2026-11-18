@@ -42,6 +42,9 @@
   </div>
 
   <div class="hero-actions">
+    {% if not gym.is_at_capacity %}
+      <a class="btn" href="{% url 'boxers:create' gym.pk %}">Fichar boxer</a>
+    {% endif %}
     <form method="post" action="{% url 'gyms:train' gym.pk %}">
       {% csrf_token %}
       <button type="submit">Entrenar</button>
@@ -57,13 +60,24 @@
     <ul class="list-plain">
       {% for boxer in boxers %}
         <li>
-          {{ boxer.nombre }}
+          <a href="{% url 'boxers:detail' boxer.pk %}"><strong>{{ boxer.nombre }}</strong></a>
+          {% if boxer.apodo %}<span class="muted">«{{ boxer.apodo }}»</span>{% endif %}
+          <span class="muted">· {{ boxer.get_estado_display }}</span>
           {% if not boxer.activo %}<span class="muted">(inactivo)</span>{% endif %}
         </li>
       {% endfor %}
     </ul>
   {% else %}
     <p class="empty">Todavía no hay boxers en este gimnasio.</p>
+  {% endif %}
+  {% if not gym.is_at_capacity %}
+    <div class="hero-actions">
+      <a class="btn" href="{% url 'boxers:create' gym.pk %}">
+        {% if boxers %}Fichar otro boxer{% else %}Fichar primer boxer{% endif %}
+      </a>
+    </div>
+  {% else %}
+    <p class="muted">Plantilla llena — amplía la capacidad con una mejora para fichar más.</p>
   {% endif %}
 </section>
 

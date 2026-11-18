@@ -61,7 +61,7 @@
     <ul class="list-plain">
       {% for boxer in active_boxers %}
         <li>
-          {{ boxer.nombre }}
+          <a href="{% url 'boxers:detail' boxer.pk %}"><strong>{{ boxer.nombre }}</strong></a>
           <span class="muted">
             (<a href="{% url 'gyms:detail' boxer.gym_id %}">{{ boxer.gym.nombre }}</a>)
           </span>
@@ -70,6 +70,15 @@
     </ul>
   {% else %}
     <p class="empty">No hay boxers activos en tus gimnasios.</p>
+  {% endif %}
+  {% if gyms %}
+    <div class="hero-actions">
+      {% for gym in gyms %}
+        {% if not gym.is_at_capacity %}
+          <a class="btn" href="{% url 'boxers:create' gym.pk %}">Fichar en {{ gym.nombre }}</a>
+        {% endif %}
+      {% endfor %}
+    </div>
   {% endif %}
 </section>
 

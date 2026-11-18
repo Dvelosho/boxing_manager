@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Boxer creado — {{ boxer.nombre }}{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <h1>Boxer listo</h1>
+  <p class="muted">Resumen del fichaje en {{ boxer.gym.nombre }}.</p>
+
+  <div class="boxer-hero-row">
+    {% if boxer.foto %}
+      <img class="boxer-photo" src="{{ boxer.foto.url }}" alt="Foto de {{ boxer.nombre }}">
+    {% else %}
+      <div class="boxer-photo boxer-photo-placeholder" aria-hidden="true">{{ boxer.nombre|make_list|first }}</div>
+    {% endif %}
+    <div>
+      <h2 class="flush">{{ boxer.display_name }}</h2>
+      <p class="muted">
+        {{ boxer.get_categoria_peso_display }} · {{ boxer.edad }} años ·
+        {{ boxer.peso }} kg · {{ boxer.estatura }} cm · alcance {{ boxer.alcance }} cm
+      </p>
+      <p>
+        Estado: <strong>{{ boxer.get_estado_display }}</strong>
+        · Energía {{ boxer.energia }} · Moral {{ boxer.moral }} · Salud {{ boxer.salud }}
+      </p>
+    </div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat"><span class="label">Fuerza</span><span class="value">{{ boxer.fuerza }}</span></div>
+    <div class="stat"><span class="label">Vitalidad</span><span class="value">{{ boxer.vitalidad }}</span></div>
+    <div class="stat"><span class="label">Velocidad</span><span class="value">{{ boxer.velocidad }}</span></div>
+    <div class="stat"><span class="label">Agilidad</span><span class="value">{{ boxer.agilidad }}</span></div>
+  </div>
+
+  <h3>Skills técnicos</h3>
+  <ul class="list-plain skill-summary">
+    {% for key, value in skills.items %}
+      <li><strong>{{ key|title }}</strong> <span class="muted">{{ value }}</span></li>
+    {% endfor %}
+  </ul>
+
+  <div class="hero-actions">
+    <a class="btn" href="{% url 'boxers:detail' boxer.pk %}">Ver perfil</a>
+    <a class="btn btn-secondary" href="{% url 'gyms:detail' boxer.gym_id %}">Volver al gimnasio</a>
+  </div>
+</section>
+{% endblock %}

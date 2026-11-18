@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}{{ boxer.display_name }} — perfil{% endblock %}
+
+{% block content %}
+<section class="panel boxer-hero">
+  <div class="boxer-hero-row">
+    {% if boxer.foto %}
+      <img class="boxer-photo" src="{{ boxer.foto.url }}" alt="Foto de {{ boxer.nombre }}">
+    {% else %}
+      <div class="boxer-photo boxer-photo-placeholder" aria-hidden="true">{{ boxer.nombre|make_list|first }}</div>
+    {% endif %}
+    <div>
+      <h1>{{ boxer.display_name }}</h1>
+      <p class="muted">
+        <a href="{% url 'gyms:detail' boxer.gym_id %}">{{ boxer.gym.nombre }}</a>
+        · {{ boxer.get_categoria_peso_display }}
+      </p>
+      <p>
+        {{ boxer.edad }} años · {{ boxer.peso }} kg · {{ boxer.estatura }} cm ·
+        alcance {{ boxer.alcance }} cm
+      </p>
+    </div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat">
+      <span class="label">Estado</span>
+      <span class="value state-{{ boxer.estado }}">{{ boxer.get_estado_display }}</span>
+    </div>
+    <div class="stat"><span class="label">Energía</span><span class="value">{{ status.energia }}</span></div>
+    <div class="stat"><span class="label">Moral</span><span class="value">{{ status.moral }}</span></div>
+    <div class="stat"><span class="label">Salud</span><span class="value">{{ status.salud }}</span></div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Skills técnicos</h2>
+  <p class="muted">Radar de las técnicas base. Más técnicas y combos se irán aprendiendo después.</p>
+  <div class="radar-wrap">
+    <svg class="skill-radar" viewBox="0 0 {{ radar.size }} {{ radar.size }}" role="img" aria-label="Radar de skills">
+      {% for ring in radar.rings %}
+        <polygon points="{{ ring }}" class="radar-ring"></polygon>
+      {% endfor %}
+      {% for ax in radar.axes %}
+        <line x1="{{ ax.0 }}" y1="{{ ax.1 }}" x2="{{ ax.2 }}" y2="{{ ax.3 }}" class="radar-axis"></line>
+      {% endfor %}
+      <polygon points="{{ radar.value_poly }}" class="radar-value"></polygon>
+      {% for item in radar.labels %}
+        <text x="{{ item.x }}" y="{{ item.y }}" class="radar-label" text-anchor="middle" dominant-baseline="middle">{{ item.label }}</text>
+      {% endfor %}
+    </svg>
+    <ul class="list-plain skill-summary">
+      {% for key, value in skills.items %}
+        <li><strong>{{ key|title }}</strong> <span class="muted">{{ value }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% if boxer.tecnicas_aprendidas or boxer.combos_aprendidos %}
+    <p class="muted">
+      Técnicas: {{ boxer.tecnicas_aprendidas|join:", "|default:"—" }}
+      · Combos: {{ boxer.combos_aprendidos|join:", "|default:"—" }}
+    </p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Atributos físicos</h2>
+  <div class="stat-row">
+    {% for key, value in physical.items %}
+      <div class="stat">
+        <span class="label">{{ key|title }}</span>
+        <span class="value">{{ value }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Historial de combates</h2>
+  {% if fight_history %}
+    <ul class="list-plain">
+      {% for fight in fight_history %}
+        <li>{{ fight }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">Todavía no hay combates registrados. El historial se llenará cuando existan matches.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Progreso de entrenamiento</h2>
+  <div class="stat-row">
+    <div class="stat">
+      <span class="label">Sesiones</span>
+      <span class="value">{{ boxer.entrenamiento_sesiones }}</span>
+    </div>
+    <div class="stat">
+      <span class="label">Progreso</span>
+      <span class="value">{{ boxer.entrenamiento_progreso }}%</span>
+    </div>
+    <div class="stat">
+      <span class="label">Último entrenamiento</span>
+      <span class="value value-sm">
+        {% if boxer.ultimo_entrenamiento %}
+          {{ boxer.ultimo_entrenamiento }}
+        {% else %}
+          —
+        {% endif %}
+      </span>
+    </div>
+  </div>
+  <p class="muted">Campos stub — el bucle de entrenamiento llegará en una fase posterior.</p>
+</section>
+
+<div class="hero-actions">
+  <a class="btn btn-secondary" href="{% url 'gyms:detail' boxer.gym_id %}">Volver al gimnasio</a>
+  <a class="btn btn-secondary" href="{% url 'accounts:dashboard' %}">Panel</a>
+</div>
+{% endblock %}
