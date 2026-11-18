@@ -8,13 +8,14 @@ class AccountAdapter(DefaultAccountAdapter):
     """Customize account flows (redirects, username from email)."""
 
     def get_login_redirect_url(self, request):
-        return "/dashboard/"
+        # Managers without a gym are guided to create their first gym.
+        return "/after-login/"
 
     def get_logout_redirect_url(self, request):
         return "/"
 
     def get_signup_redirect_url(self, request):
-        return "/dashboard/"
+        return "/after-login/"
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):

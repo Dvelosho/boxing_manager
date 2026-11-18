@@ -1,9 +1,11 @@
 """
 Boxer stub — enough fields to express Gym → Boxer ownership.
 
-Full fight attributes belong in later milestones; keep this lean.
+Enforces gym capacity when saving new boxers. Full fight attributes belong
+in later milestones; keep this lean.
 """
 
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -30,3 +32,23 @@ class Boxer(models.Model):
 
     def __str__(self) -> str:
         return self.nombre
+
+    def clean(self) -> None:
+        super().clean()
+        if self.gym_id is None:
+            return
+        # Existing boxers keep their slot; only block new joins over capacity.
+        if self.pk is None and not self.gym.can_add_boxer():
+            raise ValidationError(
+                {
+                    "gym": (
+                        f"El gimnasio «{self.gym.nombre}» está al máximo "
+                        f"({self.gym.capacidad_maxima} boxers). "
+                        "Amplía la capacidad con una mejora."
+                    )
+                }
+            )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)

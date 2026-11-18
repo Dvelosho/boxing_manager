@@ -24,6 +24,10 @@
       <span class="value">{{ total_resources }}</span>
     </div>
   </div>
+
+  <div class="hero-actions">
+    <a class="btn" href="{% url 'gyms:create' %}">Crear gimnasio</a>
+  </div>
 </section>
 
 <section class="panel">
@@ -32,18 +36,22 @@
     <ul class="list-plain">
       {% for gym in gyms %}
         <li>
-          <strong>{{ gym.nombre }}</strong>
+          <a href="{% url 'gyms:detail' gym.pk %}"><strong>{{ gym.nombre }}</strong></a>
           <span class="muted">
             — nivel {{ gym.nivel }},
             {{ gym.recursos }} recursos,
-            {{ gym.active_boxer_count }} boxers activos
+            {{ gym.roster_count }}/{{ gym.capacidad_maxima }} boxers
+            ({{ gym.active_boxer_count }} activos)
             {% if gym.ubicacion %}· {{ gym.ubicacion }}{% endif %}
           </span>
         </li>
       {% endfor %}
     </ul>
   {% else %}
-    <p class="empty">Aún no tienes gimnasios. Podrás crearlos en una fase posterior.</p>
+    <p class="empty">
+      Aún no tienes gimnasios.
+      <a href="{% url 'gyms:create' %}">Crea tu primer gimnasio</a>.
+    </p>
   {% endif %}
 </section>
 
@@ -52,7 +60,12 @@
   {% if active_boxers %}
     <ul class="list-plain">
       {% for boxer in active_boxers %}
-        <li>{{ boxer.nombre }} <span class="muted">({{ boxer.gym.nombre }})</span></li>
+        <li>
+          {{ boxer.nombre }}
+          <span class="muted">
+            (<a href="{% url 'gyms:detail' boxer.gym_id %}">{{ boxer.gym.nombre }}</a>)
+          </span>
+        </li>
       {% endfor %}
     </ul>
   {% else %}

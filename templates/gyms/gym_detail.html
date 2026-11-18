@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}{{ gym.nombre }} — JuegoBoxeo{% endblock %}
+
+{% block content %}
+<section class="panel gym-hero">
+  <div class="gym-hero-row">
+    {% if gym.logo %}
+      <img class="gym-logo" src="{{ gym.logo.url }}" alt="Logo de {{ gym.nombre }}">
+    {% else %}
+      <div class="gym-logo gym-logo-placeholder" aria-hidden="true">{{ gym.nombre|make_list|first }}</div>
+    {% endif %}
+    <div>
+      <h1>{{ gym.nombre }}</h1>
+      <p class="muted">
+        {% if gym.ubicacion %}{{ gym.ubicacion }} · {% endif %}
+        Nivel {{ gym.nivel }} · Calidad de entrenamiento {{ gym.calidad_entrenamiento }}
+      </p>
+      {% if gym.descripcion %}
+        <p>{{ gym.descripcion }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat">
+      <span class="label">Boxers / capacidad</span>
+      <span class="value">{{ gym.roster_count }} / {{ gym.capacidad_maxima }}</span>
+    </div>
+    <div class="stat">
+      <span class="label">Activos</span>
+      <span class="value">{{ gym.active_boxer_count }}</span>
+    </div>
+    <div class="stat">
+      <span class="label">Recursos</span>
+      <span class="value">{{ gym.recursos }}</span>
+    </div>
+    <div class="stat">
+      <span class="label">Slots libres</span>
+      <span class="value">{{ gym.slots_remaining }}</span>
+    </div>
+  </div>
+
+  <div class="hero-actions">
+    <form method="post" action="{% url 'gyms:train' gym.pk %}">
+      {% csrf_token %}
+      <button type="submit">Entrenar</button>
+    </form>
+    <a class="btn btn-secondary" href="{% url 'accounts:dashboard' %}">Volver al panel</a>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Plantilla de boxers</h2>
+  <p class="muted">Capacidad del gym: {{ gym.capacidad_maxima }} (starter = 2; ampliable con mejoras).</p>
+  {% if boxers %}
+    <ul class="list-plain">
+      {% for boxer in boxers %}
+        <li>
+          {{ boxer.nombre }}
+          {% if not boxer.activo %}<span class="muted">(inactivo)</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">Todavía no hay boxers en este gimnasio.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Instalaciones</h2>
+  {% if facilities %}
+    <ul class="list-plain">
+      {% for facility in facilities %}
+        <li>
+          <strong>{{ facility.nombre }}</strong>
+          <span class="muted">— nivel {{ facility.nivel }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">Sin instalaciones registradas.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Cuerpo técnico</h2>
+  <ul class="list-plain">
+    <li>
+      Kinesiólogo:
+      {% if gym.has_kinesiologo %}
+        {{ gym.kinesiologo }}
+      {% else %}
+        <span class="muted">plaza vacante</span>
+      {% endif %}
+    </li>
+    <li>
+      Nutricionista:
+      {% if gym.has_nutricionista %}
+        {{ gym.nutricionista }}
+      {% else %}
+        <span class="muted">plaza vacante</span>
+      {% endif %}
+    </li>
+  </ul>
+  <p class="muted">Más roles de staff llegarán en fases posteriores.</p>
+</section>
+
+<section class="panel">
+  <h2>Mejoras y tienda</h2>
+  <p class="muted">
+    Las mejoras podrán subir la capacidad y la calidad de entrenamiento.
+    La tienda económica aún no está lista — los botones muestran «próximamente».
+  </p>
+  <ul class="list-plain upgrade-list">
+    {% for upgrade in upgrades %}
+      <li class="upgrade-row">
+        <div>
+          <strong>{{ upgrade.nombre }}</strong>
+          {% if upgrade.raises_capacity %}
+            <span class="muted">· +{{ upgrade.raises_capacity }} capacidad</span>
+          {% endif %}
+          {% if upgrade.raises_training_quality %}
+            <span class="muted">· +{{ upgrade.raises_training_quality }} calidad</span>
+          {% endif %}
+        </div>
+        <form method="post" action="{% url 'gyms:buy_upgrade' gym.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="upgrade_code" value="{{ upgrade.code }}">
+          <button type="submit" class="secondary" {% if upgrade.coming_soon %}title="Próximamente"{% endif %}>
+            {% if upgrade.coming_soon %}Próximamente{% else %}Comprar{% endif %}
+          </button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}
