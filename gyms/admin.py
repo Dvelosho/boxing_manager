@@ -18,6 +18,7 @@ class GymAdmin(admin.ModelAdmin):
         "nivel",
         "capacidad_maxima",
         "recursos",
+        "popularidad",
         "calidad_entrenamiento",
         "has_kinesiologo_display",
         "has_nutricionista_display",
@@ -54,6 +55,7 @@ class GymAdmin(admin.ModelAdmin):
                 "fields": (
                     "nivel",
                     "recursos",
+                    "popularidad",
                     "capacidad_maxima",
                     "calidad_entrenamiento",
                     "upgrade_capacity_level",

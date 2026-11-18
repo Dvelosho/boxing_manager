@@ -7,6 +7,7 @@ so capacity / training quality can grow via purchases or time later.
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 # ---------------------------------------------------------------------------
@@ -15,6 +16,9 @@ from django.db import models
 STARTER_CAPACITY = 2
 STARTER_RESOURCES = 50
 STARTER_TRAINING_QUALITY = 1
+STARTER_GYM_POPULARITY = 15
+POPULARITY_MIN = 0
+POPULARITY_MAX = 100
 STARTER_FACILITIES = (
     ("ring", "Ring básico"),
     ("bags", "Sacos de golpeo"),
@@ -108,6 +112,11 @@ class Gym(models.Model):
     upgrade_training_level = models.PositiveSmallIntegerField(
         default=0,
         help_text="How many training-quality upgrades have been applied.",
+    )
+    popularidad = models.PositiveSmallIntegerField(
+        default=STARTER_GYM_POPULARITY,
+        validators=[MinValueValidator(POPULARITY_MIN), MaxValueValidator(POPULARITY_MAX)],
+        help_text="Gym popularity 0–100 (gates sponsorship offers).",
     )
     fecha_creacion = models.DateTimeField(auto_now_add=True)
 

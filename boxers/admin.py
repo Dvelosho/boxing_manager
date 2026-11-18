@@ -11,6 +11,7 @@ class BoxerAdmin(admin.ModelAdmin):
         "gym",
         "categoria_peso",
         "estado",
+        "popularidad",
         "edad",
         "activo",
         "fecha_alta",
@@ -59,7 +60,7 @@ class BoxerAdmin(admin.ModelAdmin):
         ),
         (
             "Estado",
-            {"fields": ("energia", "moral", "salud", "estado")},
+            {"fields": ("energia", "moral", "salud", "estado", "popularidad")},
         ),
         (
             "Entrenamiento (stub)",

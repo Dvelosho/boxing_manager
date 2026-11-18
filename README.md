@@ -12,7 +12,7 @@ Django app for the JuegoBoxeo boxing-manager game.
 | `training` | Daily sessions + weekly planner; rest-at-21:00 skill resolution |
 | `equipment` | Placeholder for gear |
 | `matches` | Placeholder for fights |
-| `economy` | Placeholder for economy systems |
+| `economy` | Chauch currency, ledger, monthly settle, sponsors |
 
 ## Requirements
 
@@ -70,7 +70,7 @@ Notes:
 ```bash
 DJANGO_DB=sqlite python manage.py migrate
 DJANGO_DB=sqlite python manage.py runserver
-DJANGO_DB=sqlite python manage.py test accounts gyms boxers training
+DJANGO_DB=sqlite python manage.py test accounts gyms boxers training economy
 ```
 
 Prefer PostgreSQL for normal development.
@@ -94,6 +94,8 @@ Session auth via **django-allauth** (CSRF-protected login/logout).
 | `/boxers/<id>/` | Boxer profile (radar, status, fight history, training link) |
 | `/boxers/<id>/training/` | Weekly training planner (DnD sessions, overtraining alerts) |
 | `/gyms/<id>/training/` | Gym training hub (pick a boxer to plan) |
+| `/economy/` | Chauch ledger, sponsor offers, active contracts |
+| `/economy/gyms/<id>/` | Per-gym economy summary + accept/decline offers |
 | `/terms/` | Terms & conditions (linked from signup) |
 
 ### Registration fields
@@ -168,11 +170,12 @@ See [`.env.example`](.env.example). Summary:
 
 ## Models
 
-- **User** (`accounts.User`): `AbstractUser` + `display_name`, `country`, `timezone` (IANA; default **Europe/Madrid**), `terms_accepted`, `terms_accepted_at`, `balance`, `bio`
-- **Gym**: `manager` → User (M:1), `nombre`, `ubicacion`, `descripcion`, `logo`, `nivel`, `recursos`, `capacidad_maxima` (starter **2**), `calidad_entrenamiento`, staff slots `kinesiologo` / `nutricionista`, upgrade counters, `fecha_creacion`
+- **User** (`accounts.User`): `AbstractUser` + `display_name`, `country`, `timezone` (IANA; default **Europe/Madrid**), `terms_accepted`, `terms_accepted_at`, `balance` (**Chauch**), `bio`
+- **Gym**: `manager` → User (M:1), `nombre`, `ubicacion`, `descripcion`, `logo`, `nivel`, `recursos`, `popularidad` (0–100), `capacidad_maxima` (starter **2**), `calidad_entrenamiento`, staff slots `kinesiologo` / `nutricionista`, upgrade counters, `fecha_creacion`
 - **GymFacility**: installations belonging to a gym (seeded on create: ring, bags, locker)
-- **Boxer**: `gym` → Gym (M:1); basics (`nombre`, `apodo`, `edad`, `peso`, `estatura`, `alcance`, `categoria_peso`, optional `foto`); technical skills 0–100 (`jab`, `cross`, `hook`, `uppercut`, `defensa`, `movimiento`); JSON flags `tecnicas_aprendidas` / `combos_aprendidos` for later learnable techniques & combos; physical attrs (`fuerza`, `vitalidad`, `velocidad`, `agilidad`); status (`energia`, `moral`, `salud`, `estado` resting/training/injured); training counters; `activo`, `fecha_alta`. New boxers blocked when gym is at capacity.
+- **Boxer**: `gym` → Gym (M:1); basics (`nombre`, `apodo`, `edad`, `peso`, `estatura`, `alcance`, `categoria_peso`, optional `foto`); technical skills 0–100 (`jab`, `cross`, `hook`, `uppercut`, `defensa`, `movimiento`); JSON flags `tecnicas_aprendidas` / `combos_aprendidos` for later learnable techniques & combos; physical attrs (`fuerza`, `vitalidad`, `velocidad`, `agilidad`); status (`energia`, `moral`, `salud`, `estado` resting/training/injured); `popularidad` (0–100); training counters; `activo`, `fecha_alta`. New boxers blocked when gym is at capacity.
 - **WeeklyPlan / DailyPlan / TrainingSession** (`training`): per-boxer ISO-week plan; day shells; timed sessions (`tecnica` / `fisico` / `sparring` / `descanso`) with energy cost, injury risk, cooldown, stub `learning_rate_multiplier`, and `expected_impacts` applied at rest-at-21:00.
+- **LedgerEntry / MonthlySettlement / Sponsor / SponsorOffer / SponsorshipContract** (`economy`): Chauch ledger (income/expense), monthly settlement records, sponsor catalog + time-limited offers/contracts.
 
 `AUTH_USER_MODEL = "accounts.User"`.
 
@@ -229,11 +232,53 @@ python manage.py resolve_training_rest --boxer-id 3
 - `/boxers/<id>/training/` — weekly calendar, HTML5 drag-and-drop palette, expected impact preview, overtraining alerts, form fallback
 - Linked from boxer profile and gym detail / `/gyms/<id>/training/`
 
+## Economy (Phase 6) — Chauch
+
+Main currency name: **Chauch** (`User.balance`). Creating the first starter gym grants **5000 Chauch** once (ledger kind `starter`).
+
+### Income / expenses
+
+| Kind | Direction | Notes |
+|------|-----------|--------|
+| `fight_win` | + | Stub hook `economy.services.credit_fight_win` (until matches exist) |
+| `prize` | + | Stub hook `economy.services.credit_prize` |
+| `sponsorship` | + | Paid from active contracts on monthly settle |
+| `salary` | − | Per active boxer (base + popularity bump) |
+| `maintenance` | − | Gym level + active facilities |
+| `equipment` | − | Flat monthly stub until the equipment shop exists |
+
+Gym + boxer **popularidad** (0–100) gate sponsorship tiers (Local → Global).
+
+### Monthly settlement command
+
+Callable service: `economy.services.settle_monthly_economy`.
+
+Management command (schedule monthly via cron, e.g. 1st of each month):
+
+```bash
+python manage.py settle_monthly_economy
+python manage.py settle_monthly_economy --year 2026 --month 11
+python manage.py settle_monthly_economy --force
+python manage.py settle_monthly_economy --manager-id 1
+python manage.py settle_monthly_economy --gym-id 3
+python manage.py settle_monthly_economy --no-offers   # skip generating new sponsor offers
+```
+
+Idempotent per gym/month (`MonthlySettlement` + ledger `reference` keys). Also expires stale offers/contracts and can generate new sponsor offers based on popularity.
+
+### Sponsors & UI
+
+- Tiered sponsors (Local / Regional / National / Global) with monthly Chauch + reputation
+- Time-limited offers (accept / decline) → active contracts with an end date
+- `/economy/` — offers, contracts, recent ledger, past settlements
+- Economy summary on the manager dashboard and gym detail page
+
 ## Dashboard
 
 Logged-in managers see:
 
-- Gym summary (count, level, location, resources, capacity) with links to gym detail
+- Gym summary (count, level, location, resources, capacity, popularity) with links to gym detail
+- Chauch balance + economy summary (pending offers / active contracts)
 - CTA to create another gym
 - Active boxers (linked to profile + gym) and CTAs to fichar when capacity remains
 - Available resources (sum of gym `recursos`)

@@ -15,6 +15,7 @@
       <p class="muted">
         {% if gym.ubicacion %}{{ gym.ubicacion }} · {% endif %}
         Nivel {{ gym.nivel }} · Calidad de entrenamiento {{ gym.calidad_entrenamiento }}
+        · Popularidad {{ gym.popularidad }}
       </p>
       {% if gym.descripcion %}
         <p>{{ gym.descripcion }}</p>
@@ -39,6 +40,10 @@
       <span class="label">Slots libres</span>
       <span class="value">{{ gym.slots_remaining }}</span>
     </div>
+    <div class="stat">
+      <span class="label">Patrocinios activos</span>
+      <span class="value">{{ economy.active_contracts|length }}</span>
+    </div>
   </div>
 
   <div class="hero-actions">
@@ -46,7 +51,33 @@
       <a class="btn" href="{% url 'boxers:create' gym.pk %}">Fichar boxer</a>
     {% endif %}
     <a class="btn" href="{% url 'training:gym_hub' gym.pk %}">Entrenar</a>
+    <a class="btn" href="{% url 'economy:gym' gym.pk %}">Economía (Chauch)</a>
     <a class="btn btn-secondary" href="{% url 'accounts:dashboard' %}">Volver al panel</a>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Economía del gym</h2>
+  <p class="muted">
+    Estimación mensual: patrocinios +{{ economy.sponsor_income_estimate }} Chauch ·
+    salarios −{{ economy.salary_estimate }} ·
+    mantenimiento −{{ economy.maintenance_estimate }} ·
+    equipo −{{ economy.equipment_estimate }}
+  </p>
+  {% if economy.pending_offers %}
+    <ul class="list-plain">
+      {% for offer in economy.pending_offers %}
+        <li>
+          <strong>{{ offer.sponsor.nombre }}</strong>
+          <span class="muted">+{{ offer.monthly_chauch }} Chauch/mes</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">Sin ofertas de patrocinio pendientes.</p>
+  {% endif %}
+  <div class="hero-actions">
+    <a class="btn" href="{% url 'economy:gym' gym.pk %}">Gestionar ofertas y contratos</a>
   </div>
 </section>
 

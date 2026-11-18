@@ -5,6 +5,8 @@ from django.db.models import Count, Q, Sum
 from django.shortcuts import redirect, render
 
 from boxers.models import Boxer
+from economy.models import CURRENCY_NAME
+from economy.services import economy_summary_for_manager
 from gyms.models import Gym
 
 
@@ -45,9 +47,10 @@ def dashboard(request):
         Boxer.objects.filter(gym__manager=user, activo=True)
         .select_related("gym")
         .order_by("nombre")
-        .only("id", "nombre", "apodo", "gym_id", "gym__nombre")
+        .only("id", "nombre", "apodo", "gym_id", "gym__nombre", "popularidad")
     )
     upcoming_matches: list = []  # stub — matches app has no fight model yet
+    economy = economy_summary_for_manager(user)
 
     return render(
         request,
@@ -58,5 +61,7 @@ def dashboard(request):
             "total_resources": gym_summary["total_resources"] or 0,
             "active_boxers": active_boxers,
             "upcoming_matches": upcoming_matches,
+            "currency_name": CURRENCY_NAME,
+            "economy": economy,
         },
     )
