@@ -12,6 +12,9 @@ class BoxerAdmin(admin.ModelAdmin):
         "categoria_peso",
         "estado",
         "popularidad",
+        "victorias",
+        "derrotas",
+        "empates",
         "edad",
         "activo",
         "fecha_alta",
@@ -60,7 +63,18 @@ class BoxerAdmin(admin.ModelAdmin):
         ),
         (
             "Estado",
-            {"fields": ("energia", "moral", "salud", "estado", "popularidad")},
+            {
+                "fields": (
+                    "energia",
+                    "moral",
+                    "salud",
+                    "estado",
+                    "popularidad",
+                    "victorias",
+                    "derrotas",
+                    "empates",
+                )
+            },
         ),
         (
             "Entrenamiento (stub)",

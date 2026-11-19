@@ -14,6 +14,7 @@
     <nav class="nav">
       {% if user.is_authenticated %}
         <a href="{% url 'accounts:dashboard' %}">Panel</a>
+        <a href="{% url 'matches:list' %}">Combates</a>
         <a href="{% url 'economy:dashboard' %}">Economía</a>
         <a href="{% url 'gyms:create' %}">Nuevo gym</a>
         <span class="muted">{{ user.display_name|default:user.email }} · {{ user.balance }} Chauch</span>

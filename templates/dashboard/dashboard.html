@@ -123,11 +123,23 @@
   {% if upcoming_matches %}
     <ul class="list-plain">
       {% for match in upcoming_matches %}
-        <li>{{ match }}</li>
+        <li>
+          <a href="{% url 'matches:detail' match.pk %}">
+            <strong>{{ match.boxer_a.display_name }}</strong> vs
+            <strong>{{ match.boxer_b.display_name }}</strong>
+          </a>
+          <span class="muted">
+            · {{ match.scheduled_date }} · {{ match.get_match_type_display }}
+          </span>
+        </li>
       {% endfor %}
     </ul>
   {% else %}
     <p class="empty">No hay combates programados todavía.</p>
   {% endif %}
+  <div class="hero-actions">
+    <a class="btn" href="{% url 'matches:schedule' %}">Programar combate</a>
+    <a class="btn btn-secondary" href="{% url 'matches:list' %}">Ver combates</a>
+  </div>
 </section>
 {% endblock %}

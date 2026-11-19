@@ -32,6 +32,7 @@
     <div class="stat"><span class="label">Moral</span><span class="value">{{ status.moral }}</span></div>
     <div class="stat"><span class="label">Salud</span><span class="value">{{ status.salud }}</span></div>
     <div class="stat"><span class="label">Popularidad</span><span class="value">{{ boxer.popularidad }}</span></div>
+    <div class="stat"><span class="label">Récord</span><span class="value value-sm">{{ boxer.record_display }}</span></div>
   </div>
 </section>
 
@@ -82,12 +83,29 @@
   {% if fight_history %}
     <ul class="list-plain">
       {% for fight in fight_history %}
-        <li>{{ fight }}</li>
+        <li>
+          <a href="{% url 'matches:detail' fight.pk %}">
+            {{ fight.boxer_a.display_name }} vs {{ fight.boxer_b.display_name }}
+          </a>
+          <span class="muted">
+            · {{ fight.scheduled_date }} · {{ fight.get_status_display }}
+            {% if fight.is_completed %}
+              · {{ fight.get_result_method_display }}
+              {% if fight.winner %}· gana {{ fight.winner.display_name }}{% endif %}
+            {% endif %}
+          </span>
+          {% if fight.is_completed %}
+            · <a href="{% url 'matches:live' fight.pk %}">replay</a>
+          {% endif %}
+        </li>
       {% endfor %}
     </ul>
   {% else %}
-    <p class="empty">Todavía no hay combates registrados. El historial se llenará cuando existan matches.</p>
+    <p class="empty">Todavía no hay combates registrados.</p>
   {% endif %}
+  <div class="hero-actions">
+    <a class="btn" href="{% url 'matches:schedule' %}">Programar combate</a>
+  </div>
 </section>
 
 <section class="panel">
