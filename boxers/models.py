@@ -17,6 +17,9 @@ SKILL_MIN = 0
 SKILL_MAX = 100
 STAT_MIN = 0
 STAT_MAX = 100
+POPULARITY_MIN = 0
+POPULARITY_MAX = 100
+STARTER_BOXER_POPULARITY = 10
 
 # New boxers start each core skill at this floor; the form spends the pool.
 CREATION_SKILL_BASE = 20
@@ -220,6 +223,12 @@ class Boxer(models.Model):
         help_text="Simple 0–100 training progress stub.",
     )
     ultimo_entrenamiento = models.DateTimeField(null=True, blank=True)
+
+    popularidad = models.PositiveSmallIntegerField(
+        default=STARTER_BOXER_POPULARITY,
+        validators=[MinValueValidator(POPULARITY_MIN), MaxValueValidator(POPULARITY_MAX)],
+        help_text="Boxer popularity 0–100 (affects salaries and sponsorship gating).",
+    )
 
     activo = models.BooleanField(
         default=True,

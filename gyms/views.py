@@ -7,6 +7,8 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
+from economy.services import economy_summary_for_gym
+
 from .forms import GymCreateForm
 from .models import UPGRADE_CATALOG, Gym
 from .services import create_starter_gym
@@ -58,6 +60,7 @@ def gym_detail(request: HttpRequest, pk: int) -> HttpResponse:
     )
     boxers = list(gym.boxers.all())
     facilities = [f for f in gym.facilities.all() if f.activa]
+    economy = economy_summary_for_gym(gym)
     return render(
         request,
         "gyms/gym_detail.html",
@@ -66,6 +69,7 @@ def gym_detail(request: HttpRequest, pk: int) -> HttpResponse:
             "boxers": boxers,
             "facilities": facilities,
             "upgrades": UPGRADE_CATALOG,
+            "economy": economy,
         },
     )
 

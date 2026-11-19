@@ -4,6 +4,7 @@ from django.db import transaction
 
 from .models import (
     STARTER_CAPACITY,
+    STARTER_GYM_POPULARITY,
     STARTER_RESOURCES,
     STARTER_TRAINING_QUALITY,
     Gym,
@@ -16,6 +17,7 @@ def create_starter_gym(*, manager, nombre: str, ubicacion: str = "", descripcion
     Create a starter gym with initial resources, capacity 2, and facilities.
 
     Staff slots (kinesiologist / nutritionist) start empty.
+    Grants starter Chauch to the manager once (see economy.services).
     """
     gym = Gym(
         manager=manager,
@@ -31,7 +33,12 @@ def create_starter_gym(*, manager, nombre: str, ubicacion: str = "", descripcion
         nutricionista="",
         upgrade_capacity_level=0,
         upgrade_training_level=0,
+        popularidad=STARTER_GYM_POPULARITY,
     )
     gym.save()
     gym.seed_starter_facilities()
+    # Lazy import avoids circular import at app load (economy → gyms).
+    from economy.services import ensure_starter_chauch
+
+    ensure_starter_chauch(manager)
     return gym

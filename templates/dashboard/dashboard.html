@@ -7,7 +7,7 @@
   <h1>Panel de {{ user.display_name|default:user.email }}</h1>
   <p class="muted">
     {% if user.country %}{{ user.country }} · {% endif %}
-    Saldo: {{ user.balance }}
+    Saldo: <strong>{{ user.balance }} {{ currency_name }}</strong>
   </p>
 
   <div class="stat-row">
@@ -23,11 +23,45 @@
       <span class="label">Recursos disponibles</span>
       <span class="value">{{ total_resources }}</span>
     </div>
+    <div class="stat">
+      <span class="label">Ofertas patrocinio</span>
+      <span class="value">{{ economy.pending_offer_count }}</span>
+    </div>
   </div>
 
   <div class="hero-actions">
+    <a class="btn" href="{% url 'economy:dashboard' %}">Economía ({{ currency_name }})</a>
     <a class="btn" href="{% url 'gyms:create' %}">Crear gimnasio</a>
   </div>
+</section>
+
+<section class="panel">
+  <h2>Resumen económico</h2>
+  <p class="muted">
+    Contratos activos: {{ economy.active_contract_count }} ·
+    Neto en libro: {{ economy.ledger_net }} {{ currency_name }}
+  </p>
+  {% if economy.pending_offers %}
+    <ul class="list-plain">
+      {% for offer in economy.pending_offers|slice:":3" %}
+        <li>
+          <strong>{{ offer.sponsor.nombre }}</strong>
+          <span class="muted">
+            · {{ offer.gym.nombre }}
+            · +{{ offer.monthly_chauch }} {{ currency_name }}/mes
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+    <div class="hero-actions">
+      <a class="btn" href="{% url 'economy:dashboard' %}">Ver ofertas y contratos</a>
+    </div>
+  {% else %}
+    <p class="empty">
+      Sin ofertas pendientes.
+      <a href="{% url 'economy:dashboard' %}">Abrir economía</a>.
+    </p>
+  {% endif %}
 </section>
 
 <section class="panel">
@@ -39,11 +73,13 @@
           <a href="{% url 'gyms:detail' gym.pk %}"><strong>{{ gym.nombre }}</strong></a>
           <span class="muted">
             — nivel {{ gym.nivel }},
+            popularidad {{ gym.popularidad }},
             {{ gym.recursos }} recursos,
             {{ gym.roster_count }}/{{ gym.capacidad_maxima }} boxers
             ({{ gym.active_boxer_count }} activos)
             {% if gym.ubicacion %}· {{ gym.ubicacion }}{% endif %}
           </span>
+          · <a href="{% url 'economy:gym' gym.pk %}">Economía</a>
         </li>
       {% endfor %}
     </ul>

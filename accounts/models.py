@@ -37,7 +37,7 @@ class User(AbstractUser):
         max_digits=12,
         decimal_places=2,
         default=0,
-        help_text="Credits / money available to the manager.",
+        help_text="Chauch available to the manager (main in-game currency).",
     )
     bio = models.TextField(blank=True, help_text="Optional short profile text.")
     timezone = models.CharField(
