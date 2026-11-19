@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Programar combate — JuegoBoxeo{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <h1>Programar combate</h1>
+  <p class="muted">
+    Un combate por semana ISO. El boxer local debe ser tuyo.
+    Las instrucciones previas son un stub (sesgan levemente la simulación).
+  </p>
+
+  <form method="post" class="auth-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <ul class="errorlist">{{ form.non_field_errors }}</ul>
+    {% endif %}
+
+    <div class="form-row">
+      <label for="{{ form.boxer_a.id_for_label }}">{{ form.boxer_a.label }}</label>
+      {{ form.boxer_a }}
+      {{ form.boxer_a.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.boxer_b.id_for_label }}">{{ form.boxer_b.label }}</label>
+      {{ form.boxer_b }}
+      {{ form.boxer_b.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.scheduled_date.id_for_label }}">{{ form.scheduled_date.label }}</label>
+      {{ form.scheduled_date }}
+      {{ form.scheduled_date.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.match_type.id_for_label }}">{{ form.match_type.label }}</label>
+      {{ form.match_type }}
+      {{ form.match_type.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.instructions_a.id_for_label }}">{{ form.instructions_a.label }}</label>
+      {{ form.instructions_a }}
+      {% if form.instructions_a.help_text %}
+        <span class="helptext">{{ form.instructions_a.help_text }}</span>
+      {% endif %}
+      {{ form.instructions_a.errors }}
+    </div>
+    <div class="form-row">
+      <label for="{{ form.simulation_seed.id_for_label }}">{{ form.simulation_seed.label }}</label>
+      {{ form.simulation_seed }}
+      {% if form.simulation_seed.help_text %}
+        <span class="helptext">{{ form.simulation_seed.help_text }}</span>
+      {% endif %}
+      {{ form.simulation_seed.errors }}
+    </div>
+
+    <div class="hero-actions">
+      <button type="submit">Programar</button>
+      <a class="btn btn-secondary" href="{% url 'matches:list' %}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

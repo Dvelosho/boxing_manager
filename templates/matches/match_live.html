@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}En vivo — {{ match.boxer_a.display_name }} vs {{ match.boxer_b.display_name }}{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/matches.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="panel fight-stage" id="fight-stage">
+  {{ fight_data|json_script:"fight-data" }}
+  <header class="fight-header">
+    <p class="muted fight-meta">
+      {{ match.get_match_type_display }} · semilla {{ match.simulation_seed }}
+    </p>
+    <h1 class="fight-title">
+      <span id="name-a">{{ match.boxer_a.display_name }}</span>
+      <span class="vs">vs</span>
+      <span id="name-b">{{ match.boxer_b.display_name }}</span>
+    </h1>
+    <p class="round-indicator" id="round-indicator">Asalto 1</p>
+  </header>
+
+  <div class="ring" aria-hidden="true">
+    <div class="ring-canvas">
+      <div class="fighter fighter-a" id="fighter-a">
+        <span class="fighter-label">A</span>
+      </div>
+      <div class="fighter fighter-b" id="fighter-b">
+        <span class="fighter-label">B</span>
+      </div>
+      <div class="ring-center" id="ring-flash"></div>
+    </div>
+  </div>
+
+  <div class="bars">
+    <div class="bar-block">
+      <div class="bar-head">
+        <strong id="label-a">{{ match.boxer_a.display_name }}</strong>
+        <span id="hp-a-text">HP</span>
+      </div>
+      <div class="meter"><div class="meter-fill hp" id="hp-a" style="width:100%"></div></div>
+      <div class="meter meter-sm"><div class="meter-fill energy" id="energy-a" style="width:100%"></div></div>
+    </div>
+    <div class="bar-block">
+      <div class="bar-head">
+        <strong id="label-b">{{ match.boxer_b.display_name }}</strong>
+        <span id="hp-b-text">HP</span>
+      </div>
+      <div class="meter"><div class="meter-fill hp" id="hp-b" style="width:100%"></div></div>
+      <div class="meter meter-sm"><div class="meter-fill energy" id="energy-b" style="width:100%"></div></div>
+    </div>
+  </div>
+
+  <div class="live-stats" id="live-stats">
+    <span>Golpes A: <strong id="stat-landed-a">0</strong>/<span id="stat-thrown-a">0</span></span>
+    <span>Golpes B: <strong id="stat-landed-b">0</strong>/<span id="stat-thrown-b">0</span></span>
+    <span>KD A: <strong id="stat-kd-a">0</strong></span>
+    <span>KD B: <strong id="stat-kd-b">0</strong></span>
+  </div>
+
+  <div class="fight-controls">
+    <button type="button" class="btn" id="btn-play">Reproducir</button>
+    <button type="button" class="btn btn-secondary" id="btn-pause">Pausa</button>
+    <button type="button" class="btn btn-secondary" id="btn-skip">Resultado final</button>
+  </div>
+
+  <div class="event-log panel-inset">
+    <h2>Log de asaltos</h2>
+    <ol id="event-log" class="event-log-list"></ol>
+  </div>
+
+  <div class="final-result" id="final-result" hidden>
+    <h2>Resultado</h2>
+    <p id="final-text"></p>
+    <p class="muted" id="final-chauch"></p>
+  </div>
+</section>
+
+<div class="hero-actions">
+  <a class="btn btn-secondary" href="{% url 'matches:detail' match.pk %}">Ficha del combate</a>
+  <a class="btn btn-secondary" href="{% url 'matches:list' %}">Lista</a>
+</div>
+{% endblock %}
+
+{% block extra_body %}
+  <script src="{% static 'js/match_live.js' %}" defer></script>
+{% endblock %}

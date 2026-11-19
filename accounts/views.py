@@ -8,6 +8,7 @@ from boxers.models import Boxer
 from economy.models import CURRENCY_NAME
 from economy.services import economy_summary_for_manager
 from gyms.models import Gym
+from matches.services import upcoming_for_manager
 
 
 def home(request):
@@ -25,7 +26,6 @@ def dashboard(request):
     """
     Manager dashboard: gym summary, active boxers, resources, upcoming matches.
     Managers with no gym are redirected into the create-gym flow.
-    Matches stay empty until the matches app gains a rich model.
     """
     user = request.user
     if not Gym.objects.filter(manager=user).exists():
@@ -49,7 +49,7 @@ def dashboard(request):
         .order_by("nombre")
         .only("id", "nombre", "apodo", "gym_id", "gym__nombre", "popularidad")
     )
-    upcoming_matches: list = []  # stub — matches app has no fight model yet
+    upcoming_matches = upcoming_for_manager(user, limit=8)
     economy = economy_summary_for_manager(user)
 
     return render(

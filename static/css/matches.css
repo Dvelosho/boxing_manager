@@ -1,0 +1,241 @@
+/* Live / simulated fight stage */
+
+.fight-stage {
+  max-width: 720px;
+}
+
+.fight-header {
+  text-align: center;
+  margin-bottom: 1rem;
+}
+
+.fight-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+  font-size: 1.35rem;
+  margin: 0.25rem 0;
+}
+
+.fight-title .vs {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.round-indicator {
+  font-weight: 700;
+  color: var(--accent);
+  margin: 0.35rem 0 0;
+}
+
+.ring {
+  background:
+    radial-gradient(ellipse at center, #3f3f46 0%, #1c1917 70%),
+    repeating-linear-gradient(
+      90deg,
+      transparent,
+      transparent 11px,
+      rgba(255, 255, 255, 0.04) 11px,
+      rgba(255, 255, 255, 0.04) 12px
+    );
+  border: 3px solid #a8a29e;
+  border-radius: 4px;
+  padding: 0.75rem;
+  margin: 0.75rem 0 1.25rem;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45);
+}
+
+.ring-canvas {
+  position: relative;
+  height: 160px;
+  background: linear-gradient(180deg, #44403c 0%, #292524 100%);
+  border: 2px solid #78716c;
+  overflow: hidden;
+}
+
+.fighter {
+  position: absolute;
+  bottom: 18px;
+  width: 48px;
+  height: 72px;
+  border-radius: 8px 8px 4px 4px;
+  display: grid;
+  place-items: end center;
+  transition: left 0.35s ease, transform 0.2s ease, background 0.2s;
+  padding-bottom: 4px;
+}
+
+.fighter-a {
+  left: 18%;
+  background: linear-gradient(180deg, #f59e0b, #b45309);
+}
+
+.fighter-b {
+  left: 72%;
+  background: linear-gradient(180deg, #60a5fa, #1d4ed8);
+}
+
+.fighter.punch {
+  transform: translateX(10px) scale(1.05);
+}
+
+.fighter-b.punch {
+  transform: translateX(-10px) scale(1.05);
+}
+
+.fighter.hit {
+  filter: brightness(1.3);
+}
+
+.fighter.down {
+  transform: rotate(70deg) translateY(20px);
+  opacity: 0.85;
+}
+
+.fighter-label {
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.85rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.ring-center {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background 0.15s;
+}
+
+.ring-center.flash {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+@media (max-width: 560px) {
+  .bars {
+    grid-template-columns: 1fr;
+  }
+  .ring-canvas {
+    height: 130px;
+  }
+}
+
+.bar-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  margin-bottom: 0.25rem;
+}
+
+.meter {
+  height: 14px;
+  background: #e7e5e4;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  margin-bottom: 0.3rem;
+}
+
+.meter-sm {
+  height: 8px;
+}
+
+.meter-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.25s ease;
+}
+
+.meter-fill.hp {
+  background: linear-gradient(90deg, #b91c1c, #dc2626);
+}
+
+.meter-fill.energy {
+  background: linear-gradient(90deg, #a16207, #ca8a04);
+}
+
+.live-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 0.75rem;
+}
+
+.fight-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.panel-inset {
+  background: #fafaf9;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.panel-inset h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.event-log-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 0.92rem;
+}
+
+.event-log-list li {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.event-log-list li:last-child {
+  border-bottom: 0;
+}
+
+.event-log-list .evt-round {
+  font-weight: 700;
+  color: var(--accent);
+  margin-top: 0.4rem;
+}
+
+.event-log-list .evt-knockdown {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.event-log-list .evt-stoppage {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.final-result {
+  border: 1px solid #86efac;
+  background: #f0fdf4;
+  border-radius: var(--radius);
+  padding: 1rem 1.15rem;
+}
+
+.final-result h2 {
+  margin-top: 0;
+}

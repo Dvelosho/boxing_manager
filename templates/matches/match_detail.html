@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}{{ match.boxer_a.display_name }} vs {{ match.boxer_b.display_name }}{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <h1>{{ match.boxer_a.display_name }} vs {{ match.boxer_b.display_name }}</h1>
+  <p class="muted">
+    {{ match.scheduled_date }} · {{ match.get_match_type_display }} ·
+    {{ match.rounds_scheduled }} asaltos · {{ match.get_status_display }}
+  </p>
+
+  <div class="stat-row">
+    <div class="stat">
+      <span class="label">Local</span>
+      <span class="value value-sm">
+        <a href="{% url 'boxers:detail' match.boxer_a_id %}">{{ match.boxer_a.display_name }}</a>
+        <span class="muted">({{ match.boxer_a.record_display }})</span>
+      </span>
+    </div>
+    <div class="stat">
+      <span class="label">Oponente</span>
+      <span class="value value-sm">
+        {{ match.boxer_b.display_name }}
+        <span class="muted">({{ match.boxer_b.record_display }})</span>
+      </span>
+    </div>
+  </div>
+
+  {% if match.instructions_a %}
+    <p class="muted">Instrucciones A (stub): {{ match.instructions_a|join:", " }}</p>
+  {% endif %}
+
+  {% if match.is_pending %}
+    <form method="post" action="{% url 'matches:simulate' match.pk %}" class="auth-form">
+      {% csrf_token %}
+      <div class="form-row">
+        <label for="id_seed">Semilla (opcional)</label>
+        <input type="text" name="seed" id="id_seed" value="{{ match.simulation_seed }}" maxlength="64" placeholder="deja vacío para auto">
+      </div>
+      <div class="hero-actions">
+        <button type="submit">Simular combate</button>
+      </div>
+    </form>
+  {% else %}
+    <div class="stat-row">
+      <div class="stat">
+        <span class="label">Resultado</span>
+        <span class="value value-sm">{{ match.get_result_method_display }}</span>
+      </div>
+      <div class="stat">
+        <span class="label">Ganador</span>
+        <span class="value value-sm">
+          {% if match.winner %}{{ match.winner.display_name }}{% else %}Empate{% endif %}
+        </span>
+      </div>
+      <div class="stat">
+        <span class="label">Marcador</span>
+        <span class="value">{{ match.score_a }}–{{ match.score_b }}</span>
+      </div>
+      <div class="stat">
+        <span class="label">Chauch</span>
+        <span class="value value-sm">{{ match.chauch_awarded }}</span>
+      </div>
+    </div>
+    {% if stats.a %}
+      <p class="muted">
+        Golpes A: {{ stats.a.punches_landed }}/{{ stats.a.punches_thrown }}
+        (KD {{ stats.a.knockdowns }}) ·
+        Golpes B: {{ stats.b.punches_landed }}/{{ stats.b.punches_thrown }}
+        (KD {{ stats.b.knockdowns }})
+      </p>
+    {% endif %}
+    <div class="hero-actions">
+      <a class="btn" href="{% url 'matches:live' match.pk %}">Ver combate en vivo</a>
+    </div>
+  {% endif %}
+</section>
+
+<div class="hero-actions">
+  <a class="btn btn-secondary" href="{% url 'matches:list' %}">Lista de combates</a>
+  <a class="btn btn-secondary" href="{% url 'accounts:dashboard' %}">Panel</a>
+</div>
+{% endblock %}

@@ -230,6 +230,11 @@ class Boxer(models.Model):
         help_text="Boxer popularity 0–100 (affects salaries and sponsorship gating).",
     )
 
+    # Fight record (updated by the matches simulation engine).
+    victorias = models.PositiveIntegerField(default=0)
+    derrotas = models.PositiveIntegerField(default=0)
+    empates = models.PositiveIntegerField(default=0)
+
     activo = models.BooleanField(
         default=True,
         help_text="Whether the boxer is active on the roster.",
@@ -249,6 +254,10 @@ class Boxer(models.Model):
     @property
     def display_name(self) -> str:
         return str(self)
+
+    @property
+    def record_display(self) -> str:
+        return f"{self.victorias}-{self.derrotas}-{self.empates}"
 
     @property
     def skill_radar(self) -> dict[str, int]:

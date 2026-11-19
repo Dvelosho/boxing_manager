@@ -11,7 +11,7 @@ Django app for the JuegoBoxeo boxing-manager game.
 | `boxers` | Boxers (skills, physique, create flow, profile; capacity enforced) |
 | `training` | Daily sessions + weekly planner; rest-at-21:00 skill resolution |
 | `equipment` | Placeholder for gear |
-| `matches` | Placeholder for fights |
+| `matches` | Fights (schedule, weekly cap, skill sim, live UI) |
 | `economy` | Chauch currency, ledger, monthly settle, sponsors |
 
 ## Requirements
@@ -70,7 +70,7 @@ Notes:
 ```bash
 DJANGO_DB=sqlite python manage.py migrate
 DJANGO_DB=sqlite python manage.py runserver
-DJANGO_DB=sqlite python manage.py test accounts gyms boxers training economy
+DJANGO_DB=sqlite python manage.py test accounts gyms boxers training economy matches
 ```
 
 Prefer PostgreSQL for normal development.
@@ -96,6 +96,10 @@ Session auth via **django-allauth** (CSRF-protected login/logout).
 | `/gyms/<id>/training/` | Gym training hub (pick a boxer to plan) |
 | `/economy/` | Chauch ledger, sponsor offers, active contracts |
 | `/economy/gyms/<id>/` | Per-gym economy summary + accept/decline offers |
+| `/matches/` | Upcoming + recent fights |
+| `/matches/schedule/` | Schedule a bout (1 per ISO week) |
+| `/matches/<id>/` | Match detail + simulate |
+| `/matches/<id>/live/` | Live / simulated fight playback |
 | `/terms/` | Terms & conditions (linked from signup) |
 
 ### Registration fields
@@ -173,7 +177,8 @@ See [`.env.example`](.env.example). Summary:
 - **User** (`accounts.User`): `AbstractUser` + `display_name`, `country`, `timezone` (IANA; default **Europe/Madrid**), `terms_accepted`, `terms_accepted_at`, `balance` (**Chauch**), `bio`
 - **Gym**: `manager` → User (M:1), `nombre`, `ubicacion`, `descripcion`, `logo`, `nivel`, `recursos`, `popularidad` (0–100), `capacidad_maxima` (starter **2**), `calidad_entrenamiento`, staff slots `kinesiologo` / `nutricionista`, upgrade counters, `fecha_creacion`
 - **GymFacility**: installations belonging to a gym (seeded on create: ring, bags, locker)
-- **Boxer**: `gym` → Gym (M:1); basics (`nombre`, `apodo`, `edad`, `peso`, `estatura`, `alcance`, `categoria_peso`, optional `foto`); technical skills 0–100 (`jab`, `cross`, `hook`, `uppercut`, `defensa`, `movimiento`); JSON flags `tecnicas_aprendidas` / `combos_aprendidos` for later learnable techniques & combos; physical attrs (`fuerza`, `vitalidad`, `velocidad`, `agilidad`); status (`energia`, `moral`, `salud`, `estado` resting/training/injured); `popularidad` (0–100); training counters; `activo`, `fecha_alta`. New boxers blocked when gym is at capacity.
+- **Boxer**: `gym` → Gym (M:1); basics (`nombre`, `apodo`, `edad`, `peso`, `estatura`, `alcance`, `categoria_peso`, optional `foto`); technical skills 0–100 (`jab`, `cross`, `hook`, `uppercut`, `defensa`, `movimiento`); JSON flags `tecnicas_aprendidas` / `combos_aprendidos` for later learnable techniques & combos; physical attrs (`fuerza`, `vitalidad`, `velocidad`, `agilidad`); status (`energia`, `moral`, `salud`, `estado` resting/training/injured); `popularidad` (0–100); fight record `victorias` / `derrotas` / `empates`; training counters; `activo`, `fecha_alta`. New boxers blocked when gym is at capacity.
+- **Match** (`matches`): two boxers, `scheduled_date`, type (`amistoso` / `ranking` / `titulo`), status pending/completed, winner + method (KO/TKO/decisión/empate), scores, `round_log` + `fight_stats` JSON, stub `instructions_a` / `instructions_b`, `simulation_seed`, `chauch_awarded`. **One match per manager per ISO week** (enforced on schedule + model `clean`).
 - **WeeklyPlan / DailyPlan / TrainingSession** (`training`): per-boxer ISO-week plan; day shells; timed sessions (`tecnica` / `fisico` / `sparring` / `descanso`) with energy cost, injury risk, cooldown, stub `learning_rate_multiplier`, and `expected_impacts` applied at rest-at-21:00.
 - **LedgerEntry / MonthlySettlement / Sponsor / SponsorOffer / SponsorshipContract** (`economy`): Chauch ledger (income/expense), monthly settlement records, sponsor catalog + time-limited offers/contracts.
 
@@ -192,8 +197,8 @@ Starter gym rules:
 
 - Creation form: name, nickname, weight category, optional photo, **40-point** skill pool on top of base **20** per core skill
 - Physical attrs / age / size randomized within sensible ranges for the chosen weight class
-- Profile page: avatar, personal data, SVG skill radar, fight-history empty state, training link, activity state
-- Technique/combo catalogs live as Python constants + JSON slug lists on the boxer so later rounds can teach moves (e.g. double jab + evasion + hook) and drive pre-fight instructions — no fight simulation UI yet
+- Profile page: avatar, personal data, SVG skill radar, fight history from `matches`, W-L-D record, training link, activity state
+- Technique/combo catalogs live as Python constants + JSON slug lists on the boxer; match scheduling accepts stub pre-fight instructions that lightly bias the sim
 - Links from gym detail and dashboard when the gym has free slots
 
 ## Training (Phase 5)
@@ -240,8 +245,8 @@ Main currency name: **Chauch** (`User.balance`). Creating the first starter gym 
 
 | Kind | Direction | Notes |
 |------|-----------|--------|
-| `fight_win` | + | Stub hook `economy.services.credit_fight_win` (until matches exist) |
-| `prize` | + | Stub hook `economy.services.credit_prize` |
+| `fight_win` | + | Paid on match win via `economy.services.credit_fight_win` (amount by match type) |
+| `prize` | + | Título bonus via `economy.services.credit_prize` |
 | `sponsorship` | + | Paid from active contracts on monthly settle |
 | `salary` | − | Per active boxer (base + popularity bump) |
 | `maintenance` | − | Gym level + active facilities |
@@ -273,6 +278,37 @@ Idempotent per gym/month (`MonthlySettlement` + ledger `reference` keys). Also e
 - `/economy/` — offers, contracts, recent ledger, past settlements
 - Economy summary on the manager dashboard and gym detail page
 
+## Matches (Phase 7) — schedule, sim, live UI
+
+### Rules
+
+- **One match per manager per ISO week** (based on `scheduled_date`; enforced in `schedule_match` and `Match.clean`)
+- Types: **amistoso** (4 rounds), **ranking** (8), **título** (12)
+- Home boxer (`boxer_a`) must belong to the scheduling manager; opponent can be any active boxer
+- Pre-fight technique/combo **instructions are stubbed** on the match (`instructions_a` / `instructions_b`) and lightly bias punch selection when those slugs are known
+
+### Simulation engine
+
+Callable services in `matches.services`:
+
+- `simulate_bout` — pure skill-weighted + controlled randomness; returns round event log (hits, misses, knockdowns, stoppages), HP/energy snapshots, and aggregate stats. **Same `simulation_seed` → identical result.**
+- `simulate_and_complete` — runs the bout, stores logs, updates boxer record + health/energy/moral/popularity (and gym popularity on wins), credits Chauch to the winner’s manager (`fight_win`; título also `prize`)
+
+Winner lean comes from offense/defense/chin composites plus form (energy/moral/health), with enough noise for upsets and rare draws.
+
+### Live / simulated fight UI
+
+- `/matches/<id>/live/` — ring visual, HP/energy bars, per-round event log, live-ish punch stats, final result + Chauch
+- Vanilla JS playback (`static/js/match_live.js`) over the stored `round_log` (no SPA)
+- Detail page has **Simular combate** (optional seed); dashboard and nav link to combates
+
+### Verify
+
+```bash
+DJANGO_DB=sqlite python manage.py migrate
+DJANGO_DB=sqlite python manage.py test accounts gyms boxers training economy matches
+```
+
 ## Dashboard
 
 Logged-in managers see:
@@ -282,7 +318,7 @@ Logged-in managers see:
 - CTA to create another gym
 - Active boxers (linked to profile + gym) and CTAs to fichar when capacity remains
 - Available resources (sum of gym `recursos`)
-- Upcoming matches (empty-state stub until the matches app has a fight model)
+- Upcoming matches (from `matches`) + schedule CTA
 
 ## License
 

@@ -121,7 +121,7 @@ def ensure_starter_chauch(manager) -> LedgerEntry | None:
 
 
 # ---------------------------------------------------------------------------
-# Income stubs (fight wins / prizes) — hooks for the matches app
+# Income hooks (fight wins / prizes) — used by matches.services
 # ---------------------------------------------------------------------------
 
 
@@ -134,7 +134,7 @@ def credit_fight_win(
     match_ref: str = "",
     description: str = "",
 ) -> LedgerEntry:
-    """Stub income for a fight win. Call from matches when fights exist."""
+    """Credit Chauch for a fight win (called from matches on completion)."""
     payout = Decimal(amount if amount is not None else DEFAULT_FIGHT_WIN_PRIZE)
     ref = match_ref or f"fight_win:{gym.pk}:{timezone.now().timestamp()}"
     return post_ledger(

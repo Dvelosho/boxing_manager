@@ -13,6 +13,8 @@ from django.views.decorators.http import require_http_methods
 
 from gyms.models import Gym
 
+from matches.services import history_for_boxer
+
 from .forms import BoxerCreateForm
 from .models import CORE_SKILL_FIELDS, CREATION_SKILL_POOL, Boxer
 from .services import create_boxer
@@ -135,9 +137,9 @@ def boxer_created(request: HttpRequest, pk: int) -> HttpResponse:
 
 @login_required
 def boxer_detail(request: HttpRequest, pk: int) -> HttpResponse:
-    """Per-boxer profile: data, radar, fight history stub, training stub, state."""
+    """Per-boxer profile: data, radar, fight history, training link, state."""
     boxer = _owned_boxer(request.user, pk)
-    fight_history: list = []  # empty until matches exist
+    fight_history = history_for_boxer(boxer, limit=15)
     return render(
         request,
         "boxers/boxer_detail.html",

@@ -1,0 +1,689 @@
+"""
+Match scheduling, weekly-cap enforcement, skill-based simulation, and Chauch hooks.
+
+Simulation is deterministic given ``simulation_seed``. Pre-fight technique
+instructions are accepted as stubs and lightly bias punch selection when the
+boxer already knows those slugs.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import random
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Q
+
+from boxers.models import (
+    COMBO_CATALOG,
+    CORE_SKILL_FIELDS,
+    TECHNIQUE_CATALOG,
+    ActivityState,
+    Boxer,
+)
+from economy.models import DEFAULT_EVENT_PRIZE, DEFAULT_FIGHT_WIN_PRIZE
+from economy.services import credit_fight_win, credit_prize
+from gyms.models import Gym
+
+from .models import (
+    ROUNDS_BY_TYPE,
+    Match,
+    MatchStatus,
+    MatchType,
+    ResultMethod,
+)
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+PUNCH_TYPES = ("jab", "cross", "hook", "uppercut")
+
+WIN_PAYOUT = {
+    MatchType.AMISTOSO: Decimal("150.00"),
+    MatchType.RANKING: DEFAULT_FIGHT_WIN_PRIZE,
+    MatchType.TITULO: Decimal("450.00"),
+}
+TITLE_PRIZE_BONUS = DEFAULT_EVENT_PRIZE
+
+INSTRUCTION_WEIGHT_BONUS = 1.35
+
+WIN_MORAL = 8
+LOSS_MORAL = -10
+DRAW_MORAL = -2
+WIN_POP = {MatchType.AMISTOSO: 1, MatchType.RANKING: 3, MatchType.TITULO: 6}
+LOSS_POP = {MatchType.AMISTOSO: 0, MatchType.RANKING: -1, MatchType.TITULO: -2}
+
+
+def iso_week_key(d: date) -> tuple[int, int]:
+    iso = d.isocalendar()
+    return int(iso.year), int(iso.week)
+
+
+def manager_has_match_in_week(
+    *,
+    manager_id: int,
+    scheduled_date: date,
+    exclude_match_id: int | None = None,
+) -> Match | None:
+    """Return an existing match in the same ISO week for this manager, if any."""
+    year, week = iso_week_key(scheduled_date)
+    qs = Match.objects.filter(
+        Q(boxer_a__gym__manager_id=manager_id) | Q(boxer_b__gym__manager_id=manager_id)
+    ).select_related("boxer_a", "boxer_b")
+    if exclude_match_id:
+        qs = qs.exclude(pk=exclude_match_id)
+    for match in qs:
+        if iso_week_key(match.scheduled_date) == (year, week):
+            return match
+    return None
+
+
+def assert_weekly_cap(
+    *,
+    manager_id: int,
+    scheduled_date: date,
+    exclude_match_id: int | None = None,
+) -> None:
+    conflict = manager_has_match_in_week(
+        manager_id=manager_id,
+        scheduled_date=scheduled_date,
+        exclude_match_id=exclude_match_id,
+    )
+    if conflict is not None:
+        y, w = iso_week_key(scheduled_date)
+        raise ValidationError(
+            {
+                "scheduled_date": (
+                    f"Ya tienes un combate la semana ISO {y}-W{w:02d} "
+                    f"({conflict}). Solo se permite uno por semana."
+                )
+            }
+        )
+
+
+def default_rounds_for(match_type: str) -> int:
+    return ROUNDS_BY_TYPE.get(match_type, 4)
+
+
+def clamp_stat(value: int, lo: int = 0, hi: int = 100) -> int:
+    return max(lo, min(hi, int(value)))
+
+
+# ---------------------------------------------------------------------------
+# Scheduling
+# ---------------------------------------------------------------------------
+
+
+@transaction.atomic
+def schedule_match(
+    *,
+    manager,
+    boxer_a: Boxer,
+    boxer_b: Boxer,
+    scheduled_date: date,
+    match_type: str = MatchType.AMISTOSO,
+    instructions_a: list | None = None,
+    instructions_b: list | None = None,
+    simulation_seed: str = "",
+) -> Match:
+    """
+    Create a pending match. ``boxer_a`` must belong to ``manager``.
+    Enforces the one-match-per-ISO-week rule for that manager.
+    """
+    if boxer_a.gym.manager_id != manager.pk:
+        raise ValidationError({"boxer_a": "Debes poseer al boxer local (A)."})
+    if boxer_a.pk == boxer_b.pk:
+        raise ValidationError({"boxer_b": "Un boxer no puede pelear contra sí mismo."})
+    if not boxer_a.activo or not boxer_b.activo:
+        raise ValidationError("Ambos boxers deben estar activos.")
+    if boxer_a.estado == ActivityState.INJURED:
+        raise ValidationError({"boxer_a": "El boxer local está lesionado."})
+    if boxer_b.estado == ActivityState.INJURED:
+        raise ValidationError({"boxer_b": "El oponente está lesionado."})
+
+    assert_weekly_cap(manager_id=manager.pk, scheduled_date=scheduled_date)
+
+    if boxer_b.gym.manager_id != manager.pk:
+        assert_weekly_cap(
+            manager_id=boxer_b.gym.manager_id,
+            scheduled_date=scheduled_date,
+        )
+
+    match = Match(
+        boxer_a=boxer_a,
+        boxer_b=boxer_b,
+        scheduled_date=scheduled_date,
+        match_type=match_type,
+        status=MatchStatus.PENDING,
+        rounds_scheduled=default_rounds_for(match_type),
+        instructions_a=list(instructions_a or []),
+        instructions_b=list(instructions_b or []),
+        simulation_seed=simulation_seed or "",
+    )
+    match.save()
+    return match
+
+
+# ---------------------------------------------------------------------------
+# Skill rating + fighter snapshot
+# ---------------------------------------------------------------------------
+
+
+def skill_offense(boxer: Boxer) -> float:
+    punches = sum(getattr(boxer, p) for p in PUNCH_TYPES) / len(PUNCH_TYPES)
+    return punches * 0.55 + boxer.fuerza * 0.25 + boxer.velocidad * 0.20
+
+
+def skill_defense(boxer: Boxer) -> float:
+    return boxer.defensa * 0.45 + boxer.movimiento * 0.30 + boxer.agilidad * 0.25
+
+
+def skill_chin(boxer: Boxer) -> float:
+    return boxer.vitalidad * 0.6 + boxer.salud * 0.4
+
+
+def overall_rating(boxer: Boxer) -> float:
+    """Composite used for decision bias — winner leans on skills."""
+    form = (boxer.energia / 100) * 0.5 + (boxer.moral / 100) * 0.3 + (boxer.salud / 100) * 0.2
+    return (
+        skill_offense(boxer) * 0.4
+        + skill_defense(boxer) * 0.3
+        + skill_chin(boxer) * 0.2
+        + form * 20
+    )
+
+
+def derive_seed(match: Match, explicit: str | None = None) -> str:
+    if explicit:
+        return str(explicit)
+    if match.simulation_seed:
+        return match.simulation_seed
+    raw = f"{match.pk}:{match.boxer_a_id}:{match.boxer_b_id}:{match.scheduled_date.isoformat()}"
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+@dataclass
+class FighterState:
+    boxer_id: int
+    name: str
+    hp: float
+    energy: float
+    max_hp: float
+    max_energy: float
+    offense: float
+    defense: float
+    chin: float
+    velocidad: float
+    fuerza: float
+    skills: dict[str, int]
+    known_techniques: list[str]
+    instructions: list[str]
+    knockdowns: int = 0
+    punches_thrown: int = 0
+    punches_landed: int = 0
+    damage_dealt: float = 0.0
+    rounds_won: int = 0
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "boxer_id": self.boxer_id,
+            "name": self.name,
+            "hp": round(self.hp, 1),
+            "energy": round(self.energy, 1),
+            "max_hp": round(self.max_hp, 1),
+            "max_energy": round(self.max_energy, 1),
+            "knockdowns": self.knockdowns,
+            "punches_thrown": self.punches_thrown,
+            "punches_landed": self.punches_landed,
+            "damage_dealt": round(self.damage_dealt, 1),
+            "rounds_won": self.rounds_won,
+        }
+
+
+@dataclass
+class SimResult:
+    winner_id: int | None
+    result_method: str
+    score_a: int
+    score_b: int
+    rounds_completed: int
+    round_log: list[dict[str, Any]] = field(default_factory=list)
+    fight_stats: dict[str, Any] = field(default_factory=dict)
+    seed: str = ""
+
+
+def _fighter_from_boxer(boxer: Boxer, instructions: list[str]) -> FighterState:
+    max_hp = 80 + boxer.vitalidad * 0.35 + boxer.salud * 0.15
+    max_energy = 70 + boxer.energia * 0.3
+    known = list(boxer.tecnicas_aprendidas or []) + list(boxer.combos_aprendidos or [])
+    return FighterState(
+        boxer_id=boxer.pk,
+        name=boxer.display_name,
+        hp=max_hp,
+        energy=max_energy,
+        max_hp=max_hp,
+        max_energy=max_energy,
+        offense=skill_offense(boxer),
+        defense=skill_defense(boxer),
+        chin=skill_chin(boxer),
+        velocidad=float(boxer.velocidad),
+        fuerza=float(boxer.fuerza),
+        skills={f: int(getattr(boxer, f)) for f in CORE_SKILL_FIELDS},
+        known_techniques=known,
+        instructions=list(instructions or []),
+    )
+
+
+def _punch_weights(fighter: FighterState) -> list[tuple[str, float]]:
+    weights: list[tuple[str, float]] = []
+    for punch in PUNCH_TYPES:
+        w = float(fighter.skills.get(punch, 20)) + 5.0
+        if punch in fighter.instructions and punch in fighter.known_techniques:
+            w *= INSTRUCTION_WEIGHT_BONUS
+        elif punch in fighter.instructions:
+            w *= 1.1
+        weights.append((punch, w))
+    return weights
+
+
+def _pick_punch(rng: random.Random, fighter: FighterState) -> str:
+    weights = _punch_weights(fighter)
+    total = sum(w for _, w in weights) or 1.0
+    roll = rng.uniform(0, total)
+    acc = 0.0
+    for name, w in weights:
+        acc += w
+        if roll <= acc:
+            return name
+    return weights[-1][0]
+
+
+def _punch_power(punch: str, fighter: FighterState) -> float:
+    base = {"jab": 4.0, "cross": 7.0, "hook": 8.5, "uppercut": 9.5}[punch]
+    skill = fighter.skills.get(punch, 20) / 100
+    return base * (0.55 + 0.45 * skill) * (0.7 + 0.3 * fighter.fuerza / 100)
+
+
+def simulate_bout(
+    *,
+    boxer_a: Boxer,
+    boxer_b: Boxer,
+    rounds: int,
+    seed: str,
+    instructions_a: list | None = None,
+    instructions_b: list | None = None,
+    match_type: str = MatchType.AMISTOSO,
+) -> SimResult:
+    """
+    Pure simulation: skill-weighted punches + controlled randomness.
+
+    Same seed → same result (deterministic).
+    """
+    rng = random.Random(seed)
+    a = _fighter_from_boxer(boxer_a, list(instructions_a or []))
+    b = _fighter_from_boxer(boxer_b, list(instructions_b or []))
+    rating_gap = overall_rating(boxer_a) - overall_rating(boxer_b)
+
+    round_log: list[dict[str, Any]] = []
+    result_method = ResultMethod.DECISION
+    winner_id: int | None = None
+    finished_early = False
+
+    for rnd in range(1, rounds + 1):
+        events: list[dict[str, Any]] = []
+        round_damage = {a.boxer_id: 0.0, b.boxer_id: 0.0}
+        kd_this_round = {a.boxer_id: 0, b.boxer_id: 0}
+        exchanges = 10 + int((a.velocidad + b.velocidad) / 50) + rng.randint(0, 3)
+
+        for _ in range(exchanges):
+            init_a = (
+                a.velocidad
+                + rating_gap * 0.15
+                + rng.uniform(-12, 12)
+                - (a.max_energy - a.energy) * 0.08
+            )
+            init_b = (
+                b.velocidad
+                - rating_gap * 0.15
+                + rng.uniform(-12, 12)
+                - (b.max_energy - b.energy) * 0.08
+            )
+            attacker, defender = (a, b) if init_a >= init_b else (b, a)
+
+            if attacker.energy < 5:
+                events.append(
+                    {
+                        "type": "fatigue",
+                        "attacker_id": attacker.boxer_id,
+                        "text": f"{attacker.name} está exhausto y baja el ritmo.",
+                    }
+                )
+                continue
+
+            punch = _pick_punch(rng, attacker)
+            attacker.punches_thrown += 1
+            attacker.energy = max(0.0, attacker.energy - (1.2 + rng.random()))
+
+            hit_chance = (
+                0.42
+                + (attacker.offense - defender.defense) / 220
+                + (attacker.energy - defender.energy) / 400
+                + rng.uniform(-0.08, 0.08)
+            )
+            hit_chance = max(0.18, min(0.82, hit_chance))
+
+            if rng.random() > hit_chance:
+                events.append(
+                    {
+                        "type": "miss",
+                        "attacker_id": attacker.boxer_id,
+                        "defender_id": defender.boxer_id,
+                        "punch": punch,
+                        "text": f"{attacker.name} falla un {punch}.",
+                    }
+                )
+                defender.energy = max(0.0, defender.energy - 0.4)
+                continue
+
+            power = _punch_power(punch, attacker)
+            mitigation = 0.55 + defender.defense / 250 + defender.chin / 400
+            damage = max(1.0, power / mitigation * (0.85 + rng.uniform(0, 0.3)))
+            damage *= 0.75 + 0.25 * (attacker.energy / max(attacker.max_energy, 1))
+
+            defender.hp = max(0.0, defender.hp - damage)
+            defender.energy = max(0.0, defender.energy - damage * 0.15)
+            attacker.punches_landed += 1
+            attacker.damage_dealt += damage
+            round_damage[attacker.boxer_id] += damage
+
+            event: dict[str, Any] = {
+                "type": "hit",
+                "attacker_id": attacker.boxer_id,
+                "defender_id": defender.boxer_id,
+                "punch": punch,
+                "damage": round(damage, 1),
+                "text": f"{attacker.name} conecta un {punch} ({damage:.1f}).",
+                "hp_a": round(a.hp, 1),
+                "hp_b": round(b.hp, 1),
+                "energy_a": round(a.energy, 1),
+                "energy_b": round(b.energy, 1),
+            }
+
+            kd_chance = 0.02 + damage / 80 - defender.chin / 500
+            if defender.hp < defender.max_hp * 0.35:
+                kd_chance += 0.08
+            if defender.hp <= 0 or (damage > 12 and rng.random() < max(0.0, kd_chance)):
+                defender.knockdowns += 1
+                kd_this_round[attacker.boxer_id] += 1
+                event["type"] = "knockdown"
+                event["text"] = f"¡{defender.name} cae ante un {punch} de {attacker.name}!"
+                if defender.hp > 0:
+                    defender.hp = min(defender.max_hp * 0.28, defender.hp + rng.uniform(2, 6))
+                    defender.energy = max(5.0, defender.energy * 0.7)
+
+            events.append(event)
+
+            if defender.hp <= 0 or defender.knockdowns >= 3:
+                winner_id = attacker.boxer_id
+                result_method = ResultMethod.KO if defender.hp <= 0 else ResultMethod.TKO
+                finished_early = True
+                events.append(
+                    {
+                        "type": "stoppage",
+                        "winner_id": winner_id,
+                        "method": result_method,
+                        "text": (
+                            f"El árbitro detiene el combate. "
+                            f"{'KO' if result_method == ResultMethod.KO else 'TKO'} "
+                            f"para {attacker.name}."
+                        ),
+                    }
+                )
+                break
+
+        for f in (a, b):
+            f.energy = min(f.max_energy, f.energy + 8 + rng.uniform(0, 4))
+            f.hp = min(f.max_hp, f.hp + 1.5)
+
+        score_a = round_damage[a.boxer_id] + kd_this_round[a.boxer_id] * 8
+        score_b = round_damage[b.boxer_id] + kd_this_round[b.boxer_id] * 8
+        if score_a > score_b:
+            a.rounds_won += 1
+            round_winner = a.boxer_id
+        elif score_b > score_a:
+            b.rounds_won += 1
+            round_winner = b.boxer_id
+        elif rng.random() < 0.5 + rating_gap / 400:
+            a.rounds_won += 1
+            round_winner = a.boxer_id
+        else:
+            b.rounds_won += 1
+            round_winner = b.boxer_id
+
+        round_log.append(
+            {
+                "round": rnd,
+                "events": events,
+                "round_winner_id": round_winner,
+                "damage": {
+                    str(a.boxer_id): round(round_damage[a.boxer_id], 1),
+                    str(b.boxer_id): round(round_damage[b.boxer_id], 1),
+                },
+                "snapshot": {"a": a.snapshot(), "b": b.snapshot()},
+            }
+        )
+
+        if finished_early:
+            break
+
+    rounds_completed = len(round_log)
+    if not finished_early:
+        if a.rounds_won > b.rounds_won:
+            winner_id = a.boxer_id
+            result_method = ResultMethod.DECISION
+        elif b.rounds_won > a.rounds_won:
+            winner_id = b.boxer_id
+            result_method = ResultMethod.DECISION
+        else:
+            roll = rng.random()
+            if roll < 0.08:
+                winner_id = None
+                result_method = ResultMethod.DRAW
+            elif (overall_rating(boxer_a) + rng.uniform(-5, 5)) >= (
+                overall_rating(boxer_b) + rng.uniform(-5, 5)
+            ):
+                winner_id = a.boxer_id
+                result_method = ResultMethod.DECISION
+            else:
+                winner_id = b.boxer_id
+                result_method = ResultMethod.DECISION
+
+    fight_stats = {
+        "seed": seed,
+        "match_type": match_type,
+        "a": a.snapshot(),
+        "b": b.snapshot(),
+        "rating_a": round(overall_rating(boxer_a), 2),
+        "rating_b": round(overall_rating(boxer_b), 2),
+        "technique_catalog_slugs": [t["slug"] for t in TECHNIQUE_CATALOG],
+        "combo_catalog_slugs": [c["slug"] for c in COMBO_CATALOG],
+    }
+
+    return SimResult(
+        winner_id=winner_id,
+        result_method=result_method,
+        score_a=a.rounds_won,
+        score_b=b.rounds_won,
+        rounds_completed=rounds_completed,
+        round_log=round_log,
+        fight_stats=fight_stats,
+        seed=seed,
+    )
+
+
+def _apply_post_fight(
+    *,
+    boxer: Boxer,
+    outcome: str,
+    match_type: str,
+    snap: dict[str, Any],
+) -> None:
+    """Update W/L/D + health/energy/moral/popularity from a fight snapshot."""
+    if outcome == "win":
+        boxer.victorias += 1
+        boxer.moral = clamp_stat(boxer.moral + WIN_MORAL)
+        pop_delta = WIN_POP.get(match_type, 1)
+        boxer.popularidad = clamp_stat(boxer.popularidad + pop_delta)
+        gym: Gym = boxer.gym
+        gym.popularidad = clamp_stat(gym.popularidad + pop_delta)
+        gym.save(update_fields=["popularidad"])
+    elif outcome == "loss":
+        boxer.derrotas += 1
+        boxer.moral = clamp_stat(boxer.moral + LOSS_MORAL)
+        boxer.popularidad = clamp_stat(
+            boxer.popularidad + LOSS_POP.get(match_type, 0)
+        )
+    else:
+        boxer.empates += 1
+        boxer.moral = clamp_stat(boxer.moral + DRAW_MORAL)
+
+    max_hp = float(snap.get("max_hp") or 100) or 100.0
+    max_energy = float(snap.get("max_energy") or 100) or 100.0
+    hp_ratio = float(snap.get("hp") or 0) / max_hp
+    energy_ratio = float(snap.get("energy") or 0) / max_energy
+
+    boxer.salud = clamp_stat(int(20 + hp_ratio * 75))
+    boxer.energia = clamp_stat(int(10 + energy_ratio * 55))
+
+    if hp_ratio < 0.12 or boxer.salud <= 25:
+        boxer.estado = ActivityState.INJURED
+    else:
+        boxer.estado = ActivityState.RESTING
+
+    boxer.save()
+
+
+@transaction.atomic
+def simulate_and_complete(
+    match: Match,
+    *,
+    seed: str | None = None,
+) -> Match:
+    """
+    Run the simulation, persist logs/stats, update boxers, and credit Chauch.
+    Refuses if the match is already completed.
+    """
+    match = Match.objects.select_related(
+        "boxer_a",
+        "boxer_a__gym",
+        "boxer_a__gym__manager",
+        "boxer_b",
+        "boxer_b__gym",
+        "boxer_b__gym__manager",
+    ).get(pk=match.pk)
+
+    if match.status == MatchStatus.COMPLETED:
+        raise ValidationError("Este combate ya está completado.")
+
+    resolved_seed = derive_seed(match, seed)
+    result = simulate_bout(
+        boxer_a=match.boxer_a,
+        boxer_b=match.boxer_b,
+        rounds=match.rounds_scheduled,
+        seed=resolved_seed,
+        instructions_a=match.instructions_a,
+        instructions_b=match.instructions_b,
+        match_type=match.match_type,
+    )
+
+    match.simulation_seed = resolved_seed
+    match.round_log = result.round_log
+    match.fight_stats = result.fight_stats
+    match.score_a = result.score_a
+    match.score_b = result.score_b
+    match.rounds_completed = result.rounds_completed
+    match.result_method = result.result_method
+    match.winner_id = result.winner_id
+    match.mark_completed()
+
+    if result.result_method == ResultMethod.DRAW:
+        outcome_a = outcome_b = "draw"
+    elif result.winner_id == match.boxer_a_id:
+        outcome_a, outcome_b = "win", "loss"
+    else:
+        outcome_a, outcome_b = "loss", "win"
+
+    boxer_a = Boxer.objects.select_related("gym", "gym__manager").get(pk=match.boxer_a_id)
+    boxer_b = Boxer.objects.select_related("gym", "gym__manager").get(pk=match.boxer_b_id)
+    _apply_post_fight(
+        boxer=boxer_a,
+        outcome=outcome_a,
+        match_type=match.match_type,
+        snap=result.fight_stats["a"],
+    )
+    _apply_post_fight(
+        boxer=boxer_b,
+        outcome=outcome_b,
+        match_type=match.match_type,
+        snap=result.fight_stats["b"],
+    )
+
+    chauch_total = Decimal("0.00")
+    if result.winner_id:
+        winner = boxer_a if result.winner_id == boxer_a.pk else boxer_b
+        # Refresh manager after possible prior ledger ops.
+        winner = Boxer.objects.select_related("gym", "gym__manager").get(pk=winner.pk)
+        payout = WIN_PAYOUT.get(match.match_type, DEFAULT_FIGHT_WIN_PRIZE)
+        credit_fight_win(
+            manager=winner.gym.manager,
+            gym=winner.gym,
+            boxer=winner,
+            amount=payout,
+            match_ref=f"fight_win:match:{match.pk}",
+            description=(
+                f"Victoria {match.get_match_type_display()} — "
+                f"{winner.display_name} (+{payout} Chauch)"
+            ),
+        )
+        chauch_total += payout
+        if match.match_type == MatchType.TITULO:
+            credit_prize(
+                manager=winner.gym.manager,
+                gym=winner.gym,
+                amount=TITLE_PRIZE_BONUS,
+                prize_ref=f"prize:match:{match.pk}",
+                description=(
+                    f"Premio de título — {winner.display_name} "
+                    f"(+{TITLE_PRIZE_BONUS} Chauch)"
+                ),
+            )
+            chauch_total += TITLE_PRIZE_BONUS
+
+    match.chauch_awarded = chauch_total
+    match.save()
+    return match
+
+
+def upcoming_for_manager(manager, *, limit: int = 10):
+    return (
+        Match.objects.filter(
+            Q(boxer_a__gym__manager=manager) | Q(boxer_b__gym__manager=manager),
+            status=MatchStatus.PENDING,
+        )
+        .select_related("boxer_a", "boxer_b", "boxer_a__gym", "boxer_b__gym")
+        .order_by("scheduled_date")[:limit]
+    )
+
+
+def history_for_boxer(boxer: Boxer, *, limit: int = 20):
+    return (
+        Match.objects.filter(Q(boxer_a=boxer) | Q(boxer_b=boxer))
+        .select_related("boxer_a", "boxer_b", "winner")
+        .order_by("-scheduled_date", "-completed_at")[:limit]
+    )
