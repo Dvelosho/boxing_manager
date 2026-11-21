@@ -183,7 +183,8 @@ def skill_defense(boxer: Boxer) -> float:
 
 
 def skill_chin(boxer: Boxer) -> float:
-    return boxer.tenacidad * 0.5 + boxer.vitalidad * 0.3 + boxer.salud * 0.2
+    # tenacidad removed — chin leans on vitalidad + resistencia until Step 2.
+    return boxer.vitalidad * 0.55 + boxer.resistencia * 0.25 + boxer.salud * 0.2
 
 
 def overall_rating(boxer: Boxer) -> float:
@@ -257,14 +258,23 @@ class SimResult:
 
 
 def _fighter_from_boxer(boxer: Boxer, instructions: list[str]) -> FighterState:
-    max_hp = 80 + boxer.vitalidad * 0.35 + boxer.tenacidad * 0.15 + boxer.salud * 0.10
+    max_hp = 80 + boxer.vitalidad * 0.40 + boxer.resistencia * 0.10 + boxer.salud * 0.10
     max_energy = 70 + boxer.energia * 0.2 + boxer.resistencia * 0.2
+    from boxers.models import habilidad_entry_slug
+
     hab = boxer.habilidades_especiales or {}
-    known = (
-        list(hab.get("tecnicas") or [])
-        + list(hab.get("combos") or [])
-        + list(hab.get("defensas") or [])
-    )
+    known = [
+        slug
+        for slug in (
+            habilidad_entry_slug(e)
+            for e in (
+                list(hab.get("tecnicas") or [])
+                + list(hab.get("combos") or [])
+                + list(hab.get("defensas") or [])
+            )
+        )
+        if slug
+    ]
     # Punch selection still uses catalog slugs; weight each by derived daño.
     punch_skill = int(boxer.daño)
     return FighterState(

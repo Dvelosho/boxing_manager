@@ -14,18 +14,11 @@ from .models import (
     PRIMARY_FIELDS,
     TECHNIQUE_CATALOG,
     Boxer,
+    normalize_habilidad_entry,
 )
 
-# Short energy-cost blurbs for habilidades (catalog has no numeric cost yet).
 _COMBO_BY_SLUG = {c["slug"]: c for c in COMBO_CATALOG}
 _TECH_BY_SLUG = {t["slug"]: t for t in TECHNIQUE_CATALOG}
-
-_ENERGY_BY_KIND = {
-    "punch": "Gasto bajo de energía por golpe.",
-    "evasion": "Gasto medio — pie rápido.",
-    "defense": "Gasto bajo — conserva resistencia.",
-    "combo": "Gasto alto — secuencia completa.",
-}
 
 
 def api_login_required(view):
@@ -55,19 +48,24 @@ def _stat_row(key: str, value: int, *, label: str | None = None) -> dict:
     }
 
 
-def _habilidad_item(slug: str, *, kind_bucket: str) -> dict:
+def _habilidad_item(entry, *, kind_bucket: str) -> dict:
+    normalized = normalize_habilidad_entry(entry, kind_bucket=kind_bucket)
+    slug = normalized["slug"]
+    costo = normalized["costo_energia"]
     if kind_bucket == "combos":
-        entry = _COMBO_BY_SLUG.get(slug)
-        nombre = entry["nombre"] if entry else slug.replace("_", " ").title()
-        steps = entry.get("steps", []) if entry else []
-        energy = _ENERGY_BY_KIND["combo"]
+        catalog = _COMBO_BY_SLUG.get(slug)
+        nombre = catalog["nombre"] if catalog else slug.replace("_", " ").title()
+        steps = catalog.get("steps", []) if catalog else []
         kind = "combo"
         detail = f"Pasos: {' → '.join(steps)}" if steps else ""
     else:
-        entry = _TECH_BY_SLUG.get(slug)
-        nombre = entry["nombre"] if entry else slug.replace("_", " ").title()
-        tech_kind = entry["kind"] if entry else ("defense" if kind_bucket == "defensas" else "punch")
-        energy = _ENERGY_BY_KIND.get(tech_kind, _ENERGY_BY_KIND["punch"])
+        catalog = _TECH_BY_SLUG.get(slug)
+        nombre = catalog["nombre"] if catalog else slug.replace("_", " ").title()
+        tech_kind = (
+            catalog["kind"]
+            if catalog
+            else ("defense" if kind_bucket == "defensas" else "punch")
+        )
         kind = tech_kind
         detail = {
             "punch": "Golpe base del arsenal.",
@@ -79,7 +77,8 @@ def _habilidad_item(slug: str, *, kind_bucket: str) -> dict:
         "nombre": nombre,
         "kind": kind,
         "bucket": kind_bucket,
-        "energy_cost": energy,
+        "costo_energia": costo,
+        "energy_cost": f"Costo energía: {costo}",
         "description": detail,
     }
 
@@ -90,8 +89,8 @@ def api_boxer_profile(request: HttpRequest, pk: int) -> HttpResponse:
     """
     Profile payload for the React BoxerProfile island.
 
-    Primary (Base), simulation/derived attrs, postura, and habilidades with
-    short energy-cost descriptions.
+    Primary (Base), simulation/derived attrs, postura, guardia, and habilidades
+    with numeric ``costo_energia``.
     """
     boxer = _owned_boxer(request.user, pk)
     hab = boxer.habilidades_especiales or {}
@@ -103,21 +102,18 @@ def api_boxer_profile(request: HttpRequest, pk: int) -> HttpResponse:
     derived_labels = {
         "daño": "Daño",
         "defensa": "Defensa",
-        "resistencia": "Resistencia",
         "velocidad": "Velocidad",
-        "tenacidad": "Tenacidad",
         "equilibrio": "Equilibrio",
-        "iniciativa": "Iniciativa",
+        "resistencia": "Resistencia",
     }
 
     habilidades = []
-    for slug in hab.get("combos") or []:
-        habilidades.append(_habilidad_item(str(slug), kind_bucket="combos"))
-    for slug in hab.get("defensas") or []:
-        habilidades.append(_habilidad_item(str(slug), kind_bucket="defensas"))
-    for slug in hab.get("tecnicas") or []:
-        # Skip punches already implied; still list for completeness under técnicas.
-        habilidades.append(_habilidad_item(str(slug), kind_bucket="tecnicas"))
+    for entry in hab.get("combos") or []:
+        habilidades.append(_habilidad_item(entry, kind_bucket="combos"))
+    for entry in hab.get("defensas") or []:
+        habilidades.append(_habilidad_item(entry, kind_bucket="defensas"))
+    for entry in hab.get("tecnicas") or []:
+        habilidades.append(_habilidad_item(entry, kind_bucket="tecnicas"))
 
     foto_url = None
     if boxer.foto:
@@ -137,6 +133,8 @@ def api_boxer_profile(request: HttpRequest, pk: int) -> HttpResponse:
             "categoria_peso_label": boxer.get_categoria_peso_display(),
             "postura_combate": boxer.postura_combate,
             "postura_combate_label": boxer.get_postura_combate_display(),
+            "guardia_preferida": boxer.guardia_preferida,
+            "guardia_preferida_label": boxer.get_guardia_preferida_display(),
             "primary": [
                 _stat_row(k, getattr(boxer, k), label=primary_labels[k])
                 for k in PRIMARY_FIELDS

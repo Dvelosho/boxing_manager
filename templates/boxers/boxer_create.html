@@ -41,6 +41,11 @@
       {{ form.postura_combate.errors }}
     </p>
     <p>
+      <label for="{{ form.guardia_preferida.id_for_label }}">{{ form.guardia_preferida.label }}</label>
+      {{ form.guardia_preferida }}
+      {{ form.guardia_preferida.errors }}
+    </p>
+    <p>
       <label for="{{ form.foto.id_for_label }}">{{ form.foto.label }}</label>
       {{ form.foto }}
       {% if form.foto.help_text %}<span class="helptext">{{ form.foto.help_text }}</span>{% endif %}

@@ -10,6 +10,7 @@ export type HabilidadItem = {
   nombre: string;
   kind: string;
   bucket: string;
+  costo_energia: number;
   energy_cost: string;
   description: string;
 };
@@ -24,6 +25,8 @@ export type BoxerProfilePayload = {
   categoria_peso_label: string;
   postura_combate: string;
   postura_combate_label: string;
+  guardia_preferida: string;
+  guardia_preferida_label: string;
   primary: StatRow[];
   primary_label: string;
   simulation: StatRow[];

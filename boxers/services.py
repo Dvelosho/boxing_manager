@@ -23,10 +23,12 @@ from .models import (
     WEIGHT_CATEGORY_PHYSIQUE,
     ActivityState,
     Boxer,
+    GuardiaPreferida,
     PosturaCombate,
     WeightCategory,
     derive_stats_from_primary,
     empty_habilidades_especiales,
+    seed_habilidad_entry,
 )
 
 
@@ -132,17 +134,24 @@ def _normalize_creation_bonuses(bonuses: dict[str, int] | None) -> dict[str, int
 
 def starter_habilidades(
     primaries: dict[str, int],
-) -> dict[str, list[str]]:
-    """Seed combos / defensas / tecnicas from invested primaries."""
+) -> dict[str, list]:
+    """
+    Seed combos / defensas / tecnicas from invested primaries.
+
+    Punch / combo / defense entries are objects with ``slug`` + ``costo_energia``.
+    """
     hab = empty_habilidades_especiales()
     # Basic punches unlocked for every starter.
     hab["tecnicas"] = [
-        entry["slug"]
+        seed_habilidad_entry(entry["slug"], kind_bucket="tecnicas")
         for entry in TECHNIQUE_CATALOG
         if entry["kind"] == "punch"
     ]
     # Basic evasions / blocks.
-    hab["defensas"] = ["slip", "step_back", "block"]
+    hab["defensas"] = [
+        seed_habilidad_entry(slug, kind_bucket="defensas")
+        for slug in ("slip", "step_back", "block")
+    ]
     # Unlock a starter combo when fuerza+agilidad were invested.
     fuerza = primaries.get("fuerza", CREATION_PRIMARY_BASE)
     agilidad = primaries.get("agilidad", CREATION_PRIMARY_BASE)
@@ -150,14 +159,20 @@ def starter_habilidades(
         fuerza >= CREATION_PRIMARY_BASE + 5
         and agilidad >= CREATION_PRIMARY_BASE + 5
     ):
-        hab["combos"] = [COMBO_CATALOG[0]["slug"]]
+        hab["combos"] = [
+            seed_habilidad_entry(COMBO_CATALOG[0]["slug"], kind_bucket="combos")
+        ]
     return hab
 
 
 # Kept for imports that still call the old name.
 def starter_techniques_for_skills(skills: dict[str, int]) -> tuple[list[str], list[str]]:
     hab = starter_habilidades(skills)
-    return hab["tecnicas"] + hab["defensas"], hab["combos"]
+    from .models import habilidad_entry_slug
+
+    tecnicas = [habilidad_entry_slug(e) for e in hab["tecnicas"] + hab["defensas"]]
+    combos = [habilidad_entry_slug(e) for e in hab["combos"]]
+    return tecnicas, combos
 
 
 @transaction.atomic
@@ -169,6 +184,7 @@ def create_boxer(
     categoria_peso: str = WeightCategory.LIGERO,
     skill_bonuses: dict[str, int] | None = None,
     postura_combate: str = PosturaCombate.ORTODOXA,
+    guardia_preferida: str = GuardiaPreferida.ORTODOXA,
     foto=None,
 ) -> Boxer:
     """
@@ -198,6 +214,10 @@ def create_boxer(
         postura = PosturaCombate(postura_combate)
     except ValueError as exc:
         raise ValidationError({"postura_combate": "Postura no válida."}) from exc
+    try:
+        guardia = GuardiaPreferida(guardia_preferida)
+    except ValueError as exc:
+        raise ValidationError({"guardia_preferida": "Guardia no válida."}) from exc
 
     boxer = Boxer(
         gym=gym,
@@ -211,6 +231,7 @@ def create_boxer(
         entrenamiento_sesiones=0,
         entrenamiento_progreso=0,
         postura_combate=postura,
+        guardia_preferida=guardia,
         habilidades_especiales=habilidades,
         foto=foto,
         **physique,

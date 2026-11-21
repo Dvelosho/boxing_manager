@@ -11,6 +11,7 @@ class BoxerAdmin(admin.ModelAdmin):
         "gym",
         "categoria_peso",
         "postura_combate",
+        "guardia_preferida",
         "estado",
         "popularidad",
         "victorias",
@@ -20,7 +21,14 @@ class BoxerAdmin(admin.ModelAdmin):
         "activo",
         "fecha_alta",
     )
-    list_filter = ("categoria_peso", "postura_combate", "estado", "activo", "gym")
+    list_filter = (
+        "categoria_peso",
+        "postura_combate",
+        "guardia_preferida",
+        "estado",
+        "activo",
+        "gym",
+    )
     search_fields = ("nombre", "apodo", "gym__nombre")
     autocomplete_fields = ("gym",)
     readonly_fields = ("fecha_alta",)
@@ -53,11 +61,9 @@ class BoxerAdmin(admin.ModelAdmin):
                 "fields": (
                     "daño",
                     "defensa",
-                    "resistencia",
                     "velocidad",
-                    "tenacidad",
                     "equilibrio",
-                    "iniciativa",
+                    "resistencia",
                 )
             },
         ),
@@ -74,7 +80,13 @@ class BoxerAdmin(admin.ModelAdmin):
         ),
         (
             "Estilo",
-            {"fields": ("postura_combate", "habilidades_especiales")},
+            {
+                "fields": (
+                    "postura_combate",
+                    "guardia_preferida",
+                    "habilidades_especiales",
+                )
+            },
         ),
         (
             "Estado",

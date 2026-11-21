@@ -7,6 +7,7 @@ from .models import (
     CREATION_PRIMARY_BASE,
     CREATION_PRIMARY_POOL,
     PRIMARY_FIELDS,
+    GuardiaPreferida,
     PosturaCombate,
     WeightCategory,
 )
@@ -51,6 +52,11 @@ class BoxerCreateForm(forms.Form):
         label="Postura de combate",
         choices=PosturaCombate.choices,
         initial=PosturaCombate.ORTODOXA,
+    )
+    guardia_preferida = forms.ChoiceField(
+        label="Guardia preferida",
+        choices=GuardiaPreferida.choices,
+        initial=GuardiaPreferida.ORTODOXA,
     )
     foto = forms.ImageField(
         label="Foto / avatar",

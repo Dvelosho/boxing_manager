@@ -22,6 +22,7 @@ from .models import (
     TRAINING_LEVEL_CAP_RATIO,
     ActivityState,
     Boxer,
+    GuardiaPreferida,
     PosturaCombate,
     WeightCategory,
     clamp_stat,
@@ -146,15 +147,13 @@ class DerivedStatsFormulaTests(TestCase):
         expected_res = clamp_stat(60 * 0.8 + 50 * 0.2 + 2)
         expected_def = clamp_stat(40 * 0.5 + 60 * 0.5 + 4)
         expected_eq = clamp_stat(40 * 0.6 + 50 * 0.4)
-        expected_ten = clamp_stat(60 * 0.7 + 50 * 0.3)
-        expected_ini = clamp_stat(40 * 0.7 + expected_vel * 0.3)
         self.assertEqual(values["daño"], expected_daño)
         self.assertEqual(values["velocidad"], expected_vel)
         self.assertEqual(values["resistencia"], expected_res)
         self.assertEqual(values["defensa"], expected_def)
         self.assertEqual(values["equilibrio"], expected_eq)
-        self.assertEqual(values["tenacidad"], expected_ten)
-        self.assertEqual(values["iniciativa"], expected_ini)
+        self.assertNotIn("tenacidad", values)
+        self.assertNotIn("iniciativa", values)
         self.assertEqual(boxer.daño, expected_daño)
 
     def test_save_recalculates_derived(self):
@@ -163,7 +162,8 @@ class DerivedStatsFormulaTests(TestCase):
         )
         expected = derive_stats_from_primary(70, 30, 50)
         self.assertEqual(boxer.daño, expected["daño"])
-        self.assertEqual(boxer.iniciativa, expected["iniciativa"])
+        self.assertEqual(boxer.equilibrio, expected["equilibrio"])
+        self.assertEqual(boxer.resistencia, expected["resistencia"])
 
     def test_raise_training_level_respects_primary_cap(self):
         boxer = Boxer(
@@ -231,6 +231,7 @@ class SkillPoolTests(TestCase):
                 "apodo": "Rayo",
                 "categoria_peso": WeightCategory.LIGERO,
                 "postura_combate": PosturaCombate.ORTODOXA,
+                "guardia_preferida": GuardiaPreferida.ORTODOXA,
                 **{f"skill_{k}": v for k, v in DEFAULT_SKILL_BONUSES.items()},
             }
         )
@@ -243,6 +244,7 @@ class SkillPoolTests(TestCase):
                 "nombre": "Ana",
                 "categoria_peso": WeightCategory.LIGERO,
                 "postura_combate": PosturaCombate.ORTODOXA,
+                "guardia_preferida": GuardiaPreferida.ALTA,
                 **{f"skill_{k}": 0 for k in PRIMARY_FIELDS},
             }
         )
@@ -267,6 +269,7 @@ class BoxerViewTests(TestCase):
                 "apodo": "La Pantera",
                 "categoria_peso": WeightCategory.PLUMA,
                 "postura_combate": PosturaCombate.AGACHADA,
+                "guardia_preferida": GuardiaPreferida.PEEK_A_BOO,
                 "foto": photo,
                 **{f"skill_{k}": v for k, v in DEFAULT_SKILL_BONUSES.items()},
             },
@@ -276,6 +279,7 @@ class BoxerViewTests(TestCase):
         self.assertEqual(boxer.gym, self.gym)
         self.assertEqual(boxer.apodo, "La Pantera")
         self.assertEqual(boxer.postura_combate, PosturaCombate.AGACHADA)
+        self.assertEqual(boxer.guardia_preferida, GuardiaPreferida.PEEK_A_BOO)
         self.assertTrue(boxer.foto)
         self.assertEqual(response.url, reverse("boxers:created", kwargs={"pk": boxer.pk}))
 
@@ -373,7 +377,14 @@ class BoxerProfileApiTests(TestCase):
             [row["key"] for row in payload["primary"]],
             ["fuerza", "agilidad", "vitalidad"],
         )
-        self.assertEqual(len(payload["simulation"]), 7)
+        self.assertEqual(len(payload["simulation"]), 5)
+        self.assertEqual(
+            [row["key"] for row in payload["simulation"]],
+            ["daño", "defensa", "velocidad", "equilibrio", "resistencia"],
+        )
         self.assertEqual(payload["postura_combate"], PosturaCombate.AGACHADA)
+        self.assertIn("guardia_preferida", payload)
         self.assertTrue(any(h["bucket"] == "tecnicas" for h in payload["habilidades"]))
         self.assertIn("energy_cost", payload["habilidades"][0])
+        self.assertIn("costo_energia", payload["habilidades"][0])
+        self.assertIsInstance(payload["habilidades"][0]["costo_energia"], int)

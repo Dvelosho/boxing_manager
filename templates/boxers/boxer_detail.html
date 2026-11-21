@@ -25,6 +25,7 @@
         <a href="{% url 'gyms:detail' boxer.gym_id %}">{{ boxer.gym.nombre }}</a>
         · {{ boxer.get_categoria_peso_display }}
         · {{ boxer.get_postura_combate_display }}
+        · Guardia {{ boxer.get_guardia_preferida_display }}
       </p>
       <p>
         {{ boxer.edad }} años · {{ boxer.peso }} kg · {{ boxer.estatura }} cm ·

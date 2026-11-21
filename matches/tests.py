@@ -176,16 +176,18 @@ class SimulationDeterminismTests(MatchFixturesMixin, TestCase):
         self.boxer_a.daño = 90
         self.boxer_a.fuerza = 90
         self.boxer_a.agilidad = 85
+        self.boxer_a.vitalidad = 85
         self.boxer_a.velocidad = 85
         self.boxer_a.defensa = 80
-        self.boxer_a.tenacidad = 85
+        self.boxer_a.resistencia = 85
         self.boxer_a.equilibrio = 80
         self.boxer_a.save()
         self.boxer_b.daño = 25
         self.boxer_b.fuerza = 30
         self.boxer_b.agilidad = 30
+        self.boxer_b.vitalidad = 30
         self.boxer_b.defensa = 30
-        self.boxer_b.tenacidad = 30
+        self.boxer_b.resistencia = 30
         self.boxer_b.equilibrio = 25
         self.boxer_b.save()
         self.assertGreater(overall_rating(self.boxer_a), overall_rating(self.boxer_b) + 20)

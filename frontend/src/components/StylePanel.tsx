@@ -3,6 +3,8 @@ import type { HabilidadItem } from "../boxerTypes";
 type Props = {
   postura: string;
   posturaLabel: string;
+  guardia: string;
+  guardiaLabel: string;
   habilidades: HabilidadItem[];
 };
 
@@ -12,13 +14,26 @@ const POSTURA_CLASS: Record<string, string> = {
   agachada: "postura-agachada",
 };
 
+const GUARDIA_CLASS: Record<string, string> = {
+  ortodoxa: "guardia-ortodoxa",
+  alta: "guardia-alta",
+  philly_shell: "guardia-philly",
+  peek_a_boo: "guardia-peek",
+};
+
 function bucketTitle(bucket: string): string {
   if (bucket === "combos") return "Combos";
   if (bucket === "defensas") return "Defensas";
   return "Técnicas";
 }
 
-export function StylePanel({ postura, posturaLabel, habilidades }: Props) {
+export function StylePanel({
+  postura,
+  posturaLabel,
+  guardia,
+  guardiaLabel,
+  habilidades,
+}: Props) {
   const grouped = {
     combos: habilidades.filter((h) => h.bucket === "combos"),
     defensas: habilidades.filter((h) => h.bucket === "defensas"),
@@ -39,6 +54,17 @@ export function StylePanel({ postura, posturaLabel, habilidades }: Props) {
         <div>
           <p className="bp-postura__label">Postura de combate</p>
           <p className="bp-postura__value">{posturaLabel}</p>
+        </div>
+      </div>
+
+      <div className="bp-postura bp-guardia">
+        <span
+          className={`bp-postura__icon ${GUARDIA_CLASS[guardia] ?? ""}`}
+          aria-hidden="true"
+        />
+        <div>
+          <p className="bp-postura__label">Guardia preferida</p>
+          <p className="bp-postura__value">{guardiaLabel}</p>
         </div>
       </div>
 

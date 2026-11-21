@@ -73,6 +73,8 @@ export function BoxerProfileApp({ boxerId }: Props) {
       <StylePanel
         postura={payload.postura_combate}
         posturaLabel={payload.postura_combate_label}
+        guardia={payload.guardia_preferida}
+        guardiaLabel={payload.guardia_preferida_label}
         habilidades={payload.habilidades}
       />
     </div>
