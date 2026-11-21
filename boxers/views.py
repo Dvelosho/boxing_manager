@@ -97,8 +97,8 @@ def boxer_create(request: HttpRequest, gym_id: int) -> HttpResponse:
                 apodo=form.cleaned_data.get("apodo") or "",
                 categoria_peso=form.cleaned_data["categoria_peso"],
                 skill_bonuses=form.cleaned_data["skill_bonuses"],
-                postura_combate=form.cleaned_data["postura_combate"],
-                guardia_preferida=form.cleaned_data["guardia_preferida"],
+                postura_actual=form.cleaned_data["postura_actual"],
+                guardia_actual=form.cleaned_data["guardia_actual"],
                 foto=form.cleaned_data.get("foto"),
             )
         except ValidationError as exc:

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Boxer, Golpe, Guardia, Postura
+from .models import Boxer, ConfiguracionCombate, Golpe, Guardia, Postura
 
 
 @admin.register(Boxer)
@@ -10,8 +10,8 @@ class BoxerAdmin(admin.ModelAdmin):
         "apodo",
         "gym",
         "categoria_peso",
-        "postura_combate",
-        "guardia_preferida",
+        "postura_actual",
+        "guardia_actual",
         "estado",
         "popularidad",
         "victorias",
@@ -23,14 +23,15 @@ class BoxerAdmin(admin.ModelAdmin):
     )
     list_filter = (
         "categoria_peso",
-        "postura_combate",
-        "guardia_preferida",
+        "postura_actual",
+        "guardia_actual",
         "estado",
         "activo",
         "gym",
     )
     search_fields = ("nombre", "apodo", "gym__nombre")
-    autocomplete_fields = ("gym",)
+    autocomplete_fields = ("gym", "postura_actual", "guardia_actual")
+    filter_horizontal = ("golpes_preferidos",)
     readonly_fields = ("fecha_alta",)
     fieldsets = (
         (
@@ -83,8 +84,9 @@ class BoxerAdmin(admin.ModelAdmin):
             "Estilo",
             {
                 "fields": (
-                    "postura_combate",
-                    "guardia_preferida",
+                    "postura_actual",
+                    "guardia_actual",
+                    "golpes_preferidos",
                     "habilidades_especiales",
                 )
             },
@@ -156,3 +158,27 @@ class GolpeAdmin(admin.ModelAdmin):
     )
     search_fields = ("nombre",)
     list_filter = ("velocidad_ejecucion",)
+
+
+@admin.register(ConfiguracionCombate)
+class ConfiguracionCombateAdmin(admin.ModelAdmin):
+    list_display = (
+        "boxeador",
+        "combate",
+        "guardia_elegida",
+        "postura_elegida",
+        "golpe_1",
+        "golpe_2",
+        "fecha_configuracion",
+    )
+    list_filter = ("guardia_elegida", "postura_elegida")
+    search_fields = ("boxeador__nombre",)
+    autocomplete_fields = (
+        "boxeador",
+        "combate",
+        "guardia_elegida",
+        "postura_elegida",
+        "golpe_1",
+        "golpe_2",
+    )
+    readonly_fields = ("fecha_configuracion",)

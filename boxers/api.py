@@ -33,7 +33,9 @@ def api_login_required(view):
 
 def _owned_boxer(user, pk: int) -> Boxer:
     return get_object_or_404(
-        Boxer.objects.select_related("gym"),
+        Boxer.objects.select_related(
+            "gym", "postura_actual", "guardia_actual"
+        ).prefetch_related("golpes_preferidos"),
         pk=pk,
         gym__manager=user,
     )
@@ -133,8 +135,19 @@ def api_boxer_profile(request: HttpRequest, pk: int) -> HttpResponse:
             "categoria_peso_label": boxer.get_categoria_peso_display(),
             "postura_combate": boxer.postura_combate,
             "postura_combate_label": boxer.get_postura_combate_display(),
+            "postura_actual_id": boxer.postura_actual_id,
             "guardia_preferida": boxer.guardia_preferida,
             "guardia_preferida_label": boxer.get_guardia_preferida_display(),
+            "guardia_actual_id": boxer.guardia_actual_id,
+            "golpes_preferidos": [
+                {
+                    "id": g.pk,
+                    "nombre": g.nombre,
+                    "costo_energia": g.costo_energia,
+                    "daño_base": g.daño_base,
+                }
+                for g in boxer.golpes_preferidos.all()
+            ],
             "primary": [
                 _stat_row(k, getattr(boxer, k), label=primary_labels[k])
                 for k in PRIMARY_FIELDS

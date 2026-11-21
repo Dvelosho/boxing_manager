@@ -19,10 +19,12 @@ from .combat_catalog import GOLPES_SEED, GUARDIAS_SEED, POSTURAS_SEED
 from .models import (
     CREATION_PRIMARY_BASE,
     CREATION_PRIMARY_POOL,
+    MAX_GOLPES_PREFERIDOS,
     PRIMARY_FIELDS,
     TRAINING_LEVEL_CAP_RATIO,
     ActivityState,
     Boxer,
+    ConfiguracionCombate,
     Golpe,
     Guardia,
     GuardiaPreferida,
@@ -111,6 +113,7 @@ class BoxerModelValidationTests(TestCase):
         )
         self.assertEqual(boxer.categoria_peso, WeightCategory.MEDIO)
         self.assertEqual(boxer.estado, ActivityState.RESTING)
+        self.assertEqual(boxer.postura_actual.nombre, "Zurda")
         self.assertEqual(boxer.postura_combate, PosturaCombate.ZURDA)
         self.assertEqual(boxer.apodo, "El Toro")
         self.assertTrue(16 <= boxer.edad <= 50)
@@ -250,8 +253,8 @@ class SkillPoolTests(TestCase):
                 "nombre": "Ana",
                 "apodo": "Rayo",
                 "categoria_peso": WeightCategory.LIGERO,
-                "postura_combate": PosturaCombate.ORTODOXA,
-                "guardia_preferida": GuardiaPreferida.ORTODOXA,
+                "postura_actual": Postura.objects.get(nombre="Ortodoxa").pk,
+                "guardia_actual": Guardia.objects.get(nombre="Clásica").pk,
                 **{f"skill_{k}": v for k, v in DEFAULT_SKILL_BONUSES.items()},
             }
         )
@@ -263,8 +266,8 @@ class SkillPoolTests(TestCase):
             data={
                 "nombre": "Ana",
                 "categoria_peso": WeightCategory.LIGERO,
-                "postura_combate": PosturaCombate.ORTODOXA,
-                "guardia_preferida": GuardiaPreferida.ALTA,
+                "postura_actual": Postura.objects.get(nombre="Ortodoxa").pk,
+                "guardia_actual": Guardia.objects.get(nombre="Alta").pk,
                 **{f"skill_{k}": 0 for k in PRIMARY_FIELDS},
             }
         )
@@ -288,8 +291,8 @@ class BoxerViewTests(TestCase):
                 "nombre": "Carla",
                 "apodo": "La Pantera",
                 "categoria_peso": WeightCategory.PLUMA,
-                "postura_combate": PosturaCombate.AGACHADA,
-                "guardia_preferida": GuardiaPreferida.PEEK_A_BOO,
+                "postura_actual": Postura.objects.get(nombre="Agachada").pk,
+                "guardia_actual": Guardia.objects.get(nombre="Peek-a-Boo").pk,
                 "foto": photo,
                 **{f"skill_{k}": v for k, v in DEFAULT_SKILL_BONUSES.items()},
             },
@@ -298,8 +301,8 @@ class BoxerViewTests(TestCase):
         boxer = Boxer.objects.get(nombre="Carla")
         self.assertEqual(boxer.gym, self.gym)
         self.assertEqual(boxer.apodo, "La Pantera")
-        self.assertEqual(boxer.postura_combate, PosturaCombate.AGACHADA)
-        self.assertEqual(boxer.guardia_preferida, GuardiaPreferida.PEEK_A_BOO)
+        self.assertEqual(boxer.postura_actual.nombre, "Agachada")
+        self.assertEqual(boxer.guardia_actual.nombre, "Peek-a-Boo")
         self.assertTrue(boxer.foto)
         self.assertEqual(response.url, reverse("boxers:created", kwargs={"pk": boxer.pk}))
 
@@ -459,15 +462,76 @@ class CombatCatalogSeedTests(TestCase):
         names = set(Golpe.objects.values_list("nombre", flat=True))
         self.assertEqual(names, {row["nombre"] for row in GOLPES_SEED})
 
-    def test_no_boxer_fk_on_catalog(self):
-        """PASO 2 must not wire Boxer FKs yet (PASO 3)."""
-        boxer_fields = {f.name for f in Boxer._meta.get_fields()}
-        self.assertNotIn("guardia", boxer_fields)
-        self.assertNotIn("postura", boxer_fields)
-        for model in (Guardia, Postura, Golpe):
-            related = {
-                f.name
-                for f in model._meta.get_fields()
-                if getattr(f, "related_model", None) is Boxer
-            }
-            self.assertEqual(related, set())
+    def test_boxer_fks_point_at_catalog(self):
+        """PASO 3 wires Boxer → catalog FKs / M2M."""
+        field_names = {f.name for f in Boxer._meta.get_fields()}
+        self.assertIn("guardia_actual", field_names)
+        self.assertIn("postura_actual", field_names)
+        self.assertIn("golpes_preferidos", field_names)
+        self.assertNotIn("guardia_preferida", field_names)
+        self.assertNotIn("postura_combate", {f.name for f in Boxer._meta.fields})
+
+
+class Paso3BoxerStyleTests(TestCase):
+    def setUp(self):
+        self.user = _manager(username="paso3", email="paso3@example.com")
+        self.gym = create_starter_gym(
+            manager=self.user, nombre="Paso3 Gym", ubicacion="Linares"
+        )
+
+    def test_create_maps_legacy_slugs_to_catalog(self):
+        boxer = create_boxer(
+            gym=self.gym,
+            nombre="Map",
+            skill_bonuses=_valid_bonuses(),
+            postura_combate=PosturaCombate.ZURDA,
+            guardia_preferida=GuardiaPreferida.PHILLY_SHELL,
+        )
+        self.assertEqual(boxer.postura_actual.nombre, "Zurda")
+        self.assertEqual(boxer.guardia_actual.nombre, "Philly Shell")
+        self.assertEqual(boxer.guardia_preferida, GuardiaPreferida.PHILLY_SHELL)
+
+    def test_golpes_preferidos_max_two(self):
+        boxer = create_boxer(
+            gym=self.gym, nombre="Punches", skill_bonuses=_valid_bonuses()
+        )
+        golpes = list(Golpe.objects.all()[:3])
+        self.assertEqual(len(golpes), 3)
+        with self.assertRaises(ValidationError):
+            boxer.set_golpes_preferidos(golpes)
+        boxer.set_golpes_preferidos(golpes[:MAX_GOLPES_PREFERIDOS])
+        self.assertEqual(boxer.golpes_preferidos.count(), 2)
+
+    def test_configuracion_combate_unique_per_match(self):
+        from matches.models import Match, MatchType
+        from datetime import date
+
+        boxer = create_boxer(
+            gym=self.gym, nombre="CfgA", skill_bonuses=_valid_bonuses()
+        )
+        other = create_boxer(
+            gym=self.gym, nombre="CfgB", skill_bonuses=_valid_bonuses()
+        )
+        match = Match.objects.create(
+            boxer_a=boxer,
+            boxer_b=other,
+            scheduled_date=date.today(),
+            match_type=MatchType.AMISTOSO,
+        )
+        ConfiguracionCombate.objects.create(
+            boxeador=boxer,
+            combate=match,
+            guardia_elegida=boxer.guardia_actual,
+            postura_elegida=boxer.postura_actual,
+            golpe_1=Golpe.objects.get(nombre="Jab"),
+            golpe_2=Golpe.objects.get(nombre="Cross"),
+        )
+        from django.db import IntegrityError
+
+        with self.assertRaises(IntegrityError):
+            ConfiguracionCombate.objects.create(
+                boxeador=boxer,
+                combate=match,
+                guardia_elegida=boxer.guardia_actual,
+                postura_elegida=boxer.postura_actual,
+            )

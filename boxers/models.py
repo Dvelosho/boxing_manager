@@ -4,7 +4,8 @@ Boxer model — hierarchical stats, style, and gym roster membership.
 Stats are layered:
   1. Primary (1–100): fuerza, agilidad, vitalidad
   2. Derived (1–100): daño, defensa, velocidad, equilibrio, resistencia
-  3. Style: postura_combate + guardia_preferida + habilidades_especiales
+  3. Style: postura_actual / guardia_actual FKs + golpes_preferidos M2M
+     + habilidades_especiales
 
 Capacity is enforced against the owning Gym (starter max 2).
 """
@@ -288,16 +289,35 @@ class ActivityState(models.TextChoices):
 
 
 class PosturaCombate(models.TextChoices):
+    """Legacy CharField values — map to Postura catalog nombres (PASO 3)."""
+
     ORTODOXA = "ortodoxa", "Ortodoxa"
     ZURDA = "zurda", "Zurda"
     AGACHADA = "agachada", "Agachada"
 
 
 class GuardiaPreferida(models.TextChoices):
+    """Legacy CharField values — map to Guardia catalog (ortodoxa→Clásica)."""
+
     ORTODOXA = "ortodoxa", "Ortodoxa"
     ALTA = "alta", "Alta"
     PHILLY_SHELL = "philly_shell", "Philly Shell"
     PEEK_A_BOO = "peek_a_boo", "Peek-a-Boo"
+
+
+# Legacy slug → catalog ``nombre`` (data migration + create helpers).
+POSTURA_SLUG_TO_NOMBRE = {
+    PosturaCombate.ORTODOXA: "Ortodoxa",
+    PosturaCombate.ZURDA: "Zurda",
+    PosturaCombate.AGACHADA: "Agachada",
+}
+GUARDIA_SLUG_TO_NOMBRE = {
+    GuardiaPreferida.ORTODOXA: "Clásica",
+    GuardiaPreferida.ALTA: "Alta",
+    GuardiaPreferida.PHILLY_SHELL: "Philly Shell",
+    GuardiaPreferida.PEEK_A_BOO: "Peek-a-Boo",
+}
+MAX_GOLPES_PREFERIDOS = 2
 
 
 # Sensible physique ranges used when randomizing a new boxer by category.
@@ -442,18 +462,28 @@ class Boxer(models.Model):
         help_text="Training additive for equilibrio (capped by agilidad).",
     )
 
-    # --- 3. Style ---
-    postura_combate = models.CharField(
-        max_length=20,
-        choices=PosturaCombate.choices,
-        default=PosturaCombate.ORTODOXA,
-        help_text="Combat stance: Ortodoxa, Zurda, or Agachada.",
+    # --- 3. Style (PASO 3: catalog FKs are source of truth) ---
+    postura_actual = models.ForeignKey(
+        "boxers.Postura",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="boxers",
+        help_text="Current combat stance (catalog Postura).",
     )
-    guardia_preferida = models.CharField(
-        max_length=20,
-        choices=GuardiaPreferida.choices,
-        default=GuardiaPreferida.ORTODOXA,
-        help_text="Preferred guard: Ortodoxa, Alta, Philly Shell, or Peek-a-Boo.",
+    guardia_actual = models.ForeignKey(
+        "boxers.Guardia",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="boxers",
+        help_text="Current preferred guard (catalog Guardia).",
+    )
+    golpes_preferidos = models.ManyToManyField(
+        "boxers.Golpe",
+        blank=True,
+        related_name="boxers_preferidos",
+        help_text="Up to 2 preferred punches (enforced in clean / set_golpes_preferidos).",
     )
     habilidades_especiales = models.JSONField(
         default=empty_habilidades_especiales,
@@ -579,6 +609,49 @@ class Boxer(models.Model):
     def known_defensas(self) -> list:
         return self._habilidad_slugs("defensas")
 
+    @property
+    def postura_combate(self) -> str:
+        """Compat slug for API / templates (derived from postura_actual)."""
+        if self.postura_actual_id and self.postura_actual:
+            return self.postura_actual.nombre.lower()
+        return PosturaCombate.ORTODOXA
+
+    @property
+    def guardia_preferida(self) -> str:
+        """Compat slug for API / CSS (Clásica → ortodoxa)."""
+        if not self.guardia_actual_id or not self.guardia_actual:
+            return GuardiaPreferida.ORTODOXA
+        nombre = self.guardia_actual.nombre
+        reverse = {v: k for k, v in GUARDIA_SLUG_TO_NOMBRE.items()}
+        return reverse.get(nombre, nombre.lower().replace(" ", "_").replace("-", "_"))
+
+    def get_postura_combate_display(self) -> str:
+        if self.postura_actual_id and self.postura_actual:
+            return self.postura_actual.nombre
+        return PosturaCombate.ORTODOXA.label
+
+    def get_guardia_preferida_display(self) -> str:
+        if self.guardia_actual_id and self.guardia_actual:
+            return self.guardia_actual.nombre
+        return "Clásica"
+
+    def set_golpes_preferidos(self, golpes) -> None:
+        """Assign preferred punches (max ``MAX_GOLPES_PREFERIDOS``)."""
+        items = list(golpes or [])
+        if len(items) > MAX_GOLPES_PREFERIDOS:
+            raise ValidationError(
+                {
+                    "golpes_preferidos": (
+                        f"Máximo {MAX_GOLPES_PREFERIDOS} golpes preferidos."
+                    )
+                }
+            )
+        if self.pk is None:
+            raise ValidationError(
+                {"golpes_preferidos": "Guarda el boxer antes de asignar golpes."}
+            )
+        self.golpes_preferidos.set(items)
+
     def training_level_cap(self, attr: str) -> int:
         """Primary-dictated cap for ``nivel_entrenamiento_*`` of a trainable derived."""
         return training_level_cap_for(attr, self.fuerza, self.agilidad, self.vitalidad)
@@ -688,6 +761,17 @@ class Boxer(models.Model):
                         )
                     }
                 )
+        if self.pk is not None:
+            golpe_count = self.golpes_preferidos.count()
+            if golpe_count > MAX_GOLPES_PREFERIDOS:
+                raise ValidationError(
+                    {
+                        "golpes_preferidos": (
+                            f"Máximo {MAX_GOLPES_PREFERIDOS} golpes preferidos "
+                            f"(tiene {golpe_count})."
+                        )
+                    }
+                )
         if self.gym_id is None:
             return
         # Existing boxers keep their slot; only block new joins over capacity.
@@ -726,11 +810,12 @@ class Boxer(models.Model):
             self._saving_derived = False
 
 
-# PASO 2 combat catalog (Guardia / Postura / Golpe) — no Boxer FKs yet.
+# PASO 2–3 combat catalog + ConfiguracionCombate.
 from .combat_catalog import (  # noqa: E402
     GOLPES_SEED,
     GUARDIAS_SEED,
     POSTURAS_SEED,
+    ConfiguracionCombate,
     Golpe,
     Guardia,
     Postura,

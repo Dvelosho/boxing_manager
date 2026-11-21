@@ -280,3 +280,74 @@ def seed_combat_catalog(*, model_guardia=None, model_postura=None, model_golpe=N
     for row in GOLPES_SEED:
         defaults = {k: v for k, v in row.items() if k != "nombre"}
         GolpeModel.objects.update_or_create(nombre=row["nombre"], defaults=defaults)
+
+
+class ConfiguracionCombate(models.Model):
+    """
+    Pre-fight style picks for one boxer in one match (PASO 3).
+
+    Match engine wiring is PASO 4 — this model is storage only for now.
+    """
+
+    boxeador = models.ForeignKey(
+        "boxers.Boxer",
+        on_delete=models.CASCADE,
+        related_name="configuraciones_combate",
+    )
+    combate = models.ForeignKey(
+        "matches.Match",
+        on_delete=models.CASCADE,
+        related_name="configuraciones",
+    )
+    guardia_elegida = models.ForeignKey(
+        Guardia,
+        on_delete=models.PROTECT,
+        related_name="configuraciones",
+    )
+    postura_elegida = models.ForeignKey(
+        Postura,
+        on_delete=models.PROTECT,
+        related_name="configuraciones",
+    )
+    golpe_1 = models.ForeignKey(
+        Golpe,
+        on_delete=models.PROTECT,
+        related_name="configuraciones_como_golpe_1",
+        null=True,
+        blank=True,
+    )
+    golpe_2 = models.ForeignKey(
+        Golpe,
+        on_delete=models.PROTECT,
+        related_name="configuraciones_como_golpe_2",
+        null=True,
+        blank=True,
+    )
+    fecha_configuracion = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-fecha_configuracion"]
+        verbose_name = "configuración de combate"
+        verbose_name_plural = "configuraciones de combate"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["boxeador", "combate"],
+                name="uniq_configuracion_boxeador_combate",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"Config {self.boxeador_id} @ match {self.combate_id}"
+
+    def clean(self) -> None:
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+        if (
+            self.golpe_1_id
+            and self.golpe_2_id
+            and self.golpe_1_id == self.golpe_2_id
+        ):
+            raise ValidationError(
+                {"golpe_2": "golpe_1 y golpe_2 deben ser distintos."}
+            )

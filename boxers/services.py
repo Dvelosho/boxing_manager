@@ -17,13 +17,17 @@ from .models import (
     CREATION_PRIMARY_POOL,
     CREATION_SKILL_BASE,
     CREATION_SKILL_POOL,
+    GUARDIA_SLUG_TO_NOMBRE,
     PHYSICAL_ATTR_RANGES,
+    POSTURA_SLUG_TO_NOMBRE,
     PRIMARY_FIELDS,
     TECHNIQUE_CATALOG,
     WEIGHT_CATEGORY_PHYSIQUE,
     ActivityState,
     Boxer,
+    Guardia,
     GuardiaPreferida,
+    Postura,
     PosturaCombate,
     WeightCategory,
     derive_stats_from_primary,
@@ -175,6 +179,36 @@ def starter_techniques_for_skills(skills: dict[str, int]) -> tuple[list[str], li
     return tecnicas, combos
 
 
+def resolve_postura(postura: Postura | str | None = None) -> Postura:
+    """Resolve a Postura instance from catalog nombre or legacy slug."""
+    if isinstance(postura, Postura):
+        return postura
+    raw = str(postura or PosturaCombate.ORTODOXA).strip()
+    slug = raw.lower()
+    nombre = POSTURA_SLUG_TO_NOMBRE.get(slug)
+    try:
+        if nombre:
+            return Postura.objects.get(nombre=nombre)
+        return Postura.objects.get(nombre__iexact=raw)
+    except Postura.DoesNotExist as exc:
+        raise ValidationError({"postura_actual": "Postura no válida."}) from exc
+
+
+def resolve_guardia(guardia: Guardia | str | None = None) -> Guardia:
+    """Resolve a Guardia instance from catalog nombre or legacy slug."""
+    if isinstance(guardia, Guardia):
+        return guardia
+    raw = str(guardia or GuardiaPreferida.ORTODOXA).strip()
+    slug = raw.lower().replace(" ", "_").replace("-", "_")
+    nombre = GUARDIA_SLUG_TO_NOMBRE.get(slug)
+    try:
+        if nombre:
+            return Guardia.objects.get(nombre=nombre)
+        return Guardia.objects.get(nombre__iexact=raw)
+    except Guardia.DoesNotExist as exc:
+        raise ValidationError({"guardia_actual": "Guardia no válida."}) from exc
+
+
 @transaction.atomic
 def create_boxer(
     *,
@@ -183,8 +217,10 @@ def create_boxer(
     apodo: str = "",
     categoria_peso: str = WeightCategory.LIGERO,
     skill_bonuses: dict[str, int] | None = None,
-    postura_combate: str = PosturaCombate.ORTODOXA,
-    guardia_preferida: str = GuardiaPreferida.ORTODOXA,
+    postura_combate: str | Postura | None = None,
+    guardia_preferida: str | Guardia | None = None,
+    postura_actual: Postura | str | None = None,
+    guardia_actual: Guardia | str | None = None,
     foto=None,
 ) -> Boxer:
     """
@@ -210,14 +246,8 @@ def create_boxer(
     )
     habilidades = starter_habilidades(primaries)
 
-    try:
-        postura = PosturaCombate(postura_combate)
-    except ValueError as exc:
-        raise ValidationError({"postura_combate": "Postura no válida."}) from exc
-    try:
-        guardia = GuardiaPreferida(guardia_preferida)
-    except ValueError as exc:
-        raise ValidationError({"guardia_preferida": "Guardia no válida."}) from exc
+    postura = resolve_postura(postura_actual or postura_combate)
+    guardia = resolve_guardia(guardia_actual or guardia_preferida)
 
     boxer = Boxer(
         gym=gym,
@@ -230,8 +260,8 @@ def create_boxer(
         salud=100,
         entrenamiento_sesiones=0,
         entrenamiento_progreso=0,
-        postura_combate=postura,
-        guardia_preferida=guardia,
+        postura_actual=postura,
+        guardia_actual=guardia,
         habilidades_especiales=habilidades,
         foto=foto,
         **physique,
