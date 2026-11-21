@@ -405,12 +405,63 @@ class BoxerProfileApiTests(TestCase):
             [row["key"] for row in payload["simulation"]],
             ["daño", "defensa", "velocidad", "equilibrio", "resistencia"],
         )
+        for row in payload["simulation"]:
+            self.assertIn("formula", row)
+            self.assertIn("=", row["formula"])
         self.assertEqual(payload["postura_combate"], PosturaCombate.AGACHADA)
         self.assertIn("guardia_preferida", payload)
+        self.assertIn("catalog", payload)
+        self.assertEqual(len(payload["catalog"]["guardias"]), 4)
+        self.assertEqual(len(payload["catalog"]["posturas"]), 3)
+        self.assertEqual(len(payload["catalog"]["golpes"]), 6)
+        self.assertEqual(payload["catalog"]["max_golpes_preferidos"], 2)
         self.assertTrue(any(h["bucket"] == "tecnicas" for h in payload["habilidades"]))
         self.assertIn("energy_cost", payload["habilidades"][0])
         self.assertIn("costo_energia", payload["habilidades"][0])
         self.assertIsInstance(payload["habilidades"][0]["costo_energia"], int)
+
+    def test_api_patch_updates_style_fks(self):
+        self.client.login(email="api@example.com", password="Str0ng-Pass-Word!")
+        alta = Guardia.objects.get(nombre="Alta")
+        zurda = Postura.objects.get(nombre="Zurda")
+        jab = Golpe.objects.get(nombre="Jab")
+        hook = Golpe.objects.get(nombre="Hook")
+        url = reverse("boxers:api_profile", kwargs={"pk": self.boxer.pk})
+        response = self.client.patch(
+            url,
+            data={
+                "guardia_actual_id": alta.pk,
+                "postura_actual_id": zurda.pk,
+                "golpes_preferidos": [jab.pk, hook.pk],
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["guardia_actual_id"], alta.pk)
+        self.assertEqual(payload["postura_actual_id"], zurda.pk)
+        self.assertCountEqual(
+            [g["nombre"] for g in payload["golpes_preferidos"]],
+            ["Jab", "Hook"],
+        )
+        self.boxer.refresh_from_db()
+        self.assertEqual(self.boxer.guardia_actual_id, alta.pk)
+        self.assertEqual(self.boxer.postura_actual_id, zurda.pk)
+        self.assertCountEqual(
+            list(self.boxer.golpes_preferidos.values_list("nombre", flat=True)),
+            ["Jab", "Hook"],
+        )
+
+    def test_api_patch_rejects_three_golpes(self):
+        self.client.login(email="api@example.com", password="Str0ng-Pass-Word!")
+        ids = list(Golpe.objects.values_list("pk", flat=True)[:3])
+        response = self.client.patch(
+            reverse("boxers:api_profile", kwargs={"pk": self.boxer.pk}),
+            data={"golpes_preferidos": ids},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "validation_error")
 
 
 class CombatCatalogSeedTests(TestCase):

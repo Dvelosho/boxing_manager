@@ -41,31 +41,27 @@ export function StylePanel({
   };
 
   return (
-    <section className="bp-section bp-style" aria-label="Estilo de combate">
+    <section className="bp-section bp-style" aria-label="Habilidades especiales">
       <header className="bp-section__head">
-        <h2>Estilo</h2>
+        <h2>Habilidades</h2>
+        <span className="bp-badge bp-badge--muted">Catálogo</span>
       </header>
 
-      <div className="bp-postura">
+      <div className="bp-postura bp-style-summary">
         <span
           className={`bp-postura__icon ${POSTURA_CLASS[postura] ?? ""}`}
           aria-hidden="true"
         />
         <div>
-          <p className="bp-postura__label">Postura de combate</p>
-          <p className="bp-postura__value">{posturaLabel}</p>
+          <p className="bp-postura__label">Resumen</p>
+          <p className="bp-postura__value">
+            {posturaLabel} · Guardia {guardiaLabel}
+          </p>
         </div>
-      </div>
-
-      <div className="bp-postura bp-guardia">
         <span
           className={`bp-postura__icon ${GUARDIA_CLASS[guardia] ?? ""}`}
           aria-hidden="true"
         />
-        <div>
-          <p className="bp-postura__label">Guardia preferida</p>
-          <p className="bp-postura__value">{guardiaLabel}</p>
-        </div>
       </div>
 
       <div className="bp-habilidades">
