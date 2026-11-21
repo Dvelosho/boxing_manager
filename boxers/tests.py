@@ -15,6 +15,7 @@ from gyms.models import STARTER_CAPACITY
 from gyms.services import create_starter_gym
 
 from .forms import DEFAULT_SKILL_BONUSES, BoxerCreateForm
+from .combat_catalog import GOLPES_SEED, GUARDIAS_SEED, POSTURAS_SEED
 from .models import (
     CREATION_PRIMARY_BASE,
     CREATION_PRIMARY_POOL,
@@ -22,7 +23,10 @@ from .models import (
     TRAINING_LEVEL_CAP_RATIO,
     ActivityState,
     Boxer,
+    Golpe,
+    Guardia,
     GuardiaPreferida,
+    Postura,
     PosturaCombate,
     WeightCategory,
     clamp_stat,
@@ -404,3 +408,66 @@ class BoxerProfileApiTests(TestCase):
         self.assertIn("energy_cost", payload["habilidades"][0])
         self.assertIn("costo_energia", payload["habilidades"][0])
         self.assertIsInstance(payload["habilidades"][0]["costo_energia"], int)
+
+
+class CombatCatalogSeedTests(TestCase):
+    """PASO 2 — Guardia / Postura / Golpe seeded by migration."""
+
+    def test_guardias_seeded(self):
+        self.assertEqual(Guardia.objects.count(), 4)
+        names = set(Guardia.objects.values_list("nombre", flat=True))
+        self.assertEqual(names, {row["nombre"] for row in GUARDIAS_SEED})
+        alta = Guardia.objects.get(nombre="Alta")
+        self.assertAlmostEqual(alta.bonificacion_defensa, 0.15)
+        self.assertAlmostEqual(alta.penalizacion_velocidad, 0.10)
+        self.assertAlmostEqual(alta.penalizacion_daño, 0.05)
+        philly = Guardia.objects.get(nombre="Philly Shell")
+        self.assertAlmostEqual(philly.bonificacion_defensa, 0.20)
+        self.assertAlmostEqual(philly.bonificacion_daño, 0.10)
+        self.assertAlmostEqual(philly.penalizacion_defensa, 0.15)
+        peek = Guardia.objects.get(nombre="Peek-a-Boo")
+        self.assertAlmostEqual(peek.bonificacion_velocidad, 0.15)
+        self.assertAlmostEqual(peek.bonificacion_daño, 0.10)
+        self.assertAlmostEqual(peek.penalizacion_defensa, 0.15)
+
+    def test_posturas_seeded(self):
+        self.assertEqual(Postura.objects.count(), 3)
+        zurda = Postura.objects.get(nombre="Zurda")
+        self.assertAlmostEqual(zurda.bonificacion_daño, 0.10)
+        self.assertAlmostEqual(zurda.bonificacion_velocidad, 0.05)
+        self.assertAlmostEqual(zurda.penalizacion_defensa, 0.10)
+        agachada = Postura.objects.get(nombre="Agachada")
+        self.assertAlmostEqual(agachada.bonificacion_defensa, 0.15)
+        self.assertAlmostEqual(agachada.bonificacion_daño, 0.10)
+        self.assertAlmostEqual(agachada.penalizacion_velocidad, 0.15)
+        self.assertIn("alcance", agachada.descripcion_desventajas.lower())
+        names = set(Postura.objects.values_list("nombre", flat=True))
+        self.assertEqual(names, {row["nombre"] for row in POSTURAS_SEED})
+
+    def test_golpes_seeded(self):
+        self.assertEqual(Golpe.objects.count(), 6)
+        jab = Golpe.objects.get(nombre="Jab")
+        self.assertEqual(jab.costo_energia, 5)
+        self.assertEqual(jab.daño_base, 10)
+        self.assertEqual(jab.velocidad_ejecucion, 10)
+        self.assertAlmostEqual(jab.probabilidad_acierto, 0.85)
+        overhand = Golpe.objects.get(nombre="Overhand")
+        self.assertEqual(overhand.costo_energia, 30)
+        self.assertEqual(overhand.daño_base, 45)
+        self.assertEqual(overhand.velocidad_ejecucion, 3)
+        self.assertAlmostEqual(overhand.probabilidad_acierto, 0.50)
+        names = set(Golpe.objects.values_list("nombre", flat=True))
+        self.assertEqual(names, {row["nombre"] for row in GOLPES_SEED})
+
+    def test_no_boxer_fk_on_catalog(self):
+        """PASO 2 must not wire Boxer FKs yet (PASO 3)."""
+        boxer_fields = {f.name for f in Boxer._meta.get_fields()}
+        self.assertNotIn("guardia", boxer_fields)
+        self.assertNotIn("postura", boxer_fields)
+        for model in (Guardia, Postura, Golpe):
+            related = {
+                f.name
+                for f in model._meta.get_fields()
+                if getattr(f, "related_model", None) is Boxer
+            }
+            self.assertEqual(related, set())

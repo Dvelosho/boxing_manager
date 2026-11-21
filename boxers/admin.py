@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Boxer
+from .models import Boxer, Golpe, Guardia, Postura
 
 
 @admin.register(Boxer)
@@ -115,3 +115,44 @@ class BoxerAdmin(admin.ModelAdmin):
             },
         ),
     )
+
+
+@admin.register(Guardia)
+class GuardiaAdmin(admin.ModelAdmin):
+    list_display = (
+        "nombre",
+        "bonificacion_defensa",
+        "bonificacion_velocidad",
+        "bonificacion_daño",
+        "penalizacion_defensa",
+        "penalizacion_velocidad",
+        "penalizacion_daño",
+    )
+    search_fields = ("nombre",)
+
+
+@admin.register(Postura)
+class PosturaAdmin(admin.ModelAdmin):
+    list_display = (
+        "nombre",
+        "bonificacion_daño",
+        "bonificacion_velocidad",
+        "bonificacion_defensa",
+        "penalizacion_daño",
+        "penalizacion_velocidad",
+        "penalizacion_defensa",
+    )
+    search_fields = ("nombre",)
+
+
+@admin.register(Golpe)
+class GolpeAdmin(admin.ModelAdmin):
+    list_display = (
+        "nombre",
+        "costo_energia",
+        "daño_base",
+        "velocidad_ejecucion",
+        "probabilidad_acierto",
+    )
+    search_fields = ("nombre",)
+    list_filter = ("velocidad_ejecucion",)

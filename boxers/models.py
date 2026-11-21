@@ -724,3 +724,15 @@ class Boxer(models.Model):
             return super().save(*args, **kwargs)
         finally:
             self._saving_derived = False
+
+
+# PASO 2 combat catalog (Guardia / Postura / Golpe) — no Boxer FKs yet.
+from .combat_catalog import (  # noqa: E402
+    GOLPES_SEED,
+    GUARDIAS_SEED,
+    POSTURAS_SEED,
+    Golpe,
+    Guardia,
+    Postura,
+    seed_combat_catalog,
+)
