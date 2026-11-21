@@ -46,24 +46,25 @@ python manage.py createsuperuser   # optional, for /admin/
 python manage.py runserver
 ```
 
-### React dashboard island (Step 3)
+### React islands (Steps 3–4)
 
-The manager `/dashboard/` mounts a Vite React+TS island (gym hero + weekly fight calendar) from `frontend/`. Built assets live in `static/frontend/`.
+Vite React+TS app in `frontend/` builds into `static/frontend/`:
+
+| Page | Island |
+|------|--------|
+| `/dashboard/` | Gym hero + weekly fight calendar |
+| `/boxers/<id>/` | BoxerProfile — Base bars, simulation radar, style/habilidades |
 
 ```bash
-# Build once (or after frontend changes)
 cd frontend && npm install && npm run build && cd ..
-
-# Django
 DJANGO_DB=sqlite python3 manage.py runserver 0.0.0.0:8000
 # → http://127.0.0.1:8000/dashboard/
+# → http://127.0.0.1:8000/boxers/<id>/
 
-# Optional HMR while editing React:
-# terminal A: VITE_DEV=1 DJANGO_DB=sqlite python3 manage.py runserver 0.0.0.0:8000
-# terminal B: cd frontend && npm run dev
+# HMR: VITE_DEV=1 on Django + `cd frontend && npm run dev`
 ```
 
-JSON API: `GET /api/dashboard/?week_start=YYYY-MM-DD` (session auth) — see `frontend/README.md`.
+APIs (session auth): `GET /api/dashboard/?week_start=…`, `GET /api/boxers/<id>/` — see `frontend/README.md`.
 
 Open http://127.0.0.1:8000/ — register a manager, confirm email. Managers without a gym are guided to `/gyms/create/`; afterwards use `/dashboard/` or the gym detail page.
 
@@ -106,6 +107,7 @@ Session auth via **django-allauth** (CSRF-protected login/logout).
 | `/accounts/google/login/` | Google OAuth (when configured) |
 | `/dashboard/` | Manager dashboard (React island + Django panels; login required) |
 | `/api/dashboard/` | JSON: gym card + ISO-week matches for the React calendar |
+| `/api/boxers/<id>/` | JSON: BoxerProfile (primary Base, simulation, postura, habilidades) |
 | `/after-login/` | Post-login gate → create-gym or dashboard |
 | `/gyms/create/` | Create / customize a gym (first-gym flow) |
 | `/gyms/<id>/` | Gym detail (info, boxers, facilities, staff, upgrade stubs) |

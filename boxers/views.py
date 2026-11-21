@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -138,23 +139,21 @@ def boxer_created(request: HttpRequest, pk: int) -> HttpResponse:
 
 @login_required
 def boxer_detail(request: HttpRequest, pk: int) -> HttpResponse:
-    """Per-boxer profile: data, radar, fight history, training link, state."""
+    """Per-boxer profile: React stats island, fight history, training link."""
     boxer = _owned_boxer(request.user, pk)
     fight_history = history_for_boxer(boxer, limit=15)
+    vite_dev = os.environ.get("VITE_DEV", "").lower() in {"1", "true", "yes"}
     return render(
         request,
         "boxers/boxer_detail.html",
         {
             "boxer": boxer,
-            "skills": boxer.skill_radar,
-            "radar": _radar_svg_points(boxer.skill_radar),
             "fight_history": fight_history,
-            "physical": boxer.primary_stats,
-            "derived": boxer.skill_radar,
             "status": {
                 "energia": boxer.energia,
                 "moral": boxer.moral,
                 "salud": boxer.salud,
             },
+            "vite_dev": vite_dev,
         },
     )

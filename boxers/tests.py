@@ -289,7 +289,7 @@ class BoxerViewTests(TestCase):
         self.assertContains(detail, "Historial de combates")
         self.assertContains(detail, "Progreso de entrenamiento")
         self.assertContains(detail, boxer.get_estado_display())
-        self.assertContains(detail, "skill-radar")
+        self.assertContains(detail, 'id="react-boxer-profile-root"')
         self.assertContains(detail, boxer.get_postura_combate_display())
 
     def test_create_blocked_at_capacity(self):
@@ -328,3 +328,52 @@ class BoxerViewTests(TestCase):
         self.assertContains(detail, reverse("boxers:create", kwargs={"gym_id": self.gym.pk}))
         dash = self.client.get(reverse("accounts:dashboard"))
         self.assertContains(dash, reverse("boxers:create", kwargs={"gym_id": self.gym.pk}))
+
+    def test_detail_mounts_react_profile_root(self):
+        boxer = create_boxer(
+            gym=self.gym,
+            nombre="ReactProfile",
+            skill_bonuses=_valid_bonuses(),
+        )
+        detail = self.client.get(reverse("boxers:detail", kwargs={"pk": boxer.pk}))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, 'id="react-boxer-profile-root"')
+        self.assertContains(detail, f'data-boxer-id="{boxer.pk}"')
+        self.assertContains(detail, "Historial de combates")
+
+
+class BoxerProfileApiTests(TestCase):
+    def setUp(self):
+        self.user = _manager(username="api", email="api@example.com")
+        self.gym = create_starter_gym(
+            manager=self.user, nombre="API Perfil", ubicacion="Talca"
+        )
+        self.boxer = create_boxer(
+            gym=self.gym,
+            nombre="Perfil",
+            skill_bonuses=_valid_bonuses(),
+            postura_combate=PosturaCombate.AGACHADA,
+        )
+
+    def test_api_requires_auth(self):
+        response = self.client.get(
+            reverse("boxers:api_profile", kwargs={"pk": self.boxer.pk})
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_api_returns_primary_simulation_style(self):
+        self.client.login(email="api@example.com", password="Str0ng-Pass-Word!")
+        response = self.client.get(
+            reverse("boxers:api_profile", kwargs={"pk": self.boxer.pk})
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["primary_label"], "Base")
+        self.assertEqual(
+            [row["key"] for row in payload["primary"]],
+            ["fuerza", "agilidad", "vitalidad"],
+        )
+        self.assertEqual(len(payload["simulation"]), 7)
+        self.assertEqual(payload["postura_combate"], PosturaCombate.AGACHADA)
+        self.assertTrue(any(h["bucket"] == "tecnicas" for h in payload["habilidades"]))
+        self.assertIn("energy_cost", payload["habilidades"][0])

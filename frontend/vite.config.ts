@@ -4,8 +4,7 @@ import path from "node:path";
 
 const rootDir = import.meta.dirname;
 
-// Builds a dashboard island into Django's static/frontend/ for production.
-// Dev: `npm run dev` + load the Vite client from the Django dashboard template.
+// Multi-entry islands → Django static/frontend/
 export default defineConfig({
   plugins: [react()],
   base: "/static/frontend/",
@@ -16,18 +15,10 @@ export default defineConfig({
     origin: "http://127.0.0.1:5173",
     cors: true,
     proxy: {
-      "/api": {
-        target: "http://127.0.0.1:8000",
-        changeOrigin: true,
-      },
-      "/accounts": {
-        target: "http://127.0.0.1:8000",
-        changeOrigin: true,
-      },
-      "/media": {
-        target: "http://127.0.0.1:8000",
-        changeOrigin: true,
-      },
+      "/api": { target: "http://127.0.0.1:8000", changeOrigin: true },
+      "/accounts": { target: "http://127.0.0.1:8000", changeOrigin: true },
+      "/boxers": { target: "http://127.0.0.1:8000", changeOrigin: true },
+      "/media": { target: "http://127.0.0.1:8000", changeOrigin: true },
     },
   },
   build: {
@@ -35,13 +26,22 @@ export default defineConfig({
     emptyOutDir: true,
     manifest: true,
     rollupOptions: {
-      input: path.resolve(rootDir, "src/dashboard.tsx"),
+      input: {
+        dashboard: path.resolve(rootDir, "src/dashboard.tsx"),
+        boxerProfile: path.resolve(rootDir, "src/boxerProfile.tsx"),
+      },
       output: {
-        entryFileNames: "dashboard.js",
+        entryFileNames: "[name].js",
         chunkFileNames: "chunks/[name]-[hash].js",
         assetFileNames: (assetInfo) => {
-          if (assetInfo.name && assetInfo.name.endsWith(".css")) {
-            return "dashboard.css";
+          const name = assetInfo.names?.[0] ?? assetInfo.name ?? "asset";
+          if (name.endsWith(".css") || name.includes(".css")) {
+            // Prefer stable names for Django templates.
+            if (name.includes("dashboard")) return "dashboard.css";
+            if (name.includes("boxer") || name.includes("profile")) {
+              return "boxerProfile.css";
+            }
+            return "[name][extname]";
           }
           return "assets/[name]-[hash][extname]";
         },
