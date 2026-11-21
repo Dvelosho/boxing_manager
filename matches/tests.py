@@ -525,3 +525,99 @@ class CombatConfigSimulationTests(MatchFixturesMixin, TestCase):
         }
         # Preferred + possible jab fallback under fatigue
         self.assertTrue(punches.issubset({"uppercut", "hook", "jab", "cross"}))
+
+
+class PreCombatSetupApiTests(MatchFixturesMixin, TestCase):
+    """PASO 6 — PreCombatSetup creates immutable ConfiguracionCombate."""
+
+    def test_get_precombat_payload(self):
+        match = schedule_match(
+            manager=self.user,
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            scheduled_date=self.week_date,
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(
+            reverse("matches:api_precombat", kwargs={"pk": match.pk})
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["match"]["is_pending"])
+        self.assertEqual(len(payload["boxers"]), 2)  # both in same gym
+        self.assertEqual(len(payload["catalog"]["guardias"]), 4)
+        self.assertFalse(payload["boxers"][0]["locked"])
+
+    def test_confirm_creates_immutable_config(self):
+        match = schedule_match(
+            manager=self.user,
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            scheduled_date=self.week_date,
+        )
+        self.client.force_login(self.user)
+        alta = Guardia.objects.get(nombre="Alta")
+        zurda = Postura.objects.get(nombre="Zurda")
+        jab = Golpe.objects.get(nombre="Jab")
+        hook = Golpe.objects.get(nombre="Hook")
+        url = reverse("matches:api_precombat", kwargs={"pk": match.pk})
+        response = self.client.post(
+            url,
+            data={
+                "boxeador_id": self.boxer_a.pk,
+                "guardia_elegida_id": alta.pk,
+                "postura_elegida_id": zurda.pk,
+                "golpe_1_id": jab.pk,
+                "golpe_2_id": hook.pk,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 201)
+        body = response.json()
+        self.assertTrue(body["config"]["locked"])
+        self.assertIn("net_modifiers", body["config"])
+        self.assertEqual(body["config"]["guardia_elegida"]["nombre"], "Alta")
+
+        # Second confirm → 409
+        again = self.client.post(
+            url,
+            data={
+                "boxeador_id": self.boxer_a.pk,
+                "guardia_elegida_id": alta.pk,
+                "postura_elegida_id": zurda.pk,
+                "golpe_1_id": jab.pk,
+                "golpe_2_id": hook.pk,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(again.status_code, 409)
+
+        cfg = ConfiguracionCombate.objects.get(
+            combate=match, boxeador=self.boxer_a
+        )
+        cfg.guardia_elegida = Guardia.objects.get(nombre="Clásica")
+        with self.assertRaises(ValidationError):
+            cfg.save()
+
+    def test_precombat_page_renders_island(self):
+        match = schedule_match(
+            manager=self.user,
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            scheduled_date=self.week_date,
+        )
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("matches:precombat", kwargs={"pk": match.pk}))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'id="react-precombat-root"')
+        self.assertContains(page, f'data-match-id="{match.pk}"')
+
+    def test_net_style_modifier_summary(self):
+        from matches.services import net_style_modifier_summary
+
+        alta = Guardia.objects.get(nombre="Alta")
+        zurda = Postura.objects.get(nombre="Zurda")
+        net = net_style_modifier_summary(alta, zurda)
+        # Alta * Zurda on 100 base
+        self.assertAlmostEqual(net["daño_factor"], 0.95 * 1.10, places=4)
+        self.assertIn("summary", net)

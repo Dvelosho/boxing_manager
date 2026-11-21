@@ -21,6 +21,9 @@ export type DashboardEvent = {
   boxer_a: BoxerRef;
   boxer_b: BoxerRef;
   url: string;
+  precombat_url: string;
+  config_locked: boolean;
+  needs_setup: boolean;
 };
 
 export type DashboardDay = {

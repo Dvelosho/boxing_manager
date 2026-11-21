@@ -64,7 +64,7 @@ DJANGO_DB=sqlite python3 manage.py runserver 0.0.0.0:8000
 # HMR: VITE_DEV=1 on Django + `cd frontend && npm run dev`
 ```
 
-APIs (session auth): `GET /api/dashboard/?week_start=…`, `GET|PATCH /api/boxers/<id>/` (profile + tactical style) — see `frontend/README.md`.
+APIs (session auth): `GET /api/dashboard/?week_start=…`, `GET|PATCH /api/boxers/<id>/` (profile + tactical style), `GET|POST /api/matches/<id>/precombat/` (PreCombatSetup) — see `frontend/README.md`.
 
 Open http://127.0.0.1:8000/ — register a manager, confirm email. Managers without a gym are guided to `/gyms/create/`; afterwards use `/dashboard/` or the gym detail page.
 

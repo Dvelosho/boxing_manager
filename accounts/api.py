@@ -11,8 +11,9 @@ from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
+from boxers.models import ConfiguracionCombate
 from gyms.models import Gym
-from matches.models import Match
+from matches.models import Match, MatchStatus
 
 # Fight-night display time until Match gets a real time field.
 DEFAULT_FIGHT_TIME = time(20, 0)
@@ -100,7 +101,7 @@ def api_dashboard(request: HttpRequest) -> JsonResponse:
             "detail_url": reverse("gyms:detail", kwargs={"pk": gym.pk}),
         }
 
-    matches = (
+    matches = list(
         Match.objects.filter(
             Q(boxer_a__gym__manager=user) | Q(boxer_b__gym__manager=user),
             scheduled_date__gte=week_start,
@@ -109,6 +110,13 @@ def api_dashboard(request: HttpRequest) -> JsonResponse:
         .select_related("boxer_a", "boxer_b", "boxer_a__gym", "boxer_b__gym")
         .order_by("scheduled_date", "id")
     )
+
+    configured_pairs = {
+        (c.combate_id, c.boxeador_id)
+        for c in ConfiguracionCombate.objects.filter(
+            combate_id__in=[m.pk for m in matches]
+        ).only("combate_id", "boxeador_id")
+    }
 
     events = []
     for match in matches:
@@ -122,6 +130,8 @@ def api_dashboard(request: HttpRequest) -> JsonResponse:
             # Both (or neither) owned — treat A as "own" for tooltip.
             own, opponent = match.boxer_a, match.boxer_b
 
+        own_configured = (match.pk, own.pk) in configured_pairs
+        is_pending = match.status == MatchStatus.PENDING
         events.append(
             {
                 "id": match.pk,
@@ -137,6 +147,11 @@ def api_dashboard(request: HttpRequest) -> JsonResponse:
                 "boxer_a": _boxer_payload(match.boxer_a),
                 "boxer_b": _boxer_payload(match.boxer_b),
                 "url": reverse("matches:detail", kwargs={"pk": match.pk}),
+                "precombat_url": reverse(
+                    "matches:precombat", kwargs={"pk": match.pk}
+                ),
+                "config_locked": own_configured,
+                "needs_setup": is_pending and not own_configured,
             }
         )
 

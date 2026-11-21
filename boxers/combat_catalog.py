@@ -351,3 +351,13 @@ class ConfiguracionCombate(models.Model):
             raise ValidationError(
                 {"golpe_2": "golpe_1 y golpe_2 deben ser distintos."}
             )
+
+    def save(self, *args, **kwargs):
+        """PASO 6 — configs are immutable after the first Confirm."""
+        from django.core.exceptions import ValidationError
+
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "La configuración de combate no se puede modificar."
+            )
+        super().save(*args, **kwargs)

@@ -250,6 +250,29 @@ def apply_style_percent_mods(
     return max(1.0, d), max(1.0, v), max(1.0, df)
 
 
+def net_style_modifier_summary(guardia=None, postura=None) -> dict[str, Any]:
+    """
+    Net % change vs baseline 100 for PreCombatSetup summary.
+
+    Returns factors and percentage-point deltas for daño / velocidad / defensa.
+    """
+    d, v, df = apply_style_percent_mods(
+        100.0, 100.0, 100.0, guardia=guardia, postura=postura
+    )
+    return {
+        "daño_pct": round(d - 100.0, 2),
+        "velocidad_pct": round(v - 100.0, 2),
+        "defensa_pct": round(df - 100.0, 2),
+        "daño_factor": round(d / 100.0, 4),
+        "velocidad_factor": round(v / 100.0, 4),
+        "defensa_factor": round(df / 100.0, 4),
+        "summary": (
+            f"Daño {d - 100.0:+.0f}% · Velocidad {v - 100.0:+.0f}% · "
+            f"Defensa {df - 100.0:+.0f}%"
+        ),
+    }
+
+
 def overall_rating(
     boxer: Boxer,
     *,

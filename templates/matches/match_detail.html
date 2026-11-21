@@ -32,6 +32,17 @@
   {% endif %}
 
   {% if match.is_pending %}
+    {% if show_precombat %}
+      <div class="hero-actions" style="margin-bottom:1rem">
+        <a class="btn" href="{% url 'matches:precombat' match.pk %}">
+          {% if own_boxers|length == 1 and own_boxers.0.pk in configured_ids %}
+            Ver preparación táctica
+          {% else %}
+            Preparar combate (guardia / postura / golpes)
+          {% endif %}
+        </a>
+      </div>
+    {% endif %}
     <form method="post" action="{% url 'matches:simulate' match.pk %}" class="auth-form">
       {% csrf_token %}
       <div class="form-row">
