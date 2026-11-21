@@ -75,6 +75,7 @@ class BoxerAdmin(admin.ModelAdmin):
                     "nivel_entrenamiento_velocidad",
                     "nivel_entrenamiento_resistencia",
                     "nivel_entrenamiento_defensa",
+                    "nivel_entrenamiento_equilibrio",
                 )
             },
         ),

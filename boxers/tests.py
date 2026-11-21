@@ -140,18 +140,19 @@ class DerivedStatsFormulaTests(TestCase):
             nivel_entrenamiento_velocidad=3,
             nivel_entrenamiento_resistencia=2,
             nivel_entrenamiento_defensa=4,
+            nivel_entrenamiento_equilibrio=6,
         )
         values = boxer.calcular_atributos_derivados()
-        expected_daño = clamp_stat(50 * 0.7 + 40 * 0.3 + 5)
-        expected_vel = clamp_stat(40 * 0.8 + 60 * 0.2 + 3)
-        expected_res = clamp_stat(60 * 0.8 + 50 * 0.2 + 2)
-        expected_def = clamp_stat(40 * 0.5 + 60 * 0.5 + 4)
-        expected_eq = clamp_stat(40 * 0.6 + 50 * 0.4)
+        expected_daño = clamp_stat(50 * 1.0 + 5)
+        expected_def = clamp_stat(50 * 0.5 + 40 * 0.5 + 4)
+        expected_vel = clamp_stat(40 * 1.0 + 3)
+        expected_eq = clamp_stat(40 * 0.5 + 6)
+        expected_res = clamp_stat(60 * 1.0 + 2)
         self.assertEqual(values["daño"], expected_daño)
-        self.assertEqual(values["velocidad"], expected_vel)
-        self.assertEqual(values["resistencia"], expected_res)
         self.assertEqual(values["defensa"], expected_def)
+        self.assertEqual(values["velocidad"], expected_vel)
         self.assertEqual(values["equilibrio"], expected_eq)
+        self.assertEqual(values["resistencia"], expected_res)
         self.assertNotIn("tenacidad", values)
         self.assertNotIn("iniciativa", values)
         self.assertEqual(boxer.daño, expected_daño)
@@ -172,15 +173,19 @@ class DerivedStatsFormulaTests(TestCase):
         cap = boxer.training_level_cap("daño")
         expected_cap = training_level_cap_for("daño", 50, 50, 50)
         self.assertEqual(cap, expected_cap)
-        self.assertEqual(
-            cap, int(round((50 * 0.7 + 50 * 0.3) * TRAINING_LEVEL_CAP_RATIO))
-        )
+        self.assertEqual(cap, int(round((50 * 1.0) * TRAINING_LEVEL_CAP_RATIO)))
         before, after = boxer.raise_training_level("daño", cap + 50)
         self.assertEqual(before, 0)
         self.assertEqual(after, cap)
         self.assertEqual(boxer.nivel_entrenamiento_daño, cap)
-        # Non-trainable derived: no-op
-        self.assertEqual(boxer.raise_training_level("equilibrio", 10), (0, 0))
+        # Equilibrio is trainable (capped by agilidad*0.5).
+        eq_cap = boxer.training_level_cap("equilibrio")
+        self.assertEqual(
+            eq_cap, int(round((50 * 0.5) * TRAINING_LEVEL_CAP_RATIO))
+        )
+        before_eq, after_eq = boxer.raise_training_level("equilibrio", 10)
+        self.assertEqual(before_eq, 0)
+        self.assertEqual(after_eq, min(10, eq_cap))
 
     def test_training_level_feeds_derived_on_save(self):
         boxer = create_boxer(
@@ -192,6 +197,17 @@ class DerivedStatsFormulaTests(TestCase):
         boxer.refresh_from_db()
         self.assertEqual(boxer.nivel_entrenamiento_daño, 5)
         self.assertEqual(boxer.daño, base_daño + 5)
+
+    def test_equilibrio_training_feeds_derived_on_save(self):
+        boxer = create_boxer(
+            gym=self.gym, nombre="EqGain", skill_bonuses=_valid_bonuses()
+        )
+        base_eq = boxer.equilibrio
+        boxer.raise_training_level("equilibrio", 4)
+        boxer.save()
+        boxer.refresh_from_db()
+        self.assertEqual(boxer.nivel_entrenamiento_equilibrio, 4)
+        self.assertEqual(boxer.equilibrio, base_eq + 4)
 
 
 class SkillPoolTests(TestCase):

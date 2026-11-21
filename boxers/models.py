@@ -46,12 +46,12 @@ DERIVED_FIELDS = (
 )
 
 # Derived attrs that gain via nivel_entrenamiento_* (capped by primaries).
-# Step 2 may add nivel_entrenamiento_equilibrio — not in this step.
 TRAINABLE_DERIVED_FIELDS = (
     "daño",
     "velocidad",
     "resistencia",
     "defensa",
+    "equilibrio",
 )
 
 # attr → Boxer field holding the training additive.
@@ -60,6 +60,7 @@ TRAINING_LEVEL_FIELDS = {
     "velocidad": "nivel_entrenamiento_velocidad",
     "resistencia": "nivel_entrenamiento_resistencia",
     "defensa": "nivel_entrenamiento_defensa",
+    "equilibrio": "nivel_entrenamiento_equilibrio",
 }
 
 # Max training additive ≈ this fraction of the primary-weighted base.
@@ -205,15 +206,15 @@ def primary_weighted_base(attr: str, fuerza: int, agilidad: int, vitalidad: int)
     """Primary-only component of a derived formula (before training additive)."""
     f, a, v = float(fuerza), float(agilidad), float(vitalidad)
     if attr == "daño":
-        return f * 0.7 + a * 0.3
-    if attr == "velocidad":
-        return a * 0.8 + v * 0.2
-    if attr == "resistencia":
-        return v * 0.8 + f * 0.2
+        return f * 1.0
     if attr == "defensa":
-        return a * 0.5 + v * 0.5
+        return f * 0.5 + a * 0.5
+    if attr == "velocidad":
+        return a * 1.0
     if attr == "equilibrio":
-        return a * 0.6 + f * 0.4
+        return a * 0.5
+    if attr == "resistencia":
+        return v * 1.0
     raise ValueError(f"Unknown derived attr: {attr}")
 
 
@@ -240,23 +241,25 @@ def derive_stats_from_primary(
     nivel_velocidad: int = 0,
     nivel_resistencia: int = 0,
     nivel_defensa: int = 0,
+    nivel_equilibrio: int = 0,
 ) -> dict[str, int]:
     """
-    Compute derived 1–100 stats (current formulas + optional training additives).
+    Compute derived 1–100 stats (Daniel’s formulas + optional training additives).
 
     Same math as ``Boxer.calcular_atributos_derivados`` (pure / creation helper).
-    Step 2 may replace these formulas — keep bootable only for now.
     """
     f, a, v = clamp_stat(fuerza), clamp_stat(agilidad), clamp_stat(vitalidad)
     daño = clamp_stat(primary_weighted_base("daño", f, a, v) + nivel_daño)
+    defensa = clamp_stat(primary_weighted_base("defensa", f, a, v) + nivel_defensa)
     velocidad = clamp_stat(
         primary_weighted_base("velocidad", f, a, v) + nivel_velocidad
+    )
+    equilibrio = clamp_stat(
+        primary_weighted_base("equilibrio", f, a, v) + nivel_equilibrio
     )
     resistencia = clamp_stat(
         primary_weighted_base("resistencia", f, a, v) + nivel_resistencia
     )
-    defensa = clamp_stat(primary_weighted_base("defensa", f, a, v) + nivel_defensa)
-    equilibrio = clamp_stat(primary_weighted_base("equilibrio", f, a, v))
     return {
         "daño": daño,
         "defensa": defensa,
@@ -416,22 +419,27 @@ class Boxer(models.Model):
     nivel_entrenamiento_daño = models.PositiveSmallIntegerField(
         default=0,
         validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
-        help_text="Training additive for daño (capped by fuerza/agilidad).",
+        help_text="Training additive for daño (capped by fuerza).",
     )
     nivel_entrenamiento_velocidad = models.PositiveSmallIntegerField(
         default=0,
         validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
-        help_text="Training additive for velocidad (capped by agilidad/vitalidad).",
+        help_text="Training additive for velocidad (capped by agilidad).",
     )
     nivel_entrenamiento_resistencia = models.PositiveSmallIntegerField(
         default=0,
         validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
-        help_text="Training additive for resistencia (capped by vitalidad/fuerza).",
+        help_text="Training additive for resistencia (capped by vitalidad).",
     )
     nivel_entrenamiento_defensa = models.PositiveSmallIntegerField(
         default=0,
         validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
-        help_text="Training additive for defensa (capped by agilidad/vitalidad).",
+        help_text="Training additive for defensa (capped by fuerza/agilidad).",
+    )
+    nivel_entrenamiento_equilibrio = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
+        help_text="Training additive for equilibrio (capped by agilidad).",
     )
 
     # --- 3. Style ---
@@ -621,15 +629,16 @@ class Boxer(models.Model):
         """
         Recompute derived combat stats from primaries + training levels.
 
-        Current formulas (clamp 1–100) — Step 2 may replace these::
+        Daniel’s formulas (clamp 1–100)::
 
-            daño        = fuerza*0.7 + agilidad*0.3 + nivel_entrenamiento_daño
-            velocidad   = agilidad*0.8 + vitalidad*0.2 + nivel_entrenamiento_velocidad
-            resistencia = vitalidad*0.8 + fuerza*0.2 + nivel_entrenamiento_resistencia
-            defensa     = agilidad*0.5 + vitalidad*0.5 + nivel_entrenamiento_defensa
-            equilibrio  = agilidad*0.6 + fuerza*0.4
+            daño        = fuerza*1.0 + nivel_entrenamiento_daño
+            defensa     = fuerza*0.5 + agilidad*0.5 + nivel_entrenamiento_defensa
+            velocidad   = agilidad*1.0 + nivel_entrenamiento_velocidad
+            equilibrio  = agilidad*0.5 + nivel_entrenamiento_equilibrio
+            resistencia = vitalidad*1.0 + nivel_entrenamiento_resistencia
 
-        Called on ``save`` and after training resolution. Returns the new values.
+        Mutates in-memory fields only — never calls ``save`` (avoids recursion
+        when invoked from ``Boxer.save``). Returns the new values.
         """
         self.clamp_training_levels()
         values = derive_stats_from_primary(
@@ -640,6 +649,7 @@ class Boxer(models.Model):
             nivel_velocidad=self.nivel_entrenamiento_velocidad,
             nivel_resistencia=self.nivel_entrenamiento_resistencia,
             nivel_defensa=self.nivel_entrenamiento_defensa,
+            nivel_equilibrio=self.nivel_entrenamiento_equilibrio,
         )
         for field, value in values.items():
             setattr(self, field, value)
@@ -693,12 +703,24 @@ class Boxer(models.Model):
             )
 
     def save(self, *args, **kwargs):
-        # Always refresh derived from primaries + training levels before persist.
-        self.calcular_atributos_derivados()
-        self.full_clean()
-        update_fields = kwargs.get("update_fields")
-        if update_fields is not None:
-            # Ensure recalculated derived + training levels are included.
-            extra = set(DERIVED_FIELDS) | set(TRAINING_LEVEL_FIELDS.values())
-            kwargs["update_fields"] = list(set(update_fields) | extra)
-        return super().save(*args, **kwargs)
+        """
+        Persist after refreshing derived stats.
+
+        Re-entrancy guard: nested ``save`` (e.g. signals) skips recalc +
+        ``full_clean`` and goes straight to ``Model.save``, so recalculation
+        inside this method cannot recurse.
+        """
+        if getattr(self, "_saving_derived", False):
+            return super().save(*args, **kwargs)
+
+        self._saving_derived = True
+        try:
+            self.calcular_atributos_derivados()
+            self.full_clean()
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                extra = set(DERIVED_FIELDS) | set(TRAINING_LEVEL_FIELDS.values())
+                kwargs["update_fields"] = list(set(update_fields) | extra)
+            return super().save(*args, **kwargs)
+        finally:
+            self._saving_derived = False

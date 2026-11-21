@@ -149,6 +149,7 @@ def api_boxer_profile(request: HttpRequest, pk: int) -> HttpResponse:
                 "velocidad": boxer.nivel_entrenamiento_velocidad,
                 "resistencia": boxer.nivel_entrenamiento_resistencia,
                 "defensa": boxer.nivel_entrenamiento_defensa,
+                "equilibrio": boxer.nivel_entrenamiento_equilibrio,
             },
             "habilidades": habilidades,
             "status": {

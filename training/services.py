@@ -479,8 +479,8 @@ def validate_session_rules(
         raise ValidationError(
             {
                 "focus_skill": (
-                    "Técnica solo entrena daño / velocidad / resistencia / defensa "
-                    "(equilibrio sale de la fórmula)."
+                    "Técnica solo entrena daño / velocidad / resistencia / "
+                    "defensa / equilibrio."
                 )
             }
         )
@@ -731,8 +731,8 @@ def _apply_impacts_to_boxer(boxer: Boxer, impacts: dict[str, Any]) -> list[str]:
             if after != before:
                 notes.append(f"{key}: {before}→{after}")
         elif key in ALL_STAT_FIELDS:
-            # Pure-formula derived (equilibrio for now): ignore direct bumps —
-            # they come from calcular_atributos_derivados.
+            # All derived attrs are formula-driven (+ training levels); ignore
+            # direct bumps — they come from calcular_atributos_derivados.
             continue
 
     tech = impacts.get("technique_progress") or {}
