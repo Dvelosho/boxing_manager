@@ -11,9 +11,9 @@
     · {{ gym.slots_remaining }} libre{{ gym.slots_remaining|pluralize:"s" }}
   </p>
   <p>
-    Reparte exactamente <strong>{{ pool_required }}</strong> puntos de habilidad
-    sobre la base de cada skill. Los atributos físicos se generan al azar según
-    la categoría de peso.
+    Reparte exactamente <strong>{{ pool_required }}</strong> puntos entre los
+    atributos primarios (fuerza, agilidad, vitalidad). Los stats derivados se
+    calculan al crear; la categoría de peso fija el físico (edad/peso/altura).
   </p>
 
   <form method="post" enctype="multipart/form-data" class="auth-form" id="boxer-create-form">
@@ -36,13 +36,18 @@
       {{ form.categoria_peso.errors }}
     </p>
     <p>
+      <label for="{{ form.postura_combate.id_for_label }}">{{ form.postura_combate.label }}</label>
+      {{ form.postura_combate }}
+      {{ form.postura_combate.errors }}
+    </p>
+    <p>
       <label for="{{ form.foto.id_for_label }}">{{ form.foto.label }}</label>
       {{ form.foto }}
       {% if form.foto.help_text %}<span class="helptext">{{ form.foto.help_text }}</span>{% endif %}
       {{ form.foto.errors }}
     </p>
 
-    <h2>Asignación de skills</h2>
+    <h2>Atributos primarios</h2>
     <p class="muted" id="pool-status">
       Puntos usados: <span id="pool-used">0</span> / {{ pool_required }}
     </p>

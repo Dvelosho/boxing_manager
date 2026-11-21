@@ -21,7 +21,6 @@ from django.db.models import Q
 
 from boxers.models import (
     COMBO_CATALOG,
-    CORE_SKILL_FIELDS,
     TECHNIQUE_CATALOG,
     ActivityState,
     Boxer,
@@ -176,16 +175,15 @@ def schedule_match(
 
 
 def skill_offense(boxer: Boxer) -> float:
-    punches = sum(getattr(boxer, p) for p in PUNCH_TYPES) / len(PUNCH_TYPES)
-    return punches * 0.55 + boxer.fuerza * 0.25 + boxer.velocidad * 0.20
+    return boxer.daño * 0.55 + boxer.fuerza * 0.25 + boxer.velocidad * 0.20
 
 
 def skill_defense(boxer: Boxer) -> float:
-    return boxer.defensa * 0.45 + boxer.movimiento * 0.30 + boxer.agilidad * 0.25
+    return boxer.defensa * 0.45 + boxer.equilibrio * 0.30 + boxer.agilidad * 0.25
 
 
 def skill_chin(boxer: Boxer) -> float:
-    return boxer.vitalidad * 0.6 + boxer.salud * 0.4
+    return boxer.tenacidad * 0.5 + boxer.vitalidad * 0.3 + boxer.salud * 0.2
 
 
 def overall_rating(boxer: Boxer) -> float:
@@ -259,9 +257,16 @@ class SimResult:
 
 
 def _fighter_from_boxer(boxer: Boxer, instructions: list[str]) -> FighterState:
-    max_hp = 80 + boxer.vitalidad * 0.35 + boxer.salud * 0.15
-    max_energy = 70 + boxer.energia * 0.3
-    known = list(boxer.tecnicas_aprendidas or []) + list(boxer.combos_aprendidos or [])
+    max_hp = 80 + boxer.vitalidad * 0.35 + boxer.tenacidad * 0.15 + boxer.salud * 0.10
+    max_energy = 70 + boxer.energia * 0.2 + boxer.resistencia * 0.2
+    hab = boxer.habilidades_especiales or {}
+    known = (
+        list(hab.get("tecnicas") or [])
+        + list(hab.get("combos") or [])
+        + list(hab.get("defensas") or [])
+    )
+    # Punch selection still uses catalog slugs; weight each by derived daño.
+    punch_skill = int(boxer.daño)
     return FighterState(
         boxer_id=boxer.pk,
         name=boxer.display_name,
@@ -274,7 +279,7 @@ def _fighter_from_boxer(boxer: Boxer, instructions: list[str]) -> FighterState:
         chin=skill_chin(boxer),
         velocidad=float(boxer.velocidad),
         fuerza=float(boxer.fuerza),
-        skills={f: int(getattr(boxer, f)) for f in CORE_SKILL_FIELDS},
+        skills={p: punch_skill for p in PUNCH_TYPES},
         known_techniques=known,
         instructions=list(instructions or []),
     )

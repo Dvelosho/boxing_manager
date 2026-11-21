@@ -16,7 +16,7 @@ from gyms.models import Gym
 from matches.services import history_for_boxer
 
 from .forms import BoxerCreateForm
-from .models import CORE_SKILL_FIELDS, CREATION_SKILL_POOL, Boxer
+from .models import CREATION_PRIMARY_POOL, DERIVED_FIELDS, PRIMARY_FIELDS, Boxer
 from .services import create_boxer
 
 
@@ -34,7 +34,7 @@ def _owned_boxer(user, pk: int) -> Boxer:
 
 def _radar_svg_points(skills: dict[str, int], size: int = 220) -> dict:
     """Build lightweight SVG radar geometry (no Chart.js / SPA)."""
-    labels = list(CORE_SKILL_FIELDS)
+    labels = list(DERIVED_FIELDS)
     n = len(labels)
     cx = cy = size / 2
     max_r = size * 0.38
@@ -96,6 +96,7 @@ def boxer_create(request: HttpRequest, gym_id: int) -> HttpResponse:
                 apodo=form.cleaned_data.get("apodo") or "",
                 categoria_peso=form.cleaned_data["categoria_peso"],
                 skill_bonuses=form.cleaned_data["skill_bonuses"],
+                postura_combate=form.cleaned_data["postura_combate"],
                 foto=form.cleaned_data.get("foto"),
             )
         except ValidationError as exc:
@@ -114,8 +115,8 @@ def boxer_create(request: HttpRequest, gym_id: int) -> HttpResponse:
         {
             "form": form,
             "gym": gym,
-            "skill_fields": CORE_SKILL_FIELDS,
-            "pool_required": CREATION_SKILL_POOL,
+            "skill_fields": PRIMARY_FIELDS,
+            "pool_required": CREATION_PRIMARY_POOL,
         },
     )
 
@@ -148,12 +149,8 @@ def boxer_detail(request: HttpRequest, pk: int) -> HttpResponse:
             "skills": boxer.skill_radar,
             "radar": _radar_svg_points(boxer.skill_radar),
             "fight_history": fight_history,
-            "physical": {
-                "fuerza": boxer.fuerza,
-                "vitalidad": boxer.vitalidad,
-                "velocidad": boxer.velocidad,
-                "agilidad": boxer.agilidad,
-            },
+            "physical": boxer.primary_stats,
+            "derived": boxer.skill_radar,
             "status": {
                 "energia": boxer.energia,
                 "moral": boxer.moral,

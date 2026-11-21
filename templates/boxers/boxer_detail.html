@@ -15,6 +15,7 @@
       <p class="muted">
         <a href="{% url 'gyms:detail' boxer.gym_id %}">{{ boxer.gym.nombre }}</a>
         · {{ boxer.get_categoria_peso_display }}
+        · {{ boxer.get_postura_combate_display }}
       </p>
       <p>
         {{ boxer.edad }} años · {{ boxer.peso }} kg · {{ boxer.estatura }} cm ·
@@ -37,10 +38,22 @@
 </section>
 
 <section class="panel">
-  <h2>Skills técnicos</h2>
-  <p class="muted">Radar de las técnicas base. Más técnicas y combos se irán aprendiendo después.</p>
+  <h2>Atributos primarios</h2>
+  <div class="stat-row">
+    {% for key, value in physical.items %}
+      <div class="stat">
+        <span class="label">{{ key|title }}</span>
+        <span class="value">{{ value }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Stats derivados</h2>
+  <p class="muted">Radar de combate. Combos y defensas viven en habilidades especiales.</p>
   <div class="radar-wrap">
-    <svg class="skill-radar" viewBox="0 0 {{ radar.size }} {{ radar.size }}" role="img" aria-label="Radar de skills">
+    <svg class="skill-radar" viewBox="0 0 {{ radar.size }} {{ radar.size }}" role="img" aria-label="Radar de stats derivados">
       {% for ring in radar.rings %}
         <polygon points="{{ ring }}" class="radar-ring"></polygon>
       {% endfor %}
@@ -58,24 +71,13 @@
       {% endfor %}
     </ul>
   </div>
-  {% if boxer.tecnicas_aprendidas or boxer.combos_aprendidos %}
+  {% if boxer.tecnicas_aprendidas or boxer.combos_aprendidos or boxer.known_defensas %}
     <p class="muted">
       Técnicas: {{ boxer.tecnicas_aprendidas|join:", "|default:"—" }}
       · Combos: {{ boxer.combos_aprendidos|join:", "|default:"—" }}
+      · Defensas: {{ boxer.known_defensas|join:", "|default:"—" }}
     </p>
   {% endif %}
-</section>
-
-<section class="panel">
-  <h2>Atributos físicos</h2>
-  <div class="stat-row">
-    {% for key, value in physical.items %}
-      <div class="stat">
-        <span class="label">{{ key|title }}</span>
-        <span class="value">{{ value }}</span>
-      </div>
-    {% endfor %}
-  </div>
 </section>
 
 <section class="panel">

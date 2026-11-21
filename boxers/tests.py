@@ -16,11 +16,12 @@ from gyms.services import create_starter_gym
 
 from .forms import DEFAULT_SKILL_BONUSES, BoxerCreateForm
 from .models import (
-    CORE_SKILL_FIELDS,
-    CREATION_SKILL_BASE,
-    CREATION_SKILL_POOL,
+    CREATION_PRIMARY_BASE,
+    CREATION_PRIMARY_POOL,
+    PRIMARY_FIELDS,
     ActivityState,
     Boxer,
+    PosturaCombate,
     WeightCategory,
 )
 from .services import create_boxer, validate_skill_allocation
@@ -65,14 +66,21 @@ class BoxerModelValidationTests(TestCase):
         )
 
     def test_skill_and_status_bounds(self):
-        boxer = Boxer(gym=self.gym, nombre="Fuera", jab=101)
+        boxer = Boxer(gym=self.gym, nombre="Fuera", fuerza=101)
         with self.assertRaises(ValidationError):
             boxer.full_clean()
-        boxer = Boxer(gym=self.gym, nombre="Ok", jab=100, energia=100)
+        boxer = Boxer(gym=self.gym, nombre="Ok", fuerza=100, energia=100)
         boxer.full_clean()  # no raise
 
-    def test_technique_flags_must_be_lists(self):
-        boxer = Boxer(gym=self.gym, nombre="Bad JSON", tecnicas_aprendidas="jab")
+    def test_habilidades_must_be_object_with_lists(self):
+        boxer = Boxer(gym=self.gym, nombre="Bad JSON", habilidades_especiales="jab")
+        with self.assertRaises(ValidationError):
+            boxer.full_clean()
+        boxer = Boxer(
+            gym=self.gym,
+            nombre="Bad Lists",
+            habilidades_especiales={"combos": "x", "defensas": [], "tecnicas": []},
+        )
         with self.assertRaises(ValidationError):
             boxer.full_clean()
 
@@ -90,35 +98,52 @@ class BoxerModelValidationTests(TestCase):
             apodo="El Toro",
             categoria_peso=WeightCategory.MEDIO,
             skill_bonuses=_valid_bonuses(),
+            postura_combate=PosturaCombate.ZURDA,
         )
         self.assertEqual(boxer.categoria_peso, WeightCategory.MEDIO)
         self.assertEqual(boxer.estado, ActivityState.RESTING)
+        self.assertEqual(boxer.postura_combate, PosturaCombate.ZURDA)
         self.assertEqual(boxer.apodo, "El Toro")
         self.assertTrue(16 <= boxer.edad <= 50)
-        for field in CORE_SKILL_FIELDS:
+        for field in PRIMARY_FIELDS:
             self.assertEqual(
                 getattr(boxer, field),
-                CREATION_SKILL_BASE + DEFAULT_SKILL_BONUSES[field],
+                CREATION_PRIMARY_BASE + DEFAULT_SKILL_BONUSES[field],
             )
-        self.assertIsInstance(boxer.tecnicas_aprendidas, list)
-        self.assertTrue(boxer.tecnicas_aprendidas)
+        self.assertGreaterEqual(boxer.daño, 1)
+        self.assertIsInstance(boxer.habilidades_especiales, dict)
+        self.assertTrue(boxer.habilidades_especiales.get("tecnicas"))
 
 
 class SkillPoolTests(TestCase):
     def test_pool_must_spend_exact_points(self):
         with self.assertRaises(ValidationError):
-            validate_skill_allocation({f: 0 for f in CORE_SKILL_FIELDS})
+            validate_skill_allocation({f: 0 for f in PRIMARY_FIELDS})
         cleaned = validate_skill_allocation(_valid_bonuses())
-        self.assertEqual(sum(cleaned.values()), CREATION_SKILL_POOL)
+        self.assertEqual(sum(cleaned.values()), CREATION_PRIMARY_POOL)
 
     def test_negative_or_over_cap_rejected(self):
         with self.assertRaises(ValidationError):
-            validate_skill_allocation(_valid_bonuses(jab=-1))
+            validate_skill_allocation(_valid_bonuses(fuerza=-1))
         with self.assertRaises(ValidationError):
-            # 81 bonus + base 20 = 101
-            bad = {f: 0 for f in CORE_SKILL_FIELDS}
-            bad["jab"] = 81
+            # 66 bonus + base 35 = 101
+            bad = {f: 0 for f in PRIMARY_FIELDS}
+            bad["fuerza"] = 66
             validate_skill_allocation(bad)
+
+    def test_legacy_bonuses_fold_into_primaries(self):
+        cleaned = validate_skill_allocation(
+            {
+                "jab": 10,
+                "cross": 10,
+                "hook": 5,
+                "uppercut": 5,
+                "defensa": 5,
+                "movimiento": 5,
+            }
+        )
+        self.assertEqual(sum(cleaned.values()), CREATION_PRIMARY_POOL)
+        self.assertEqual(set(cleaned), set(PRIMARY_FIELDS))
 
     def test_form_accepts_default_allocation(self):
         form = BoxerCreateForm(
@@ -126,18 +151,20 @@ class SkillPoolTests(TestCase):
                 "nombre": "Ana",
                 "apodo": "Rayo",
                 "categoria_peso": WeightCategory.LIGERO,
+                "postura_combate": PosturaCombate.ORTODOXA,
                 **{f"skill_{k}": v for k, v in DEFAULT_SKILL_BONUSES.items()},
             }
         )
         self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.cleaned_data["pool_total"], CREATION_SKILL_POOL)
+        self.assertEqual(form.cleaned_data["pool_total"], CREATION_PRIMARY_POOL)
 
     def test_form_rejects_wrong_pool_total(self):
         form = BoxerCreateForm(
             data={
                 "nombre": "Ana",
                 "categoria_peso": WeightCategory.LIGERO,
-                **{f"skill_{k}": 0 for k in CORE_SKILL_FIELDS},
+                "postura_combate": PosturaCombate.ORTODOXA,
+                **{f"skill_{k}": 0 for k in PRIMARY_FIELDS},
             }
         )
         self.assertFalse(form.is_valid())
@@ -160,6 +187,7 @@ class BoxerViewTests(TestCase):
                 "nombre": "Carla",
                 "apodo": "La Pantera",
                 "categoria_peso": WeightCategory.PLUMA,
+                "postura_combate": PosturaCombate.AGACHADA,
                 "foto": photo,
                 **{f"skill_{k}": v for k, v in DEFAULT_SKILL_BONUSES.items()},
             },
@@ -168,6 +196,7 @@ class BoxerViewTests(TestCase):
         boxer = Boxer.objects.get(nombre="Carla")
         self.assertEqual(boxer.gym, self.gym)
         self.assertEqual(boxer.apodo, "La Pantera")
+        self.assertEqual(boxer.postura_combate, PosturaCombate.AGACHADA)
         self.assertTrue(boxer.foto)
         self.assertEqual(response.url, reverse("boxers:created", kwargs={"pk": boxer.pk}))
 
@@ -182,6 +211,7 @@ class BoxerViewTests(TestCase):
         self.assertContains(detail, "Progreso de entrenamiento")
         self.assertContains(detail, boxer.get_estado_display())
         self.assertContains(detail, "skill-radar")
+        self.assertContains(detail, boxer.get_postura_combate_display())
 
     def test_create_blocked_at_capacity(self):
         create_boxer(

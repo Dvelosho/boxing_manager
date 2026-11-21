@@ -21,6 +21,7 @@
       </p>
       <p>
         Estado: <strong>{{ boxer.get_estado_display }}</strong>
+        · Postura {{ boxer.get_postura_combate_display }}
         · Energía {{ boxer.energia }} · Moral {{ boxer.moral }} · Salud {{ boxer.salud }}
       </p>
     </div>
@@ -28,12 +29,11 @@
 
   <div class="stat-row">
     <div class="stat"><span class="label">Fuerza</span><span class="value">{{ boxer.fuerza }}</span></div>
-    <div class="stat"><span class="label">Vitalidad</span><span class="value">{{ boxer.vitalidad }}</span></div>
-    <div class="stat"><span class="label">Velocidad</span><span class="value">{{ boxer.velocidad }}</span></div>
     <div class="stat"><span class="label">Agilidad</span><span class="value">{{ boxer.agilidad }}</span></div>
+    <div class="stat"><span class="label">Vitalidad</span><span class="value">{{ boxer.vitalidad }}</span></div>
   </div>
 
-  <h3>Skills técnicos</h3>
+  <h3>Stats derivados</h3>
   <ul class="list-plain skill-summary">
     {% for key, value in skills.items %}
       <li><strong>{{ key|title }}</strong> <span class="muted">{{ value }}</span></li>

@@ -144,7 +144,7 @@ class TrainingSession(models.Model):
     focus_skill = models.CharField(
         max_length=40,
         blank=True,
-        help_text="Core skill or physical attr to train (jab, fuerza, …).",
+        help_text="Derived or primary attr to train (daño, fuerza, …).",
     )
     focus_technique_slug = models.CharField(
         max_length=40,

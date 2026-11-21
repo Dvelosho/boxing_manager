@@ -61,14 +61,14 @@ class MatchFixturesMixin:
             nombre="Alpha",
             apodo="A",
             categoria_peso="ligero",
-            skill_bonuses=_bonuses(jab=10, cross=10, hook=5, uppercut=5, defensa=5, movimiento=5),
+            skill_bonuses=_bonuses(fuerza=12, agilidad=10, vitalidad=8),
         )
         self.boxer_b = create_boxer(
             gym=self.gym,
             nombre="Beta",
             apodo="B",
             categoria_peso="ligero",
-            skill_bonuses=_bonuses(jab=5, cross=5, hook=5, uppercut=5, defensa=10, movimiento=10),
+            skill_bonuses=_bonuses(fuerza=8, agilidad=12, vitalidad=10),
         )
         # Monday of a fixed ISO week
         self.week_date = date(2026, 11, 16)  # ISO 2026-W47
@@ -172,21 +172,21 @@ class SimulationDeterminismTests(MatchFixturesMixin, TestCase):
             self.assertTrue(r in (None, self.boxer_a.pk, self.boxer_b.pk))
 
     def test_stronger_boxer_favored(self):
-        # Buff Alpha heavily
-        self.boxer_a.jab = 90
-        self.boxer_a.cross = 90
-        self.boxer_a.hook = 85
-        self.boxer_a.uppercut = 85
+        # Buff Alpha heavily (hierarchical stats)
+        self.boxer_a.daño = 90
         self.boxer_a.fuerza = 90
+        self.boxer_a.agilidad = 85
         self.boxer_a.velocidad = 85
         self.boxer_a.defensa = 80
+        self.boxer_a.tenacidad = 85
+        self.boxer_a.equilibrio = 80
         self.boxer_a.save()
-        self.boxer_b.jab = 25
-        self.boxer_b.cross = 25
-        self.boxer_b.hook = 25
-        self.boxer_b.uppercut = 25
+        self.boxer_b.daño = 25
         self.boxer_b.fuerza = 30
+        self.boxer_b.agilidad = 30
         self.boxer_b.defensa = 30
+        self.boxer_b.tenacidad = 30
+        self.boxer_b.equilibrio = 25
         self.boxer_b.save()
         self.assertGreater(overall_rating(self.boxer_a), overall_rating(self.boxer_b) + 20)
         wins = 0

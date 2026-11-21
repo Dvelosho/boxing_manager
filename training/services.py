@@ -20,9 +20,12 @@ from django.db.models import Q
 from django.utils import timezone
 
 from boxers.models import (
+    ALL_STAT_FIELDS,
     COMBO_CATALOG,
-    CORE_SKILL_FIELDS,
+    DERIVED_FIELDS,
     PHYSICAL_FIELDS,
+    PRIMARY_FIELDS,
+    STAT_MIN,
     STATUS_FIELDS,
     TECHNIQUE_CATALOG,
     ActivityState,
@@ -132,11 +135,11 @@ REST_ENERGY_RESTORE: dict[str, int] = {
     Intensity.HIGH: 28,
 }
 
-SPARRING_SKILL_SPREAD = ("jab", "cross", "hook", "defensa", "movimiento")
+SPARRING_SKILL_SPREAD = ("daño", "defensa", "velocidad", "equilibrio", "iniciativa")
 
 TECHNIQUE_SLUGS = {t["slug"] for t in TECHNIQUE_CATALOG}
 COMBO_SLUGS = {c["slug"] for c in COMBO_CATALOG}
-FOCUSABLE_SKILLS = set(CORE_SKILL_FIELDS) | set(PHYSICAL_FIELDS)
+FOCUSABLE_SKILLS = set(DERIVED_FIELDS) | set(PRIMARY_FIELDS)
 
 
 @dataclass
@@ -264,7 +267,7 @@ def compute_expected_impacts(
         return impacts
 
     if session_type == SessionType.TECNICA:
-        skill = focus_skill if focus_skill in CORE_SKILL_FIELDS else ""
+        skill = focus_skill if focus_skill in DERIVED_FIELDS else ""
         if skill:
             impacts[skill] = round(base_gain, 2)
         if focus_technique_slug and focus_technique_slug in TECHNIQUE_SLUGS:
@@ -278,7 +281,7 @@ def compute_expected_impacts(
                 "amount": round(base_gain * 0.75, 2),
             }
     elif session_type == SessionType.FISICO:
-        skill = focus_skill if focus_skill in PHYSICAL_FIELDS else "fuerza"
+        skill = focus_skill if focus_skill in PRIMARY_FIELDS else "fuerza"
         impacts[skill] = round(base_gain, 2)
         impacts["vitalidad"] = round(base_gain * 0.25, 2)
     elif session_type == SessionType.SPARRING:
@@ -671,8 +674,8 @@ def remove_session(session: TrainingSession) -> None:
     refresh_boxer_activity_state(boxer, today=day)
 
 
-def _clamp_stat(value: float) -> int:
-    return max(0, min(100, int(round(value))))
+def _clamp_stat(value: float, *, lo: int = 0, hi: int = 100) -> int:
+    return max(lo, min(hi, int(round(value))))
 
 
 def _apply_impacts_to_boxer(boxer: Boxer, impacts: dict[str, Any]) -> list[str]:
@@ -680,10 +683,15 @@ def _apply_impacts_to_boxer(boxer: Boxer, impacts: dict[str, Any]) -> list[str]:
     for key, raw in impacts.items():
         if key in ("technique_progress", "combo_progress"):
             continue
-        if key in CORE_SKILL_FIELDS or key in PHYSICAL_FIELDS or key in STATUS_FIELDS:
+        if key in ALL_STAT_FIELDS:
             before = getattr(boxer, key)
-            # Accumulate fractional gains stored as floats.
-            after = _clamp_stat(before + float(raw))
+            after = _clamp_stat(before + float(raw), lo=STAT_MIN, hi=100)
+            setattr(boxer, key, after)
+            if after != before:
+                notes.append(f"{key}: {before}→{after}")
+        elif key in STATUS_FIELDS:
+            before = getattr(boxer, key)
+            after = _clamp_stat(before + float(raw), lo=0, hi=100)
             setattr(boxer, key, after)
             if after != before:
                 notes.append(f"{key}: {before}→{after}")
@@ -691,19 +699,28 @@ def _apply_impacts_to_boxer(boxer: Boxer, impacts: dict[str, Any]) -> list[str]:
     tech = impacts.get("technique_progress") or {}
     slug = tech.get("slug")
     if slug and slug in TECHNIQUE_SLUGS:
-        learned = list(boxer.tecnicas_aprendidas or [])
+        hab = dict(boxer.habilidades_especiales or {})
+        kind = next(
+            (t["kind"] for t in TECHNIQUE_CATALOG if t["slug"] == slug),
+            "punch",
+        )
+        bucket = "defensas" if kind in ("evasion", "defense") else "tecnicas"
+        learned = list(hab.get(bucket) or [])
         if slug not in learned and float(tech.get("amount", 0)) >= 1.0:
             learned.append(slug)
-            boxer.tecnicas_aprendidas = learned
-            notes.append(f"técnica aprendida: {slug}")
+            hab[bucket] = learned
+            boxer.habilidades_especiales = hab
+            notes.append(f"habilidad aprendida: {slug}")
 
     combo = impacts.get("combo_progress") or {}
     cslug = combo.get("slug")
     if cslug and cslug in COMBO_SLUGS:
-        learned_c = list(boxer.combos_aprendidos or [])
+        hab = dict(boxer.habilidades_especiales or {})
+        learned_c = list(hab.get("combos") or [])
         if cslug not in learned_c and float(combo.get("amount", 0)) >= 1.0:
             learned_c.append(cslug)
-            boxer.combos_aprendidos = learned_c
+            hab["combos"] = learned_c
+            boxer.habilidades_especiales = hab
             notes.append(f"combo aprendido: {cslug}")
     return notes
 

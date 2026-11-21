@@ -15,7 +15,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from boxers.models import (
     COMBO_CATALOG,
-    CORE_SKILL_FIELDS,
+    DERIVED_FIELDS,
     PHYSICAL_FIELDS,
     TECHNIQUE_CATALOG,
     Boxer,
@@ -124,7 +124,7 @@ def weekly_planner(request: HttpRequest, boxer_id: int) -> HttpResponse:
             "form": form,
             "session_types": SessionType.choices,
             "intensities": Intensity.choices,
-            "core_skills": CORE_SKILL_FIELDS,
+            "core_skills": DERIVED_FIELDS,
             "physical_fields": PHYSICAL_FIELDS,
             "techniques": TECHNIQUE_CATALOG,
             "combos": COMBO_CATALOG,
@@ -236,7 +236,7 @@ def session_drop(request: HttpRequest, boxer_id: int) -> HttpResponse:
     if session_type == SessionType.TECNICA and not (
         focus_skill or focus_technique_slug or focus_combo_slug
     ):
-        focus_skill = "jab"
+        focus_skill = "daño"
     if session_type == SessionType.FISICO and not focus_skill:
         focus_skill = "fuerza"
     if session_type == SessionType.DESCANSO:
