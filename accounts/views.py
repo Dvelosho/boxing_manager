@@ -1,5 +1,7 @@
 """Manager-facing views: home, dashboard, terms."""
 
+import os
+
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum
 from django.shortcuts import redirect, render
@@ -52,6 +54,9 @@ def dashboard(request):
     upcoming_matches = upcoming_for_manager(user, limit=8)
     economy = economy_summary_for_manager(user)
 
+    # Load React island from Vite HMR when VITE_DEV=1 (see frontend/README).
+    vite_dev = os.environ.get("VITE_DEV", "").lower() in {"1", "true", "yes"}
+
     return render(
         request,
         "dashboard/dashboard.html",
@@ -63,5 +68,6 @@ def dashboard(request):
             "upcoming_matches": upcoming_matches,
             "currency_name": CURRENCY_NAME,
             "economy": economy,
+            "vite_dev": vite_dev,
         },
     )

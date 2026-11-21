@@ -1,0 +1,11 @@
+{
+  "src/dashboard.tsx": {
+    "file": "dashboard.js",
+    "name": "dashboard",
+    "src": "src/dashboard.tsx",
+    "isEntry": true,
+    "css": [
+      "dashboard.css"
+    ]
+  }
+}
