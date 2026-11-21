@@ -15,8 +15,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from boxers.models import (
     COMBO_CATALOG,
-    DERIVED_FIELDS,
     PHYSICAL_FIELDS,
+    TRAINABLE_DERIVED_FIELDS,
     TECHNIQUE_CATALOG,
     Boxer,
 )
@@ -124,7 +124,7 @@ def weekly_planner(request: HttpRequest, boxer_id: int) -> HttpResponse:
             "form": form,
             "session_types": SessionType.choices,
             "intensities": Intensity.choices,
-            "core_skills": DERIVED_FIELDS,
+            "core_skills": TRAINABLE_DERIVED_FIELDS,
             "physical_fields": PHYSICAL_FIELDS,
             "techniques": TECHNIQUE_CATALOG,
             "combos": COMBO_CATALOG,

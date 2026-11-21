@@ -28,6 +28,8 @@ from boxers.models import (
     STAT_MIN,
     STATUS_FIELDS,
     TECHNIQUE_CATALOG,
+    TRAINABLE_DERIVED_FIELDS,
+    TRAINING_LEVEL_FIELDS,
     ActivityState,
     Boxer,
 )
@@ -135,7 +137,8 @@ REST_ENERGY_RESTORE: dict[str, int] = {
     Intensity.HIGH: 28,
 }
 
-SPARRING_SKILL_SPREAD = ("daño", "defensa", "velocidad", "equilibrio", "iniciativa")
+# Sparring raises trainable derived training-levels (not pure formula attrs).
+SPARRING_SKILL_SPREAD = ("daño", "defensa", "velocidad", "resistencia")
 
 TECHNIQUE_SLUGS = {t["slug"] for t in TECHNIQUE_CATALOG}
 COMBO_SLUGS = {c["slug"] for c in COMBO_CATALOG}
@@ -267,7 +270,8 @@ def compute_expected_impacts(
         return impacts
 
     if session_type == SessionType.TECNICA:
-        skill = focus_skill if focus_skill in DERIVED_FIELDS else ""
+        # Prefer trainable derived; pure-formula attrs (equilibrio/…) get no level bump.
+        skill = focus_skill if focus_skill in TRAINABLE_DERIVED_FIELDS else ""
         if skill:
             impacts[skill] = round(base_gain, 2)
         if focus_technique_slug and focus_technique_slug in TECHNIQUE_SLUGS:
@@ -463,6 +467,20 @@ def validate_session_rules(
     ):
         raise ValidationError(
             {"focus_skill": "Elige skill, técnica o combo para entrenamiento técnico."}
+        )
+    if (
+        session_type == SessionType.TECNICA
+        and focus_skill
+        and focus_skill in DERIVED_FIELDS
+        and focus_skill not in TRAINABLE_DERIVED_FIELDS
+    ):
+        raise ValidationError(
+            {
+                "focus_skill": (
+                    "Técnica solo entrena daño / velocidad / resistencia / defensa "
+                    "(equilibrio, tenacidad e iniciativa salen de la fórmula)."
+                )
+            }
         )
     if session_type == SessionType.FISICO:
         if focus_skill and focus_skill not in PHYSICAL_FIELDS:
@@ -679,22 +697,41 @@ def _clamp_stat(value: float, *, lo: int = 0, hi: int = 100) -> int:
 
 
 def _apply_impacts_to_boxer(boxer: Boxer, impacts: dict[str, Any]) -> list[str]:
+    """
+    Apply session impacts.
+
+    Trainable derived attrs raise ``nivel_entrenamiento_*`` (capped by primaries);
+    primaries and status mutate directly. Derived combat values are refreshed via
+    ``Boxer.calcular_atributos_derivados`` on the subsequent ``boxer.save()``.
+    """
     notes: list[str] = []
+    derived_dirty = False
     for key, raw in impacts.items():
         if key in ("technique_progress", "combo_progress"):
             continue
-        if key in ALL_STAT_FIELDS:
+        if key in TRAINABLE_DERIVED_FIELDS:
+            before_lvl, after_lvl = boxer.raise_training_level(key, raw)
+            if after_lvl != before_lvl:
+                field = TRAINING_LEVEL_FIELDS[key]
+                notes.append(f"{field}: {before_lvl}→{after_lvl}")
+                derived_dirty = True
+        elif key in PRIMARY_FIELDS:
             before = getattr(boxer, key)
             after = _clamp_stat(before + float(raw), lo=STAT_MIN, hi=100)
             setattr(boxer, key, after)
             if after != before:
                 notes.append(f"{key}: {before}→{after}")
+                derived_dirty = True
         elif key in STATUS_FIELDS:
             before = getattr(boxer, key)
             after = _clamp_stat(before + float(raw), lo=0, hi=100)
             setattr(boxer, key, after)
             if after != before:
                 notes.append(f"{key}: {before}→{after}")
+        elif key in ALL_STAT_FIELDS:
+            # Pure-formula derived (equilibrio / tenacidad / iniciativa): ignore
+            # direct bumps — they come from calcular_atributos_derivados.
+            continue
 
     tech = impacts.get("technique_progress") or {}
     slug = tech.get("slug")
@@ -722,6 +759,13 @@ def _apply_impacts_to_boxer(boxer: Boxer, impacts: dict[str, Any]) -> list[str]:
             hab["combos"] = learned_c
             boxer.habilidades_especiales = hab
             notes.append(f"combo aprendido: {cslug}")
+
+    if derived_dirty:
+        before_derived = {f: getattr(boxer, f) for f in DERIVED_FIELDS}
+        after_derived = boxer.calcular_atributos_derivados()
+        for field, after in after_derived.items():
+            if after != before_derived.get(field):
+                notes.append(f"{field}: {before_derived[field]}→{after}")
     return notes
 
 

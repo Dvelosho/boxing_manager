@@ -47,6 +47,25 @@ DERIVED_FIELDS = (
     "iniciativa",
 )
 
+# Derived attrs that gain via nivel_entrenamiento_* (capped by primaries).
+TRAINABLE_DERIVED_FIELDS = (
+    "daño",
+    "velocidad",
+    "resistencia",
+    "defensa",
+)
+
+# attr → Boxer field holding the training additive.
+TRAINING_LEVEL_FIELDS = {
+    "daño": "nivel_entrenamiento_daño",
+    "velocidad": "nivel_entrenamiento_velocidad",
+    "resistencia": "nivel_entrenamiento_resistencia",
+    "defensa": "nivel_entrenamiento_defensa",
+}
+
+# Max training additive ≈ this fraction of the primary-weighted base.
+TRAINING_LEVEL_CAP_RATIO = 0.40
+
 # Trainable numeric attrs (primary + derived). Replaces legacy CORE_SKILL_FIELDS.
 CORE_SKILL_FIELDS = DERIVED_FIELDS
 PHYSICAL_FIELDS = PRIMARY_FIELDS
@@ -113,19 +132,77 @@ def clamp_stat(value: int | float, *, default: int = 50) -> int:
     return max(STAT_MIN, min(STAT_MAX, n))
 
 
+def primary_weighted_base(attr: str, fuerza: int, agilidad: int, vitalidad: int) -> float:
+    """Primary-only component of a derived formula (before training additive)."""
+    f, a, v = float(fuerza), float(agilidad), float(vitalidad)
+    if attr == "daño":
+        return f * 0.7 + a * 0.3
+    if attr == "velocidad":
+        return a * 0.8 + v * 0.2
+    if attr == "resistencia":
+        return v * 0.8 + f * 0.2
+    if attr == "defensa":
+        return a * 0.5 + v * 0.5
+    if attr == "equilibrio":
+        return a * 0.6 + f * 0.4
+    if attr == "tenacidad":
+        return v * 0.7 + f * 0.3
+    if attr == "iniciativa":
+        # Uses computed velocidad (primary base + training) — callers pass that in.
+        raise ValueError("iniciativa needs velocidad; use calcular_atributos_derivados")
+    raise ValueError(f"Unknown derived attr: {attr}")
+
+
+def training_level_cap_for(
+    attr: str, fuerza: int, agilidad: int, vitalidad: int
+) -> int:
+    """
+    Cap for nivel_entrenamiento_* dictated by governing primaries.
+
+    Cap ≈ TRAINING_LEVEL_CAP_RATIO × primary-weighted base (floored at 0).
+    """
+    if attr not in TRAINABLE_DERIVED_FIELDS:
+        return 0
+    base = primary_weighted_base(attr, fuerza, agilidad, vitalidad)
+    return max(0, int(round(base * TRAINING_LEVEL_CAP_RATIO)))
+
+
 def derive_stats_from_primary(
-    fuerza: int, agilidad: int, vitalidad: int
+    fuerza: int,
+    agilidad: int,
+    vitalidad: int,
+    *,
+    nivel_daño: int = 0,
+    nivel_velocidad: int = 0,
+    nivel_resistencia: int = 0,
+    nivel_defensa: int = 0,
 ) -> dict[str, int]:
-    """Seed derived 1–100 stats from the three primaries (creation / migration)."""
+    """
+    Compute derived 1–100 stats (Daniel’s formulas + optional training additives).
+
+    Same math as ``Boxer.calcular_atributos_derivados`` (pure / creation helper).
+    """
     f, a, v = clamp_stat(fuerza), clamp_stat(agilidad), clamp_stat(vitalidad)
+    daño = clamp_stat(primary_weighted_base("daño", f, a, v) + nivel_daño)
+    velocidad = clamp_stat(
+        primary_weighted_base("velocidad", f, a, v) + nivel_velocidad
+    )
+    resistencia = clamp_stat(
+        primary_weighted_base("resistencia", f, a, v) + nivel_resistencia
+    )
+    defensa = clamp_stat(primary_weighted_base("defensa", f, a, v) + nivel_defensa)
+    equilibrio = clamp_stat(primary_weighted_base("equilibrio", f, a, v))
+    tenacidad = clamp_stat(primary_weighted_base("tenacidad", f, a, v))
+    # iniciativa uses the *computed* velocidad (includes training additive).
+    iniciativa = clamp_stat(a * 0.7 + velocidad * 0.3)
     return {
-        "daño": clamp_stat(0.70 * f + 0.30 * a),
-        "defensa": clamp_stat(0.45 * a + 0.35 * v + 0.20 * f),
-        "resistencia": clamp_stat(0.80 * v + 0.20 * f),
-        "velocidad": clamp_stat(0.65 * a + 0.35 * f),
-        "tenacidad": clamp_stat(0.70 * v + 0.30 * f),
-        "equilibrio": clamp_stat(0.75 * a + 0.25 * v),
-        "iniciativa": clamp_stat(0.55 * a + 0.45 * f),
+        "daño": daño,
+        "defensa": defensa,
+        "resistencia": resistencia,
+        "velocidad": velocidad,
+        "tenacidad": tenacidad,
+        "equilibrio": equilibrio,
+        "iniciativa": iniciativa,
     }
 
 
@@ -278,6 +355,28 @@ class Boxer(models.Model):
         help_text="Derived: first-move / ring control (1–100).",
     )
 
+    # --- Training additives for trainable derived (capped by primaries) ---
+    nivel_entrenamiento_daño = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
+        help_text="Training additive for daño (capped by fuerza/agilidad).",
+    )
+    nivel_entrenamiento_velocidad = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
+        help_text="Training additive for velocidad (capped by agilidad/vitalidad).",
+    )
+    nivel_entrenamiento_resistencia = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
+        help_text="Training additive for resistencia (capped by vitalidad/fuerza).",
+    )
+    nivel_entrenamiento_defensa = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
+        help_text="Training additive for defensa (capped by agilidad/vitalidad).",
+    )
+
     # --- 3. Style ---
     postura_combate = models.CharField(
         max_length=20,
@@ -397,8 +496,85 @@ class Boxer(models.Model):
         data = self.habilidades_especiales or {}
         return list(data.get("defensas") or [])
 
+    def training_level_cap(self, attr: str) -> int:
+        """Primary-dictated cap for ``nivel_entrenamiento_*`` of a trainable derived."""
+        return training_level_cap_for(attr, self.fuerza, self.agilidad, self.vitalidad)
+
+    def get_training_level(self, attr: str) -> int:
+        field = TRAINING_LEVEL_FIELDS.get(attr)
+        if not field:
+            return 0
+        return int(getattr(self, field) or 0)
+
+    def clamp_training_levels(self) -> dict[str, int]:
+        """Shrink training additives that exceed the current primary-based caps."""
+        changed: dict[str, int] = {}
+        for attr, field in TRAINING_LEVEL_FIELDS.items():
+            cap = self.training_level_cap(attr)
+            current = int(getattr(self, field) or 0)
+            if current > cap:
+                setattr(self, field, cap)
+                changed[attr] = cap
+            elif current < 0:
+                setattr(self, field, 0)
+                changed[attr] = 0
+        return changed
+
+    def raise_training_level(self, attr: str, amount: float | int) -> tuple[int, int]:
+        """
+        Raise ``nivel_entrenamiento_*`` for a trainable derived attr.
+
+        Cap is dictated by primary attributes via ``training_level_cap``.
+        Returns ``(before, after)``. Non-trainable attrs are a no-op ``(0, 0)``.
+        """
+        field = TRAINING_LEVEL_FIELDS.get(attr)
+        if not field:
+            return (0, 0)
+        before = int(getattr(self, field) or 0)
+        try:
+            delta = float(amount)
+        except (TypeError, ValueError):
+            return (before, before)
+        if delta == 0:
+            return (before, before)
+        cap = self.training_level_cap(attr)
+        after = max(0, min(cap, int(round(before + delta))))
+        setattr(self, field, after)
+        return (before, after)
+
+    def calcular_atributos_derivados(self) -> dict[str, int]:
+        """
+        Recompute derived combat stats from primaries + training levels.
+
+        Daniel’s formulas (clamp 1–100)::
+
+            daño        = fuerza*0.7 + agilidad*0.3 + nivel_entrenamiento_daño
+            velocidad   = agilidad*0.8 + vitalidad*0.2 + nivel_entrenamiento_velocidad
+            resistencia = vitalidad*0.8 + fuerza*0.2 + nivel_entrenamiento_resistencia
+            defensa     = agilidad*0.5 + vitalidad*0.5 + nivel_entrenamiento_defensa
+            equilibrio  = agilidad*0.6 + fuerza*0.4
+            tenacidad   = vitalidad*0.7 + fuerza*0.3
+            iniciativa  = agilidad*0.7 + velocidad*0.3   # uses computed velocidad
+
+        Called on ``save`` and after training resolution. Returns the new values.
+        """
+        self.clamp_training_levels()
+        values = derive_stats_from_primary(
+            self.fuerza,
+            self.agilidad,
+            self.vitalidad,
+            nivel_daño=self.nivel_entrenamiento_daño,
+            nivel_velocidad=self.nivel_entrenamiento_velocidad,
+            nivel_resistencia=self.nivel_entrenamiento_resistencia,
+            nivel_defensa=self.nivel_entrenamiento_defensa,
+        )
+        for field, value in values.items():
+            setattr(self, field, value)
+        return values
+
     def clean(self) -> None:
         super().clean()
+        self.clamp_training_levels()
         hab = self.habilidades_especiales
         if hab is None:
             self.habilidades_especiales = empty_habilidades_especiales()
@@ -431,5 +607,12 @@ class Boxer(models.Model):
             )
 
     def save(self, *args, **kwargs):
+        # Always refresh derived from primaries + training levels before persist.
+        self.calcular_atributos_derivados()
         self.full_clean()
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            # Ensure recalculated derived + training levels are included.
+            extra = set(DERIVED_FIELDS) | set(TRAINING_LEVEL_FIELDS.values())
+            kwargs["update_fields"] = list(set(update_fields) | extra)
         return super().save(*args, **kwargs)

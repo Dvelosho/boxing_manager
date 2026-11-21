@@ -48,7 +48,7 @@ class BoxerAdmin(admin.ModelAdmin):
             {"fields": ("fuerza", "agilidad", "vitalidad")},
         ),
         (
-            "Derivados (1–100)",
+            "Derivados (1–100, recalculated on save)",
             {
                 "fields": (
                     "daño",
@@ -58,6 +58,17 @@ class BoxerAdmin(admin.ModelAdmin):
                     "tenacidad",
                     "equilibrio",
                     "iniciativa",
+                )
+            },
+        ),
+        (
+            "Niveles de entrenamiento (capped by primaries)",
+            {
+                "fields": (
+                    "nivel_entrenamiento_daño",
+                    "nivel_entrenamiento_velocidad",
+                    "nivel_entrenamiento_resistencia",
+                    "nivel_entrenamiento_defensa",
                 )
             },
         ),

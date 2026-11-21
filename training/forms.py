@@ -2,7 +2,12 @@
 
 from django import forms
 
-from boxers.models import COMBO_CATALOG, DERIVED_FIELDS, PHYSICAL_FIELDS, TECHNIQUE_CATALOG
+from boxers.models import (
+    COMBO_CATALOG,
+    PHYSICAL_FIELDS,
+    TECHNIQUE_CATALOG,
+    TRAINABLE_DERIVED_FIELDS,
+)
 
 from .models import Intensity, SessionType
 
@@ -32,7 +37,7 @@ class TrainingSessionForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         skill_choices = [("", "—")] + [
-            (f, f.title()) for f in DERIVED_FIELDS
+            (f, f.title()) for f in TRAINABLE_DERIVED_FIELDS
         ] + [(f, f.title()) for f in PHYSICAL_FIELDS]
         self.fields["focus_skill"].choices = skill_choices
         self.fields["focus_technique_slug"].choices = [("", "—")] + [
