@@ -58,14 +58,7 @@ def _manager(**kwargs):
 
 
 def _bonuses():
-    return {
-        "jab": 10,
-        "cross": 10,
-        "hook": 5,
-        "uppercut": 5,
-        "defensa": 5,
-        "movimiento": 5,
-    }
+    return {"fuerza": 10, "agilidad": 10, "vitalidad": 10}
 
 
 class ChauchLedgerTests(TestCase):

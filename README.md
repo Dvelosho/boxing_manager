@@ -46,6 +46,26 @@ python manage.py createsuperuser   # optional, for /admin/
 python manage.py runserver
 ```
 
+### React islands (Steps 3–4)
+
+Vite React+TS app in `frontend/` builds into `static/frontend/`:
+
+| Page | Island |
+|------|--------|
+| `/dashboard/` | Gym hero + weekly fight calendar |
+| `/boxers/<id>/` | BoxerProfile — Base bars, simulation radar, style/habilidades |
+
+```bash
+cd frontend && npm install && npm run build && cd ..
+DJANGO_DB=sqlite python3 manage.py runserver 0.0.0.0:8000
+# → http://127.0.0.1:8000/dashboard/
+# → http://127.0.0.1:8000/boxers/<id>/
+
+# HMR: VITE_DEV=1 on Django + `cd frontend && npm run dev`
+```
+
+APIs (session auth): `GET /api/dashboard/?week_start=…`, `GET /api/boxers/<id>/` — see `frontend/README.md`.
+
 Open http://127.0.0.1:8000/ — register a manager, confirm email. Managers without a gym are guided to `/gyms/create/`; afterwards use `/dashboard/` or the gym detail page.
 
 ### Media uploads (`MEDIA_ROOT`)
@@ -85,7 +105,9 @@ Session auth via **django-allauth** (CSRF-protected login/logout).
 | `/accounts/login/` | Email + password login |
 | `/accounts/logout/` | Logout (POST + CSRF) |
 | `/accounts/google/login/` | Google OAuth (when configured) |
-| `/dashboard/` | Manager dashboard (login required; redirects to create-gym if none) |
+| `/dashboard/` | Manager dashboard (React island + Django panels; login required) |
+| `/api/dashboard/` | JSON: gym card + ISO-week matches for the React calendar |
+| `/api/boxers/<id>/` | JSON: BoxerProfile (primary Base, simulation, postura, habilidades) |
 | `/after-login/` | Post-login gate → create-gym or dashboard |
 | `/gyms/create/` | Create / customize a gym (first-gym flow) |
 | `/gyms/<id>/` | Gym detail (info, boxers, facilities, staff, upgrade stubs) |
@@ -177,7 +199,7 @@ See [`.env.example`](.env.example). Summary:
 - **User** (`accounts.User`): `AbstractUser` + `display_name`, `country`, `timezone` (IANA; default **Europe/Madrid**), `terms_accepted`, `terms_accepted_at`, `balance` (**Chauch**), `bio`
 - **Gym**: `manager` → User (M:1), `nombre`, `ubicacion`, `descripcion`, `logo`, `nivel`, `recursos`, `popularidad` (0–100), `capacidad_maxima` (starter **2**), `calidad_entrenamiento`, staff slots `kinesiologo` / `nutricionista`, upgrade counters, `fecha_creacion`
 - **GymFacility**: installations belonging to a gym (seeded on create: ring, bags, locker)
-- **Boxer**: `gym` → Gym (M:1); basics (`nombre`, `apodo`, `edad`, `peso`, `estatura`, `alcance`, `categoria_peso`, optional `foto`); technical skills 0–100 (`jab`, `cross`, `hook`, `uppercut`, `defensa`, `movimiento`); JSON flags `tecnicas_aprendidas` / `combos_aprendidos` for later learnable techniques & combos; physical attrs (`fuerza`, `vitalidad`, `velocidad`, `agilidad`); status (`energia`, `moral`, `salud`, `estado` resting/training/injured); `popularidad` (0–100); fight record `victorias` / `derrotas` / `empates`; training counters; `activo`, `fecha_alta`. New boxers blocked when gym is at capacity.
+- **Boxer**: `gym` → Gym (M:1); basics (`nombre`, `apodo`, `edad`, `peso`, `estatura`, `alcance`, `categoria_peso`, optional `foto`); **hierarchical stats 1–100** — primary (`fuerza`, `agilidad`, `vitalidad`); derived via `calcular_atributos_derivados()` (`daño`, `defensa`, `resistencia`, `velocidad`, `tenacidad`, `equilibrio`, `iniciativa`) from Daniel’s formulas + `nivel_entrenamiento_*` additives (capped by primaries) for daño/velocidad/resistencia/defensa; style (`postura_combate` ortodoxa/zurda/agachada, `habilidades_especiales` JSON with `combos` / `defensas` / `tecnicas`); status (`energia`, `moral`, `salud`, `estado` resting/training/injured); `popularidad` (0–100); fight record `victorias` / `derrotas` / `empates`; training counters; `activo`, `fecha_alta`. New boxers blocked when gym is at capacity.
 - **Match** (`matches`): two boxers, `scheduled_date`, type (`amistoso` / `ranking` / `titulo`), status pending/completed, winner + method (KO/TKO/decisión/empate), scores, `round_log` + `fight_stats` JSON, stub `instructions_a` / `instructions_b`, `simulation_seed`, `chauch_awarded`. **One match per manager per ISO week** (enforced on schedule + model `clean`).
 - **WeeklyPlan / DailyPlan / TrainingSession** (`training`): per-boxer ISO-week plan; day shells; timed sessions (`tecnica` / `fisico` / `sparring` / `descanso`) with energy cost, injury risk, cooldown, stub `learning_rate_multiplier`, and `expected_impacts` applied at rest-at-21:00.
 - **LedgerEntry / MonthlySettlement / Sponsor / SponsorOffer / SponsorshipContract** (`economy`): Chauch ledger (income/expense), monthly settlement records, sponsor catalog + time-limited offers/contracts.
@@ -195,10 +217,10 @@ Starter gym rules:
 
 ## Boxers (Phase 4)
 
-- Creation form: name, nickname, weight category, optional photo, **40-point** skill pool on top of base **20** per core skill
-- Physical attrs / age / size randomized within sensible ranges for the chosen weight class
-- Profile page: avatar, personal data, SVG skill radar, fight history from `matches`, W-L-D record, training link, activity state
-- Technique/combo catalogs live as Python constants + JSON slug lists on the boxer; match scheduling accepts stub pre-fight instructions that lightly bias the sim
+- Creation form: name, nickname, weight category, combat stance, optional photo, **30-point** pool on top of base **35** per primary (`fuerza` / `agilidad` / `vitalidad`); derived stats seeded from primaries
+- Age / size randomized within sensible ranges for the chosen weight class
+- Profile page: avatar, personal data, primary + derived SVG radar, fight history from `matches`, W-L-D record, training link, activity state
+- `habilidades_especiales` holds combos / defensas / tecnicas; catalogs remain Python constants for training / match stubs
 - Links from gym detail and dashboard when the gym has free slots
 
 ## Training (Phase 5)
@@ -210,7 +232,7 @@ Daily schedule + weekly planner for each boxer.
 - Session types: **técnica**, **físico**, **sparring**, **descanso**
 - Manager sets **from–to** time windows (day divided into parts); each session spends energy, has intensity-based injury risk, and enforces a cooldown between non-rest blocks
 - **Sparring** capped at **once per ISO week**
-- **Técnica** trains core skills and/or technique/combo catalog slugs (ties into `tecnicas_aprendidas` / `combos_aprendidos`)
+- **Técnica** raises `nivel_entrenamiento_*` for daño/velocidad/resistencia/defensa (capped by primaries) and/or technique/combo slugs in `habilidades_especiales`; derived values refresh via `calcular_atributos_derivados()` on save
 - `learning_rate_multiplier` is a **stub** (default `1.00`) — **TODO: gym equipment formulas**; do not invent full equipment math yet
 - Overtraining alerts when daily energy spend is high, projected energy drops too low, or several high-intensity blocks run without rest
 - Injured boxers may only plan **descanso**

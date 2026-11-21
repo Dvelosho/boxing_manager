@@ -53,15 +53,8 @@ def _manager(**kwargs):
 
 
 def _valid_bonuses():
-    # 40-point pool: 10+10+5+5+5+5
-    return {
-        "jab": 10,
-        "cross": 10,
-        "hook": 5,
-        "uppercut": 5,
-        "defensa": 5,
-        "movimiento": 5,
-    }
+    # 30-point primary pool
+    return {"fuerza": 10, "agilidad": 10, "vitalidad": 10}
 
 
 class TrainingMechanicsTests(TestCase):
@@ -93,11 +86,11 @@ class TrainingMechanicsTests(TestCase):
             start_time=time(9, 0),
             end_time=time(11, 0),
             intensity=Intensity.MEDIUM,
-            focus_skill="jab",
+            focus_skill="daño",
         )
         self.assertEqual(session.status, SessionStatus.PLANNED)
         self.assertGreater(session.energy_cost, 0)
-        self.assertIn("jab", session.expected_impacts)
+        self.assertIn("daño", session.expected_impacts)
         self.assertEqual(session.learning_rate_multiplier, Decimal("1.00"))
         self.boxer.refresh_from_db()
         self.assertEqual(self.boxer.estado, ActivityState.TRAINING)
@@ -142,7 +135,7 @@ class TrainingMechanicsTests(TestCase):
                 start_time=time(10, 30),
                 end_time=time(11, 30),
                 intensity=Intensity.LOW,
-                focus_skill="cross",
+                focus_skill="defensa",
             )
         self.assertIn("Cooldown", str(ctx.exception))
         self.assertEqual(SESSION_COOLDOWN_MINUTES, 60)
@@ -155,9 +148,9 @@ class TrainingMechanicsTests(TestCase):
             start_time=time(11, 0),
             end_time=time(12, 0),
             intensity=Intensity.LOW,
-            focus_skill="cross",
+            focus_skill="defensa",
         )
-        self.assertEqual(session.focus_skill, "cross")
+        self.assertEqual(session.focus_skill, "defensa")
 
     def test_injured_boxer_only_descanso(self):
         self.boxer.estado = ActivityState.INJURED
@@ -204,7 +197,7 @@ class TrainingMechanicsTests(TestCase):
         self.assertTrue(any(a.level == "danger" for a in alerts))
 
     def test_resolve_daily_applies_skill_impact(self):
-        before = self.boxer.jab
+        before = self.boxer.daño
         session = add_session(
             boxer=self.boxer,
             day=self.monday,
@@ -212,7 +205,7 @@ class TrainingMechanicsTests(TestCase):
             start_time=time(9, 0),
             end_time=time(11, 0),
             intensity=Intensity.HIGH,
-            focus_skill="jab",
+            focus_skill="daño",
         )
         daily = session.daily_plan
         # Avoid flaky injury: zero risk for this assertion.
@@ -223,7 +216,7 @@ class TrainingMechanicsTests(TestCase):
         self.assertEqual(result.daily_plans, 1)
         self.assertEqual(result.sessions_applied, 1)
         self.boxer.refresh_from_db()
-        self.assertGreaterEqual(self.boxer.jab, before)
+        self.assertGreaterEqual(self.boxer.daño, before)
         self.assertEqual(self.boxer.estado, ActivityState.RESTING)
         daily.refresh_from_db()
         self.assertIsNotNone(daily.resolved_at)
@@ -239,7 +232,7 @@ class TrainingMechanicsTests(TestCase):
             start_time=time(9, 0),
             end_time=time(10, 30),
             intensity=Intensity.MEDIUM,
-            focus_skill="hook",
+            focus_skill="velocidad",
         )
         TrainingSession.objects.update(injury_risk_pct=0)
 
@@ -272,21 +265,21 @@ class TrainingMechanicsTests(TestCase):
             intensity=Intensity.MEDIUM,
             start_time=time(9, 0),
             end_time=time(11, 0),
-            focus_skill="jab",
+            focus_skill="daño",
             focus_technique_slug="slip",
             gym=self.gym,
         )
-        self.assertIn("jab", tech)
+        self.assertIn("daño", tech)
         self.assertIn("technique_progress", tech)
         phys = compute_expected_impacts(
             session_type=SessionType.FISICO,
             intensity=Intensity.MEDIUM,
             start_time=time(9, 0),
             end_time=time(11, 0),
-            focus_skill="velocidad",
+            focus_skill="agilidad",
             gym=self.gym,
         )
-        self.assertIn("velocidad", phys)
+        self.assertIn("agilidad", phys)
 
 
 class TrainingUITests(TestCase):

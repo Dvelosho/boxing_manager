@@ -10,6 +10,7 @@ class BoxerAdmin(admin.ModelAdmin):
         "apodo",
         "gym",
         "categoria_peso",
+        "postura_combate",
         "estado",
         "popularidad",
         "victorias",
@@ -19,7 +20,7 @@ class BoxerAdmin(admin.ModelAdmin):
         "activo",
         "fecha_alta",
     )
-    list_filter = ("categoria_peso", "estado", "activo", "gym")
+    list_filter = ("categoria_peso", "postura_combate", "estado", "activo", "gym")
     search_fields = ("nombre", "apodo", "gym__nombre")
     autocomplete_fields = ("gym",)
     readonly_fields = ("fecha_alta",)
@@ -43,23 +44,37 @@ class BoxerAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Skills técnicos",
+            "Primarios (1–100)",
+            {"fields": ("fuerza", "agilidad", "vitalidad")},
+        ),
+        (
+            "Derivados (1–100, recalculated on save)",
             {
                 "fields": (
-                    "jab",
-                    "cross",
-                    "hook",
-                    "uppercut",
+                    "daño",
                     "defensa",
-                    "movimiento",
-                    "tecnicas_aprendidas",
-                    "combos_aprendidos",
+                    "resistencia",
+                    "velocidad",
+                    "tenacidad",
+                    "equilibrio",
+                    "iniciativa",
                 )
             },
         ),
         (
-            "Físico",
-            {"fields": ("fuerza", "vitalidad", "velocidad", "agilidad")},
+            "Niveles de entrenamiento (capped by primaries)",
+            {
+                "fields": (
+                    "nivel_entrenamiento_daño",
+                    "nivel_entrenamiento_velocidad",
+                    "nivel_entrenamiento_resistencia",
+                    "nivel_entrenamiento_defensa",
+                )
+            },
+        ),
+        (
+            "Estilo",
+            {"fields": ("postura_combate", "habilidades_especiales")},
         ),
         (
             "Estado",

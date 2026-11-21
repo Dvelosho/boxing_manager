@@ -1,8 +1,20 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Panel del manager — JuegoBoxeo{% endblock %}
 
+{% block extra_head %}
+  {% if vite_dev %}
+    <script type="module" src="http://127.0.0.1:5173/@vite/client"></script>
+  {% else %}
+    <link rel="stylesheet" href="{% static 'frontend/dashboard.css' %}">
+  {% endif %}
+{% endblock %}
+
 {% block content %}
+{# React island: gym hero + weekly fight calendar (Step 3) #}
+<div id="react-dashboard-root" data-api-url="{% url 'accounts:api_dashboard' %}"></div>
+
 <section class="panel">
   <h1>Panel de {{ user.display_name|default:user.email }}</h1>
   <p class="muted">
@@ -142,4 +154,12 @@
     <a class="btn btn-secondary" href="{% url 'matches:list' %}">Ver combates</a>
   </div>
 </section>
+{% endblock %}
+
+{% block extra_body %}
+  {% if vite_dev %}
+    <script type="module" src="http://127.0.0.1:5173/src/dashboard.tsx"></script>
+  {% else %}
+    <script type="module" src="{% static 'frontend/dashboard.js' %}"></script>
+  {% endif %}
 {% endblock %}

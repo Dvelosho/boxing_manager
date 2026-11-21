@@ -1,0 +1,30 @@
+{
+  "_jsx-runtime-CY2wgXim.js": {
+    "file": "chunks/jsx-runtime-CY2wgXim.js",
+    "name": "jsx-runtime"
+  },
+  "src/boxerProfile.tsx": {
+    "file": "boxerProfile.js",
+    "name": "boxerProfile",
+    "src": "src/boxerProfile.tsx",
+    "isEntry": true,
+    "imports": [
+      "_jsx-runtime-CY2wgXim.js"
+    ],
+    "css": [
+      "boxerProfile.css"
+    ]
+  },
+  "src/dashboard.tsx": {
+    "file": "dashboard.js",
+    "name": "dashboard",
+    "src": "src/dashboard.tsx",
+    "isEntry": true,
+    "imports": [
+      "_jsx-runtime-CY2wgXim.js"
+    ],
+    "css": [
+      "dashboard.css"
+    ]
+  }
+}
