@@ -10,7 +10,13 @@ from django.urls import reverse
 
 from allauth.account.models import EmailAddress
 
-from boxers.models import Boxer
+from boxers.models import (
+    Boxer,
+    ConfiguracionCombate,
+    Golpe,
+    Guardia,
+    Postura,
+)
 from boxers.services import create_boxer
 from boxers.forms import DEFAULT_SKILL_BONUSES
 from economy.models import LedgerEntry, TransactionKind
@@ -18,6 +24,7 @@ from gyms.services import create_starter_gym
 
 from .models import Match, MatchStatus, MatchType, ResultMethod
 from .services import (
+    apply_style_percent_mods,
     overall_rating,
     schedule_match,
     simulate_and_complete,
@@ -331,3 +338,190 @@ class MatchViewTests(MatchFixturesMixin, TestCase):
         dash = self.client.get(reverse("accounts:dashboard"))
         self.assertEqual(dash.status_code, 200)
         self.assertContains(dash, "Alpha")
+
+
+class CombatConfigSimulationTests(MatchFixturesMixin, TestCase):
+    """PASO 4 — ConfiguracionCombate mods, preferred punches, energy costs."""
+
+    def _cfg(
+        self,
+        boxer,
+        match,
+        *,
+        guardia="Alta",
+        postura="Zurda",
+        golpe_1="Hook",
+        golpe_2="Overhand",
+    ):
+        return ConfiguracionCombate.objects.create(
+            boxeador=boxer,
+            combate=match,
+            guardia_elegida=Guardia.objects.get(nombre=guardia),
+            postura_elegida=Postura.objects.get(nombre=postura),
+            golpe_1=Golpe.objects.get(nombre=golpe_1),
+            golpe_2=Golpe.objects.get(nombre=golpe_2),
+        )
+
+    def test_apply_style_percent_mods(self):
+        alta = Guardia.objects.get(nombre="Alta")
+        zurda = Postura.objects.get(nombre="Zurda")
+        # Alta: daño *= (1+0-0.05)=0.95, vel *= 0.90, def *= 1.15
+        # Zurda: daño *= 1.10, vel *= 1.05, def *= 0.90
+        d, v, df = apply_style_percent_mods(
+            100.0, 100.0, 100.0, guardia=alta, postura=zurda
+        )
+        self.assertAlmostEqual(d, 100.0 * 0.95 * 1.10, places=4)
+        self.assertAlmostEqual(v, 100.0 * 0.90 * 1.05, places=4)
+        self.assertAlmostEqual(df, 100.0 * 1.15 * 0.90, places=4)
+
+    def test_config_restricts_punches_to_golpe_1_2(self):
+        match = schedule_match(
+            manager=self.user,
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            scheduled_date=self.week_date,
+            simulation_seed="cfg-punches",
+        )
+        cfg_a = self._cfg(self.boxer_a, match, golpe_1="Hook", golpe_2="Cross")
+        cfg_b = self._cfg(
+            self.boxer_b,
+            match,
+            guardia="Clásica",
+            postura="Ortodoxa",
+            golpe_1="Jab",
+            golpe_2="Body Shot",
+        )
+        allowed = {"hook", "cross", "jab", "body_shot"}
+        result = simulate_bout(
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            rounds=4,
+            seed="cfg-punches",
+            config_a=cfg_a,
+            config_b=cfg_b,
+        )
+        punches = {
+            e["punch"]
+            for rnd in result.round_log
+            for e in rnd["events"]
+            if e.get("type") in ("hit", "miss", "knockdown") and e.get("punch")
+        }
+        self.assertTrue(punches)
+        self.assertTrue(punches.issubset(allowed))
+        self.assertTrue(result.fight_stats["combat_config"]["a"])
+        self.assertTrue(result.fight_stats["combat_config"]["b"])
+        self.assertEqual(result.fight_stats["a"]["style"]["golpes"], ["Hook", "Cross"])
+
+    def test_effective_attrs_reflect_mods(self):
+        match = schedule_match(
+            manager=self.user,
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            scheduled_date=self.week_date,
+        )
+        cfg = self._cfg(
+            self.boxer_a,
+            match,
+            guardia="Peek-a-Boo",
+            postura="Ortodoxa",
+            golpe_1="Jab",
+            golpe_2="Cross",
+        )
+        # Peek-a-Boo: +10% daño, +15%/−10% velocidad (net +5%), −15% defensa
+        result = simulate_bout(
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            rounds=1,
+            seed="eff-attrs",
+            config_a=cfg,
+        )
+        snap = result.fight_stats["a"]
+        self.assertAlmostEqual(
+            snap["effective_daño"], float(self.boxer_a.daño) * 1.10, places=1
+        )
+        self.assertAlmostEqual(
+            snap["effective_velocidad"], float(self.boxer_a.velocidad) * 1.05, places=1
+        )
+        self.assertAlmostEqual(
+            snap["effective_defensa"], float(self.boxer_a.defensa) * 0.85, places=1
+        )
+
+    def test_low_energy_falls_back_to_jab_or_reduced(self):
+        from matches.services import (
+            FighterState,
+            PreferredPunch,
+            _pick_punch,
+        )
+        import random
+
+        fighter = FighterState(
+            boxer_id=1,
+            name="Tired",
+            hp=100,
+            energy=6.0,  # enough for Jab (5), not Overhand (30)
+            max_hp=100,
+            max_energy=100,
+            offense=50,
+            defense=50,
+            chin=50,
+            velocidad=50,
+            fuerza=50,
+            skills={"overhand": 50, "jab": 50},
+            known_techniques=[],
+            instructions=[],
+            effective_daño=50,
+            preferred_punches=[
+                PreferredPunch(
+                    key="overhand",
+                    nombre="Overhand",
+                    costo_energia=30,
+                    daño_base=45,
+                    probabilidad_acierto=0.5,
+                    velocidad_ejecucion=3,
+                )
+            ],
+            use_combat_config=True,
+        )
+        choice = _pick_punch(random.Random(1), fighter)
+        self.assertIsNotNone(choice)
+        self.assertEqual(choice.key, "jab")
+        self.assertFalse(choice.reduced)
+
+        fighter.energy = 0.5
+        weak = _pick_punch(random.Random(1), fighter)
+        self.assertIsNotNone(weak)
+        self.assertEqual(weak.key, "jab")
+        self.assertTrue(weak.reduced)
+
+        fighter.energy = 0.0
+        self.assertIsNone(_pick_punch(random.Random(1), fighter))
+
+    def test_simulate_and_complete_reads_configuracion(self):
+        match = schedule_match(
+            manager=self.user,
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            scheduled_date=self.week_date,
+            simulation_seed="complete-cfg",
+        )
+        self._cfg(self.boxer_a, match, golpe_1="Uppercut", golpe_2="Hook")
+        self._cfg(
+            self.boxer_b,
+            match,
+            guardia="Clásica",
+            postura="Agachada",
+            golpe_1="Jab",
+            golpe_2="Cross",
+        )
+        match = simulate_and_complete(match, seed="complete-cfg")
+        self.assertEqual(match.status, MatchStatus.COMPLETED)
+        self.assertTrue(match.fight_stats["combat_config"]["a"])
+        self.assertTrue(match.fight_stats["combat_config"]["b"])
+        punches = {
+            e["punch"]
+            for rnd in match.round_log
+            for e in rnd["events"]
+            if e.get("punch")
+        }
+        # Preferred + possible jab fallback under fatigue
+        self.assertTrue(punches.issubset({"uppercut", "hook", "jab", "cross"}))

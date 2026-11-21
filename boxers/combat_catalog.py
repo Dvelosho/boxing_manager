@@ -286,7 +286,7 @@ class ConfiguracionCombate(models.Model):
     """
     Pre-fight style picks for one boxer in one match (PASO 3).
 
-    Match engine wiring is PASO 4 — this model is storage only for now.
+    Consumed by match simulation (PASO 4) for style mods and preferred punches.
     """
 
     boxeador = models.ForeignKey(
