@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Boxer
+from .models import Boxer, ConfiguracionCombate, Golpe, Guardia, Postura
 
 
 @admin.register(Boxer)
@@ -10,7 +10,8 @@ class BoxerAdmin(admin.ModelAdmin):
         "apodo",
         "gym",
         "categoria_peso",
-        "postura_combate",
+        "postura_actual",
+        "guardia_actual",
         "estado",
         "popularidad",
         "victorias",
@@ -20,9 +21,17 @@ class BoxerAdmin(admin.ModelAdmin):
         "activo",
         "fecha_alta",
     )
-    list_filter = ("categoria_peso", "postura_combate", "estado", "activo", "gym")
+    list_filter = (
+        "categoria_peso",
+        "postura_actual",
+        "guardia_actual",
+        "estado",
+        "activo",
+        "gym",
+    )
     search_fields = ("nombre", "apodo", "gym__nombre")
-    autocomplete_fields = ("gym",)
+    autocomplete_fields = ("gym", "postura_actual", "guardia_actual")
+    filter_horizontal = ("golpes_preferidos",)
     readonly_fields = ("fecha_alta",)
     fieldsets = (
         (
@@ -53,11 +62,9 @@ class BoxerAdmin(admin.ModelAdmin):
                 "fields": (
                     "daño",
                     "defensa",
-                    "resistencia",
                     "velocidad",
-                    "tenacidad",
                     "equilibrio",
-                    "iniciativa",
+                    "resistencia",
                 )
             },
         ),
@@ -69,12 +76,20 @@ class BoxerAdmin(admin.ModelAdmin):
                     "nivel_entrenamiento_velocidad",
                     "nivel_entrenamiento_resistencia",
                     "nivel_entrenamiento_defensa",
+                    "nivel_entrenamiento_equilibrio",
                 )
             },
         ),
         (
             "Estilo",
-            {"fields": ("postura_combate", "habilidades_especiales")},
+            {
+                "fields": (
+                    "postura_actual",
+                    "guardia_actual",
+                    "golpes_preferidos",
+                    "habilidades_especiales",
+                )
+            },
         ),
         (
             "Estado",
@@ -102,3 +117,68 @@ class BoxerAdmin(admin.ModelAdmin):
             },
         ),
     )
+
+
+@admin.register(Guardia)
+class GuardiaAdmin(admin.ModelAdmin):
+    list_display = (
+        "nombre",
+        "bonificacion_defensa",
+        "bonificacion_velocidad",
+        "bonificacion_daño",
+        "penalizacion_defensa",
+        "penalizacion_velocidad",
+        "penalizacion_daño",
+    )
+    search_fields = ("nombre",)
+
+
+@admin.register(Postura)
+class PosturaAdmin(admin.ModelAdmin):
+    list_display = (
+        "nombre",
+        "bonificacion_daño",
+        "bonificacion_velocidad",
+        "bonificacion_defensa",
+        "penalizacion_daño",
+        "penalizacion_velocidad",
+        "penalizacion_defensa",
+    )
+    search_fields = ("nombre",)
+
+
+@admin.register(Golpe)
+class GolpeAdmin(admin.ModelAdmin):
+    list_display = (
+        "nombre",
+        "costo_energia",
+        "daño_base",
+        "velocidad_ejecucion",
+        "probabilidad_acierto",
+    )
+    search_fields = ("nombre",)
+    list_filter = ("velocidad_ejecucion",)
+
+
+@admin.register(ConfiguracionCombate)
+class ConfiguracionCombateAdmin(admin.ModelAdmin):
+    list_display = (
+        "boxeador",
+        "combate",
+        "guardia_elegida",
+        "postura_elegida",
+        "golpe_1",
+        "golpe_2",
+        "fecha_configuracion",
+    )
+    list_filter = ("guardia_elegida", "postura_elegida")
+    search_fields = ("boxeador__nombre",)
+    autocomplete_fields = (
+        "boxeador",
+        "combate",
+        "guardia_elegida",
+        "postura_elegida",
+        "golpe_1",
+        "golpe_2",
+    )
+    readonly_fields = ("fecha_configuracion",)

@@ -63,10 +63,23 @@ export function SimulationRadar({ stats }: Props) {
         <ul className="bp-bars bp-bars--compact">
           {stats.map((stat) => {
             const pct = Math.max(0, Math.min(100, (stat.value / stat.max) * 100));
+            const tip = stat.formula || undefined;
             return (
-              <li key={stat.key} className="bp-bar">
+              <li
+                key={stat.key}
+                className="bp-bar"
+                title={tip}
+                data-formula={tip}
+              >
                 <div className="bp-bar__meta">
-                  <span className="bp-bar__label">{stat.label}</span>
+                  <span className="bp-bar__label">
+                    {stat.label}
+                    {tip ? (
+                      <abbr className="bp-formula-hint" title={tip}>
+                        ⓘ
+                      </abbr>
+                    ) : null}
+                  </span>
                   <span className="bp-bar__value">{stat.value}</span>
                 </div>
                 <div className="bp-bar__track" aria-hidden="true">

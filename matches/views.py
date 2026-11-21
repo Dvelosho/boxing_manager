@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -99,12 +101,48 @@ def match_schedule(request: HttpRequest) -> HttpResponse:
 @login_required
 def match_detail(request: HttpRequest, pk: int) -> HttpResponse:
     match = _owned_match(request.user, pk)
+    from boxers.models import ConfiguracionCombate
+
+    own_boxers = [
+        b
+        for b in (match.boxer_a, match.boxer_b)
+        if b.gym.manager_id == request.user.pk
+    ]
+    configured_ids = set(
+        ConfiguracionCombate.objects.filter(
+            combate=match, boxeador_id__in=[b.pk for b in own_boxers]
+        ).values_list("boxeador_id", flat=True)
+    )
     return render(
         request,
         "matches/match_detail.html",
         {
             "match": match,
             "stats": match.fight_stats or {},
+            "own_boxers": own_boxers,
+            "configured_ids": configured_ids,
+            "show_precombat": match.status == MatchStatus.PENDING and bool(own_boxers),
+        },
+    )
+
+
+@login_required
+def match_precombat(request: HttpRequest, pk: int) -> HttpResponse:
+    """PASO 6 — React PreCombatSetup island for a scheduled match."""
+    match = _owned_match(request.user, pk)
+    if match.status != MatchStatus.PENDING:
+        messages.info(
+            request,
+            "Este combate ya no admite configuración previa.",
+        )
+        return redirect("matches:detail", pk=match.pk)
+    vite_dev = os.environ.get("VITE_DEV", "").lower() in {"1", "true", "yes"}
+    return render(
+        request,
+        "matches/match_precombat.html",
+        {
+            "match": match,
+            "vite_dev": vite_dev,
         },
     )
 

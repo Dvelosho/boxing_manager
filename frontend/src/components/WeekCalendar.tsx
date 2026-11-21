@@ -85,14 +85,32 @@ function DayCell({ day }: { day: DashboardDay }) {
 }
 
 function TooltipRow({ event }: { event: DashboardEvent }) {
+  const setupHref =
+    event.needs_setup || event.status === "pending"
+      ? event.precombat_url
+      : event.url;
+  const setupLabel = event.config_locked
+    ? "Ver preparación"
+    : event.needs_setup
+      ? "Preparar combate"
+      : null;
+
   return (
-    <a className="week-cal__tip-row" href={event.url}>
-      <strong>{event.own_boxer.display_name}</strong>
-      <span> vs {event.opponent.display_name}</span>
+    <div className="week-cal__tip-row">
+      <a href={event.url}>
+        <strong>{event.own_boxer.display_name}</strong>
+        <span> vs {event.opponent.display_name}</span>
+      </a>
       <span className="week-cal__tip-meta">
         {event.time} · {event.match_type_label}
+        {event.config_locked ? " · listo" : event.needs_setup ? " · sin prep." : ""}
       </span>
-    </a>
+      {setupLabel ? (
+        <a className="week-cal__tip-setup" href={setupHref}>
+          {setupLabel}
+        </a>
+      ) : null}
+    </div>
   );
 }
 

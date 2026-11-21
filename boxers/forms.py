@@ -7,7 +7,8 @@ from .models import (
     CREATION_PRIMARY_BASE,
     CREATION_PRIMARY_POOL,
     PRIMARY_FIELDS,
-    PosturaCombate,
+    Guardia,
+    Postura,
     WeightCategory,
 )
 from .services import validate_skill_allocation
@@ -29,7 +30,7 @@ _STAT_MAX_BONUS = 100 - CREATION_PRIMARY_BASE
 
 
 class BoxerCreateForm(forms.Form):
-    """Name, nickname, weight class, stance, optional photo, primary allocation."""
+    """Name, nickname, weight class, stance, guard, optional photo, primary allocation."""
 
     nombre = forms.CharField(
         label="Nombre",
@@ -47,10 +48,15 @@ class BoxerCreateForm(forms.Form):
         choices=WeightCategory.choices,
         initial=WeightCategory.LIGERO,
     )
-    postura_combate = forms.ChoiceField(
+    postura_actual = forms.ModelChoiceField(
         label="Postura de combate",
-        choices=PosturaCombate.choices,
-        initial=PosturaCombate.ORTODOXA,
+        queryset=Postura.objects.all(),
+        required=True,
+    )
+    guardia_actual = forms.ModelChoiceField(
+        label="Guardia preferida",
+        queryset=Guardia.objects.all(),
+        required=True,
     )
     foto = forms.ImageField(
         label="Foto / avatar",
@@ -60,6 +66,14 @@ class BoxerCreateForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Defaults from catalog seed (Ortodoxa / Clásica).
+        if not self.is_bound:
+            ortodoxa = Postura.objects.filter(nombre="Ortodoxa").first()
+            clasica = Guardia.objects.filter(nombre="Clásica").first()
+            if ortodoxa:
+                self.fields["postura_actual"].initial = ortodoxa.pk
+            if clasica:
+                self.fields["guardia_actual"].initial = clasica.pk
         for field in PRIMARY_FIELDS:
             self.fields[f"skill_{field}"] = forms.IntegerField(
                 label=STAT_LABELS[field],

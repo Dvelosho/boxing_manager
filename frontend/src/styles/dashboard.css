@@ -352,6 +352,20 @@
   color: #cbb7a8;
 }
 
+.week-cal__tip-row a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.week-cal__tip-setup {
+  display: inline-block;
+  margin-top: 0.2rem;
+  color: #f0c2b8 !important;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-decoration: underline !important;
+}
+
 @media (max-width: 720px) {
   .gym-hero__frame {
     aspect-ratio: 16 / 10;

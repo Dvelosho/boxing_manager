@@ -3,9 +3,9 @@ Boxer model — hierarchical stats, style, and gym roster membership.
 
 Stats are layered:
   1. Primary (1–100): fuerza, agilidad, vitalidad
-  2. Derived (1–100): daño, defensa, resistencia, velocidad, tenacidad,
-     equilibrio, iniciativa
-  3. Style: postura_combate + habilidades_especiales (combos / defensas)
+  2. Derived (1–100): daño, defensa, velocidad, equilibrio, resistencia
+  3. Style: postura_actual / guardia_actual FKs + golpes_preferidos M2M
+     + habilidades_especiales
 
 Capacity is enforced against the owning Gym (starter max 2).
 """
@@ -37,14 +37,13 @@ PRIMARY_FIELDS = (
     "vitalidad",
 )
 
+# Secondary / derived combat stats only (tenacidad + iniciativa removed).
 DERIVED_FIELDS = (
     "daño",
     "defensa",
-    "resistencia",
     "velocidad",
-    "tenacidad",
     "equilibrio",
-    "iniciativa",
+    "resistencia",
 )
 
 # Derived attrs that gain via nivel_entrenamiento_* (capped by primaries).
@@ -53,6 +52,7 @@ TRAINABLE_DERIVED_FIELDS = (
     "velocidad",
     "resistencia",
     "defensa",
+    "equilibrio",
 )
 
 # attr → Boxer field holding the training additive.
@@ -61,6 +61,7 @@ TRAINING_LEVEL_FIELDS = {
     "velocidad": "nivel_entrenamiento_velocidad",
     "resistencia": "nivel_entrenamiento_resistencia",
     "defensa": "nivel_entrenamiento_defensa",
+    "equilibrio": "nivel_entrenamiento_equilibrio",
 }
 
 # Max training additive ≈ this fraction of the primary-weighted base.
@@ -77,19 +78,29 @@ STATUS_FIELDS = (
     "salud",
 )
 
-# Catalog stubs for later training / pre-fight instruction systems.
+# ---------------------------------------------------------------------------
+# Technique / combo catalogs
+#
 # Seeded into habilidades_especiales on create / data migration.
+# Each punch / combo carries ``costo_energia`` (integer). JSON entries in
+# habilidades_especiales may be either a slug string or an object::
+#
+#   "jab"
+#   {"slug": "jab", "costo_energia": 2}
+#
+# When omitted on an object, the catalog default is used.
+# ---------------------------------------------------------------------------
 TECHNIQUE_CATALOG = (
-    {"slug": "jab", "nombre": "Jab", "kind": "punch"},
-    {"slug": "cross", "nombre": "Cross", "kind": "punch"},
-    {"slug": "hook", "nombre": "Hook", "kind": "punch"},
-    {"slug": "uppercut", "nombre": "Uppercut", "kind": "punch"},
-    {"slug": "slip", "nombre": "Slip", "kind": "evasion"},
-    {"slug": "roll", "nombre": "Roll", "kind": "evasion"},
-    {"slug": "step_back", "nombre": "Step back", "kind": "evasion"},
-    {"slug": "block", "nombre": "Block", "kind": "defense"},
-    {"slug": "parry", "nombre": "Parry", "kind": "defense"},
-    {"slug": "clinch", "nombre": "Clinch", "kind": "defense"},
+    {"slug": "jab", "nombre": "Jab", "kind": "punch", "costo_energia": 2},
+    {"slug": "cross", "nombre": "Cross", "kind": "punch", "costo_energia": 3},
+    {"slug": "hook", "nombre": "Hook", "kind": "punch", "costo_energia": 4},
+    {"slug": "uppercut", "nombre": "Uppercut", "kind": "punch", "costo_energia": 5},
+    {"slug": "slip", "nombre": "Slip", "kind": "evasion", "costo_energia": 3},
+    {"slug": "roll", "nombre": "Roll", "kind": "evasion", "costo_energia": 4},
+    {"slug": "step_back", "nombre": "Step back", "kind": "evasion", "costo_energia": 2},
+    {"slug": "block", "nombre": "Block", "kind": "defense", "costo_energia": 2},
+    {"slug": "parry", "nombre": "Parry", "kind": "defense", "costo_energia": 3},
+    {"slug": "clinch", "nombre": "Clinch", "kind": "defense", "costo_energia": 4},
 )
 
 COMBO_CATALOG = (
@@ -97,18 +108,24 @@ COMBO_CATALOG = (
         "slug": "double_jab_hook",
         "nombre": "Doble jab + hook",
         "steps": ["jab", "jab", "hook"],
+        "costo_energia": 8,
     },
     {
         "slug": "jab_cross_evasion_hook",
         "nombre": "Jab + cross + evasión + hook",
         "steps": ["jab", "cross", "slip", "hook"],
+        "costo_energia": 12,
     },
     {
         "slug": "double_jab_evasion_hook",
         "nombre": "Doble jab + evasión + hook",
         "steps": ["jab", "jab", "slip", "hook"],
+        "costo_energia": 11,
     },
 )
+
+_TECH_BY_SLUG = {t["slug"]: t for t in TECHNIQUE_CATALOG}
+_COMBO_BY_SLUG = {c["slug"]: c for c in COMBO_CATALOG}
 
 DEFENSE_KIND_SLUGS = frozenset(
     entry["slug"]
@@ -120,8 +137,62 @@ stat_validators = [MinValueValidator(STAT_MIN), MaxValueValidator(STAT_MAX)]
 
 
 def empty_habilidades_especiales() -> dict:
-    """Default JSON shape for combos + defense / technique unlocks."""
+    """
+    Default JSON shape for combos + defense / technique unlocks.
+
+    Lists may hold slug strings or ``{slug, costo_energia?}`` objects.
+    """
     return {"combos": [], "defensas": [], "tecnicas": []}
+
+
+def habilidad_entry_slug(entry) -> str:
+    """Normalize a habilidades_especiales list item to its slug."""
+    if isinstance(entry, dict):
+        return str(entry.get("slug") or "")
+    return str(entry or "")
+
+
+def catalog_costo_energia(slug: str, *, kind_bucket: str = "tecnicas") -> int | None:
+    """Lookup default energy cost from technique / combo catalogs."""
+    if kind_bucket == "combos":
+        entry = _COMBO_BY_SLUG.get(slug)
+    else:
+        entry = _TECH_BY_SLUG.get(slug)
+    if not entry:
+        return None
+    return int(entry.get("costo_energia", 0))
+
+
+def normalize_habilidad_entry(
+    entry,
+    *,
+    kind_bucket: str = "tecnicas",
+) -> dict:
+    """
+    Return ``{slug, costo_energia}`` for a JSON list item.
+
+    Accepts a bare slug string or a dict with optional ``costo_energia`` override.
+    """
+    if isinstance(entry, dict):
+        slug = str(entry.get("slug") or "")
+        if "costo_energia" in entry and entry["costo_energia"] is not None:
+            try:
+                cost = int(entry["costo_energia"])
+            except (TypeError, ValueError):
+                cost = catalog_costo_energia(slug, kind_bucket=kind_bucket) or 0
+        else:
+            cost = catalog_costo_energia(slug, kind_bucket=kind_bucket) or 0
+        return {"slug": slug, "costo_energia": cost}
+    slug = str(entry or "")
+    return {
+        "slug": slug,
+        "costo_energia": catalog_costo_energia(slug, kind_bucket=kind_bucket) or 0,
+    }
+
+
+def seed_habilidad_entry(slug: str, *, kind_bucket: str = "tecnicas") -> dict:
+    """Default seeded object form with catalog ``costo_energia``."""
+    return normalize_habilidad_entry(slug, kind_bucket=kind_bucket)
 
 
 def clamp_stat(value: int | float, *, default: int = 50) -> int:
@@ -136,20 +207,15 @@ def primary_weighted_base(attr: str, fuerza: int, agilidad: int, vitalidad: int)
     """Primary-only component of a derived formula (before training additive)."""
     f, a, v = float(fuerza), float(agilidad), float(vitalidad)
     if attr == "daño":
-        return f * 0.7 + a * 0.3
-    if attr == "velocidad":
-        return a * 0.8 + v * 0.2
-    if attr == "resistencia":
-        return v * 0.8 + f * 0.2
+        return f * 1.0
     if attr == "defensa":
-        return a * 0.5 + v * 0.5
+        return f * 0.5 + v * 0.5
+    if attr == "velocidad":
+        return a * 1.0
     if attr == "equilibrio":
-        return a * 0.6 + f * 0.4
-    if attr == "tenacidad":
-        return v * 0.7 + f * 0.3
-    if attr == "iniciativa":
-        # Uses computed velocidad (primary base + training) — callers pass that in.
-        raise ValueError("iniciativa needs velocidad; use calcular_atributos_derivados")
+        return a * 0.5
+    if attr == "resistencia":
+        return v * 1.0
     raise ValueError(f"Unknown derived attr: {attr}")
 
 
@@ -176,6 +242,7 @@ def derive_stats_from_primary(
     nivel_velocidad: int = 0,
     nivel_resistencia: int = 0,
     nivel_defensa: int = 0,
+    nivel_equilibrio: int = 0,
 ) -> dict[str, int]:
     """
     Compute derived 1–100 stats (Daniel’s formulas + optional training additives).
@@ -184,25 +251,22 @@ def derive_stats_from_primary(
     """
     f, a, v = clamp_stat(fuerza), clamp_stat(agilidad), clamp_stat(vitalidad)
     daño = clamp_stat(primary_weighted_base("daño", f, a, v) + nivel_daño)
+    defensa = clamp_stat(primary_weighted_base("defensa", f, a, v) + nivel_defensa)
     velocidad = clamp_stat(
         primary_weighted_base("velocidad", f, a, v) + nivel_velocidad
+    )
+    equilibrio = clamp_stat(
+        primary_weighted_base("equilibrio", f, a, v) + nivel_equilibrio
     )
     resistencia = clamp_stat(
         primary_weighted_base("resistencia", f, a, v) + nivel_resistencia
     )
-    defensa = clamp_stat(primary_weighted_base("defensa", f, a, v) + nivel_defensa)
-    equilibrio = clamp_stat(primary_weighted_base("equilibrio", f, a, v))
-    tenacidad = clamp_stat(primary_weighted_base("tenacidad", f, a, v))
-    # iniciativa uses the *computed* velocidad (includes training additive).
-    iniciativa = clamp_stat(a * 0.7 + velocidad * 0.3)
     return {
         "daño": daño,
         "defensa": defensa,
-        "resistencia": resistencia,
         "velocidad": velocidad,
-        "tenacidad": tenacidad,
         "equilibrio": equilibrio,
-        "iniciativa": iniciativa,
+        "resistencia": resistencia,
     }
 
 
@@ -225,9 +289,35 @@ class ActivityState(models.TextChoices):
 
 
 class PosturaCombate(models.TextChoices):
+    """Legacy CharField values — map to Postura catalog nombres (PASO 3)."""
+
     ORTODOXA = "ortodoxa", "Ortodoxa"
     ZURDA = "zurda", "Zurda"
-    AGACHADA = "agachada", "Agachada (Peek-a-boo)"
+    AGACHADA = "agachada", "Agachada"
+
+
+class GuardiaPreferida(models.TextChoices):
+    """Legacy CharField values — map to Guardia catalog (ortodoxa→Clásica)."""
+
+    ORTODOXA = "ortodoxa", "Ortodoxa"
+    ALTA = "alta", "Alta"
+    PHILLY_SHELL = "philly_shell", "Philly Shell"
+    PEEK_A_BOO = "peek_a_boo", "Peek-a-Boo"
+
+
+# Legacy slug → catalog ``nombre`` (data migration + create helpers).
+POSTURA_SLUG_TO_NOMBRE = {
+    PosturaCombate.ORTODOXA: "Ortodoxa",
+    PosturaCombate.ZURDA: "Zurda",
+    PosturaCombate.AGACHADA: "Agachada",
+}
+GUARDIA_SLUG_TO_NOMBRE = {
+    GuardiaPreferida.ORTODOXA: "Clásica",
+    GuardiaPreferida.ALTA: "Alta",
+    GuardiaPreferida.PHILLY_SHELL: "Philly Shell",
+    GuardiaPreferida.PEEK_A_BOO: "Peek-a-Boo",
+}
+MAX_GOLPES_PREFERIDOS = 2
 
 
 # Sensible physique ranges used when randomizing a new boxer by category.
@@ -329,66 +419,78 @@ class Boxer(models.Model):
         validators=stat_validators,
         help_text="Derived: defensive skill (1–100).",
     )
-    resistencia = models.PositiveSmallIntegerField(
-        default=CREATION_PRIMARY_BASE,
-        validators=stat_validators,
-        help_text="Derived: stamina over rounds (1–100).",
-    )
     velocidad = models.PositiveSmallIntegerField(
         default=CREATION_PRIMARY_BASE,
         validators=stat_validators,
         help_text="Derived: hand/foot speed (1–100).",
-    )
-    tenacidad = models.PositiveSmallIntegerField(
-        default=CREATION_PRIMARY_BASE,
-        validators=stat_validators,
-        help_text="Derived: chin / willpower (1–100).",
     )
     equilibrio = models.PositiveSmallIntegerField(
         default=CREATION_PRIMARY_BASE,
         validators=stat_validators,
         help_text="Derived: balance and recovery after hits (1–100).",
     )
-    iniciativa = models.PositiveSmallIntegerField(
+    resistencia = models.PositiveSmallIntegerField(
         default=CREATION_PRIMARY_BASE,
         validators=stat_validators,
-        help_text="Derived: first-move / ring control (1–100).",
+        help_text="Derived: stamina over rounds (1–100).",
     )
 
     # --- Training additives for trainable derived (capped by primaries) ---
     nivel_entrenamiento_daño = models.PositiveSmallIntegerField(
         default=0,
         validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
-        help_text="Training additive for daño (capped by fuerza/agilidad).",
+        help_text="Training additive for daño (capped by fuerza).",
     )
     nivel_entrenamiento_velocidad = models.PositiveSmallIntegerField(
         default=0,
         validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
-        help_text="Training additive for velocidad (capped by agilidad/vitalidad).",
+        help_text="Training additive for velocidad (capped by agilidad).",
     )
     nivel_entrenamiento_resistencia = models.PositiveSmallIntegerField(
         default=0,
         validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
-        help_text="Training additive for resistencia (capped by vitalidad/fuerza).",
+        help_text="Training additive for resistencia (capped by vitalidad).",
     )
     nivel_entrenamiento_defensa = models.PositiveSmallIntegerField(
         default=0,
         validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
-        help_text="Training additive for defensa (capped by agilidad/vitalidad).",
+        help_text="Training additive for defensa (capped by fuerza/vitalidad).",
+    )
+    nivel_entrenamiento_equilibrio = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
+        help_text="Training additive for equilibrio (capped by agilidad).",
     )
 
-    # --- 3. Style ---
-    postura_combate = models.CharField(
-        max_length=20,
-        choices=PosturaCombate.choices,
-        default=PosturaCombate.ORTODOXA,
-        help_text="Combat stance: Ortodoxa, Zurda, or Agachada (Peek-a-boo).",
+    # --- 3. Style (PASO 3: catalog FKs are source of truth) ---
+    postura_actual = models.ForeignKey(
+        "boxers.Postura",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="boxers",
+        help_text="Current combat stance (catalog Postura).",
+    )
+    guardia_actual = models.ForeignKey(
+        "boxers.Guardia",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="boxers",
+        help_text="Current preferred guard (catalog Guardia).",
+    )
+    golpes_preferidos = models.ManyToManyField(
+        "boxers.Golpe",
+        blank=True,
+        related_name="boxers_preferidos",
+        help_text="Up to 2 preferred punches (enforced in clean / set_golpes_preferidos).",
     )
     habilidades_especiales = models.JSONField(
         default=empty_habilidades_especiales,
         blank=True,
         help_text=(
-            "Special skills JSON: {combos: [...], defensas: [...], tecnicas: [...]}."
+            "Special skills JSON: {combos, defensas, tecnicas}. "
+            "List items are slug strings or {slug, costo_energia?} objects."
         ),
     )
 
@@ -468,33 +570,87 @@ class Boxer(models.Model):
     def primary_stats(self) -> dict[str, int]:
         return {field: getattr(self, field) for field in PRIMARY_FIELDS}
 
+    def _habilidad_slugs(self, bucket: str) -> list[str]:
+        data = self.habilidades_especiales or {}
+        return [
+            slug
+            for slug in (habilidad_entry_slug(e) for e in (data.get(bucket) or []))
+            if slug
+        ]
+
     @property
     def tecnicas_aprendidas(self) -> list:
-        """Compat shim for training / matches until Step 2+."""
-        data = self.habilidades_especiales or {}
-        return list(data.get("tecnicas") or [])
+        """Compat shim for training / matches until later steps."""
+        return self._habilidad_slugs("tecnicas")
 
     @tecnicas_aprendidas.setter
     def tecnicas_aprendidas(self, value: list) -> None:
         data = dict(self.habilidades_especiales or empty_habilidades_especiales())
-        data["tecnicas"] = list(value or [])
+        data["tecnicas"] = [
+            seed_habilidad_entry(habilidad_entry_slug(e), kind_bucket="tecnicas")
+            for e in (value or [])
+        ]
         self.habilidades_especiales = data
 
     @property
     def combos_aprendidos(self) -> list:
-        """Compat shim for training / matches until Step 2+."""
-        data = self.habilidades_especiales or {}
-        return list(data.get("combos") or [])
+        """Compat shim for training / matches until later steps."""
+        return self._habilidad_slugs("combos")
 
     @combos_aprendidos.setter
     def combos_aprendidos(self, value: list) -> None:
         data = dict(self.habilidades_especiales or empty_habilidades_especiales())
-        data["combos"] = list(value or [])
+        data["combos"] = [
+            seed_habilidad_entry(habilidad_entry_slug(e), kind_bucket="combos")
+            for e in (value or [])
+        ]
         self.habilidades_especiales = data
 
     def known_defensas(self) -> list:
-        data = self.habilidades_especiales or {}
-        return list(data.get("defensas") or [])
+        return self._habilidad_slugs("defensas")
+
+    @property
+    def postura_combate(self) -> str:
+        """Compat slug for API / templates (derived from postura_actual)."""
+        if self.postura_actual_id and self.postura_actual:
+            return self.postura_actual.nombre.lower()
+        return PosturaCombate.ORTODOXA
+
+    @property
+    def guardia_preferida(self) -> str:
+        """Compat slug for API / CSS (Clásica → ortodoxa)."""
+        if not self.guardia_actual_id or not self.guardia_actual:
+            return GuardiaPreferida.ORTODOXA
+        nombre = self.guardia_actual.nombre
+        reverse = {v: k for k, v in GUARDIA_SLUG_TO_NOMBRE.items()}
+        return reverse.get(nombre, nombre.lower().replace(" ", "_").replace("-", "_"))
+
+    def get_postura_combate_display(self) -> str:
+        if self.postura_actual_id and self.postura_actual:
+            return self.postura_actual.nombre
+        return PosturaCombate.ORTODOXA.label
+
+    def get_guardia_preferida_display(self) -> str:
+        if self.guardia_actual_id and self.guardia_actual:
+            return self.guardia_actual.nombre
+        return "Clásica"
+
+    def set_golpes_preferidos(self, golpes) -> None:
+        """Assign preferred punches (max ``MAX_GOLPES_PREFERIDOS``)."""
+        items = list(golpes or [])
+        if len(items) > MAX_GOLPES_PREFERIDOS:
+            raise ValidationError(
+                {
+                    "golpes_preferidos": (
+                        f"Máximo {MAX_GOLPES_PREFERIDOS} golpes preferidos."
+                    )
+                }
+            )
+        if self.pk is None:
+            raise ValidationError(
+                {"golpes_preferidos": "Guarda el boxer antes de asignar golpes."}
+            )
+        self.golpes_preferidos.set(items)
 
     def training_level_cap(self, attr: str) -> int:
         """Primary-dictated cap for ``nivel_entrenamiento_*`` of a trainable derived."""
@@ -548,15 +704,14 @@ class Boxer(models.Model):
 
         Daniel’s formulas (clamp 1–100)::
 
-            daño        = fuerza*0.7 + agilidad*0.3 + nivel_entrenamiento_daño
-            velocidad   = agilidad*0.8 + vitalidad*0.2 + nivel_entrenamiento_velocidad
-            resistencia = vitalidad*0.8 + fuerza*0.2 + nivel_entrenamiento_resistencia
-            defensa     = agilidad*0.5 + vitalidad*0.5 + nivel_entrenamiento_defensa
-            equilibrio  = agilidad*0.6 + fuerza*0.4
-            tenacidad   = vitalidad*0.7 + fuerza*0.3
-            iniciativa  = agilidad*0.7 + velocidad*0.3   # uses computed velocidad
+            daño        = fuerza*1.0 + nivel_entrenamiento_daño
+            velocidad   = agilidad*1.0 + nivel_entrenamiento_velocidad
+            equilibrio  = agilidad*0.5 + nivel_entrenamiento_equilibrio
+            resistencia = vitalidad*1.0 + nivel_entrenamiento_resistencia
+            defensa     = fuerza*0.5 + vitalidad*0.5 + nivel_entrenamiento_defensa
 
-        Called on ``save`` and after training resolution. Returns the new values.
+        Mutates in-memory fields only — never calls ``save`` (avoids recursion
+        when invoked from ``Boxer.save``). Returns the new values.
         """
         self.clamp_training_levels()
         values = derive_stats_from_primary(
@@ -567,6 +722,7 @@ class Boxer(models.Model):
             nivel_velocidad=self.nivel_entrenamiento_velocidad,
             nivel_resistencia=self.nivel_entrenamiento_resistencia,
             nivel_defensa=self.nivel_entrenamiento_defensa,
+            nivel_equilibrio=self.nivel_entrenamiento_equilibrio,
         )
         for field, value in values.items():
             setattr(self, field, value)
@@ -592,6 +748,30 @@ class Boxer(models.Model):
                 raise ValidationError(
                     {f"habilidades_especiales": f"«{key}» must be a list of slugs."}
                 )
+            for item in hab.get(key) or []:
+                if isinstance(item, str):
+                    continue
+                if isinstance(item, dict) and item.get("slug"):
+                    continue
+                raise ValidationError(
+                    {
+                        "habilidades_especiales": (
+                            f"«{key}» items must be slug strings or "
+                            "{slug, costo_energia?} objects."
+                        )
+                    }
+                )
+        if self.pk is not None:
+            golpe_count = self.golpes_preferidos.count()
+            if golpe_count > MAX_GOLPES_PREFERIDOS:
+                raise ValidationError(
+                    {
+                        "golpes_preferidos": (
+                            f"Máximo {MAX_GOLPES_PREFERIDOS} golpes preferidos "
+                            f"(tiene {golpe_count})."
+                        )
+                    }
+                )
         if self.gym_id is None:
             return
         # Existing boxers keep their slot; only block new joins over capacity.
@@ -607,12 +787,37 @@ class Boxer(models.Model):
             )
 
     def save(self, *args, **kwargs):
-        # Always refresh derived from primaries + training levels before persist.
-        self.calcular_atributos_derivados()
-        self.full_clean()
-        update_fields = kwargs.get("update_fields")
-        if update_fields is not None:
-            # Ensure recalculated derived + training levels are included.
-            extra = set(DERIVED_FIELDS) | set(TRAINING_LEVEL_FIELDS.values())
-            kwargs["update_fields"] = list(set(update_fields) | extra)
-        return super().save(*args, **kwargs)
+        """
+        Persist after refreshing derived stats.
+
+        Re-entrancy guard: nested ``save`` (e.g. signals) skips recalc +
+        ``full_clean`` and goes straight to ``Model.save``, so recalculation
+        inside this method cannot recurse.
+        """
+        if getattr(self, "_saving_derived", False):
+            return super().save(*args, **kwargs)
+
+        self._saving_derived = True
+        try:
+            self.calcular_atributos_derivados()
+            self.full_clean()
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                extra = set(DERIVED_FIELDS) | set(TRAINING_LEVEL_FIELDS.values())
+                kwargs["update_fields"] = list(set(update_fields) | extra)
+            return super().save(*args, **kwargs)
+        finally:
+            self._saving_derived = False
+
+
+# PASO 2–3 combat catalog + ConfiguracionCombate.
+from .combat_catalog import (  # noqa: E402
+    GOLPES_SEED,
+    GUARDIAS_SEED,
+    POSTURAS_SEED,
+    ConfiguracionCombate,
+    Golpe,
+    Guardia,
+    Postura,
+    seed_combat_catalog,
+)

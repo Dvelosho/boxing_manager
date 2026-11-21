@@ -4,6 +4,7 @@ import type { BoxerProfilePayload } from "../boxerTypes";
 import { PrimaryBars } from "./PrimaryBars";
 import { SimulationRadar } from "./SimulationRadar";
 import { StylePanel } from "./StylePanel";
+import { TacticalConfigPanel } from "./TacticalConfigPanel";
 
 type Props = {
   boxerId: number;
@@ -70,9 +71,19 @@ export function BoxerProfileApp({ boxerId }: Props) {
     <div className="bp-island">
       <PrimaryBars stats={payload.primary} sectionLabel={payload.primary_label} />
       <SimulationRadar stats={payload.simulation} />
+      <TacticalConfigPanel
+        boxerId={boxerId}
+        catalog={payload.catalog}
+        guardiaId={payload.guardia_actual_id}
+        posturaId={payload.postura_actual_id}
+        golpesPreferidos={payload.golpes_preferidos}
+        onSaved={setPayload}
+      />
       <StylePanel
         postura={payload.postura_combate}
         posturaLabel={payload.postura_combate_label}
+        guardia={payload.guardia_preferida}
+        guardiaLabel={payload.guardia_preferida_label}
         habilidades={payload.habilidades}
       />
     </div>

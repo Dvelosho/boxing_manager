@@ -3,7 +3,8 @@
 Vite app with Django-mounted islands:
 
 1. **Dashboard** — gym hero + weekly fight calendar → `/dashboard/`
-2. **BoxerProfile** — Base bars + simulation radar + style/habilidades → `/boxers/<id>/`
+2. **BoxerProfile** — Base bars + simulation radar + tactical style → `/boxers/<id>/`
+3. **PreCombatSetup** — guardia/postura/2 golpes before a bout → `/matches/<id>/precombat/`
 
 ## Commands
 
@@ -36,5 +37,6 @@ cd frontend && npm run dev
 
 ## APIs
 
-- `GET /api/dashboard/?week_start=YYYY-MM-DD` — gym + week matches
-- `GET /api/boxers/<id>/` — primary / simulation / postura / habilidades (session auth)
+- `GET /api/dashboard/?week_start=YYYY-MM-DD` — gym + week matches (+ precombat links)
+- `GET|PATCH /api/boxers/<id>/` — profile + tactical FKs/M2M
+- `GET|POST /api/matches/<id>/precombat/` — PreCombatSetup / immutable ConfiguracionCombate

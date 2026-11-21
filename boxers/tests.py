@@ -15,13 +15,20 @@ from gyms.models import STARTER_CAPACITY
 from gyms.services import create_starter_gym
 
 from .forms import DEFAULT_SKILL_BONUSES, BoxerCreateForm
+from .combat_catalog import GOLPES_SEED, GUARDIAS_SEED, POSTURAS_SEED
 from .models import (
     CREATION_PRIMARY_BASE,
     CREATION_PRIMARY_POOL,
+    MAX_GOLPES_PREFERIDOS,
     PRIMARY_FIELDS,
     TRAINING_LEVEL_CAP_RATIO,
     ActivityState,
     Boxer,
+    ConfiguracionCombate,
+    Golpe,
+    Guardia,
+    GuardiaPreferida,
+    Postura,
     PosturaCombate,
     WeightCategory,
     clamp_stat,
@@ -106,6 +113,7 @@ class BoxerModelValidationTests(TestCase):
         )
         self.assertEqual(boxer.categoria_peso, WeightCategory.MEDIO)
         self.assertEqual(boxer.estado, ActivityState.RESTING)
+        self.assertEqual(boxer.postura_actual.nombre, "Zurda")
         self.assertEqual(boxer.postura_combate, PosturaCombate.ZURDA)
         self.assertEqual(boxer.apodo, "El Toro")
         self.assertTrue(16 <= boxer.edad <= 50)
@@ -139,22 +147,21 @@ class DerivedStatsFormulaTests(TestCase):
             nivel_entrenamiento_velocidad=3,
             nivel_entrenamiento_resistencia=2,
             nivel_entrenamiento_defensa=4,
+            nivel_entrenamiento_equilibrio=6,
         )
         values = boxer.calcular_atributos_derivados()
-        expected_daño = clamp_stat(50 * 0.7 + 40 * 0.3 + 5)
-        expected_vel = clamp_stat(40 * 0.8 + 60 * 0.2 + 3)
-        expected_res = clamp_stat(60 * 0.8 + 50 * 0.2 + 2)
-        expected_def = clamp_stat(40 * 0.5 + 60 * 0.5 + 4)
-        expected_eq = clamp_stat(40 * 0.6 + 50 * 0.4)
-        expected_ten = clamp_stat(60 * 0.7 + 50 * 0.3)
-        expected_ini = clamp_stat(40 * 0.7 + expected_vel * 0.3)
+        expected_daño = clamp_stat(50 * 1.0 + 5)
+        expected_vel = clamp_stat(40 * 1.0 + 3)
+        expected_eq = clamp_stat(40 * 0.5 + 6)
+        expected_res = clamp_stat(60 * 1.0 + 2)
+        expected_def = clamp_stat(50 * 0.5 + 60 * 0.5 + 4)
         self.assertEqual(values["daño"], expected_daño)
-        self.assertEqual(values["velocidad"], expected_vel)
-        self.assertEqual(values["resistencia"], expected_res)
         self.assertEqual(values["defensa"], expected_def)
+        self.assertEqual(values["velocidad"], expected_vel)
         self.assertEqual(values["equilibrio"], expected_eq)
-        self.assertEqual(values["tenacidad"], expected_ten)
-        self.assertEqual(values["iniciativa"], expected_ini)
+        self.assertEqual(values["resistencia"], expected_res)
+        self.assertNotIn("tenacidad", values)
+        self.assertNotIn("iniciativa", values)
         self.assertEqual(boxer.daño, expected_daño)
 
     def test_save_recalculates_derived(self):
@@ -163,7 +170,8 @@ class DerivedStatsFormulaTests(TestCase):
         )
         expected = derive_stats_from_primary(70, 30, 50)
         self.assertEqual(boxer.daño, expected["daño"])
-        self.assertEqual(boxer.iniciativa, expected["iniciativa"])
+        self.assertEqual(boxer.equilibrio, expected["equilibrio"])
+        self.assertEqual(boxer.resistencia, expected["resistencia"])
 
     def test_raise_training_level_respects_primary_cap(self):
         boxer = Boxer(
@@ -172,15 +180,19 @@ class DerivedStatsFormulaTests(TestCase):
         cap = boxer.training_level_cap("daño")
         expected_cap = training_level_cap_for("daño", 50, 50, 50)
         self.assertEqual(cap, expected_cap)
-        self.assertEqual(
-            cap, int(round((50 * 0.7 + 50 * 0.3) * TRAINING_LEVEL_CAP_RATIO))
-        )
+        self.assertEqual(cap, int(round((50 * 1.0) * TRAINING_LEVEL_CAP_RATIO)))
         before, after = boxer.raise_training_level("daño", cap + 50)
         self.assertEqual(before, 0)
         self.assertEqual(after, cap)
         self.assertEqual(boxer.nivel_entrenamiento_daño, cap)
-        # Non-trainable derived: no-op
-        self.assertEqual(boxer.raise_training_level("equilibrio", 10), (0, 0))
+        # Equilibrio is trainable (capped by agilidad*0.5).
+        eq_cap = boxer.training_level_cap("equilibrio")
+        self.assertEqual(
+            eq_cap, int(round((50 * 0.5) * TRAINING_LEVEL_CAP_RATIO))
+        )
+        before_eq, after_eq = boxer.raise_training_level("equilibrio", 10)
+        self.assertEqual(before_eq, 0)
+        self.assertEqual(after_eq, min(10, eq_cap))
 
     def test_training_level_feeds_derived_on_save(self):
         boxer = create_boxer(
@@ -192,6 +204,17 @@ class DerivedStatsFormulaTests(TestCase):
         boxer.refresh_from_db()
         self.assertEqual(boxer.nivel_entrenamiento_daño, 5)
         self.assertEqual(boxer.daño, base_daño + 5)
+
+    def test_equilibrio_training_feeds_derived_on_save(self):
+        boxer = create_boxer(
+            gym=self.gym, nombre="EqGain", skill_bonuses=_valid_bonuses()
+        )
+        base_eq = boxer.equilibrio
+        boxer.raise_training_level("equilibrio", 4)
+        boxer.save()
+        boxer.refresh_from_db()
+        self.assertEqual(boxer.nivel_entrenamiento_equilibrio, 4)
+        self.assertEqual(boxer.equilibrio, base_eq + 4)
 
 
 class SkillPoolTests(TestCase):
@@ -230,7 +253,8 @@ class SkillPoolTests(TestCase):
                 "nombre": "Ana",
                 "apodo": "Rayo",
                 "categoria_peso": WeightCategory.LIGERO,
-                "postura_combate": PosturaCombate.ORTODOXA,
+                "postura_actual": Postura.objects.get(nombre="Ortodoxa").pk,
+                "guardia_actual": Guardia.objects.get(nombre="Clásica").pk,
                 **{f"skill_{k}": v for k, v in DEFAULT_SKILL_BONUSES.items()},
             }
         )
@@ -242,7 +266,8 @@ class SkillPoolTests(TestCase):
             data={
                 "nombre": "Ana",
                 "categoria_peso": WeightCategory.LIGERO,
-                "postura_combate": PosturaCombate.ORTODOXA,
+                "postura_actual": Postura.objects.get(nombre="Ortodoxa").pk,
+                "guardia_actual": Guardia.objects.get(nombre="Alta").pk,
                 **{f"skill_{k}": 0 for k in PRIMARY_FIELDS},
             }
         )
@@ -266,7 +291,8 @@ class BoxerViewTests(TestCase):
                 "nombre": "Carla",
                 "apodo": "La Pantera",
                 "categoria_peso": WeightCategory.PLUMA,
-                "postura_combate": PosturaCombate.AGACHADA,
+                "postura_actual": Postura.objects.get(nombre="Agachada").pk,
+                "guardia_actual": Guardia.objects.get(nombre="Peek-a-Boo").pk,
                 "foto": photo,
                 **{f"skill_{k}": v for k, v in DEFAULT_SKILL_BONUSES.items()},
             },
@@ -275,7 +301,8 @@ class BoxerViewTests(TestCase):
         boxer = Boxer.objects.get(nombre="Carla")
         self.assertEqual(boxer.gym, self.gym)
         self.assertEqual(boxer.apodo, "La Pantera")
-        self.assertEqual(boxer.postura_combate, PosturaCombate.AGACHADA)
+        self.assertEqual(boxer.postura_actual.nombre, "Agachada")
+        self.assertEqual(boxer.guardia_actual.nombre, "Peek-a-Boo")
         self.assertTrue(boxer.foto)
         self.assertEqual(response.url, reverse("boxers:created", kwargs={"pk": boxer.pk}))
 
@@ -373,7 +400,189 @@ class BoxerProfileApiTests(TestCase):
             [row["key"] for row in payload["primary"]],
             ["fuerza", "agilidad", "vitalidad"],
         )
-        self.assertEqual(len(payload["simulation"]), 7)
+        self.assertEqual(len(payload["simulation"]), 5)
+        self.assertEqual(
+            [row["key"] for row in payload["simulation"]],
+            ["daño", "defensa", "velocidad", "equilibrio", "resistencia"],
+        )
+        for row in payload["simulation"]:
+            self.assertIn("formula", row)
+            self.assertIn("=", row["formula"])
         self.assertEqual(payload["postura_combate"], PosturaCombate.AGACHADA)
+        self.assertIn("guardia_preferida", payload)
+        self.assertIn("catalog", payload)
+        self.assertEqual(len(payload["catalog"]["guardias"]), 4)
+        self.assertEqual(len(payload["catalog"]["posturas"]), 3)
+        self.assertEqual(len(payload["catalog"]["golpes"]), 6)
+        self.assertEqual(payload["catalog"]["max_golpes_preferidos"], 2)
         self.assertTrue(any(h["bucket"] == "tecnicas" for h in payload["habilidades"]))
         self.assertIn("energy_cost", payload["habilidades"][0])
+        self.assertIn("costo_energia", payload["habilidades"][0])
+        self.assertIsInstance(payload["habilidades"][0]["costo_energia"], int)
+
+    def test_api_patch_updates_style_fks(self):
+        self.client.login(email="api@example.com", password="Str0ng-Pass-Word!")
+        alta = Guardia.objects.get(nombre="Alta")
+        zurda = Postura.objects.get(nombre="Zurda")
+        jab = Golpe.objects.get(nombre="Jab")
+        hook = Golpe.objects.get(nombre="Hook")
+        url = reverse("boxers:api_profile", kwargs={"pk": self.boxer.pk})
+        response = self.client.patch(
+            url,
+            data={
+                "guardia_actual_id": alta.pk,
+                "postura_actual_id": zurda.pk,
+                "golpes_preferidos": [jab.pk, hook.pk],
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["guardia_actual_id"], alta.pk)
+        self.assertEqual(payload["postura_actual_id"], zurda.pk)
+        self.assertCountEqual(
+            [g["nombre"] for g in payload["golpes_preferidos"]],
+            ["Jab", "Hook"],
+        )
+        self.boxer.refresh_from_db()
+        self.assertEqual(self.boxer.guardia_actual_id, alta.pk)
+        self.assertEqual(self.boxer.postura_actual_id, zurda.pk)
+        self.assertCountEqual(
+            list(self.boxer.golpes_preferidos.values_list("nombre", flat=True)),
+            ["Jab", "Hook"],
+        )
+
+    def test_api_patch_rejects_three_golpes(self):
+        self.client.login(email="api@example.com", password="Str0ng-Pass-Word!")
+        ids = list(Golpe.objects.values_list("pk", flat=True)[:3])
+        response = self.client.patch(
+            reverse("boxers:api_profile", kwargs={"pk": self.boxer.pk}),
+            data={"golpes_preferidos": ids},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "validation_error")
+
+
+class CombatCatalogSeedTests(TestCase):
+    """PASO 2 — Guardia / Postura / Golpe seeded by migration."""
+
+    def test_guardias_seeded(self):
+        self.assertEqual(Guardia.objects.count(), 4)
+        names = set(Guardia.objects.values_list("nombre", flat=True))
+        self.assertEqual(names, {row["nombre"] for row in GUARDIAS_SEED})
+        alta = Guardia.objects.get(nombre="Alta")
+        self.assertAlmostEqual(alta.bonificacion_defensa, 0.15)
+        self.assertAlmostEqual(alta.penalizacion_velocidad, 0.10)
+        self.assertAlmostEqual(alta.penalizacion_daño, 0.05)
+        philly = Guardia.objects.get(nombre="Philly Shell")
+        self.assertAlmostEqual(philly.bonificacion_defensa, 0.20)
+        self.assertAlmostEqual(philly.bonificacion_daño, 0.10)
+        self.assertAlmostEqual(philly.penalizacion_defensa, 0.15)
+        peek = Guardia.objects.get(nombre="Peek-a-Boo")
+        self.assertAlmostEqual(peek.bonificacion_velocidad, 0.15)
+        self.assertAlmostEqual(peek.bonificacion_daño, 0.10)
+        self.assertAlmostEqual(peek.penalizacion_defensa, 0.15)
+
+    def test_posturas_seeded(self):
+        self.assertEqual(Postura.objects.count(), 3)
+        zurda = Postura.objects.get(nombre="Zurda")
+        self.assertAlmostEqual(zurda.bonificacion_daño, 0.10)
+        self.assertAlmostEqual(zurda.bonificacion_velocidad, 0.05)
+        self.assertAlmostEqual(zurda.penalizacion_defensa, 0.10)
+        agachada = Postura.objects.get(nombre="Agachada")
+        self.assertAlmostEqual(agachada.bonificacion_defensa, 0.15)
+        self.assertAlmostEqual(agachada.bonificacion_daño, 0.10)
+        self.assertAlmostEqual(agachada.penalizacion_velocidad, 0.15)
+        self.assertIn("alcance", agachada.descripcion_desventajas.lower())
+        names = set(Postura.objects.values_list("nombre", flat=True))
+        self.assertEqual(names, {row["nombre"] for row in POSTURAS_SEED})
+
+    def test_golpes_seeded(self):
+        self.assertEqual(Golpe.objects.count(), 6)
+        jab = Golpe.objects.get(nombre="Jab")
+        self.assertEqual(jab.costo_energia, 5)
+        self.assertEqual(jab.daño_base, 10)
+        self.assertEqual(jab.velocidad_ejecucion, 10)
+        self.assertAlmostEqual(jab.probabilidad_acierto, 0.85)
+        overhand = Golpe.objects.get(nombre="Overhand")
+        self.assertEqual(overhand.costo_energia, 30)
+        self.assertEqual(overhand.daño_base, 45)
+        self.assertEqual(overhand.velocidad_ejecucion, 3)
+        self.assertAlmostEqual(overhand.probabilidad_acierto, 0.50)
+        names = set(Golpe.objects.values_list("nombre", flat=True))
+        self.assertEqual(names, {row["nombre"] for row in GOLPES_SEED})
+
+    def test_boxer_fks_point_at_catalog(self):
+        """PASO 3 wires Boxer → catalog FKs / M2M."""
+        field_names = {f.name for f in Boxer._meta.get_fields()}
+        self.assertIn("guardia_actual", field_names)
+        self.assertIn("postura_actual", field_names)
+        self.assertIn("golpes_preferidos", field_names)
+        self.assertNotIn("guardia_preferida", field_names)
+        self.assertNotIn("postura_combate", {f.name for f in Boxer._meta.fields})
+
+
+class Paso3BoxerStyleTests(TestCase):
+    def setUp(self):
+        self.user = _manager(username="paso3", email="paso3@example.com")
+        self.gym = create_starter_gym(
+            manager=self.user, nombre="Paso3 Gym", ubicacion="Linares"
+        )
+
+    def test_create_maps_legacy_slugs_to_catalog(self):
+        boxer = create_boxer(
+            gym=self.gym,
+            nombre="Map",
+            skill_bonuses=_valid_bonuses(),
+            postura_combate=PosturaCombate.ZURDA,
+            guardia_preferida=GuardiaPreferida.PHILLY_SHELL,
+        )
+        self.assertEqual(boxer.postura_actual.nombre, "Zurda")
+        self.assertEqual(boxer.guardia_actual.nombre, "Philly Shell")
+        self.assertEqual(boxer.guardia_preferida, GuardiaPreferida.PHILLY_SHELL)
+
+    def test_golpes_preferidos_max_two(self):
+        boxer = create_boxer(
+            gym=self.gym, nombre="Punches", skill_bonuses=_valid_bonuses()
+        )
+        golpes = list(Golpe.objects.all()[:3])
+        self.assertEqual(len(golpes), 3)
+        with self.assertRaises(ValidationError):
+            boxer.set_golpes_preferidos(golpes)
+        boxer.set_golpes_preferidos(golpes[:MAX_GOLPES_PREFERIDOS])
+        self.assertEqual(boxer.golpes_preferidos.count(), 2)
+
+    def test_configuracion_combate_unique_per_match(self):
+        from matches.models import Match, MatchType
+        from datetime import date
+
+        boxer = create_boxer(
+            gym=self.gym, nombre="CfgA", skill_bonuses=_valid_bonuses()
+        )
+        other = create_boxer(
+            gym=self.gym, nombre="CfgB", skill_bonuses=_valid_bonuses()
+        )
+        match = Match.objects.create(
+            boxer_a=boxer,
+            boxer_b=other,
+            scheduled_date=date.today(),
+            match_type=MatchType.AMISTOSO,
+        )
+        ConfiguracionCombate.objects.create(
+            boxeador=boxer,
+            combate=match,
+            guardia_elegida=boxer.guardia_actual,
+            postura_elegida=boxer.postura_actual,
+            golpe_1=Golpe.objects.get(nombre="Jab"),
+            golpe_2=Golpe.objects.get(nombre="Cross"),
+        )
+        from django.db import IntegrityError
+
+        with self.assertRaises(IntegrityError):
+            ConfiguracionCombate.objects.create(
+                boxeador=boxer,
+                combate=match,
+                guardia_elegida=boxer.guardia_actual,
+                postura_elegida=boxer.postura_actual,
+            )

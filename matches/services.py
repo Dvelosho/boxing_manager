@@ -1,9 +1,9 @@
 """
 Match scheduling, weekly-cap enforcement, skill-based simulation, and Chauch hooks.
 
-Simulation is deterministic given ``simulation_seed``. Pre-fight technique
-instructions are accepted as stubs and lightly bias punch selection when the
-boxer already knows those slugs.
+Simulation is deterministic given ``simulation_seed``. PASO 4 reads
+``ConfiguracionCombate`` (guard/stance % mods, golpe_1/golpe_2, energy costs).
+Pre-fight technique instructions remain a light bias when no combat config.
 """
 
 from __future__ import annotations
@@ -24,6 +24,8 @@ from boxers.models import (
     TECHNIQUE_CATALOG,
     ActivityState,
     Boxer,
+    ConfiguracionCombate,
+    Golpe,
 )
 from economy.models import DEFAULT_EVENT_PRIZE, DEFAULT_FIGHT_WIN_PRIZE
 from economy.services import credit_fight_win, credit_prize
@@ -41,7 +43,29 @@ from .models import (
 # Constants
 # ---------------------------------------------------------------------------
 
-PUNCH_TYPES = ("jab", "cross", "hook", "uppercut")
+PUNCH_TYPES = ("jab", "cross", "hook", "uppercut", "body_shot", "overhand")
+
+# Catalog Golpe.nombre → sim key used in logs / legacy weights.
+GOLPE_NOMBRE_TO_KEY = {
+    "Jab": "jab",
+    "Cross": "cross",
+    "Hook": "hook",
+    "Uppercut": "uppercut",
+    "Body Shot": "body_shot",
+    "Overhand": "overhand",
+}
+
+LEGACY_PUNCH_POWER = {
+    "jab": 4.0,
+    "cross": 7.0,
+    "hook": 8.5,
+    "uppercut": 9.5,
+    "body_shot": 6.5,
+    "overhand": 10.0,
+}
+
+# When energy cannot cover preferred punches, fall back to Jab (or half power).
+LOW_ENERGY_POWER_FACTOR = 0.55
 
 WIN_PAYOUT = {
     MatchType.AMISTOSO: Decimal("150.00"),
@@ -174,24 +198,93 @@ def schedule_match(
 # ---------------------------------------------------------------------------
 
 
-def skill_offense(boxer: Boxer) -> float:
-    return boxer.daño * 0.55 + boxer.fuerza * 0.25 + boxer.velocidad * 0.20
+def skill_offense(
+    boxer: Boxer,
+    *,
+    daño: float | None = None,
+    velocidad: float | None = None,
+) -> float:
+    d = float(boxer.daño if daño is None else daño)
+    v = float(boxer.velocidad if velocidad is None else velocidad)
+    return d * 0.55 + boxer.fuerza * 0.25 + v * 0.20
 
 
-def skill_defense(boxer: Boxer) -> float:
-    return boxer.defensa * 0.45 + boxer.equilibrio * 0.30 + boxer.agilidad * 0.25
+def skill_defense(
+    boxer: Boxer,
+    *,
+    defensa: float | None = None,
+) -> float:
+    df = float(boxer.defensa if defensa is None else defensa)
+    return df * 0.45 + boxer.equilibrio * 0.30 + boxer.agilidad * 0.25
 
 
 def skill_chin(boxer: Boxer) -> float:
-    return boxer.tenacidad * 0.5 + boxer.vitalidad * 0.3 + boxer.salud * 0.2
+    # tenacidad removed — chin leans on vitalidad + resistencia.
+    return boxer.vitalidad * 0.55 + boxer.resistencia * 0.25 + boxer.salud * 0.2
 
 
-def overall_rating(boxer: Boxer) -> float:
+def apply_style_percent_mods(
+    daño: float,
+    velocidad: float,
+    defensa: float,
+    *,
+    guardia=None,
+    postura=None,
+) -> tuple[float, float, float]:
+    """
+    Apply Guardia + Postura fractional bonuses/penalties to effective attrs.
+
+    Each source: attr *= (1 + bonificacion_attr - penalizacion_attr).
+    """
+    d, v, df = float(daño), float(velocidad), float(defensa)
+    for source in (guardia, postura):
+        if source is None:
+            continue
+        d *= 1.0 + float(source.bonificacion_daño) - float(source.penalizacion_daño)
+        v *= 1.0 + float(source.bonificacion_velocidad) - float(
+            source.penalizacion_velocidad
+        )
+        df *= 1.0 + float(source.bonificacion_defensa) - float(
+            source.penalizacion_defensa
+        )
+    return max(1.0, d), max(1.0, v), max(1.0, df)
+
+
+def net_style_modifier_summary(guardia=None, postura=None) -> dict[str, Any]:
+    """
+    Net % change vs baseline 100 for PreCombatSetup summary.
+
+    Returns factors and percentage-point deltas for daño / velocidad / defensa.
+    """
+    d, v, df = apply_style_percent_mods(
+        100.0, 100.0, 100.0, guardia=guardia, postura=postura
+    )
+    return {
+        "daño_pct": round(d - 100.0, 2),
+        "velocidad_pct": round(v - 100.0, 2),
+        "defensa_pct": round(df - 100.0, 2),
+        "daño_factor": round(d / 100.0, 4),
+        "velocidad_factor": round(v / 100.0, 4),
+        "defensa_factor": round(df / 100.0, 4),
+        "summary": (
+            f"Daño {d - 100.0:+.0f}% · Velocidad {v - 100.0:+.0f}% · "
+            f"Defensa {df - 100.0:+.0f}%"
+        ),
+    }
+
+
+def overall_rating(
+    boxer: Boxer,
+    *,
+    daño: float | None = None,
+    velocidad: float | None = None,
+    defensa: float | None = None,
+) -> float:
     """Composite used for decision bias — winner leans on skills."""
     form = (boxer.energia / 100) * 0.5 + (boxer.moral / 100) * 0.3 + (boxer.salud / 100) * 0.2
     return (
-        skill_offense(boxer) * 0.4
-        + skill_defense(boxer) * 0.3
+        skill_offense(boxer, daño=daño, velocidad=velocidad) * 0.4
+        + skill_defense(boxer, defensa=defensa) * 0.3
         + skill_chin(boxer) * 0.2
         + form * 20
     )
@@ -204,6 +297,28 @@ def derive_seed(match: Match, explicit: str | None = None) -> str:
         return match.simulation_seed
     raw = f"{match.pk}:{match.boxer_a_id}:{match.boxer_b_id}:{match.scheduled_date.isoformat()}"
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+@dataclass
+class PreferredPunch:
+    """Resolved Golpe used when ConfiguracionCombate is present."""
+
+    key: str
+    nombre: str
+    costo_energia: int
+    daño_base: float
+    probabilidad_acierto: float
+    velocidad_ejecucion: int
+
+
+@dataclass
+class PunchChoice:
+    key: str
+    nombre: str
+    energy_cost: float
+    daño_base: float | None = None
+    probabilidad_acierto: float | None = None
+    reduced: bool = False
 
 
 @dataclass
@@ -222,6 +337,11 @@ class FighterState:
     skills: dict[str, int]
     known_techniques: list[str]
     instructions: list[str]
+    effective_daño: float = 0.0
+    effective_defensa: float = 0.0
+    preferred_punches: list[PreferredPunch] = field(default_factory=list)
+    use_combat_config: bool = False
+    style: dict[str, Any] = field(default_factory=dict)
     knockdowns: int = 0
     punches_thrown: int = 0
     punches_landed: int = 0
@@ -229,7 +349,7 @@ class FighterState:
     rounds_won: int = 0
 
     def snapshot(self) -> dict[str, Any]:
-        return {
+        data = {
             "boxer_id": self.boxer_id,
             "name": self.name,
             "hp": round(self.hp, 1),
@@ -242,6 +362,12 @@ class FighterState:
             "damage_dealt": round(self.damage_dealt, 1),
             "rounds_won": self.rounds_won,
         }
+        if self.use_combat_config:
+            data["effective_daño"] = round(self.effective_daño, 2)
+            data["effective_velocidad"] = round(self.velocidad, 2)
+            data["effective_defensa"] = round(self.effective_defensa, 2)
+            data["style"] = self.style
+        return data
 
 
 @dataclass
@@ -256,17 +382,87 @@ class SimResult:
     seed: str = ""
 
 
-def _fighter_from_boxer(boxer: Boxer, instructions: list[str]) -> FighterState:
-    max_hp = 80 + boxer.vitalidad * 0.35 + boxer.tenacidad * 0.15 + boxer.salud * 0.10
-    max_energy = 70 + boxer.energia * 0.2 + boxer.resistencia * 0.2
-    hab = boxer.habilidades_especiales or {}
-    known = (
-        list(hab.get("tecnicas") or [])
-        + list(hab.get("combos") or [])
-        + list(hab.get("defensas") or [])
+def _golpe_to_preferred(golpe: Golpe) -> PreferredPunch:
+    key = GOLPE_NOMBRE_TO_KEY.get(golpe.nombre, golpe.nombre.lower().replace(" ", "_"))
+    return PreferredPunch(
+        key=key,
+        nombre=golpe.nombre,
+        costo_energia=int(golpe.costo_energia),
+        daño_base=float(golpe.daño_base),
+        probabilidad_acierto=float(golpe.probabilidad_acierto),
+        velocidad_ejecucion=int(golpe.velocidad_ejecucion),
     )
-    # Punch selection still uses catalog slugs; weight each by derived daño.
-    punch_skill = int(boxer.daño)
+
+
+def _jab_fallback_punch() -> PreferredPunch:
+    """Catalog Jab when preferred punches are unaffordable."""
+    jab = Golpe.objects.filter(nombre="Jab").first()
+    if jab is not None:
+        return _golpe_to_preferred(jab)
+    return PreferredPunch(
+        key="jab",
+        nombre="Jab",
+        costo_energia=5,
+        daño_base=10.0,
+        probabilidad_acierto=0.85,
+        velocidad_ejecucion=10,
+    )
+
+
+def _fighter_from_boxer(
+    boxer: Boxer,
+    instructions: list[str],
+    config: ConfiguracionCombate | None = None,
+) -> FighterState:
+    max_hp = 80 + boxer.vitalidad * 0.40 + boxer.resistencia * 0.10 + boxer.salud * 0.10
+    max_energy = 70 + boxer.energia * 0.2 + boxer.resistencia * 0.2
+    from boxers.models import habilidad_entry_slug
+
+    hab = boxer.habilidades_especiales or {}
+    known = [
+        slug
+        for slug in (
+            habilidad_entry_slug(e)
+            for e in (
+                list(hab.get("tecnicas") or [])
+                + list(hab.get("combos") or [])
+                + list(hab.get("defensas") or [])
+            )
+        )
+        if slug
+    ]
+
+    eff_daño = float(boxer.daño)
+    eff_vel = float(boxer.velocidad)
+    eff_def = float(boxer.defensa)
+    preferred: list[PreferredPunch] = []
+    style: dict[str, Any] = {}
+    use_config = config is not None
+
+    if use_config:
+        assert config is not None
+        eff_daño, eff_vel, eff_def = apply_style_percent_mods(
+            eff_daño,
+            eff_vel,
+            eff_def,
+            guardia=config.guardia_elegida,
+            postura=config.postura_elegida,
+        )
+        for golpe in (config.golpe_1, config.golpe_2):
+            if golpe is not None:
+                preferred.append(_golpe_to_preferred(golpe))
+        style = {
+            "guardia": config.guardia_elegida.nombre,
+            "postura": config.postura_elegida.nombre,
+            "golpes": [p.nombre for p in preferred],
+        }
+
+    punch_skill = int(round(eff_daño))
+    if use_config and preferred:
+        skills = {p.key: punch_skill for p in preferred}
+    else:
+        skills = {p: punch_skill for p in PUNCH_TYPES}
+
     return FighterState(
         boxer_id=boxer.pk,
         name=boxer.display_name,
@@ -274,14 +470,19 @@ def _fighter_from_boxer(boxer: Boxer, instructions: list[str]) -> FighterState:
         energy=max_energy,
         max_hp=max_hp,
         max_energy=max_energy,
-        offense=skill_offense(boxer),
-        defense=skill_defense(boxer),
+        offense=skill_offense(boxer, daño=eff_daño, velocidad=eff_vel),
+        defense=skill_defense(boxer, defensa=eff_def),
         chin=skill_chin(boxer),
-        velocidad=float(boxer.velocidad),
+        velocidad=eff_vel,
         fuerza=float(boxer.fuerza),
-        skills={p: punch_skill for p in PUNCH_TYPES},
+        skills=skills,
         known_techniques=known,
         instructions=list(instructions or []),
+        effective_daño=eff_daño,
+        effective_defensa=eff_def,
+        preferred_punches=preferred,
+        use_combat_config=use_config,
+        style=style,
     )
 
 
@@ -297,22 +498,95 @@ def _punch_weights(fighter: FighterState) -> list[tuple[str, float]]:
     return weights
 
 
-def _pick_punch(rng: random.Random, fighter: FighterState) -> str:
-    weights = _punch_weights(fighter)
-    total = sum(w for _, w in weights) or 1.0
+def _weighted_pick(rng: random.Random, items: list[tuple[Any, float]]) -> Any:
+    total = sum(w for _, w in items) or 1.0
     roll = rng.uniform(0, total)
     acc = 0.0
-    for name, w in weights:
+    for item, w in items:
         acc += w
         if roll <= acc:
-            return name
-    return weights[-1][0]
+            return item
+    return items[-1][0]
 
 
-def _punch_power(punch: str, fighter: FighterState) -> float:
-    base = {"jab": 4.0, "cross": 7.0, "hook": 8.5, "uppercut": 9.5}[punch]
-    skill = fighter.skills.get(punch, 20) / 100
-    return base * (0.55 + 0.45 * skill) * (0.7 + 0.3 * fighter.fuerza / 100)
+def _pick_punch(rng: random.Random, fighter: FighterState) -> PunchChoice | None:
+    """
+    Choose a punch. With combat config: only golpe_1/golpe_2, paying costo_energia.
+    Low energy → Jab only, or a reduced-effectiveness jab when Jab itself is too costly.
+    Without config: legacy weighted catalog punches + small energy drain.
+    """
+    if not fighter.use_combat_config:
+        punch = _weighted_pick(rng, _punch_weights(fighter))
+        return PunchChoice(
+            key=punch,
+            nombre=punch,
+            energy_cost=1.2 + rng.random(),
+        )
+
+    affordable = [
+        p for p in fighter.preferred_punches if p.costo_energia <= fighter.energy
+    ]
+    if affordable:
+        weights = [
+            (p, float(p.daño_base) + float(p.velocidad_ejecucion) * 2.0)
+            for p in affordable
+        ]
+        chosen: PreferredPunch = _weighted_pick(rng, weights)
+        return PunchChoice(
+            key=chosen.key,
+            nombre=chosen.nombre,
+            energy_cost=float(chosen.costo_energia),
+            daño_base=chosen.daño_base,
+            probabilidad_acierto=chosen.probabilidad_acierto,
+        )
+
+    jab = _jab_fallback_punch()
+    if jab.costo_energia <= fighter.energy:
+        return PunchChoice(
+            key=jab.key,
+            nombre=jab.nombre,
+            energy_cost=float(jab.costo_energia),
+            daño_base=jab.daño_base,
+            probabilidad_acierto=jab.probabilidad_acierto,
+        )
+
+    if fighter.energy <= 0.0:
+        return None
+
+    # Exhausted: weak jab that drains remaining energy.
+    return PunchChoice(
+        key=jab.key,
+        nombre=jab.nombre,
+        energy_cost=fighter.energy,
+        daño_base=jab.daño_base,
+        probabilidad_acierto=jab.probabilidad_acierto,
+        reduced=True,
+    )
+
+
+def _punch_power(choice: PunchChoice, fighter: FighterState) -> float:
+    if choice.daño_base is not None:
+        base = choice.daño_base * 0.4
+    else:
+        base = LEGACY_PUNCH_POWER.get(choice.key, 6.0)
+    skill = fighter.skills.get(choice.key, int(round(fighter.effective_daño)) or 20) / 100
+    power = base * (0.55 + 0.45 * skill) * (0.7 + 0.3 * fighter.fuerza / 100)
+    if choice.reduced:
+        power *= LOW_ENERGY_POWER_FACTOR
+    return power
+
+
+def _configs_for_match(match: Match) -> dict[int, ConfiguracionCombate]:
+    return {
+        c.boxeador_id: c
+        for c in ConfiguracionCombate.objects.filter(combate=match)
+        .select_related(
+            "guardia_elegida",
+            "postura_elegida",
+            "golpe_1",
+            "golpe_2",
+        )
+    }
 
 
 def simulate_bout(
@@ -324,16 +598,33 @@ def simulate_bout(
     instructions_a: list | None = None,
     instructions_b: list | None = None,
     match_type: str = MatchType.AMISTOSO,
+    config_a: ConfiguracionCombate | None = None,
+    config_b: ConfiguracionCombate | None = None,
 ) -> SimResult:
     """
     Pure simulation: skill-weighted punches + controlled randomness.
 
+    When ``config_a`` / ``config_b`` are set, guard/stance % mods apply and
+    only ``golpe_1`` / ``golpe_2`` are thrown (with energy costs).
+
     Same seed → same result (deterministic).
     """
     rng = random.Random(seed)
-    a = _fighter_from_boxer(boxer_a, list(instructions_a or []))
-    b = _fighter_from_boxer(boxer_b, list(instructions_b or []))
-    rating_gap = overall_rating(boxer_a) - overall_rating(boxer_b)
+    a = _fighter_from_boxer(boxer_a, list(instructions_a or []), config_a)
+    b = _fighter_from_boxer(boxer_b, list(instructions_b or []), config_b)
+    rating_a = overall_rating(
+        boxer_a,
+        daño=a.effective_daño,
+        velocidad=a.velocidad,
+        defensa=a.effective_defensa,
+    )
+    rating_b = overall_rating(
+        boxer_b,
+        daño=b.effective_daño,
+        velocidad=b.velocidad,
+        defensa=b.effective_defensa,
+    )
+    rating_gap = rating_a - rating_b
 
     round_log: list[dict[str, Any]] = []
     result_method = ResultMethod.DECISION
@@ -361,7 +652,8 @@ def simulate_bout(
             )
             attacker, defender = (a, b) if init_a >= init_b else (b, a)
 
-            if attacker.energy < 5:
+            choice = _pick_punch(rng, attacker)
+            if choice is None:
                 events.append(
                     {
                         "type": "fatigue",
@@ -371,16 +663,37 @@ def simulate_bout(
                 )
                 continue
 
-            punch = _pick_punch(rng, attacker)
-            attacker.punches_thrown += 1
-            attacker.energy = max(0.0, attacker.energy - (1.2 + rng.random()))
+            # Legacy path: keep a small floor so exhausted fighters skip often.
+            if not attacker.use_combat_config and attacker.energy < 5:
+                events.append(
+                    {
+                        "type": "fatigue",
+                        "attacker_id": attacker.boxer_id,
+                        "text": f"{attacker.name} está exhausto y baja el ritmo.",
+                    }
+                )
+                continue
 
-            hit_chance = (
-                0.42
-                + (attacker.offense - defender.defense) / 220
-                + (attacker.energy - defender.energy) / 400
-                + rng.uniform(-0.08, 0.08)
-            )
+            punch = choice.key
+            attacker.punches_thrown += 1
+            attacker.energy = max(0.0, attacker.energy - choice.energy_cost)
+
+            if choice.probabilidad_acierto is not None:
+                hit_chance = (
+                    choice.probabilidad_acierto * 0.55
+                    + (attacker.offense - defender.defense) / 220
+                    + (attacker.energy - defender.energy) / 400
+                    + rng.uniform(-0.08, 0.08)
+                )
+            else:
+                hit_chance = (
+                    0.42
+                    + (attacker.offense - defender.defense) / 220
+                    + (attacker.energy - defender.energy) / 400
+                    + rng.uniform(-0.08, 0.08)
+                )
+            if choice.reduced:
+                hit_chance *= 0.75
             hit_chance = max(0.18, min(0.82, hit_chance))
 
             if rng.random() > hit_chance:
@@ -390,13 +703,15 @@ def simulate_bout(
                         "attacker_id": attacker.boxer_id,
                         "defender_id": defender.boxer_id,
                         "punch": punch,
-                        "text": f"{attacker.name} falla un {punch}.",
+                        "punch_nombre": choice.nombre,
+                        "reduced": choice.reduced,
+                        "text": f"{attacker.name} falla un {choice.nombre}.",
                     }
                 )
                 defender.energy = max(0.0, defender.energy - 0.4)
                 continue
 
-            power = _punch_power(punch, attacker)
+            power = _punch_power(choice, attacker)
             mitigation = 0.55 + defender.defense / 250 + defender.chin / 400
             damage = max(1.0, power / mitigation * (0.85 + rng.uniform(0, 0.3)))
             damage *= 0.75 + 0.25 * (attacker.energy / max(attacker.max_energy, 1))
@@ -412,8 +727,10 @@ def simulate_bout(
                 "attacker_id": attacker.boxer_id,
                 "defender_id": defender.boxer_id,
                 "punch": punch,
+                "punch_nombre": choice.nombre,
+                "reduced": choice.reduced,
                 "damage": round(damage, 1),
-                "text": f"{attacker.name} conecta un {punch} ({damage:.1f}).",
+                "text": f"{attacker.name} conecta un {choice.nombre} ({damage:.1f}).",
                 "hp_a": round(a.hp, 1),
                 "hp_b": round(b.hp, 1),
                 "energy_a": round(a.energy, 1),
@@ -427,9 +744,13 @@ def simulate_bout(
                 defender.knockdowns += 1
                 kd_this_round[attacker.boxer_id] += 1
                 event["type"] = "knockdown"
-                event["text"] = f"¡{defender.name} cae ante un {punch} de {attacker.name}!"
+                event["text"] = (
+                    f"¡{defender.name} cae ante un {choice.nombre} de {attacker.name}!"
+                )
                 if defender.hp > 0:
-                    defender.hp = min(defender.max_hp * 0.28, defender.hp + rng.uniform(2, 6))
+                    defender.hp = min(
+                        defender.max_hp * 0.28, defender.hp + rng.uniform(2, 6)
+                    )
                     defender.energy = max(5.0, defender.energy * 0.7)
 
             events.append(event)
@@ -500,9 +821,7 @@ def simulate_bout(
             if roll < 0.08:
                 winner_id = None
                 result_method = ResultMethod.DRAW
-            elif (overall_rating(boxer_a) + rng.uniform(-5, 5)) >= (
-                overall_rating(boxer_b) + rng.uniform(-5, 5)
-            ):
+            elif (rating_a + rng.uniform(-5, 5)) >= (rating_b + rng.uniform(-5, 5)):
                 winner_id = a.boxer_id
                 result_method = ResultMethod.DECISION
             else:
@@ -514,10 +833,14 @@ def simulate_bout(
         "match_type": match_type,
         "a": a.snapshot(),
         "b": b.snapshot(),
-        "rating_a": round(overall_rating(boxer_a), 2),
-        "rating_b": round(overall_rating(boxer_b), 2),
+        "rating_a": round(rating_a, 2),
+        "rating_b": round(rating_b, 2),
         "technique_catalog_slugs": [t["slug"] for t in TECHNIQUE_CATALOG],
         "combo_catalog_slugs": [c["slug"] for c in COMBO_CATALOG],
+        "combat_config": {
+            "a": bool(config_a),
+            "b": bool(config_b),
+        },
     }
 
     return SimResult(
@@ -597,6 +920,7 @@ def simulate_and_complete(
         raise ValidationError("Este combate ya está completado.")
 
     resolved_seed = derive_seed(match, seed)
+    configs = _configs_for_match(match)
     result = simulate_bout(
         boxer_a=match.boxer_a,
         boxer_b=match.boxer_b,
@@ -605,6 +929,8 @@ def simulate_and_complete(
         instructions_a=match.instructions_a,
         instructions_b=match.instructions_b,
         match_type=match.match_type,
+        config_a=configs.get(match.boxer_a_id),
+        config_b=configs.get(match.boxer_b_id),
     )
 
     match.simulation_seed = resolved_seed

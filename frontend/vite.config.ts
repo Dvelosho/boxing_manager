@@ -29,6 +29,7 @@ export default defineConfig({
       input: {
         dashboard: path.resolve(rootDir, "src/dashboard.tsx"),
         boxerProfile: path.resolve(rootDir, "src/boxerProfile.tsx"),
+        preCombatSetup: path.resolve(rootDir, "src/preCombatSetup.tsx"),
       },
       output: {
         entryFileNames: "[name].js",
@@ -38,6 +39,9 @@ export default defineConfig({
           if (name.endsWith(".css") || name.includes(".css")) {
             // Prefer stable names for Django templates.
             if (name.includes("dashboard")) return "dashboard.css";
+            if (name.includes("precombat") || name.includes("preCombat")) {
+              return "preCombatSetup.css";
+            }
             if (name.includes("boxer") || name.includes("profile")) {
               return "boxerProfile.css";
             }

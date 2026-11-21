@@ -32,6 +32,8 @@ from boxers.models import (
     TRAINING_LEVEL_FIELDS,
     ActivityState,
     Boxer,
+    habilidad_entry_slug,
+    seed_habilidad_entry,
 )
 from gyms.models import Gym
 
@@ -477,8 +479,8 @@ def validate_session_rules(
         raise ValidationError(
             {
                 "focus_skill": (
-                    "Técnica solo entrena daño / velocidad / resistencia / defensa "
-                    "(equilibrio, tenacidad e iniciativa salen de la fórmula)."
+                    "Técnica solo entrena daño / velocidad / resistencia / "
+                    "defensa / equilibrio."
                 )
             }
         )
@@ -729,7 +731,7 @@ def _apply_impacts_to_boxer(boxer: Boxer, impacts: dict[str, Any]) -> list[str]:
             if after != before:
                 notes.append(f"{key}: {before}→{after}")
         elif key in ALL_STAT_FIELDS:
-            # Pure-formula derived (equilibrio / tenacidad / iniciativa): ignore
+            # All derived attrs are formula-driven (+ training levels); ignore
             # direct bumps — they come from calcular_atributos_derivados.
             continue
 
@@ -743,8 +745,9 @@ def _apply_impacts_to_boxer(boxer: Boxer, impacts: dict[str, Any]) -> list[str]:
         )
         bucket = "defensas" if kind in ("evasion", "defense") else "tecnicas"
         learned = list(hab.get(bucket) or [])
-        if slug not in learned and float(tech.get("amount", 0)) >= 1.0:
-            learned.append(slug)
+        known = {habilidad_entry_slug(e) for e in learned}
+        if slug not in known and float(tech.get("amount", 0)) >= 1.0:
+            learned.append(seed_habilidad_entry(slug, kind_bucket=bucket))
             hab[bucket] = learned
             boxer.habilidades_especiales = hab
             notes.append(f"habilidad aprendida: {slug}")
@@ -754,8 +757,9 @@ def _apply_impacts_to_boxer(boxer: Boxer, impacts: dict[str, Any]) -> list[str]:
     if cslug and cslug in COMBO_SLUGS:
         hab = dict(boxer.habilidades_especiales or {})
         learned_c = list(hab.get("combos") or [])
-        if cslug not in learned_c and float(combo.get("amount", 0)) >= 1.0:
-            learned_c.append(cslug)
+        known_c = {habilidad_entry_slug(e) for e in learned_c}
+        if cslug not in known_c and float(combo.get("amount", 0)) >= 1.0:
+            learned_c.append(seed_habilidad_entry(cslug, kind_bucket="combos"))
             hab["combos"] = learned_c
             boxer.habilidades_especiales = hab
             notes.append(f"combo aprendido: {cslug}")

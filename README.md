@@ -64,7 +64,7 @@ DJANGO_DB=sqlite python3 manage.py runserver 0.0.0.0:8000
 # HMR: VITE_DEV=1 on Django + `cd frontend && npm run dev`
 ```
 
-APIs (session auth): `GET /api/dashboard/?week_start=…`, `GET /api/boxers/<id>/` — see `frontend/README.md`.
+APIs (session auth): `GET /api/dashboard/?week_start=…`, `GET|PATCH /api/boxers/<id>/` (profile + tactical style), `GET|POST /api/matches/<id>/precombat/` (PreCombatSetup) — see `frontend/README.md`.
 
 Open http://127.0.0.1:8000/ — register a manager, confirm email. Managers without a gym are guided to `/gyms/create/`; afterwards use `/dashboard/` or the gym detail page.
 
@@ -199,7 +199,9 @@ See [`.env.example`](.env.example). Summary:
 - **User** (`accounts.User`): `AbstractUser` + `display_name`, `country`, `timezone` (IANA; default **Europe/Madrid**), `terms_accepted`, `terms_accepted_at`, `balance` (**Chauch**), `bio`
 - **Gym**: `manager` → User (M:1), `nombre`, `ubicacion`, `descripcion`, `logo`, `nivel`, `recursos`, `popularidad` (0–100), `capacidad_maxima` (starter **2**), `calidad_entrenamiento`, staff slots `kinesiologo` / `nutricionista`, upgrade counters, `fecha_creacion`
 - **GymFacility**: installations belonging to a gym (seeded on create: ring, bags, locker)
-- **Boxer**: `gym` → Gym (M:1); basics (`nombre`, `apodo`, `edad`, `peso`, `estatura`, `alcance`, `categoria_peso`, optional `foto`); **hierarchical stats 1–100** — primary (`fuerza`, `agilidad`, `vitalidad`); derived via `calcular_atributos_derivados()` (`daño`, `defensa`, `resistencia`, `velocidad`, `tenacidad`, `equilibrio`, `iniciativa`) from Daniel’s formulas + `nivel_entrenamiento_*` additives (capped by primaries) for daño/velocidad/resistencia/defensa; style (`postura_combate` ortodoxa/zurda/agachada, `habilidades_especiales` JSON with `combos` / `defensas` / `tecnicas`); status (`energia`, `moral`, `salud`, `estado` resting/training/injured); `popularidad` (0–100); fight record `victorias` / `derrotas` / `empates`; training counters; `activo`, `fecha_alta`. New boxers blocked when gym is at capacity.
+- **Boxer**: `gym` → Gym (M:1); basics (`nombre`, `apodo`, `edad`, `peso`, `estatura`, `alcance`, `categoria_peso`, optional `foto`); **hierarchical stats 1–100** — primary (`fuerza`, `agilidad`, `vitalidad`); derived via `calcular_atributos_derivados()` (`daño`=`fuerza`+train, `velocidad`=`agilidad`+train, `equilibrio`=`agilidad*0.5`+train, `resistencia`=`vitalidad`+train, `defensa`=`fuerza*0.5+vitalidad*0.5`+train) with `nivel_entrenamiento_*` for all five (capped by primaries); style (`postura_combate` ortodoxa/zurda/agachada, `guardia_preferida` ortodoxa/alta/philly_shell/peek_a_boo, `habilidades_especiales` JSON with `combos` / `defensas` / `tecnicas` — list items are slug strings or `{slug, costo_energia?}`); status (`energia`, `moral`, `salud`, `estado` resting/training/injured); `popularidad` (0–100); fight record `victorias` / `derrotas` / `empates`; training counters; `activo`, `fecha_alta`. New boxers blocked when gym is at capacity.
+- **Guardia / Postura / Golpe** (`boxers` combat catalog): seeded tables (4 guards, 3 stances, 6 punches). Boxer links via `guardia_actual` / `postura_actual` FKs and `golpes_preferidos` M2M (max 2). Legacy CharFields removed.
+- **ConfiguracionCombate**: per-boxer pre-fight picks (`boxeador`, `combate`→Match, `guardia_elegida`, `postura_elegida`, `golpe_1`/`golpe_2`, `fecha_configuracion`). Match sim applies guard/stance % mods, uses only those punches with `costo_energia`, and falls back to Jab / reduced jab when tired.
 - **Match** (`matches`): two boxers, `scheduled_date`, type (`amistoso` / `ranking` / `titulo`), status pending/completed, winner + method (KO/TKO/decisión/empate), scores, `round_log` + `fight_stats` JSON, stub `instructions_a` / `instructions_b`, `simulation_seed`, `chauch_awarded`. **One match per manager per ISO week** (enforced on schedule + model `clean`).
 - **WeeklyPlan / DailyPlan / TrainingSession** (`training`): per-boxer ISO-week plan; day shells; timed sessions (`tecnica` / `fisico` / `sparring` / `descanso`) with energy cost, injury risk, cooldown, stub `learning_rate_multiplier`, and `expected_impacts` applied at rest-at-21:00.
 - **LedgerEntry / MonthlySettlement / Sponsor / SponsorOffer / SponsorshipContract** (`economy`): Chauch ledger (income/expense), monthly settlement records, sponsor catalog + time-limited offers/contracts.
@@ -217,10 +219,10 @@ Starter gym rules:
 
 ## Boxers (Phase 4)
 
-- Creation form: name, nickname, weight category, combat stance, optional photo, **30-point** pool on top of base **35** per primary (`fuerza` / `agilidad` / `vitalidad`); derived stats seeded from primaries
+- Creation form: name, nickname, weight category, combat stance, preferred guard, optional photo, **30-point** pool on top of base **35** per primary (`fuerza` / `agilidad` / `vitalidad`); derived stats seeded from primaries
 - Age / size randomized within sensible ranges for the chosen weight class
 - Profile page: avatar, personal data, primary + derived SVG radar, fight history from `matches`, W-L-D record, training link, activity state
-- `habilidades_especiales` holds combos / defensas / tecnicas; catalogs remain Python constants for training / match stubs
+- `habilidades_especiales` holds combos / defensas / tecnicas; punch/combo catalog entries carry `costo_energia`; seeded defaults include it; catalogs remain Python constants for training / match stubs
 - Links from gym detail and dashboard when the gym has free slots
 
 ## Training (Phase 5)
@@ -232,7 +234,7 @@ Daily schedule + weekly planner for each boxer.
 - Session types: **técnica**, **físico**, **sparring**, **descanso**
 - Manager sets **from–to** time windows (day divided into parts); each session spends energy, has intensity-based injury risk, and enforces a cooldown between non-rest blocks
 - **Sparring** capped at **once per ISO week**
-- **Técnica** raises `nivel_entrenamiento_*` for daño/velocidad/resistencia/defensa (capped by primaries) and/or technique/combo slugs in `habilidades_especiales`; derived values refresh via `calcular_atributos_derivados()` on save
+- **Técnica** raises `nivel_entrenamiento_*` for daño/velocidad/resistencia/defensa/equilibrio (capped by primaries) and/or technique/combo slugs in `habilidades_especiales`; derived values refresh via `calcular_atributos_derivados()` on save
 - `learning_rate_multiplier` is a **stub** (default `1.00`) — **TODO: gym equipment formulas**; do not invent full equipment math yet
 - Overtraining alerts when daily energy spend is high, projected energy drops too low, or several high-intensity blocks run without rest
 - Injured boxers may only plan **descanso**
