@@ -208,7 +208,7 @@ def primary_weighted_base(attr: str, fuerza: int, agilidad: int, vitalidad: int)
     if attr == "daño":
         return f * 1.0
     if attr == "defensa":
-        return f * 0.5 + a * 0.5
+        return f * 0.5 + v * 0.5
     if attr == "velocidad":
         return a * 1.0
     if attr == "equilibrio":
@@ -434,7 +434,7 @@ class Boxer(models.Model):
     nivel_entrenamiento_defensa = models.PositiveSmallIntegerField(
         default=0,
         validators=[MinValueValidator(0), MaxValueValidator(STAT_MAX)],
-        help_text="Training additive for defensa (capped by fuerza/agilidad).",
+        help_text="Training additive for defensa (capped by fuerza/vitalidad).",
     )
     nivel_entrenamiento_equilibrio = models.PositiveSmallIntegerField(
         default=0,
@@ -632,10 +632,10 @@ class Boxer(models.Model):
         Daniel’s formulas (clamp 1–100)::
 
             daño        = fuerza*1.0 + nivel_entrenamiento_daño
-            defensa     = fuerza*0.5 + agilidad*0.5 + nivel_entrenamiento_defensa
             velocidad   = agilidad*1.0 + nivel_entrenamiento_velocidad
             equilibrio  = agilidad*0.5 + nivel_entrenamiento_equilibrio
             resistencia = vitalidad*1.0 + nivel_entrenamiento_resistencia
+            defensa     = fuerza*0.5 + vitalidad*0.5 + nivel_entrenamiento_defensa
 
         Mutates in-memory fields only — never calls ``save`` (avoids recursion
         when invoked from ``Boxer.save``). Returns the new values.

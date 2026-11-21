@@ -4,10 +4,10 @@ Step 2 — Daniel’s derived formulas + ``nivel_entrenamiento_equilibrio``.
 Formulas (clamp 1–100)::
 
     daño        = fuerza*1.0 + nivel_entrenamiento_daño
-    defensa     = fuerza*0.5 + agilidad*0.5 + nivel_entrenamiento_defensa
     velocidad   = agilidad*1.0 + nivel_entrenamiento_velocidad
     equilibrio  = agilidad*0.5 + nivel_entrenamiento_equilibrio
     resistencia = vitalidad*1.0 + nivel_entrenamiento_resistencia
+    defensa     = fuerza*0.5 + vitalidad*0.5 + nivel_entrenamiento_defensa
 """
 
 import django.core.validators
@@ -34,7 +34,7 @@ def recompute_derived_with_new_formulas(apps, schema_editor):
         # Clamp training levels to new primary-weighted caps.
         caps = {
             "nivel_entrenamiento_daño": _cap(f * 1.0),
-            "nivel_entrenamiento_defensa": _cap(f * 0.5 + a * 0.5),
+            "nivel_entrenamiento_defensa": _cap(f * 0.5 + v * 0.5),
             "nivel_entrenamiento_velocidad": _cap(a * 1.0),
             "nivel_entrenamiento_equilibrio": _cap(a * 0.5),
             "nivel_entrenamiento_resistencia": _cap(v * 1.0),
@@ -53,10 +53,10 @@ def recompute_derived_with_new_formulas(apps, schema_editor):
         n_res = int(boxer.nivel_entrenamiento_resistencia or 0)
 
         boxer.daño = _clamp(f * 1.0 + n_daño)
-        boxer.defensa = _clamp(f * 0.5 + a * 0.5 + n_def)
         boxer.velocidad = _clamp(a * 1.0 + n_vel)
         boxer.equilibrio = _clamp(a * 0.5 + n_eq)
         boxer.resistencia = _clamp(v * 1.0 + n_res)
+        boxer.defensa = _clamp(f * 0.5 + v * 0.5 + n_def)
 
         boxer.save(
             update_fields=[
@@ -114,7 +114,7 @@ class Migration(migrations.Migration):
             name="nivel_entrenamiento_defensa",
             field=models.PositiveSmallIntegerField(
                 default=0,
-                help_text="Training additive for defensa (capped by fuerza/agilidad).",
+                help_text="Training additive for defensa (capped by fuerza/vitalidad).",
                 validators=[
                     django.core.validators.MinValueValidator(0),
                     django.core.validators.MaxValueValidator(100),
