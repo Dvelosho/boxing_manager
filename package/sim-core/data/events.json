@@ -1,0 +1,73 @@
+{
+  "version": "1.0",
+  "events": {
+    "KNOCKDOWN": {
+      "id": "KNOCKDOWN",
+      "condition": "equilibrium <= 0",
+      "weight": 1.0,
+      "cooldownTicks": 0,
+      "effects": [
+        { "type": "setEquilibrium", "value": 0.5 },
+        { "type": "applyStagger", "durationTicks": 18 }
+      ]
+    },
+    "STAGGER": {
+      "id": "STAGGER",
+      "condition": "equilibrium <= 0",
+      "weight": 1.0,
+      "cooldownTicks": 0,
+      "effects": [
+        { "type": "setEvasion", "modifier": -0.50 },
+        { "type": "disableAttack", "durationTicks": 18 }
+      ]
+    },
+    "COUNTER_HIT": {
+      "id": "COUNTER_HIT",
+      "condition": "attacker.inRecovery && defender.canCounter",
+      "weight": 1.0,
+      "cooldownTicks": 0,
+      "effects": [
+        { "type": "multiplyDamage", "factor": 1.35 },
+        { "type": "multiplyMitigation", "factor": 0.5 }
+      ]
+    },
+    "CUT": {
+      "id": "CUT",
+      "condition": "damage > threshold && roll < probability",
+      "weight": 0.3,
+      "cooldownTicks": 300,
+      "effects": [
+        { "type": "applyBleed", "damagePerTick": 0.5 },
+        { "type": "setVisual", "state": "cut" }
+      ]
+    },
+    "FORCED_CLINCH": {
+      "id": "FORCED_CLINCH",
+      "condition": "both.fatigued && distance.close",
+      "weight": 0.2,
+      "cooldownTicks": 150,
+      "effects": [
+        { "type": "pauseCombat", "durationTicks": 25 },
+        { "type": "drainEnergy", "target": "both", "amount": 0.15 }
+      ]
+    },
+    "REFEREE_WARNING": {
+      "id": "REFEREE_WARNING",
+      "condition": "fouls >= 2 || excessiveHolding",
+      "weight": 1.0,
+      "cooldownTicks": 0,
+      "effects": [
+        { "type": "addPointDeduction", "target": "offender" }
+      ]
+    },
+    "MOMENTUM_SWING": {
+      "id": "MOMENTUM_SWING",
+      "condition": "consecutiveHits >= 3",
+      "weight": 0.5,
+      "cooldownTicks": 100,
+      "effects": [
+        { "type": "applyMomentum", "target": "attacker", "bonus": 0.10 }
+      ]
+    }
+  }
+}

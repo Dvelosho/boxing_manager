@@ -1,0 +1,29 @@
+{
+  "version": "1.0",
+  "stances": {
+    "orthodox": {
+      "id": "orthodox",
+      "name": "Orthodox",
+      "range": 0.05,
+      "headDefense": 0.05,
+      "bodyDefense": -0.05,
+      "speed": 0
+    },
+    "southpaw": {
+      "id": "southpaw",
+      "name": "Southpaw",
+      "range": 0.05,
+      "headDefense": -0.05,
+      "bodyDefense": 0.05,
+      "speed": -0.03
+    },
+    "peekaboo": {
+      "id": "peekaboo",
+      "name": "Peek-a-boo",
+      "range": -0.08,
+      "headDefense": 0.15,
+      "bodyDefense": -0.10,
+      "speed": 0.05
+    }
+  }
+}

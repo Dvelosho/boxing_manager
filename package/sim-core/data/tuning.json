@@ -1,0 +1,70 @@
+{
+  "version": "1.0",
+  "combat": {
+    "tickDurationMs": 100,
+    "roundDurationTicks": 300,
+    "restDurationTicks": 150,
+    "energyRecoveryBetweenRounds": 0.55,
+    "hpRecoveryBetweenRounds": 0.06,
+    "equilibriumResetBetweenRounds": 1.0
+  },
+  "stats": {
+    "hpBase": 120,
+    "hpPerVitalidad": 2.6,
+    "energyBase": 80,
+    "energyPerSecondary": 0.6,
+    "equilibriumBase": 60,
+    "equilibriumPerSecondary": 0.8
+  },
+  "formulas": {
+    "actionTicks": {
+      "minFactor": 0.55,
+      "speedCoefficient": 0.7
+    },
+    "damage": {
+      "skillFloor": 0.5,
+      "skillCeiling": 1.0
+    },
+    "energyCost": {
+      "vitalityCoefficient": 0.30,
+      "skillReduction": 0.40,
+      "floor": 0.35
+    },
+    "accuracy": {
+      "skillCoefficient": 0.0015,
+      "speedDifferenceCoefficient": 0.002,
+      "min": 0.10,
+      "max": 0.95
+    },
+    "mitigation": {
+      "defenseCoefficient": 200,
+      "guardBonus": 0.30,
+      "guardCap": 0.70
+    },
+    "fatigue": [
+      { "threshold": 0.60, "speed": 0, "damage": 0, "evasion": 0 },
+      { "threshold": 0.30, "speed": -0.05, "damage": -0.05, "evasion": -0.05 },
+      { "threshold": 0.10, "speed": -0.15, "damage": -0.15, "evasion": -0.12 },
+      { "threshold": 0.0, "speed": -0.30, "damage": -0.30, "evasion": -0.25 }
+    ],
+    "knockdown": {
+      "baseProbability": 0.15,
+      "hpFactor": 1.0,
+      "resistanceCoefficient": 0.004,
+      "maxAttempts": 3
+    }
+  },
+  "ai": {
+    "studyPhaseTicks": 30,
+    "exchangePhaseTicks": 210,
+    "closingPhaseTicks": 60,
+    "closingAggressionBonus": 0.10,
+    "closingEnergyPenalty": 0.08
+  },
+  "judging": {
+    "effectiveDamage": 0.45,
+    "cleanPunches": 0.25,
+    "knockdowns": 0.20,
+    "ringControl": 0.10
+  }
+}

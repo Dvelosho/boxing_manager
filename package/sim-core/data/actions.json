@@ -1,0 +1,108 @@
+{
+  "version": "1.0",
+  "actions": {
+    "jab": {
+      "id": "jab",
+      "type": "offensive",
+      "baseDamage": 12,
+      "kFue": 0.15,
+      "baseEnergyCost": 5,
+      "baseTicks": 14,
+      "accuracy": 0.80,
+      "equilibriumDamage": 6,
+      "recoveryTicks": 3,
+      "category": "light"
+    },
+    "directo": {
+      "id": "directo",
+      "type": "offensive",
+      "baseDamage": 20,
+      "kFue": 0.35,
+      "baseEnergyCost": 9,
+      "baseTicks": 20,
+      "accuracy": 0.70,
+      "equilibriumDamage": 12,
+      "recoveryTicks": 6,
+      "category": "medium"
+    },
+    "gancho": {
+      "id": "gancho",
+      "type": "offensive",
+      "baseDamage": 24,
+      "kFue": 0.45,
+      "baseEnergyCost": 12,
+      "baseTicks": 22,
+      "accuracy": 0.62,
+      "equilibriumDamage": 18,
+      "recoveryTicks": 8,
+      "category": "heavy"
+    },
+    "uppercut": {
+      "id": "uppercut",
+      "type": "offensive",
+      "baseDamage": 30,
+      "kFue": 0.55,
+      "baseEnergyCost": 15,
+      "baseTicks": 26,
+      "accuracy": 0.55,
+      "equilibriumDamage": 24,
+      "recoveryTicks": 10,
+      "category": "heavy"
+    },
+    "esquiva": {
+      "id": "esquiva",
+      "type": "defensive",
+      "baseEnergyCost": 6,
+      "baseTicks": 12,
+      "evasionBonus": 0.35,
+      "recoveryTicks": 4,
+      "category": "evasion"
+    },
+    "juegoPies": {
+      "id": "juegoPies",
+      "type": "defensive",
+      "baseEnergyCost": 4,
+      "baseTicks": 12,
+      "evasionBonus": 0.15,
+      "energyRegenBonus": 0.5,
+      "recoveryTicks": 3,
+      "category": "movement"
+    },
+    "clinch": {
+      "id": "clinch",
+      "type": "defensive",
+      "baseEnergyCost": 8,
+      "baseTicks": 25,
+      "rivalEnergyDrain": 0.4,
+      "selfEnergyRegen": 0.3,
+      "recoveryTicks": 10,
+      "category": "control"
+    },
+    "respiro": {
+      "id": "respiro",
+      "type": "defensive",
+      "baseEnergyCost": 0,
+      "baseTicks": 20,
+      "energyRegen": 12,
+      "resistenciaBonus": 0.15,
+      "defensePenalty": 0.25,
+      "recoveryTicks": 8,
+      "category": "recovery"
+    },
+    "guardia": {
+      "id": "guardia",
+      "type": "defensive",
+      "baseEnergyCost": 1,
+      "baseTicks": 10,
+      "mitigationBonus": 0.30,
+      "equilibriumDrain": 1.4,
+      "recoveryTicks": 2,
+      "category": "block"
+    },
+    "adaptativo": {
+      "id": "adaptativo",
+      "type": "special",
+      "description": "IA elige según contexto"
+    }
+  }
+}

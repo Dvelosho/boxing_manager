@@ -1,0 +1,33 @@
+{
+  "version": "1.0",
+  "guards": {
+    "alta": {
+      "id": "alta",
+      "name": "Alta",
+      "mitigation": 0.15,
+      "vision": -0.10,
+      "energyCostPerTick": 1.2
+    },
+    "media": {
+      "id": "media",
+      "name": "Media",
+      "mitigation": 0.10,
+      "vision": 0,
+      "energyCostPerTick": 1.0
+    },
+    "baja": {
+      "id": "baja",
+      "name": "Baja",
+      "mitigation": 0.05,
+      "vision": 0.10,
+      "energyCostPerTick": 0.8
+    },
+    "flexible": {
+      "id": "flexible",
+      "name": "Flexible",
+      "mitigation": 0.08,
+      "vision": 0.05,
+      "energyCostPerTick": 1.1
+    }
+  }
+}
