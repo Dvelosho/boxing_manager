@@ -29,9 +29,16 @@ export {
 } from "./critical.js";
 
 export {
+  DecisionEngine,
+  listCatalogActionIds,
+  type CombatContext,
+} from "./ai.js";
+
+export {
   getStyleActionMods,
   getCounterDamageBonus,
   getStyleEntry,
+  getCatalogAction,
   normalizeStyleId,
 } from "./catalog.js";
 

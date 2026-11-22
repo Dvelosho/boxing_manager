@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { DecisionEngine, type CombatContext } from "../src/ai.js";
+import { createRng } from "../src/rng.js";
+import { initFighterState } from "../src/stats.js";
+import type { RoundPlan } from "../src/types.js";
+
+const BASE = { fuerza: 60, agilidad: 55, vitalidad: 55 } as const;
+
+function plan(
+  slot1: string | null,
+  slot2: string | null,
+  slot3: string | null,
+): RoundPlan {
+  return {
+    postura: "orthodox",
+    guardia: "media",
+    slot1,
+    slot2,
+    slot3,
+  };
+}
+
+function ctx(
+  fighterId: string,
+  overrides: Partial<CombatContext> = {},
+): CombatContext {
+  const opponent = initFighterState(BASE, "", "orthodox", "media", "opp");
+  return {
+    opponent,
+    tick: 10,
+    ticksPerRound: 300,
+    rivalInClinch: false,
+    distance: "medium",
+    ...overrides,
+  };
+}
+
+describe("DecisionEngine slot priority", () => {
+  it("respects slots 1-2-3 in priority when all are viable", () => {
+    const fighter = initFighterState(BASE, "estilista", "orthodox", "media", "a");
+    const engine = new DecisionEngine(
+      fighter,
+      plan("jab", "directo", "gancho"),
+      createRng(1),
+    );
+
+    const action = engine.chooseAction(ctx("a"));
+    expect(action.id).toBe("jab");
+  });
+
+  it("falls through to slot2 when slot1 is not affordable", () => {
+    const fighter = initFighterState(BASE, "estilista", "orthodox", "media", "a");
+    // Keep energy ≥ 30% so recovery adaptation does not fire, but below uppercut cost (15)
+    fighter.energyMax = 40;
+    fighter.energy = 14;
+    const engine = new DecisionEngine(
+      fighter,
+      plan("uppercut", "jab", "gancho"),
+      createRng(2),
+    );
+    expect(engine.chooseAction(ctx("a")).id).toBe("jab");
+  });
+
+  it("falls through when rival is in clinch (offensive slots skipped)", () => {
+    const fighter = initFighterState(BASE, "fajador", "orthodox", "media", "a");
+    const engine = new DecisionEngine(
+      fighter,
+      plan("jab", "directo", "guardia"),
+      createRng(3),
+    );
+    expect(
+      engine.chooseAction(ctx("a", { rivalInClinch: true })).id,
+    ).toBe("guardia");
+  });
+});
+
+describe("DecisionEngine energy adaptation", () => {
+  it("ignores offensive slots when energy < 30%", () => {
+    const fighter = initFighterState(BASE, "fajador", "orthodox", "media", "a");
+    fighter.energy = fighter.energyMax * 0.2;
+    const engine = new DecisionEngine(
+      fighter,
+      plan("gancho", "uppercut", "directo"),
+      createRng(42),
+    );
+
+    const picks = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      picks.add(engine.chooseAction(ctx("a")).id);
+    }
+    for (const id of picks) {
+      expect(["respiro", "clinch", "juegoPies"]).toContain(id);
+    }
+  });
+});
+
+describe("DecisionEngine style profiles", () => {
+  it("1000 sims → distinguishable punch profile by style", () => {
+    const adaptive = plan("adaptativo", "adaptativo", "adaptativo");
+    const styles = ["estilista", "fajador", "contragolpeador"] as const;
+    const profiles: Record<string, Record<string, number>> = {};
+
+    for (const style of styles) {
+      const counts: Record<string, number> = {};
+      const fighter = initFighterState(BASE, style, "orthodox", "media", style);
+      // Keep energy healthy so recovery rules don't dominate
+      fighter.energy = fighter.energyMax;
+      fighter.hp = fighter.hpMax;
+      const engine = new DecisionEngine(fighter, adaptive, createRng(100 + styles.indexOf(style)));
+
+      for (let i = 0; i < 1000; i++) {
+        // Mid-round, opponent not recovering → contragolpeador leans defensive
+        const action = engine.chooseAction(
+          ctx(style, {
+            tick: 100,
+            opponent: {
+              ...initFighterState(BASE, "", "orthodox", "media", "opp"),
+              inRecovery: style === "contragolpeador" ? false : false,
+            },
+          }),
+        );
+        counts[action.id] = (counts[action.id] ?? 0) + 1;
+      }
+      profiles[style] = counts;
+    }
+
+    const est = profiles.estilista!;
+    const faj = profiles.fajador!;
+    const con = profiles.contragolpeador!;
+
+    const jabDirecto = (p: Record<string, number>) =>
+      (p.jab ?? 0) + (p.directo ?? 0);
+    const heavy = (p: Record<string, number>) =>
+      (p.gancho ?? 0) + (p.uppercut ?? 0);
+    const evadeGuard = (p: Record<string, number>) =>
+      (p.esquiva ?? 0) + (p.guardia ?? 0);
+
+    // Estilista leans jab/directo more than fajador heavies
+    expect(jabDirecto(est)).toBeGreaterThan(heavy(est));
+    // Fajador leans hooks/uppercuts/clinch/guard more than jab/directo
+    expect(heavy(faj) + (faj.clinch ?? 0) + (faj.guardia ?? 0)).toBeGreaterThan(
+      jabDirecto(faj),
+    );
+    // Contragolpeador (opponent not in recovery) leans esquiva/guardia
+    expect(evadeGuard(con)).toBeGreaterThan(heavy(con));
+
+    // Profiles are not identical
+    expect(est).not.toEqual(faj);
+    expect(faj).not.toEqual(con);
+    expect(est).not.toEqual(con);
+  });
+});

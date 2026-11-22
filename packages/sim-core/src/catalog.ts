@@ -15,15 +15,39 @@ export type ActionMod = {
   regen?: number;
 };
 
+export type AiBehavior = {
+  preferredActions?: string[];
+  aggressionThreshold?: number;
+  distancePreference?: "long" | "medium" | "close";
+  breatheAtEnergy?: number;
+  counterDamageBonus?: number;
+};
+
 export type StyleEntry = {
   id: string;
   name: string;
   secondaryMods: Record<string, number>;
   actionMods?: Record<string, ActionMod>;
-  aiBehavior?: {
-    counterDamageBonus?: number;
-    [key: string]: unknown;
-  };
+  aiBehavior?: AiBehavior;
+};
+
+export type CatalogAction = {
+  id: string;
+  type: string;
+  baseDamage?: number;
+  kFue?: number;
+  baseEnergyCost?: number;
+  baseTicks?: number;
+  accuracy?: number;
+  equilibriumDamage?: number;
+  recoveryTicks?: number;
+  category?: string;
+  description?: string;
+};
+
+export type ActionsCatalog = {
+  version: string;
+  actions: Record<string, CatalogAction>;
 };
 
 export type StylesCatalog = {
@@ -62,6 +86,15 @@ export const tuningCatalog = loadJson<TuningCatalog>(
   "../data/tuning.json",
   import.meta.url,
 );
+
+export const actionsCatalog = loadJson<ActionsCatalog>(
+  "../data/actions.json",
+  import.meta.url,
+);
+
+export function getCatalogAction(id: string): CatalogAction | undefined {
+  return actionsCatalog.actions[id];
+}
 
 export function normalizeStyleId(estilo: string): string {
   return estilo.trim().toLowerCase();
