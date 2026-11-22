@@ -1,0 +1,169 @@
+import { z } from "zod";
+
+/**
+ * Catalog keys are string slugs (see packages/sim-core/data/*.json).
+ * Django numeric Guardia/Postura/Golpe ids can be mapped at the boundary.
+ */
+export type CatalogId = string;
+
+/** Combat stance / postura (e.g. orthodox, southpaw, peekaboo). */
+export type StanceId = CatalogId;
+
+/** Guard / guardia (e.g. alta, media, baja, flexible). */
+export type GuardId = CatalogId;
+
+/** Action / golpe catalog id (e.g. jab, directo, gancho). */
+export type ActionId = CatalogId;
+
+/** Fighting style id (e.g. estilista, fajador). */
+export type StyleId = CatalogId;
+
+/**
+ * Derived combat stats used by the sim.
+ * Aligns with secondary attrs (daño, velocidad, defensa, etc.).
+ */
+export const FighterStatsSchema = z.object({
+  power: z.number().min(0),
+  speed: z.number().min(0),
+  defense: z.number().min(0),
+  stamina: z.number().min(0),
+  accuracy: z.number().min(0),
+  chin: z.number().min(0),
+});
+export type FighterStats = z.infer<typeof FighterStatsSchema>;
+
+/**
+ * Runtime fighter state for a bout.
+ * - hp / energy / equilibrium: live vitals (see data/tuning.json)
+ * - stance / guard: current Postura / Guardia catalog ids
+ * - style: fighting style catalog id
+ */
+export const FighterStateSchema = z.object({
+  id: z.string().min(1),
+  hp: z.number().min(0),
+  energy: z.number().min(0),
+  equilibrium: z.number().min(0),
+  stance: z.string().min(1),
+  guard: z.string().min(1),
+  style: z.string().default(""),
+  stats: FighterStatsSchema,
+});
+export type FighterState = z.infer<typeof FighterStateSchema>;
+
+/** High-level action kinds from data/actions.json plus sim helpers. */
+export const ActionTypeSchema = z.enum([
+  "offensive",
+  "defensive",
+  "movement",
+  "utility",
+  "idle",
+]);
+export type ActionType = z.infer<typeof ActionTypeSchema>;
+
+/**
+ * Discrete sim action (Golpe / defensive move).
+ * Fields mirror data/actions.json; `cost` / `ticks` are the runtime values.
+ */
+export const ActionSchema = z.object({
+  id: z.string().min(1),
+  type: ActionTypeSchema,
+  /** Energy cost (baseEnergyCost in catalog). */
+  cost: z.number().min(0),
+  /** Duration in sim ticks (baseTicks in catalog). */
+  ticks: z.number().int().positive(),
+  /** Base damage before style/guard modifiers. */
+  baseDamage: z.number().min(0).optional(),
+  /** Hit chance 0–1 when applicable (accuracy in catalog). */
+  hitChance: z.number().min(0).max(1).optional(),
+  /** Equilibrium damage dealt on hit. */
+  equilibriumDamage: z.number().min(0).optional(),
+  /** Recovery ticks after the action. */
+  recoveryTicks: z.number().int().nonnegative().optional(),
+  category: z.enum(["light", "medium", "heavy", "special"]).optional(),
+  target: z.enum(["opponent", "self"]).default("opponent"),
+});
+export type Action = z.infer<typeof ActionSchema>;
+
+export const GameEventTypeSchema = z.enum([
+  "KNOCKDOWN",
+  "STAGGER",
+  "COUNTER_HIT",
+  "CUT",
+  "punch_landed",
+  "punch_missed",
+  "punch_blocked",
+  "guard_changed",
+  "stance_changed",
+  "energy_spent",
+  "round_start",
+  "round_end",
+  "match_end",
+  "info",
+]);
+export type GameEventType = z.infer<typeof GameEventTypeSchema>;
+
+export const GameEventSchema = z.object({
+  type: GameEventTypeSchema,
+  tick: z.number().int().nonnegative(),
+  /** Fighter id or "match" for global events. */
+  target: z.string().min(1),
+  data: z.record(z.unknown()).default({}),
+});
+export type GameEvent = z.infer<typeof GameEventSchema>;
+
+/**
+ * Bout configuration.
+ * Defaults align with data/tuning.json combat block (300 ticks / round).
+ */
+export const MatchConfigSchema = z.object({
+  rounds: z.number().int().min(1).max(15),
+  /** Discrete ticks simulated per round (tuning: roundDurationTicks). */
+  ticksPerRound: z.number().int().positive().default(300),
+  /** Milliseconds represented by one tick (tuning: tickDurationMs). */
+  tickDurationMs: z.number().positive().default(100),
+  seed: z.number().int(),
+  /** Rest ticks between rounds (tuning: restDurationTicks). */
+  restTicksBetweenRounds: z.number().int().nonnegative().default(150),
+});
+export type MatchConfig = z.infer<typeof MatchConfigSchema>;
+
+/**
+ * Per-round plan: postura, guardia, and three action slots
+ * (slot1/2/3 = preferred golpes / ConfiguracionCombate).
+ */
+export const RoundPlanSchema = z.object({
+  postura: z.string().min(1),
+  guardia: z.string().min(1),
+  slot1: z.string().min(1).nullable(),
+  slot2: z.string().min(1).nullable(),
+  slot3: z.string().min(1).nullable(),
+});
+export type RoundPlan = z.infer<typeof RoundPlanSchema>;
+
+export function parseMatchConfig(input: unknown): MatchConfig {
+  return MatchConfigSchema.parse(input);
+}
+
+export function parseRoundPlan(input: unknown): RoundPlan {
+  return RoundPlanSchema.parse(input);
+}
+
+export function parseFighterState(input: unknown): FighterState {
+  return FighterStateSchema.parse(input);
+}
+
+export function parseAction(input: unknown): Action {
+  return ActionSchema.parse(input);
+}
+
+export function parseGameEvent(input: unknown): GameEvent {
+  return GameEventSchema.parse(input);
+}
+
+export function safeParseMatchConfig(input: unknown) {
+  return MatchConfigSchema.safeParse(input);
+}
+
+export function safeParseRoundPlan(input: unknown) {
+  return RoundPlanSchema.safeParse(input);
+}
