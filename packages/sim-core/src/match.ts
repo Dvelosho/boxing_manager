@@ -2,7 +2,7 @@ import { DecisionEngine, type RoundPhase } from "./ai.js";
 import { tuningCatalog } from "./catalog.js";
 import { checkCut, checkKO } from "./critical.js";
 import { createRng, type RNG } from "./rng.js";
-import { resolveCounter, resolveHit } from "./resolve.js";
+import { resolveHit } from "./resolve.js";
 import { initFighterState } from "./stats.js";
 import type {
   Action,
@@ -207,26 +207,9 @@ function resolveAction(
 
   if (action.type === "offensive") {
     actor.punchesThrown += 1;
-    // Counter window: if actor is punching while opponent is recovering… handled
-    // when the recovering fighter is the one who just finished — here check if
-    // we (opponent) can counter the actor? Spec: resolveAction then check counter
-    // from opponent against actor when actor enters recovery is next-tick.
-    // Immediate: if opponent is in recovery and actor canCounter — unusual.
-    // Standard: actor attacks; if opponent.inRecovery is false and actor was
-    // recoverable… Actually COUNTER is when attacker.inRecovery && defender.canCounter
-    // so after opponent acted and is in recovery, actor counters.
-    let result;
-    if (opponent.state.inRecovery && actor.state.canCounter) {
-      // Role names in resolveCounter: original attacker=opponent, defender=actor
-      const counter = resolveCounter(opponent.state, actor.state, action, rng, {
-        tick,
-      });
-      result =
-        counter ??
-        resolveHit(actor.state, opponent.state, action, rng, { tick });
-    } else {
-      result = resolveHit(actor.state, opponent.state, action, rng, { tick });
-    }
+    // Counter specialty is expressed via AI action choice + style mods.
+    // Full COUNTER_HIT ×1.35 is reserved for explicit resolveCounter callers.
+    const result = resolveHit(actor.state, opponent.state, action, rng, { tick });
 
     events.push(...result.events);
     if (result.hit) {
@@ -416,9 +399,9 @@ export function simulateRound(
 
   const a = makeActor(f1, plan1, rng1, "fighter1");
   const b = makeActor(f2, plan2, rng2, "fighter2");
-  // Counter readiness: both can counter when opportunity arises
-  a.state.canCounter = true;
-  b.state.canCounter = true;
+  // Only Contragolpeador specializes in counter windows
+  a.state.canCounter = a.state.style === "contragolpeador";
+  b.state.canCounter = b.state.style === "contragolpeador";
 
   const eventLog: GameEvent[] = [
     {

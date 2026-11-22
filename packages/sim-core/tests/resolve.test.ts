@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  getCounterDamageBonus,
+  getStyleActionMods,
+} from "../src/catalog.js";
 import type { RNG } from "../src/rng.js";
 import { resolveCounter, resolveHit } from "../src/resolve.js";
 import { initFighterState } from "../src/stats.js";
@@ -54,7 +58,7 @@ function cloneFighter(f: FighterState): FighterState {
 }
 
 describe("resolveHit", () => {
-  it("Fajador with gancho → +20% damage vs same punch without style actionMods", () => {
+  it("Fajador with gancho → styles.json actionMods.damage vs plain punch", () => {
     const defenderA = initFighterState(BASE, "", "orthodox", "media", "def-a");
     const defenderB = cloneFighter(defenderA);
     defenderB.id = "def-b";
@@ -63,16 +67,17 @@ describe("resolveHit", () => {
     // Match Fajador secondary daño so only actionMods.damage differs
     const fajador = initFighterState(BASE, "fajador", "orthodox", "media", "atk-faj");
     plain.stats = { ...fajador.stats };
+    const ganchoMod = getStyleActionMods("fajador", "gancho").damage ?? 0;
 
     const rPlain = resolveHit(plain, defenderA, GANCHO, alwaysHit());
     const rFaj = resolveHit(fajador, defenderB, GANCHO, alwaysHit());
 
     expect(rPlain.hit).toBe(true);
     expect(rFaj.hit).toBe(true);
-    expect(rFaj.damage).toBeCloseTo(rPlain.damage * 1.2, 5);
+    expect(rFaj.damage).toBeCloseTo(rPlain.damage * (1 + ganchoMod), 5);
   });
 
-  it("Contragolpeador counter → ×1.35 × 1.25 damage vs plain hit", () => {
+  it("Contragolpeador counter → ×1.35 × (1 + counterDamageBonus)", () => {
     const striker = initFighterState(
       BASE,
       "contragolpeador",
@@ -83,6 +88,7 @@ describe("resolveHit", () => {
     const target = initFighterState(BASE, "", "orthodox", "media", "target");
     // Zero defense so mitigation stays 0 (counter also halves mitigation)
     target.stats.defensa = 0;
+    const bonus = getCounterDamageBonus("contragolpeador");
 
     const plainTarget = cloneFighter(target);
     const plain = resolveHit(
@@ -109,8 +115,10 @@ describe("resolveHit", () => {
     expect(counter).not.toBeNull();
     expect(counter!.hit).toBe(true);
     expect(counter!.events.some((e) => e.type === "COUNTER_HIT")).toBe(true);
-    // isCounter ×1.35 and Contragolpeador counterDamageBonus +25% → ×1.25
-    expect(counter!.damage).toBeCloseTo(plain.damage * 1.35 * 1.25, 5);
+    expect(counter!.damage).toBeCloseTo(
+      plain.damage * 1.35 * (1 + bonus),
+      5,
+    );
   });
 
   it("equilibrium damage reduces pool; at 0 emits STAGGER and resets to 50%", () => {

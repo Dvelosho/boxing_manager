@@ -17,6 +17,7 @@ frontend/dist/
 # TypeScript monorepo packages
 node_modules/
 packages/*/dist/
+tools/*/output/
 *.tsbuildinfo
 
 # Django / local

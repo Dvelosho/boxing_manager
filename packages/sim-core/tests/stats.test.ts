@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   deriveSecondaries,
+  getStyleSecondaryMods,
   initFighterState,
 } from "../src/stats.js";
 
@@ -18,16 +19,16 @@ describe("deriveSecondaries", () => {
     expect(s.energia).toBeCloseTo(50 * 0.5 + 50 * 0.25); // 37.5
   });
 
-  it("Fajador with FUE 70 → daño_sec 15% above raw and higher than Estilista", () => {
+  it("Fajador with FUE 70 → daño_sec follows styles.json and beats Estilista", () => {
     const base = { fuerza: 70, agilidad: 50, vitalidad: 50 };
     const raw = deriveSecondaries(base, "");
     const fajador = deriveSecondaries(base, "fajador");
     const estilista = deriveSecondaries(base, "estilista");
+    const fajMod = getStyleSecondaryMods("fajador").daño ?? 0;
+    const estMod = getStyleSecondaryMods("estilista").daño ?? 0;
 
-    // Fajador secondaryMods.daño = +0.15
-    expect(fajador.daño).toBeCloseTo(raw.daño * 1.15);
-    // Estilista secondaryMods.daño = -0.10
-    expect(estilista.daño).toBeCloseTo(raw.daño * 0.9);
+    expect(fajador.daño).toBeCloseTo(raw.daño * (1 + fajMod));
+    expect(estilista.daño).toBeCloseTo(raw.daño * (1 + estMod));
     expect(fajador.daño).toBeGreaterThan(estilista.daño);
   });
 });

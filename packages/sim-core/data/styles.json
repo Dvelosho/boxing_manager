@@ -5,22 +5,22 @@
       "id": "estilista",
       "name": "Estilista",
       "secondaryMods": {
-        "daño": -0.10,
-        "defensa": 0.15,
-        "velocidad": 0.20,
-        "equilibrio": 0.10,
-        "resistencia": -0.05,
-        "energia": -0.10
+        "daño": -0.05,
+        "defensa": 0.08,
+        "velocidad": 0.12,
+        "equilibrio": 0.05,
+        "resistencia": -0.03,
+        "energia": -0.05
       },
       "actionMods": {
-        "jab": { "accuracy": 0.15, "energyCost": -0.10 },
-        "directo": { "damage": 0.10 },
-        "gancho": { "damage": -0.15 },
-        "uppercut": { "damage": -0.20 },
-        "guardia": { "mitigation": 0.10 },
-        "esquiva": { "evasion": 0.15, "energyCost": -0.10 },
-        "clinch": { "rivalDrain": 0.20 },
-        "respiro": { "regen": 0.15 }
+        "jab": { "accuracy": 0.10, "energyCost": -0.05 },
+        "directo": { "damage": 0.05 },
+        "gancho": { "damage": -0.08 },
+        "uppercut": { "damage": -0.10 },
+        "guardia": { "mitigation": 0.05 },
+        "esquiva": { "evasion": 0.10, "energyCost": -0.05 },
+        "clinch": { "rivalDrain": 0.10 },
+        "respiro": { "regen": 0.10 }
       },
       "aiBehavior": {
         "preferredActions": ["jab", "directo", "esquiva", "juegoPies"],
@@ -33,22 +33,22 @@
       "id": "fajador",
       "name": "Fajador",
       "secondaryMods": {
-        "daño": 0.15,
-        "defensa": -0.10,
-        "velocidad": -0.05,
-        "equilibrio": 0.20,
-        "resistencia": 0.15,
-        "energia": 0.10
+        "daño": 0.08,
+        "defensa": -0.05,
+        "velocidad": -0.03,
+        "equilibrio": 0.10,
+        "resistencia": 0.08,
+        "energia": 0.05
       },
       "actionMods": {
-        "jab": { "accuracy": -0.10 },
-        "directo": { "damage": 0.15, "energyCost": 0.10 },
-        "gancho": { "damage": 0.20, "energyCost": -0.10 },
-        "uppercut": { "damage": 0.25, "energyCost": -0.15 },
-        "guardia": { "mitigation": -0.10 },
-        "esquiva": { "evasion": -0.15, "energyCost": 0.10 },
-        "clinch": { "rivalDrain": 0.30, "energyCost": -0.20 },
-        "respiro": { "regen": -0.10 }
+        "jab": { "accuracy": -0.05 },
+        "directo": { "damage": 0.08, "energyCost": 0.05 },
+        "gancho": { "damage": 0.12, "energyCost": -0.05 },
+        "uppercut": { "damage": 0.15, "energyCost": -0.08 },
+        "guardia": { "mitigation": -0.05 },
+        "esquiva": { "evasion": -0.08, "energyCost": 0.05 },
+        "clinch": { "rivalDrain": 0.15, "energyCost": -0.10 },
+        "respiro": { "regen": -0.05 }
       },
       "aiBehavior": {
         "preferredActions": ["gancho", "uppercut", "clinch", "guardia"],
@@ -61,29 +61,29 @@
       "id": "contragolpeador",
       "name": "Contragolpeador",
       "secondaryMods": {
-        "daño": 0.05,
-        "defensa": 0.20,
-        "velocidad": -0.10,
-        "equilibrio": 0.15,
-        "resistencia": 0.10,
-        "energia": -0.05
+        "daño": 0.02,
+        "defensa": 0.05,
+        "velocidad": -0.03,
+        "equilibrio": 0.05,
+        "resistencia": 0.04,
+        "energia": -0.02
       },
       "actionMods": {
-        "jab": { "accuracy": 0.10 },
-        "directo": { "damage": 0.05 },
-        "gancho": { "damage": -0.10 },
-        "uppercut": { "damage": -0.15 },
-        "guardia": { "mitigation": 0.15 },
-        "esquiva": { "evasion": 0.20 },
-        "clinch": { "rivalDrain": -0.20 },
-        "respiro": { "regen": 0.10 }
+        "jab": { "accuracy": 0.04 },
+        "directo": { "damage": 0.02 },
+        "gancho": { "damage": -0.04 },
+        "uppercut": { "damage": -0.06 },
+        "guardia": { "mitigation": 0.05 },
+        "esquiva": { "evasion": 0.08 },
+        "clinch": { "rivalDrain": -0.08 },
+        "respiro": { "regen": 0.04 }
       },
       "aiBehavior": {
         "preferredActions": ["esquiva", "guardia", "jab", "directo"],
         "aggressionThreshold": 0.35,
         "distancePreference": "medium",
         "breatheAtEnergy": 0.35,
-        "counterDamageBonus": 0.25
+        "counterDamageBonus": 0.10
       }
     }
   }

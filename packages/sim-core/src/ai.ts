@@ -195,11 +195,11 @@ export class DecisionEngine {
         pool = this.biasPool(pool, ["gancho", "uppercut", "clinch", "guardia"], 2);
         break;
       case "contragolpeador":
-        // wait / counter tools: esquiva+guardia, then light offense
+        // Mix defense with light offense; lean into counters when rival recovers
         if (context.opponent.inRecovery) {
-          pool = this.biasPool(pool, ["jab", "directo"], 3);
+          pool = this.biasPool(pool, ["jab", "directo"], 2);
         } else {
-          pool = this.biasPool(pool, ["esquiva", "guardia"], 3);
+          pool = this.biasPool(pool, ["esquiva", "guardia", "jab"], 1);
         }
         break;
       default:
