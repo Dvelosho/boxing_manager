@@ -18,35 +18,47 @@ export type ActionId = CatalogId;
 /** Fighting style id (e.g. estilista, fajador). */
 export type StyleId = CatalogId;
 
+/** Primary allocation (FUE / AGI / VIT). */
+export const PrimaryStatsSchema = z.object({
+  fuerza: z.number().min(0),
+  agilidad: z.number().min(0),
+  vitalidad: z.number().min(0),
+});
+export type PrimaryStats = z.infer<typeof PrimaryStatsSchema>;
+
 /**
- * Derived combat stats used by the sim.
- * Aligns with secondary attrs (daño, velocidad, defensa, etc.).
+ * Derived secondary combat stats (Spanish keys match styles.json / formulas).
  */
 export const FighterStatsSchema = z.object({
-  power: z.number().min(0),
-  speed: z.number().min(0),
-  defense: z.number().min(0),
-  stamina: z.number().min(0),
-  accuracy: z.number().min(0),
-  chin: z.number().min(0),
+  daño: z.number(),
+  defensa: z.number(),
+  velocidad: z.number(),
+  equilibrio: z.number(),
+  resistencia: z.number(),
+  energia: z.number(),
 });
 export type FighterStats = z.infer<typeof FighterStatsSchema>;
 
 /**
  * Runtime fighter state for a bout.
- * - hp / energy / equilibrium: live vitals (see data/tuning.json)
+ * - hp / energy / equilibrium (+ maxes): live vitals (see data/tuning.json)
  * - stance / guard: current Postura / Guardia catalog ids
  * - style: fighting style catalog id
+ * - stats: derived secondaries
  */
 export const FighterStateSchema = z.object({
   id: z.string().min(1),
   hp: z.number().min(0),
+  hpMax: z.number().positive(),
   energy: z.number().min(0),
+  energyMax: z.number().positive(),
   equilibrium: z.number().min(0),
+  equilibriumMax: z.number().positive(),
   stance: z.string().min(1),
   guard: z.string().min(1),
   style: z.string().default(""),
   stats: FighterStatsSchema,
+  primaries: PrimaryStatsSchema.optional(),
 });
 export type FighterState = z.infer<typeof FighterStateSchema>;
 

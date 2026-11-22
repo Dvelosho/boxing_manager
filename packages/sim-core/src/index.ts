@@ -4,6 +4,16 @@ export {
 } from "./rng.js";
 
 export {
+  deriveSecondaries,
+  getStyleSecondaryMods,
+  initFighterState,
+  type SecondaryStats,
+  type SecondaryMods,
+  type SecondaryModKey,
+} from "./stats.js";
+
+export {
+  PrimaryStatsSchema,
   FighterStatsSchema,
   FighterStateSchema,
   ActionTypeSchema,
@@ -24,6 +34,7 @@ export {
   type GuardId,
   type ActionId,
   type StyleId,
+  type PrimaryStats,
   type FighterStats,
   type FighterState,
   type ActionType,
