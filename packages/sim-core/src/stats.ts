@@ -120,5 +120,10 @@ export function initFighterState(
     inRecovery: false,
     canCounter: false,
     tick: 0,
+    staggerTicks: 0,
+    cannotAttack: false,
+    knockdownsThisRound: 0,
+    visual: null,
+    bleedPerTick: 0,
   };
 }

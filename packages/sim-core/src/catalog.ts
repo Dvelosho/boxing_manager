@@ -44,6 +44,12 @@ export type TuningCatalog = {
     accuracy: { skillCoefficient: number; speedDifferenceCoefficient: number; min: number; max: number };
     mitigation: { defenseCoefficient: number; guardBonus: number; guardCap: number };
     damage: { skillFloor: number; skillCeiling: number };
+    knockdown?: {
+      baseProbability: number;
+      hpFactor: number;
+      resistanceCoefficient: number;
+      maxAttempts: number;
+    };
   };
 };
 

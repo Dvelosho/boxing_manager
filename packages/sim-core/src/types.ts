@@ -71,6 +71,16 @@ export const FighterStateSchema = z.object({
   canCounter: z.boolean().default(false),
   /** Sim tick used when emitting GameEvents. */
   tick: z.number().int().nonnegative().default(0),
+  /** Remaining stagger ticks (cannot attack while > 0). */
+  staggerTicks: z.number().int().nonnegative().default(0),
+  /** True while staggered — cannot throw attacks. */
+  cannotAttack: z.boolean().default(false),
+  /** Knockdowns scored against this fighter in the current round. */
+  knockdownsThisRound: z.number().int().nonnegative().default(0),
+  /** Active cut / visual state (e.g. "cut"). */
+  visual: z.string().nullable().default(null),
+  /** HP drained per tick while bleeding. */
+  bleedPerTick: z.number().nonnegative().default(0),
 });
 export type FighterState = z.infer<typeof FighterStateSchema>;
 
@@ -132,6 +142,8 @@ export const GameEventTypeSchema = z.enum([
   "STAGGER",
   "COUNTER_HIT",
   "CUT",
+  "KO",
+  "TKO",
   "punch_landed",
   "punch_missed",
   "punch_blocked",

@@ -20,6 +20,15 @@ export {
 } from "./resolve.js";
 
 export {
+  checkKnockdown,
+  checkKO,
+  checkCut,
+  type CheckKnockdownResult,
+  type CheckKoResult,
+  type CheckCutResult,
+} from "./critical.js";
+
+export {
   getStyleActionMods,
   getCounterDamageBonus,
   getStyleEntry,

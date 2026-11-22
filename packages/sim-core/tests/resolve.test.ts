@@ -113,7 +113,7 @@ describe("resolveHit", () => {
     expect(counter!.damage).toBeCloseTo(plain.damage * 1.35 * 1.25, 5);
   });
 
-  it("equilibrium damage reduces pool; at 0 emits STAGGER", () => {
+  it("equilibrium damage reduces pool; at 0 emits STAGGER and resets to 50%", () => {
     const attacker = initFighterState(BASE, "fajador", "orthodox", "media", "atk");
     const defender = initFighterState(BASE, "", "orthodox", "media", "def");
     defender.equilibrium = 5;
@@ -126,13 +126,15 @@ describe("resolveHit", () => {
       kFue: 0,
     };
 
-    const before = defender.equilibrium;
+    // alwaysHit uses [0] — also forces knockdown roll to succeed after stagger
     const result = resolveHit(attacker, defender, heavy, alwaysHit());
 
     expect(result.hit).toBe(true);
     expect(result.equilibriumDamage).toBeGreaterThan(0);
-    expect(defender.equilibrium).toBeLessThan(before);
-    expect(defender.equilibrium).toBe(0);
     expect(result.events.some((e) => e.type === "STAGGER")).toBe(true);
+    // checkKnockdown resets equilibrium to 50% of max after depleting it
+    expect(defender.equilibrium).toBeCloseTo(defender.equilibriumMax * 0.5);
+    expect(defender.staggerTicks).toBe(18);
+    expect(defender.cannotAttack).toBe(true);
   });
 });

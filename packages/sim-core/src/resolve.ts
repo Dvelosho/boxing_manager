@@ -3,6 +3,7 @@ import {
   getStyleActionMods,
   tuningCatalog,
 } from "./catalog.js";
+import { checkKnockdown } from "./critical.js";
 import type { RNG } from "./rng.js";
 import type { Action, FighterState, GameEvent } from "./types.js";
 
@@ -153,20 +154,9 @@ export function resolveHit(
 
   if (defender.equilibrium <= 0) {
     defender.equilibrium = 0;
-    events.push({
-      type: "STAGGER",
-      tick,
-      target: defender.id,
-      data: {
-        condition: "equilibrium <= 0",
-        effects: [
-          { type: "setEvasion", modifier: -0.5 },
-          { type: "disableAttack", durationTicks: 18 },
-        ],
-      },
-    });
-    // Apply STAGGER evasion effect immediately
-    defender.evasion = Math.max(-1, defender.evasion - 0.5);
+    defender.tick = tick;
+    const kd = checkKnockdown(defender, damage, rng);
+    events.push(...kd.events);
   }
 
   return { hit: true, damage, equilibriumDamage, events, hitChance: p };
