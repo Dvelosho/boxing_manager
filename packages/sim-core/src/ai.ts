@@ -25,6 +25,8 @@ const DEFENSIVE_IDS = new Set([
 const RECOVERY_IDS = ["respiro", "clinch", "juegoPies"] as const;
 const HEAVY_OFFENSE = ["uppercut", "gancho", "directo", "jab"] as const;
 
+export type RoundPhase = "study" | "exchange" | "closing";
+
 export type CombatContext = {
   opponent: FighterState;
   /** Current tick within the round (0-based). */
@@ -33,6 +35,8 @@ export type CombatContext = {
   /** Opponent is holding/clinching — offensive slots are not viable. */
   rivalInClinch?: boolean;
   distance?: "long" | "medium" | "close";
+  /** Round phase from tuning.ai study/exchange/closing windows. */
+  phase?: RoundPhase;
 };
 
 function catalogToAction(entry: CatalogAction, skill = 50): Action {
@@ -111,7 +115,17 @@ export class DecisionEngine {
     const rivalStaggering =
       context.opponent.cannotAttack || context.opponent.staggerTicks > 0;
     const closing =
+      context.phase === "closing" ||
       context.ticksPerRound - context.tick <= CLOSING_TICKS;
+
+    // Study phase: jab / footwork only
+    if (context.phase === "study") {
+      return (
+        this.pickWeighted(["jab", "juegoPies"], context) ??
+        this.resolveId("jab") ??
+        idleAction()
+      );
+    }
 
     // Low energy: ignore offensive slots, prioritize recovery tools
     if (energyFrac < ENERGY_CRITICAL) {

@@ -56,6 +56,14 @@ export type StylesCatalog = {
 };
 
 export type TuningCatalog = {
+  combat: {
+    tickDurationMs: number;
+    roundDurationTicks: number;
+    restDurationTicks: number;
+    energyRecoveryBetweenRounds: number;
+    hpRecoveryBetweenRounds: number;
+    equilibriumResetBetweenRounds: number;
+  };
   stats: {
     hpBase: number;
     hpPerVitalidad: number;
@@ -74,6 +82,19 @@ export type TuningCatalog = {
       resistanceCoefficient: number;
       maxAttempts: number;
     };
+  };
+  ai: {
+    studyPhaseTicks: number;
+    exchangePhaseTicks: number;
+    closingPhaseTicks: number;
+    closingAggressionBonus: number;
+    closingEnergyPenalty: number;
+  };
+  judging: {
+    effectiveDamage: number;
+    cleanPunches: number;
+    knockdowns: number;
+    ringControl: number;
   };
 };
 

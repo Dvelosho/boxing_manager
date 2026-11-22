@@ -32,7 +32,25 @@ export {
   DecisionEngine,
   listCatalogActionIds,
   type CombatContext,
+  type RoundPhase,
 } from "./ai.js";
+
+export {
+  simulateRound,
+  simulateRest,
+  simulateMatch,
+  calculateRoundStats,
+  scoreRound,
+  type SimulateRoundResult,
+  type SimulateRoundOptions,
+  type RestResult,
+  type MatchRoundPlans,
+  type SimulateMatchOptions,
+  type SimulateMatchResult,
+  type RoundStats,
+  type FighterRoundStats,
+  type FighterSide,
+} from "./match.js";
 
 export {
   getStyleActionMods,
