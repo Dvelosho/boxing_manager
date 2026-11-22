@@ -1,0 +1,90 @@
+{
+  "version": "1.0",
+  "styles": {
+    "estilista": {
+      "id": "estilista",
+      "name": "Estilista",
+      "secondaryMods": {
+        "daño": -0.05,
+        "defensa": 0.08,
+        "velocidad": 0.12,
+        "equilibrio": 0.05,
+        "resistencia": -0.03,
+        "energia": -0.05
+      },
+      "actionMods": {
+        "jab": { "accuracy": 0.10, "energyCost": -0.05 },
+        "directo": { "damage": 0.05 },
+        "gancho": { "damage": -0.08 },
+        "uppercut": { "damage": -0.10 },
+        "guardia": { "mitigation": 0.05 },
+        "esquiva": { "evasion": 0.10, "energyCost": -0.05 },
+        "clinch": { "rivalDrain": 0.10 },
+        "respiro": { "regen": 0.10 }
+      },
+      "aiBehavior": {
+        "preferredActions": ["jab", "directo", "esquiva", "juegoPies"],
+        "aggressionThreshold": 0.40,
+        "distancePreference": "long",
+        "breatheAtEnergy": 0.40
+      }
+    },
+    "fajador": {
+      "id": "fajador",
+      "name": "Fajador",
+      "secondaryMods": {
+        "daño": 0.08,
+        "defensa": -0.05,
+        "velocidad": -0.03,
+        "equilibrio": 0.10,
+        "resistencia": 0.08,
+        "energia": 0.05
+      },
+      "actionMods": {
+        "jab": { "accuracy": -0.05 },
+        "directo": { "damage": 0.08, "energyCost": 0.05 },
+        "gancho": { "damage": 0.12, "energyCost": -0.05 },
+        "uppercut": { "damage": 0.15, "energyCost": -0.08 },
+        "guardia": { "mitigation": -0.05 },
+        "esquiva": { "evasion": -0.08, "energyCost": 0.05 },
+        "clinch": { "rivalDrain": 0.15, "energyCost": -0.10 },
+        "respiro": { "regen": -0.05 }
+      },
+      "aiBehavior": {
+        "preferredActions": ["gancho", "uppercut", "clinch", "guardia"],
+        "aggressionThreshold": 0.25,
+        "distancePreference": "close",
+        "breatheAtEnergy": 0.25
+      }
+    },
+    "contragolpeador": {
+      "id": "contragolpeador",
+      "name": "Contragolpeador",
+      "secondaryMods": {
+        "daño": 0.02,
+        "defensa": 0.05,
+        "velocidad": -0.03,
+        "equilibrio": 0.05,
+        "resistencia": 0.04,
+        "energia": -0.02
+      },
+      "actionMods": {
+        "jab": { "accuracy": 0.04 },
+        "directo": { "damage": 0.02 },
+        "gancho": { "damage": -0.04 },
+        "uppercut": { "damage": -0.06 },
+        "guardia": { "mitigation": 0.05 },
+        "esquiva": { "evasion": 0.08 },
+        "clinch": { "rivalDrain": -0.08 },
+        "respiro": { "regen": 0.04 }
+      },
+      "aiBehavior": {
+        "preferredActions": ["esquiva", "guardia", "jab", "directo"],
+        "aggressionThreshold": 0.35,
+        "distancePreference": "medium",
+        "breatheAtEnergy": 0.35,
+        "counterDamageBonus": 0.10
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "boxing-manager",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "test": "pnpm --filter @boxing-manager/sim-core test && pnpm --filter @boxing-manager/balance-harness test",
+    "test:sim-core": "pnpm --filter @boxing-manager/sim-core test",
+    "test:balance": "pnpm --filter @boxing-manager/balance-harness test",
+    "balance": "pnpm --filter @boxing-manager/balance-harness start",
+    "build": "pnpm -r --filter @boxing-manager/* build",
+    "dev:web": "pnpm --filter @boxing-manager/web-app dev"
+  }
+}
+
