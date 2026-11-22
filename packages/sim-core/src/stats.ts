@@ -1,4 +1,8 @@
-import { readFileSync } from "node:fs";
+import {
+  getStyleEntry,
+  normalizeStyleId,
+  tuningCatalog,
+} from "./catalog.js";
 import type { FighterState, GuardId, StanceId, StyleId } from "./types.js";
 
 /** Primary attributes allocated on the boxer. */
@@ -23,38 +27,6 @@ export type SecondaryModKey = keyof SecondaryStats;
 /** Fractional modifiers keyed like styles.json secondaryMods. */
 export type SecondaryMods = Partial<Record<SecondaryModKey, number>>;
 
-type StyleEntry = {
-  id: string;
-  name: string;
-  secondaryMods: SecondaryMods;
-};
-
-type StylesCatalog = {
-  version: string;
-  styles: Record<string, StyleEntry>;
-};
-
-type TuningStats = {
-  hpBase: number;
-  hpPerVitalidad: number;
-  energyBase: number;
-  energyPerSecondary: number;
-  equilibriumBase: number;
-  equilibriumPerSecondary: number;
-};
-
-type TuningCatalog = {
-  stats: TuningStats;
-};
-
-function loadJson<T>(relativeFromThisModule: string): T {
-  const url = new URL(relativeFromThisModule, import.meta.url);
-  return JSON.parse(readFileSync(url, "utf8")) as T;
-}
-
-const stylesCatalog = loadJson<StylesCatalog>("../data/styles.json");
-const tuningCatalog = loadJson<TuningCatalog>("../data/tuning.json");
-
 const SECONDARY_KEYS: SecondaryModKey[] = [
   "daño",
   "defensa",
@@ -64,15 +36,11 @@ const SECONDARY_KEYS: SecondaryModKey[] = [
   "energia",
 ];
 
-function normalizeStyleId(estilo: string): string {
-  return estilo.trim().toLowerCase();
-}
-
 /** Resolve style secondaryMods from styles.json; empty/unknown → {}. */
 export function getStyleSecondaryMods(estilo: string): SecondaryMods {
-  const key = normalizeStyleId(estilo);
-  if (!key) return {};
-  return stylesCatalog.styles[key]?.secondaryMods ?? {};
+  const entry = getStyleEntry(estilo);
+  if (!entry) return {};
+  return entry.secondaryMods as SecondaryMods;
 }
 
 function applyMods(base: SecondaryStats, mods: SecondaryMods): SecondaryStats {
@@ -146,5 +114,11 @@ export function initFighterState(
     style: normalizeStyleId(estilo) as StyleId,
     stats: secondaries,
     primaries: { ...base },
+    evasion: 0,
+    fatiguePenalty: 0,
+    guarding: false,
+    inRecovery: false,
+    canCounter: false,
+    tick: 0,
   };
 }

@@ -59,6 +59,18 @@ export const FighterStateSchema = z.object({
   style: z.string().default(""),
   stats: FighterStatsSchema,
   primaries: PrimaryStatsSchema.optional(),
+  /** Current evasion chance subtracted from attacker accuracy. */
+  evasion: z.number().default(0),
+  /** Accuracy penalty from fatigue (subtracted from hit chance). */
+  fatiguePenalty: z.number().default(0),
+  /** High-guard active → mitigation bonus. */
+  guarding: z.boolean().default(false),
+  /** True while recovering after an action (opens counter window). */
+  inRecovery: z.boolean().default(false),
+  /** True when this fighter can fire a counter. */
+  canCounter: z.boolean().default(false),
+  /** Sim tick used when emitting GameEvents. */
+  tick: z.number().int().nonnegative().default(0),
 });
 export type FighterState = z.infer<typeof FighterStateSchema>;
 
@@ -68,6 +80,7 @@ export const ActionTypeSchema = z.enum([
   "defensive",
   "movement",
   "utility",
+  "special",
   "idle",
 ]);
 export type ActionType = z.infer<typeof ActionTypeSchema>;
@@ -80,18 +93,36 @@ export const ActionSchema = z.object({
   id: z.string().min(1),
   type: ActionTypeSchema,
   /** Energy cost (baseEnergyCost in catalog). */
-  cost: z.number().min(0),
+  cost: z.number().min(0).default(0),
   /** Duration in sim ticks (baseTicks in catalog). */
-  ticks: z.number().int().positive(),
+  ticks: z.number().int().positive().default(1),
+  /** Technique skill 0–100 (drives factorSkill + accuracy). */
+  skill: z.number().min(0).max(100).default(50),
+  /** Strength coefficient (kFue in catalog). */
+  kFue: z.number().min(0).default(0),
   /** Base damage before style/guard modifiers. */
-  baseDamage: z.number().min(0).optional(),
-  /** Hit chance 0–1 when applicable (accuracy in catalog). */
+  baseDamage: z.number().min(0).default(0),
+  /** Catalog accuracy (hit chance base). */
+  accuracy: z.number().min(0).max(1).default(0.5),
+  /** @deprecated prefer `accuracy` — kept for older callers. */
   hitChance: z.number().min(0).max(1).optional(),
   /** Equilibrium damage dealt on hit. */
-  equilibriumDamage: z.number().min(0).optional(),
+  equilibriumDamage: z.number().min(0).default(0),
   /** Recovery ticks after the action. */
   recoveryTicks: z.number().int().nonnegative().optional(),
-  category: z.enum(["light", "medium", "heavy", "special"]).optional(),
+  category: z
+    .enum([
+      "light",
+      "medium",
+      "heavy",
+      "special",
+      "evasion",
+      "movement",
+      "control",
+      "recovery",
+      "block",
+    ])
+    .optional(),
   target: z.enum(["opponent", "self"]).default("opponent"),
 });
 export type Action = z.infer<typeof ActionSchema>;

@@ -13,6 +13,20 @@ export {
 } from "./stats.js";
 
 export {
+  resolveHit,
+  resolveCounter,
+  type ResolveHitOptions,
+  type ResolveHitResult,
+} from "./resolve.js";
+
+export {
+  getStyleActionMods,
+  getCounterDamageBonus,
+  getStyleEntry,
+  normalizeStyleId,
+} from "./catalog.js";
+
+export {
   PrimaryStatsSchema,
   FighterStatsSchema,
   FighterStateSchema,
