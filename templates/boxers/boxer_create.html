@@ -7,7 +7,7 @@
   <h1>Fichar boxer</h1>
   <p class="muted">
     Gimnasio <a href="{% url 'gyms:detail' gym.pk %}">{{ gym.nombre }}</a>
-    · plazas {{ gym.roster_count }}/{{ gym.capacidad_maxima }}
+    · plazas {{ gym.active_boxer_count }}/{{ gym.capacidad_maxima }}
     · {{ gym.slots_remaining }} libre{{ gym.slots_remaining|pluralize:"s" }}
   </p>
   <p>
@@ -20,37 +20,137 @@
     {% csrf_token %}
     {{ form.non_field_errors }}
 
-    <p>
+    <div class="form-row name-row">
       <label for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}</label>
-      {{ form.nombre }}
+      <div class="name-fields">
+        {{ form.nombre }}
+        <button
+          type="button"
+          class="btn btn-secondary"
+          id="btn-random-name"
+          data-url="{% url 'boxers:api_random_name' %}"
+        >
+          Nombre al azar
+        </button>
+      </div>
       {{ form.nombre.errors }}
-    </p>
-    <p>
+    </div>
+    <div class="form-row">
       <label for="{{ form.apodo.id_for_label }}">{{ form.apodo.label }}</label>
       {{ form.apodo }}
+      <span class="helptext">También se rellena con «Nombre al azar» (apodo de ring).</span>
       {{ form.apodo.errors }}
-    </p>
-    <p>
-      <label for="{{ form.categoria_peso.id_for_label }}">{{ form.categoria_peso.label }}</label>
+    </div>
+
+    <fieldset class="option-fieldset">
+      <legend>{{ form.categoria_peso.label }}</legend>
+      {% if form.categoria_peso.help_text %}
+        <p class="helptext">{{ form.categoria_peso.help_text }}</p>
+      {% endif %}
       {{ form.categoria_peso }}
+      <p class="option-desc" id="categoria-desc" aria-live="polite"></p>
       {{ form.categoria_peso.errors }}
-    </p>
-    <p>
-      <label for="{{ form.postura_actual.id_for_label }}">{{ form.postura_actual.label }}</label>
-      {{ form.postura_actual }}
+    </fieldset>
+
+    <fieldset class="option-fieldset">
+      <legend>{{ form.postura_actual.label }}</legend>
+      {% if form.postura_actual.help_text %}
+        <p class="helptext">{{ form.postura_actual.help_text }}</p>
+      {% endif %}
+      <div class="option-cards" role="radiogroup" aria-label="{{ form.postura_actual.label }}">
+        {% for postura in catalog.posturas %}
+          <label class="option-card">
+            <input
+              type="radio"
+              name="postura_actual"
+              value="{{ postura.id }}"
+              {% if selected_postura_id == postura.id %}checked{% endif %}
+              required
+            >
+            <span class="option-card__body">
+              <strong>{{ postura.nombre }}</strong>
+              <span class="option-card__desc">{{ postura.descripcion }}</span>
+              {% if postura.descripcion_ventajas %}
+                <span class="option-card__pro">{{ postura.descripcion_ventajas }}</span>
+              {% endif %}
+              {% if postura.descripcion_desventajas %}
+                <span class="option-card__con">{{ postura.descripcion_desventajas }}</span>
+              {% endif %}
+              <span class="option-card__mods muted">{{ postura.mods_summary }}</span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
       {{ form.postura_actual.errors }}
-    </p>
-    <p>
-      <label for="{{ form.guardia_actual.id_for_label }}">{{ form.guardia_actual.label }}</label>
-      {{ form.guardia_actual }}
+    </fieldset>
+
+    <fieldset class="option-fieldset">
+      <legend>{{ form.guardia_actual.label }}</legend>
+      {% if form.guardia_actual.help_text %}
+        <p class="helptext">{{ form.guardia_actual.help_text }}</p>
+      {% endif %}
+      <div class="option-cards" role="radiogroup" aria-label="{{ form.guardia_actual.label }}">
+        {% for guardia in catalog.guardias %}
+          <label class="option-card">
+            <input
+              type="radio"
+              name="guardia_actual"
+              value="{{ guardia.id }}"
+              {% if selected_guardia_id == guardia.id %}checked{% endif %}
+              required
+            >
+            <span class="option-card__body">
+              <strong>{{ guardia.nombre }}</strong>
+              <span class="option-card__desc">{{ guardia.descripcion }}</span>
+              {% if guardia.descripcion_ventajas %}
+                <span class="option-card__pro">{{ guardia.descripcion_ventajas }}</span>
+              {% endif %}
+              {% if guardia.descripcion_desventajas %}
+                <span class="option-card__con">{{ guardia.descripcion_desventajas }}</span>
+              {% endif %}
+              <span class="option-card__mods muted">{{ guardia.mods_summary }}</span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
       {{ form.guardia_actual.errors }}
-    </p>
-    <p>
+    </fieldset>
+
+    <fieldset class="option-fieldset">
+      <legend>{{ form.golpes_preferidos.label }}</legend>
+      {% if form.golpes_preferidos.help_text %}
+        <p class="helptext">{{ form.golpes_preferidos.help_text }}</p>
+      {% endif %}
+      <div class="option-cards option-cards--checks" role="group" aria-label="{{ form.golpes_preferidos.label }}">
+        {% for golpe in catalog.golpes %}
+          <label class="option-card">
+            <input
+              type="checkbox"
+              name="golpes_preferidos"
+              value="{{ golpe.id }}"
+              class="golpe-preferido"
+              {% if golpe.id in selected_golpe_ids %}checked{% endif %}
+            >
+            <span class="option-card__body">
+              <strong>{{ golpe.nombre }}</strong>
+              <span class="option-card__desc">{{ golpe.descripcion }}</span>
+              <span class="option-card__mods muted">
+                Energía {{ golpe.costo_energia }} · Daño {{ golpe.daño_base }} ·
+                Vel. {{ golpe.velocidad_ejecucion }} · Acierto {{ golpe.probabilidad_acierto }}
+              </span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+      {{ form.golpes_preferidos.errors }}
+    </fieldset>
+
+    <div class="form-row">
       <label for="{{ form.foto.id_for_label }}">{{ form.foto.label }}</label>
       {{ form.foto }}
       {% if form.foto.help_text %}<span class="helptext">{{ form.foto.help_text }}</span>{% endif %}
       {{ form.foto.errors }}
-    </p>
+    </div>
 
     <h2>Atributos primarios</h2>
     <p class="muted" id="pool-status">
@@ -78,13 +178,17 @@
 {% endblock %}
 
 {% block extra_body %}
+{{ weight_descriptions|json_script:"weight-descriptions" }}
 <script>
 (function () {
-  const inputs = document.querySelectorAll('#boxer-create-form .skill-point input[type="number"]');
+  const form = document.getElementById('boxer-create-form');
+  if (!form) return;
+
+  const inputs = form.querySelectorAll('.skill-point input[type="number"]');
   const usedEl = document.getElementById('pool-used');
   const statusEl = document.getElementById('pool-status');
   const required = {{ pool_required }};
-  function refresh() {
+  function refreshPool() {
     let total = 0;
     inputs.forEach((el) => { total += Number(el.value || 0); });
     if (usedEl) usedEl.textContent = String(total);
@@ -93,8 +197,57 @@
       statusEl.classList.toggle('pool-bad', total !== required);
     }
   }
-  inputs.forEach((el) => el.addEventListener('input', refresh));
-  refresh();
+  inputs.forEach((el) => el.addEventListener('input', refreshPool));
+  refreshPool();
+
+  const catSelect = document.getElementById('{{ form.categoria_peso.id_for_label }}');
+  const catDesc = document.getElementById('categoria-desc');
+  let weightMap = {};
+  try {
+    weightMap = JSON.parse(document.getElementById('weight-descriptions').textContent);
+  } catch (e) { weightMap = {}; }
+  function refreshCategory() {
+    if (!catSelect || !catDesc) return;
+    catDesc.textContent = weightMap[catSelect.value] || '';
+  }
+  if (catSelect) {
+    catSelect.addEventListener('change', refreshCategory);
+    refreshCategory();
+  }
+
+  const randomBtn = document.getElementById('btn-random-name');
+  if (randomBtn) {
+    randomBtn.addEventListener('click', async function () {
+      randomBtn.disabled = true;
+      try {
+        const res = await fetch(randomBtn.dataset.url, {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (!res.ok) throw new Error('random_name_failed');
+        const data = await res.json();
+        const nombre = document.getElementById('id_nombre');
+        const apodo = document.getElementById('id_apodo');
+        if (nombre) nombre.value = data.nombre || '';
+        if (apodo) apodo.value = data.apodo || '';
+      } catch (err) {
+        console.error(err);
+      } finally {
+        randomBtn.disabled = false;
+      }
+    });
+  }
+
+  const maxGolpes = {{ catalog.max_golpes_preferidos }};
+  const golpeChecks = form.querySelectorAll('input.golpe-preferido');
+  golpeChecks.forEach((el) => {
+    el.addEventListener('change', () => {
+      const checked = Array.from(golpeChecks).filter((c) => c.checked);
+      if (checked.length > maxGolpes && el.checked) {
+        el.checked = false;
+      }
+    });
+  });
 })();
 </script>
 {% endblock %}

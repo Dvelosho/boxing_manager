@@ -424,3 +424,96 @@ button.secondary {
 .state-injured {
   color: var(--danger);
 }
+
+.btn-danger,
+button.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.inline-danger-form {
+  display: inline;
+  margin: 0;
+}
+
+.name-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.name-fields input {
+  flex: 1 1 12rem;
+}
+
+.option-fieldset {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem 1rem;
+  margin: 1rem 0;
+}
+
+.option-fieldset legend {
+  font-weight: 700;
+  padding: 0 0.35rem;
+}
+
+.option-desc {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0.5rem 0 0;
+}
+
+.option-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.65rem;
+}
+
+.option-card {
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.65rem 0.75rem;
+  background: #fafaf9;
+  cursor: pointer;
+}
+
+.option-card:has(input:checked) {
+  border-color: var(--accent);
+  background: #fff7ed;
+}
+
+.option-card input {
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+}
+
+.option-card__body {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.9rem;
+}
+
+.option-card__desc {
+  color: var(--muted);
+}
+
+.option-card__pro {
+  color: var(--ok);
+  font-size: 0.85rem;
+}
+
+.option-card__con {
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.option-card__mods {
+  font-size: 0.8rem;
+}

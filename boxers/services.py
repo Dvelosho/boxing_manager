@@ -221,6 +221,7 @@ def create_boxer(
     guardia_preferida: str | Guardia | None = None,
     postura_actual: Postura | str | None = None,
     guardia_actual: Guardia | str | None = None,
+    golpes_preferidos=None,
     foto=None,
 ) -> Boxer:
     """
@@ -269,6 +270,37 @@ def create_boxer(
         **derived,
     )
     boxer.save()
+    if golpes_preferidos is not None:
+        boxer.set_golpes_preferidos(golpes_preferidos)
+    return boxer
+
+
+@transaction.atomic
+def deactivate_boxer(boxer: Boxer) -> Boxer:
+    """
+    Soft-delete a roster boxer (``activo=False``).
+
+    Frees a gym capacity slot. Blocks if the boxer has pending matches.
+    """
+    from django.db.models import Q
+
+    from matches.models import Match, MatchStatus
+
+    if not boxer.activo:
+        return boxer
+
+    pending = Match.objects.filter(
+        Q(boxer_a=boxer) | Q(boxer_b=boxer),
+        status=MatchStatus.PENDING,
+    ).exists()
+    if pending:
+        raise ValidationError(
+            "No puedes eliminar un boxer con combates pendientes. "
+            "Cancela o simula esos combates primero."
+        )
+
+    boxer.activo = False
+    boxer.save(update_fields=["activo"])
     return boxer
 
 

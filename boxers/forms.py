@@ -6,7 +6,9 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from .models import (
     CREATION_PRIMARY_BASE,
     CREATION_PRIMARY_POOL,
+    MAX_GOLPES_PREFERIDOS,
     PRIMARY_FIELDS,
+    Golpe,
     Guardia,
     Postura,
     WeightCategory,
@@ -17,6 +19,33 @@ STAT_LABELS = {
     "fuerza": "Fuerza",
     "agilidad": "Agilidad",
     "vitalidad": "Vitalidad",
+}
+
+STAT_DESCRIPTIONS = {
+    "fuerza": (
+        "Potencia bruta. Alimenta el daño y parte de la defensa. "
+        "Útil para knockouts y presión."
+    ),
+    "agilidad": (
+        "Reflejos y pie. Alimenta la velocidad y el equilibrio. "
+        "Útil para entrar, salir y esquivar."
+    ),
+    "vitalidad": (
+        "Fondo y recuperación. Alimenta la resistencia y parte de la defensa. "
+        "Útil para aguantar asaltos largos."
+    ),
+}
+
+WEIGHT_CATEGORY_DESCRIPTIONS = {
+    WeightCategory.MOSCA: "Categoría más ligera; perfiles ágiles y compactos.",
+    WeightCategory.GALLO: "Peso gallo: velocidad con un poco más de pegada.",
+    WeightCategory.PLUMA: "Pluma: equilibrio entre movilidad y potencia.",
+    WeightCategory.LIGERO: "Ligero: versátil; buen punto de partida.",
+    WeightCategory.SUPERLIGERO: "Superligero: más masa sin perder demasiado ritmo.",
+    WeightCategory.WELTER: "Welter: potencia media y alcance cómodo.",
+    WeightCategory.MEDIO: "Medio: más daño y resistencia; menos velocidad pura.",
+    WeightCategory.SEMIPESADO: "Semipesado: pegada dura y cuerpo robusto.",
+    WeightCategory.PESADO: "Pesado: máxima potencia; el físico es más voluminoso.",
 }
 
 # Sensible default spend of the creation pool (sums to CREATION_PRIMARY_POOL).
@@ -30,33 +59,52 @@ _STAT_MAX_BONUS = 100 - CREATION_PRIMARY_BASE
 
 
 class BoxerCreateForm(forms.Form):
-    """Name, nickname, weight class, stance, guard, optional photo, primary allocation."""
+    """Name, nickname, weight class, stance, guard, punches, photo, primary pool."""
 
     nombre = forms.CharField(
         label="Nombre",
         max_length=150,
-        widget=forms.TextInput(attrs={"autocomplete": "name"}),
+        widget=forms.TextInput(attrs={"autocomplete": "name", "id": "id_nombre"}),
     )
     apodo = forms.CharField(
         label="Apodo",
         max_length=80,
         required=False,
-        widget=forms.TextInput(attrs={"placeholder": "Opcional"}),
+        widget=forms.TextInput(
+            attrs={"placeholder": "Opcional", "id": "id_apodo"}
+        ),
     )
     categoria_peso = forms.ChoiceField(
         label="Categoría de peso",
         choices=WeightCategory.choices,
         initial=WeightCategory.LIGERO,
+        help_text="Define el físico base (edad, peso, altura y alcance).",
     )
     postura_actual = forms.ModelChoiceField(
         label="Postura de combate",
         queryset=Postura.objects.all(),
         required=True,
+        widget=forms.RadioSelect,
+        empty_label=None,
+        help_text="Cómo colocas los pies y el centro de gravedad en el ring.",
     )
     guardia_actual = forms.ModelChoiceField(
         label="Guardia preferida",
         queryset=Guardia.objects.all(),
         required=True,
+        widget=forms.RadioSelect,
+        empty_label=None,
+        help_text="Cómo proteges la cara y el cuerpo; cambia bonos y penalizaciones.",
+    )
+    golpes_preferidos = forms.ModelMultipleChoiceField(
+        label="Golpes preferidos",
+        queryset=Golpe.objects.all(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        help_text=(
+            f"Hasta {MAX_GOLPES_PREFERIDOS} golpes que priorizarás en combate "
+            "(puedes cambiarlos después en el perfil)."
+        ),
     )
     foto = forms.ImageField(
         label="Foto / avatar",
@@ -81,10 +129,19 @@ class BoxerCreateForm(forms.Form):
                 max_value=_STAT_MAX_BONUS,
                 initial=DEFAULT_SKILL_BONUSES[field],
                 help_text=(
+                    f"{STAT_DESCRIPTIONS[field]} "
                     f"Puntos extra sobre la base {CREATION_PRIMARY_BASE} "
                     f"(máx. {_STAT_MAX_BONUS})."
                 ),
             )
+
+    def clean_golpes_preferidos(self):
+        golpes = list(self.cleaned_data.get("golpes_preferidos") or [])
+        if len(golpes) > MAX_GOLPES_PREFERIDOS:
+            raise DjangoValidationError(
+                f"Máximo {MAX_GOLPES_PREFERIDOS} golpes preferidos."
+            )
+        return golpes
 
     def clean(self):
         cleaned = super().clean()

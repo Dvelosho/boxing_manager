@@ -1,4 +1,4 @@
-"""Boxer create / summary / detail views for managers."""
+"""Boxer create / summary / detail / delete views for managers."""
 
 from __future__ import annotations
 
@@ -8,17 +8,19 @@ import os
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
 from gyms.models import Gym
 
 from matches.services import history_for_boxer
 
-from .forms import BoxerCreateForm
+from .api import _combat_catalog
+from .forms import WEIGHT_CATEGORY_DESCRIPTIONS, BoxerCreateForm
 from .models import CREATION_PRIMARY_POOL, DERIVED_FIELDS, PRIMARY_FIELDS, Boxer
-from .services import create_boxer
+from .names import random_spanish_identity
+from .services import create_boxer, deactivate_boxer
 
 
 def _owned_gym(user, gym_id: int) -> Gym:
@@ -99,6 +101,7 @@ def boxer_create(request: HttpRequest, gym_id: int) -> HttpResponse:
                 skill_bonuses=form.cleaned_data["skill_bonuses"],
                 postura_actual=form.cleaned_data["postura_actual"],
                 guardia_actual=form.cleaned_data["guardia_actual"],
+                golpes_preferidos=form.cleaned_data.get("golpes_preferidos") or None,
                 foto=form.cleaned_data.get("foto"),
             )
         except ValidationError as exc:
@@ -111,6 +114,28 @@ def boxer_create(request: HttpRequest, gym_id: int) -> HttpResponse:
             messages.success(request, f"Boxer «{boxer.display_name}» creado.")
             return redirect("boxers:created", pk=boxer.pk)
 
+    catalog = _combat_catalog()
+    selected_postura_id = None
+    selected_guardia_id = None
+    selected_golpe_ids: list[int] = []
+    if form.is_bound:
+        try:
+            selected_postura_id = int(form.data.get("postura_actual") or 0) or None
+        except (TypeError, ValueError):
+            selected_postura_id = None
+        try:
+            selected_guardia_id = int(form.data.get("guardia_actual") or 0) or None
+        except (TypeError, ValueError):
+            selected_guardia_id = None
+        for raw in form.data.getlist("golpes_preferidos"):
+            try:
+                selected_golpe_ids.append(int(raw))
+            except (TypeError, ValueError):
+                continue
+    else:
+        selected_postura_id = form.fields["postura_actual"].initial
+        selected_guardia_id = form.fields["guardia_actual"].initial
+
     return render(
         request,
         "boxers/boxer_create.html",
@@ -119,8 +144,23 @@ def boxer_create(request: HttpRequest, gym_id: int) -> HttpResponse:
             "gym": gym,
             "skill_fields": PRIMARY_FIELDS,
             "pool_required": CREATION_PRIMARY_POOL,
+            "catalog": catalog,
+            "weight_descriptions": {
+                str(key): desc for key, desc in WEIGHT_CATEGORY_DESCRIPTIONS.items()
+            },
+            "selected_postura_id": selected_postura_id,
+            "selected_guardia_id": selected_guardia_id,
+            "selected_golpe_ids": selected_golpe_ids,
         },
     )
+
+
+@login_required
+@require_http_methods(["GET"])
+def api_random_name(request: HttpRequest) -> HttpResponse:
+    """JSON: random Spanish nombre + apodo for the create form button."""
+    identity = random_spanish_identity()
+    return JsonResponse(identity)
 
 
 @login_required
@@ -158,3 +198,27 @@ def boxer_detail(request: HttpRequest, pk: int) -> HttpResponse:
             "vite_dev": vite_dev,
         },
     )
+
+
+@login_required
+@require_POST
+def boxer_delete(request: HttpRequest, pk: int) -> HttpResponse:
+    """Provisional soft-delete: set activo=False and free a gym slot."""
+    boxer = _owned_boxer(request.user, pk)
+    gym_id = boxer.gym_id
+    if not boxer.activo:
+        messages.info(request, f"«{boxer.display_name}» ya estaba eliminado de la plantilla.")
+        return redirect("gyms:detail", pk=gym_id)
+
+    try:
+        deactivate_boxer(boxer)
+    except ValidationError as exc:
+        msg = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+        messages.error(request, msg)
+        return redirect("boxers:detail", pk=pk)
+
+    messages.success(
+        request,
+        f"Boxer «{boxer.display_name}» eliminado de la plantilla (plaza liberada).",
+    )
+    return redirect("gyms:detail", pk=gym_id)
