@@ -35,7 +35,13 @@ from .models import (
     derive_stats_from_primary,
     training_level_cap_for,
 )
-from .services import create_boxer, validate_skill_allocation
+from .default_rivals import (
+    DEFAULT_RIVAL_SPECS,
+    NPC_GYM_NOMBRE,
+    seed_default_rivals,
+)
+from .names import SPANISH_BOXING_IDENTITIES, random_spanish_identity
+from .services import create_boxer, deactivate_boxer, validate_skill_allocation
 
 User = get_user_model()
 
@@ -586,3 +592,144 @@ class Paso3BoxerStyleTests(TestCase):
                 guardia_elegida=boxer.guardia_actual,
                 postura_elegida=boxer.postura_actual,
             )
+
+
+class RandomNameTests(TestCase):
+    def test_random_spanish_identity_has_nombre_and_apodo(self):
+        identity = random_spanish_identity()
+        self.assertIn(identity, SPANISH_BOXING_IDENTITIES)
+        self.assertTrue(identity["nombre"].strip())
+        self.assertTrue(identity["apodo"].strip())
+
+    def test_api_random_name_requires_login_and_returns_json(self):
+        response = self.client.get(reverse("boxers:api_random_name"))
+        self.assertEqual(response.status_code, 302)
+        user = _manager(username="rnd", email="rnd@example.com")
+        self.client.login(email="rnd@example.com", password="Str0ng-Pass-Word!")
+        response = self.client.get(reverse("boxers:api_random_name"))
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["nombre"])
+        self.assertTrue(payload["apodo"])
+        self.assertTrue(
+            any(
+                row["nombre"] == payload["nombre"] and row["apodo"] == payload["apodo"]
+                for row in SPANISH_BOXING_IDENTITIES
+            )
+        )
+
+
+@override_settings(MEDIA_ROOT="/tmp/boxing_manager_boxer_test_media")
+class BoxerDeleteTests(TestCase):
+    def setUp(self):
+        self.user = _manager(username="del", email="del@example.com")
+        self.client.login(email="del@example.com", password="Str0ng-Pass-Word!")
+        self.gym = create_starter_gym(
+            manager=self.user, nombre="Delete Gym", ubicacion="Sevilla"
+        )
+        self.boxer = create_boxer(
+            gym=self.gym,
+            nombre="Para Borrar",
+            skill_bonuses=_valid_bonuses(),
+        )
+
+    def test_delete_soft_deactivates_and_frees_slot(self):
+        create_boxer(
+            gym=self.gym,
+            nombre="Segundo",
+            skill_bonuses=_valid_bonuses(),
+        )
+        self.assertTrue(self.gym.is_at_capacity)
+        response = self.client.post(
+            reverse("boxers:delete", kwargs={"pk": self.boxer.pk})
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("gyms:detail", kwargs={"pk": self.gym.pk}))
+        self.boxer.refresh_from_db()
+        self.assertFalse(self.boxer.activo)
+        self.gym.refresh_from_db()
+        self.assertFalse(self.gym.is_at_capacity)
+
+    def test_delete_blocked_with_pending_match(self):
+        other = create_boxer(
+            gym=self.gym,
+            nombre="Rival Local",
+            skill_bonuses=_valid_bonuses(),
+        )
+        from datetime import date
+
+        from matches.models import Match, MatchType
+
+        Match.objects.create(
+            boxer_a=self.boxer,
+            boxer_b=other,
+            scheduled_date=date(2026, 11, 16),
+            match_type=MatchType.AMISTOSO,
+        )
+        response = self.client.post(
+            reverse("boxers:delete", kwargs={"pk": self.boxer.pk})
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url, reverse("boxers:detail", kwargs={"pk": self.boxer.pk})
+        )
+        self.boxer.refresh_from_db()
+        self.assertTrue(self.boxer.activo)
+
+    def test_cannot_delete_other_managers_boxer(self):
+        other = _manager(username="otherdel", email="otherdel@example.com")
+        other_gym = create_starter_gym(
+            manager=other, nombre="Ajeno Del", ubicacion="Murcia"
+        )
+        foreign = create_boxer(
+            gym=other_gym,
+            nombre="Ajeno",
+            skill_bonuses=_valid_bonuses(),
+        )
+        response = self.client.post(
+            reverse("boxers:delete", kwargs={"pk": foreign.pk})
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_deactivate_service_idempotent(self):
+        deactivate_boxer(self.boxer)
+        deactivate_boxer(self.boxer)
+        self.boxer.refresh_from_db()
+        self.assertFalse(self.boxer.activo)
+
+
+class DefaultRivalsTests(TestCase):
+    def test_seed_creates_two_distinct_npc_boxers(self):
+        rivals = seed_default_rivals()
+        self.assertEqual(len(rivals), 2)
+        again = seed_default_rivals()
+        self.assertEqual(len(again), 2)
+        self.assertEqual(
+            {b.pk for b in rivals},
+            {b.pk for b in again},
+        )
+        names = {(b.nombre, b.apodo) for b in rivals}
+        expected = {(s["nombre"], s["apodo"]) for s in DEFAULT_RIVAL_SPECS}
+        self.assertEqual(names, expected)
+        styles = {
+            (b.postura_actual.nombre, b.guardia_actual.nombre) for b in rivals
+        }
+        self.assertEqual(len(styles), 2)
+        for boxer in rivals:
+            self.assertTrue(boxer.activo)
+            self.assertEqual(boxer.gym.nombre, NPC_GYM_NOMBRE)
+
+    def test_create_form_shows_catalog_descriptions(self):
+        user = _manager(username="desc", email="desc@example.com")
+        self.client.login(email="desc@example.com", password="Str0ng-Pass-Word!")
+        gym = create_starter_gym(
+            manager=user, nombre="Desc Gym", ubicacion="Cádiz"
+        )
+        response = self.client.get(
+            reverse("boxers:create", kwargs={"gym_id": gym.pk})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Nombre al azar")
+        self.assertContains(response, "Protege la cabeza")
+        self.assertContains(response, "Southpaw")
+        self.assertContains(response, "Golpe recto rápido")

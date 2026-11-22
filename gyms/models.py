@@ -145,11 +145,12 @@ class Gym(models.Model):
 
     @property
     def slots_remaining(self) -> int:
-        return max(0, self.capacidad_maxima - self.roster_count)
+        # Soft-deleted (activo=False) boxers free a roster slot.
+        return max(0, self.capacidad_maxima - self.active_boxer_count)
 
     @property
     def is_at_capacity(self) -> bool:
-        return self.roster_count >= self.capacidad_maxima
+        return self.active_boxer_count >= self.capacidad_maxima
 
     @property
     def has_kinesiologo(self) -> bool:
@@ -160,7 +161,7 @@ class Gym(models.Model):
         return bool(self.nutricionista.strip())
 
     def can_add_boxer(self) -> bool:
-        """Whether another boxer may join under starter/upgrade capacity rules."""
+        """Whether another active boxer may join under capacity rules."""
         return not self.is_at_capacity
 
     def apply_capacity_upgrade(self, amount: int = 1) -> None:

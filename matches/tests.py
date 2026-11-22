@@ -339,6 +339,24 @@ class MatchViewTests(MatchFixturesMixin, TestCase):
         self.assertEqual(dash.status_code, 200)
         self.assertContains(dash, "Alpha")
 
+    def test_schedule_form_lists_default_npc_rivals(self):
+        from boxers.default_rivals import seed_default_rivals
+        from matches.forms import ScheduleMatchForm
+
+        rivals = seed_default_rivals()
+        form = ScheduleMatchForm(manager=self.user)
+        opponent_ids = set(form.fields["boxer_b"].queryset.values_list("pk", flat=True))
+        for rival in rivals:
+            self.assertIn(rival.pk, opponent_ids)
+        page = self.client.get(reverse("matches:schedule"))
+        # Not logged in yet in this helper path for GET — force login.
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("matches:schedule"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "El Martillo")
+        self.assertContains(page, "La Cobra")
+        self.assertContains(page, "rival por defecto")
+
 
 class CombatConfigSimulationTests(MatchFixturesMixin, TestCase):
     """PASO 4 — ConfiguracionCombate mods, preferred punches, energy costs."""

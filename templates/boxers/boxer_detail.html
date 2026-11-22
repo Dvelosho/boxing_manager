@@ -119,6 +119,19 @@
 <div class="hero-actions">
   <a class="btn btn-secondary" href="{% url 'gyms:detail' boxer.gym_id %}">Volver al gimnasio</a>
   <a class="btn btn-secondary" href="{% url 'accounts:dashboard' %}">Panel</a>
+  {% if boxer.activo %}
+    <form
+      method="post"
+      action="{% url 'boxers:delete' boxer.pk %}"
+      class="inline-danger-form"
+      onsubmit="return confirm('¿Eliminar a {{ boxer.display_name|escapejs }} de la plantilla? Liberarás una plaza.');"
+    >
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger">Eliminar boxeador</button>
+    </form>
+  {% else %}
+    <p class="muted">Este boxer ya está fuera de la plantilla activa.</p>
+  {% endif %}
 </div>
 {% endblock %}
 

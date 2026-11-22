@@ -162,6 +162,12 @@ function SetupForm({
             >
               <strong>{card.nombre}</strong>
               <span>{card.mods_summary}</span>
+              {card.descripcion ? (
+                <span className="pc-muted">{card.descripcion}</span>
+              ) : null}
+              {card.descripcion_ventajas ? (
+                <span className="pc-muted">{card.descripcion_ventajas}</span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -181,6 +187,12 @@ function SetupForm({
             >
               <strong>{card.nombre}</strong>
               <span>{card.mods_summary}</span>
+              {card.descripcion ? (
+                <span className="pc-muted">{card.descripcion}</span>
+              ) : null}
+              {card.descripcion_ventajas ? (
+                <span className="pc-muted">{card.descripcion_ventajas}</span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -212,6 +224,9 @@ function SetupForm({
                 <span>
                   Energía {card.costo_energia} · Daño {card.daño_base}
                 </span>
+                {card.descripcion ? (
+                  <span className="pc-muted">{card.descripcion}</span>
+                ) : null}
               </button>
             );
           })}
