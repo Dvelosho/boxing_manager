@@ -126,9 +126,17 @@ export class DecisionEngine {
     this.rng = rng;
   }
 
-  /** Slot ids in priority order (slot1 > slot2 > slot3). */
+  /** Slot ids in priority order (slot1 > … > slot7). */
   slotIds(): Array<string | null> {
-    return [this.plan.slot1, this.plan.slot2, this.plan.slot3];
+    return [
+      this.plan.slot1,
+      this.plan.slot2,
+      this.plan.slot3,
+      this.plan.slot4 ?? null,
+      this.plan.slot5 ?? null,
+      this.plan.slot6 ?? null,
+      this.plan.slot7 ?? null,
+    ];
   }
 
   chooseAction(context: CombatContext): Action {
@@ -257,11 +265,12 @@ export class DecisionEngine {
       if (phase === Phase.FINAL && (id === "gancho" || id === "uppercut")) {
         score += 0.1;
       }
-      // Slot priority: slot1 > slot2 > slot3
+      // Slot priority: earlier slots score higher (slot1…slot7)
       const slotIndex = this.slotIds().indexOf(id);
       if (slotIndex === 0) score += 0.35;
       else if (slotIndex === 1) score += 0.2;
       else if (slotIndex === 2) score += 0.1;
+      else if (slotIndex >= 3 && slotIndex <= 6) score += 0.05;
 
       score *= this.ritmoActionMult(id);
 

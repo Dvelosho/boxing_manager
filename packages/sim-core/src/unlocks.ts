@@ -64,6 +64,11 @@ export const DEFAULT_SKILL_CONFIG: SkillSystemConfig = {
 
 export const ALL_STANCE_IDS = ["orthodox", "southpaw", "peekaboo"] as const;
 export const ALL_GUARD_IDS = ["alta", "media", "baja", "flexible"] as const;
+export const ALL_STYLE_IDS = [
+  "estilista",
+  "fajador",
+  "contragolpeador",
+] as const;
 
 /** Create a FighterProfile with all stances/guards learned (compat with existing tests). */
 export function createFighterProfile(
@@ -71,6 +76,10 @@ export function createFighterProfile(
     baseStats?: Partial<FighterProfile["baseStats"]>;
   } = {},
 ): FighterProfile {
+  const style = partial.style ?? "estilista";
+  const availableStyles =
+    partial.availableStyles ??
+    (style ? [style] : (["estilista"] as string[]));
   return {
     baseStats: {
       fuerza: partial.baseStats?.fuerza ?? 50,
@@ -82,7 +91,11 @@ export function createFighterProfile(
     learnedStances: partial.learnedStances ?? [...ALL_STANCE_IDS],
     learnedGuards: partial.learnedGuards ?? [...ALL_GUARD_IDS],
     skills: partial.skills ?? {},
-    style: partial.style ?? "",
+    style,
+    availableStyles:
+      availableStyles.includes(style) || !style
+        ? availableStyles
+        : [style, ...availableStyles],
   };
 }
 

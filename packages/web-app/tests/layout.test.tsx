@@ -35,12 +35,12 @@ describe("App layout mobile-first", () => {
     expect(screen.getByText("Perfil")).toBeInTheDocument();
     expect(screen.getByText("Ajustes")).toBeInTheDocument();
     expect(screen.getByTestId("round-preparation")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Confirmar plan/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Confirmar pelea/i })).toBeInTheDocument();
   });
 
   it("botón confirmar tiene touch target ≥44px (clase h-16 / min-h)", () => {
     render(<App />);
-    const btn = screen.getByRole("button", { name: /Confirmar plan/i });
+    const btn = screen.getByRole("button", { name: /Confirmar pelea/i });
     expect(btn.className).toMatch(/min-h-\[64px\]|h-16/);
   });
 });

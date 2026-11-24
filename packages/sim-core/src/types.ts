@@ -298,9 +298,13 @@ export const MatchConfigSchema = z.object({
 });
 export type MatchConfig = z.infer<typeof MatchConfigSchema>;
 
+/** Max move/golpe slots per round in preparation UI and RoundPlan. */
+export const ROUND_PLAN_SLOT_COUNT = 7 as const;
+
 /**
- * Per-round plan: postura, guardia, and three action slots
- * (slot1/2/3 = preferred golpes / ConfiguracionCombate).
+ * Per-round plan: postura, guardia, and up to 7 action slots
+ * (slot1…slot7 = preferred golpes / movimientos; null = vacío → AI fallback).
+ * Slots 4–7 default to null so legacy 3-slot plans still parse.
  */
 export const RoundPlanSchema = z.object({
   postura: z.string().min(1),
@@ -308,8 +312,38 @@ export const RoundPlanSchema = z.object({
   slot1: z.string().min(1).nullable(),
   slot2: z.string().min(1).nullable(),
   slot3: z.string().min(1).nullable(),
+  slot4: z.string().min(1).nullable().default(null),
+  slot5: z.string().min(1).nullable().default(null),
+  slot6: z.string().min(1).nullable().default(null),
+  slot7: z.string().min(1).nullable().default(null),
 });
 export type RoundPlan = z.infer<typeof RoundPlanSchema>;
+
+/** Ordered slot keys for RoundPlan (priority slot1 → slot7). */
+export const ROUND_PLAN_SLOT_KEYS = [
+  "slot1",
+  "slot2",
+  "slot3",
+  "slot4",
+  "slot5",
+  "slot6",
+  "slot7",
+] as const;
+export type RoundPlanSlotKey = (typeof ROUND_PLAN_SLOT_KEYS)[number];
+
+/** Bout kind for schedule round counts (web-app prep / mock events). */
+export const MatchEventTypeSchema = z.enum(["friendly", "ranking"]);
+export type MatchEventType = z.infer<typeof MatchEventTypeSchema>;
+
+/** Default rounds by event type (amistoso 3, ranking 5). */
+export const MATCH_EVENT_ROUNDS: Record<MatchEventType, number> = {
+  friendly: 3,
+  ranking: 5,
+};
+
+export function roundsForEventType(eventType: MatchEventType): number {
+  return MATCH_EVENT_ROUNDS[eventType];
+}
 
 /** Calendar window for fight preparation (ISO date strings YYYY-MM-DD). */
 export const FightScheduleSchema = z.object({
@@ -319,6 +353,8 @@ export const FightScheduleSchema = z.object({
   /** Calendar date of the bout. */
   fightDate: z.string().min(1),
   rounds: z.number().int().min(1).max(15).default(4),
+  /** Optional bout kind; rounds may still be set explicitly. */
+  eventType: MatchEventTypeSchema.optional(),
 });
 export type FightSchedule = z.infer<typeof FightScheduleSchema>;
 
@@ -384,6 +420,7 @@ export type SkillMap = Record<string, number>;
 /**
  * Persistent fighter profile for skill unlocks / career (ÉPICA 9).
  * learnedStances / learnedGuards default to all catalog options for now.
+ * availableStyles: styles the fighter can activate; style = currently active.
  */
 export const FighterProfileSchema = z.object({
   baseStats: PrimaryStatsSchema,
@@ -393,6 +430,8 @@ export const FighterProfileSchema = z.object({
   learnedGuards: z.array(z.string()).default([]),
   skills: z.record(z.string(), z.number()).default({}),
   style: z.string().default(""),
+  /** Styles unlocked for this fighter (active style must be one of these). */
+  availableStyles: z.array(z.string()).default([]),
 });
 export type FighterProfile = z.infer<typeof FighterProfileSchema>;
 
