@@ -3,7 +3,12 @@ import {
   InMemoryPreparationStorage,
   PreparationService,
 } from "../src/preparation.js";
-import type { FightSchedule, RoundPlan } from "../src/types.js";
+import {
+  parseRoundPlan,
+  roundsForEventType,
+  type FightSchedule,
+  type RoundPlan,
+} from "../src/types.js";
 
 const schedule: FightSchedule = {
   matchId: "m1",
@@ -76,5 +81,26 @@ describe("PreparationService", () => {
     expect(plans[0]?.slot1).toBe("jab");
     expect(plans[1]?.postura).toBe("southpaw");
     expect(plans[2]?.guardia).toBe("alta");
+  });
+
+  it("accepts 7-slot plans and defaults missing slots to null", () => {
+    const parsed = parseRoundPlan({
+      postura: "orthodox",
+      guardia: "media",
+      slot1: "jab",
+      slot2: null,
+      slot3: null,
+      slot4: "esquiva",
+      slot7: "gancho",
+    });
+    expect(parsed.slot4).toBe("esquiva");
+    expect(parsed.slot5).toBeNull();
+    expect(parsed.slot6).toBeNull();
+    expect(parsed.slot7).toBe("gancho");
+  });
+
+  it("roundsForEventType maps friendly=3 and ranking=5", () => {
+    expect(roundsForEventType("friendly")).toBe(3);
+    expect(roundsForEventType("ranking")).toBe(5);
   });
 });

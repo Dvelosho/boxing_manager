@@ -1,60 +1,260 @@
 import { create } from "zustand";
-import type { RoundPlan } from "@boxing-manager/sim-core/types";
+import type {
+  MatchEventType,
+  RoundPlan,
+  RoundPlanSlotKey,
+} from "@boxing-manager/sim-core/types";
+import {
+  ROUND_PLAN_SLOT_COUNT,
+  ROUND_PLAN_SLOT_KEYS,
+  roundsForEventType,
+} from "@boxing-manager/sim-core/types";
 
-const emptyPlan = (): RoundPlan => ({
-  postura: "orthodox",
-  guardia: "media",
-  slot1: "jab",
-  slot2: "directo",
-  slot3: "gancho",
+export type PrepFighterCard = {
+  id: string;
+  name: string;
+  /** Placeholder until real portrait art exists. */
+  imageUrl: string | null;
+  fuerza: number;
+  agilidad: number;
+  vitalidad: number;
+  /** Currently active style id. */
+  style: string;
+  /** Styles the fighter can switch between. */
+  availableStyles: string[];
+  learnedStances: string[];
+  learnedGuards: string[];
+  skills: Record<string, number>;
+};
+
+export type ConfirmedPreparation = {
+  matchId: string;
+  eventType: MatchEventType;
+  rounds: number;
+  playerStyle: string;
+  plansByRound: Record<string, RoundPlan>;
+  confirmedAt: string;
+};
+
+/** Empty round plan: postura/guardia defaults; all 7 slots null → AI fallback. */
+export function emptyRoundPlan(
+  postura = "orthodox",
+  guardia = "media",
+): RoundPlan {
+  return {
+    postura,
+    guardia,
+    slot1: null,
+    slot2: null,
+    slot3: null,
+    slot4: null,
+    slot5: null,
+    slot6: null,
+    slot7: null,
+  };
+}
+
+function buildPlans(rounds: number): Record<string, RoundPlan> {
+  const out: Record<string, RoundPlan> = {};
+  for (let r = 1; r <= rounds; r++) {
+    out[String(r)] = emptyRoundPlan();
+  }
+  return out;
+}
+
+const defaultPlayer = (): PrepFighterCard => ({
+  id: "player-1",
+  name: "Tú",
+  imageUrl: null,
+  fuerza: 62,
+  agilidad: 55,
+  vitalidad: 58,
+  style: "estilista",
+  // New boxers start with one style; demo allows two to exercise the selector.
+  availableStyles: ["estilista", "fajador"],
+  learnedStances: ["orthodox", "southpaw", "peekaboo"],
+  learnedGuards: ["alta", "media", "baja", "flexible"],
+  skills: {
+    jab: 40,
+    cross: 35,
+    hook: 30,
+    uppercut: 25,
+    directo: 40,
+    gancho: 30,
+    esquiva: 20,
+    guardia: 20,
+  },
+});
+
+const defaultRival = (): PrepFighterCard => ({
+  id: "rival-1",
+  name: "Rival",
+  imageUrl: null,
+  fuerza: 58,
+  agilidad: 60,
+  vitalidad: 54,
+  style: "contragolpeador",
+  availableStyles: ["contragolpeador"],
+  learnedStances: ["orthodox", "southpaw"],
+  learnedGuards: ["alta", "media", "baja"],
+  skills: {},
 });
 
 type PreparationStore = {
+  matchId: string;
+  eventType: MatchEventType;
+  totalRounds: number;
   round: number;
-  plan: RoundPlan;
-  rivalName: string;
-  rivalStyle: string;
+  plansByRound: Record<string, RoundPlan>;
+  player: PrepFighterCard;
+  rival: PrepFighterCard;
   modalOpen: boolean;
-  activeSlot: 1 | 2 | 3 | null;
+  activeSlot: number | null;
   actionFilter: string;
   search: string;
+  confirmed: ConfirmedPreparation | null;
+  /** Current round's plan (derived convenience). */
+  plan: RoundPlan;
+  setEvent: (eventType: MatchEventType, matchId?: string) => void;
   setRound: (round: number) => void;
-  setPlan: (plan: RoundPlan) => void;
-  patchPlan: (patch: Partial<RoundPlan>) => void;
-  setRival: (name: string, style: string) => void;
-  openSlotModal: (slot: 1 | 2 | 3) => void;
+  nextRound: () => void;
+  prevRound: () => void;
+  patchCurrentPlan: (patch: Partial<RoundPlan>) => void;
+  setPlayerStyle: (style: string) => void;
+  openSlotModal: (slot: number) => void;
   closeModal: () => void;
+  assignSlot: (actionId: string | null) => void;
   setActionFilter: (filter: string) => void;
   setSearch: (search: string) => void;
+  /**
+   * Persist plan into `confirmed` and return it.
+   * Empty move slots are allowed — DecisionEngine uses AI defaults.
+   */
+  confirmFight: () => ConfirmedPreparation;
   reset: () => void;
 };
 
-export const usePreparationStore = create<PreparationStore>((set) => ({
+function currentPlan(
+  plansByRound: Record<string, RoundPlan>,
+  round: number,
+): RoundPlan {
+  return plansByRound[String(round)] ?? emptyRoundPlan();
+}
+
+const initialEvent: MatchEventType = "friendly";
+const initialRounds = roundsForEventType(initialEvent);
+const initialPlans = buildPlans(initialRounds);
+
+export const usePreparationStore = create<PreparationStore>((set, get) => ({
+  matchId: "demo-friendly-1",
+  eventType: initialEvent,
+  totalRounds: initialRounds,
   round: 1,
-  plan: emptyPlan(),
-  rivalName: "Rival",
-  rivalStyle: "estilista",
+  plansByRound: initialPlans,
+  plan: currentPlan(initialPlans, 1),
+  player: defaultPlayer(),
+  rival: defaultRival(),
   modalOpen: false,
   activeSlot: null,
   actionFilter: "all",
   search: "",
-  setRound: (round) => set({ round }),
-  setPlan: (plan) => set({ plan }),
-  patchPlan: (patch) => set((s) => ({ plan: { ...s.plan, ...patch } })),
-  setRival: (rivalName, rivalStyle) => set({ rivalName, rivalStyle }),
-  openSlotModal: (activeSlot) => set({ modalOpen: true, activeSlot }),
+  confirmed: null,
+
+  setEvent: (eventType, matchId) => {
+    const totalRounds = roundsForEventType(eventType);
+    const plansByRound = buildPlans(totalRounds);
+    set({
+      eventType,
+      matchId: matchId ?? `demo-${eventType}-1`,
+      totalRounds,
+      round: 1,
+      plansByRound,
+      plan: currentPlan(plansByRound, 1),
+      confirmed: null,
+    });
+  },
+
+  setRound: (round) => {
+    const { totalRounds, plansByRound } = get();
+    const next = Math.min(Math.max(1, round), totalRounds);
+    set({ round: next, plan: currentPlan(plansByRound, next) });
+  },
+
+  nextRound: () => {
+    const { round, totalRounds, setRound } = get();
+    if (round < totalRounds) setRound(round + 1);
+  },
+
+  prevRound: () => {
+    const { round, setRound } = get();
+    if (round > 1) setRound(round - 1);
+  },
+
+  patchCurrentPlan: (patch) => {
+    const { round, plansByRound } = get();
+    const key = String(round);
+    const prev = plansByRound[key] ?? emptyRoundPlan();
+    const nextPlan = { ...prev, ...patch };
+    const nextMap = { ...plansByRound, [key]: nextPlan };
+    set({ plansByRound: nextMap, plan: nextPlan });
+  },
+
+  setPlayerStyle: (style) => {
+    const { player } = get();
+    if (!player.availableStyles.includes(style)) return;
+    set({ player: { ...player, style } });
+  },
+
+  openSlotModal: (slot) => {
+    if (slot < 1 || slot > ROUND_PLAN_SLOT_COUNT) return;
+    set({ modalOpen: true, activeSlot: slot });
+  },
+
   closeModal: () => set({ modalOpen: false, activeSlot: null }),
+
+  assignSlot: (actionId) => {
+    const { activeSlot, patchCurrentPlan, closeModal } = get();
+    if (!activeSlot) return;
+    const key = ROUND_PLAN_SLOT_KEYS[activeSlot - 1] as RoundPlanSlotKey;
+    patchCurrentPlan({ [key]: actionId });
+    closeModal();
+  },
+
   setActionFilter: (actionFilter) => set({ actionFilter }),
   setSearch: (search) => set({ search }),
-  reset: () =>
+
+  confirmFight: () => {
+    const { matchId, eventType, totalRounds, plansByRound, player } = get();
+    const confirmed: ConfirmedPreparation = {
+      matchId,
+      eventType,
+      rounds: totalRounds,
+      playerStyle: player.style,
+      plansByRound: { ...plansByRound },
+      confirmedAt: new Date().toISOString(),
+    };
+    set({ confirmed });
+    return confirmed;
+  },
+
+  reset: () => {
+    const plansByRound = buildPlans(initialRounds);
     set({
+      matchId: "demo-friendly-1",
+      eventType: initialEvent,
+      totalRounds: initialRounds,
       round: 1,
-      plan: emptyPlan(),
-      rivalName: "Rival",
-      rivalStyle: "estilista",
+      plansByRound,
+      plan: currentPlan(plansByRound, 1),
+      player: defaultPlayer(),
+      rival: defaultRival(),
       modalOpen: false,
       activeSlot: null,
       actionFilter: "all",
       search: "",
-    }),
+      confirmed: null,
+    });
+  },
 }));
+
+export { ROUND_PLAN_SLOT_COUNT, ROUND_PLAN_SLOT_KEYS };

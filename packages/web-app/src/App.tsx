@@ -144,7 +144,13 @@ export function App() {
 
       <main className="app-main">
         {tab === "pelea" && phase === "prep" && (
-          <RoundPreparation onConfirm={() => setPhase("fight")} />
+          <RoundPreparation
+            onConfirm={() => {
+              // Plan vacío permitido: DecisionEngine usa fallbacks de estilo/AI.
+              // confirmed queda en preparationStore para el flujo de combate.
+              setPhase("fight");
+            }}
+          />
         )}
         {tab === "pelea" && phase === "fight" && (
           <MatchPlayer

@@ -66,5 +66,16 @@ describe("createFighterProfile", () => {
     expect(fighter.learnedGuards).toEqual(
       expect.arrayContaining(["alta", "media", "baja", "flexible"]),
     );
+    expect(fighter.style).toBe("estilista");
+    expect(fighter.availableStyles).toEqual(["estilista"]);
+  });
+
+  it("permite varios estilos disponibles y uno activo", () => {
+    const fighter = createFighterProfile({
+      style: "fajador",
+      availableStyles: ["estilista", "fajador"],
+    });
+    expect(fighter.style).toBe("fajador");
+    expect(fighter.availableStyles).toEqual(["estilista", "fajador"]);
   });
 });

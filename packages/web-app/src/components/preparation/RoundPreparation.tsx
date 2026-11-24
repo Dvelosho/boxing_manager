@@ -3,24 +3,36 @@ import {
   DEFAULT_SKILL_CONFIG,
   isActionUnlocked,
 } from "@boxing-manager/sim-core/unlocks";
-import type { RoundPlan } from "@boxing-manager/sim-core/types";
+import type { RoundPlanSlotKey } from "@boxing-manager/sim-core/types";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 import { usePreparation } from "../../hooks/usePreparation";
-import { usePreparationStore } from "../../stores/preparationStore";
+import {
+  ROUND_PLAN_SLOT_COUNT,
+  ROUND_PLAN_SLOT_KEYS,
+  usePreparationStore,
+  type ConfirmedPreparation,
+  type PrepFighterCard,
+} from "../../stores/preparationStore";
 
-const STANCES = [
-  { id: "orthodox", label: "Orthodox" },
-  { id: "southpaw", label: "Southpaw" },
-  { id: "peekaboo", label: "Peek-a-boo" },
-];
+const STANCE_LABELS: Record<string, string> = {
+  orthodox: "Orthodox",
+  southpaw: "Southpaw",
+  peekaboo: "Peek-a-boo",
+};
 
-const GUARDS = [
-  { id: "alta", label: "Alta" },
-  { id: "media", label: "Media" },
-  { id: "baja", label: "Baja" },
-  { id: "flexible", label: "Flexible" },
-];
+const GUARD_LABELS: Record<string, string> = {
+  alta: "Alta",
+  media: "Media",
+  baja: "Baja",
+  flexible: "Flexible",
+};
+
+const STYLE_LABELS: Record<string, string> = {
+  estilista: "Estilista",
+  fajador: "Fajador",
+  contragolpeador: "Contragolpeador",
+};
 
 const ACTIONS = [
   { id: "jab", label: "Jab", tier: "basic" as const },
@@ -32,47 +44,203 @@ const ACTIONS = [
   { id: "overhand", label: "Overhand", tier: "intermediate" as const },
   { id: "esquiva", label: "Esquiva", tier: "basic" as const },
   { id: "guardia", label: "Guardia", tier: "basic" as const },
+  { id: "juegoPies", label: "Juego de pies", tier: "basic" as const },
+  { id: "clinch", label: "Clinch", tier: "basic" as const },
+  { id: "respiro", label: "Respiro", tier: "basic" as const },
 ];
 
+const ACTION_LABEL: Record<string, string> = Object.fromEntries(
+  ACTIONS.map((a) => [a.id, a.label]),
+);
+
 type Props = {
-  onConfirm?: (plan: RoundPlan) => void;
-  skills?: Record<string, number>;
-  fuerza?: number;
+  onConfirm?: (confirmed: ConfirmedPreparation) => void;
 };
 
-/** Mobile round prep: stance/guard scroll + 3 slots (ÉPICA 8 B.5). */
-export function RoundPreparation({
-  onConfirm,
-  skills = { jab: 40, cross: 35, hook: 30, uppercut: 25, directo: 40, gancho: 30 },
-  fuerza = 55,
-}: Props) {
+function labelOf(map: Record<string, string>, id: string): string {
+  return map[id] ?? id;
+}
+
+function FighterPlaceholder({
+  name,
+  side,
+}: {
+  name: string;
+  side: "player" | "rival";
+}) {
+  return (
+    <div
+      className="flex aspect-[3/4] w-[88px] shrink-0 flex-col items-center justify-center border border-dashed border-white/25 bg-gradient-to-b from-white/10 to-black/40"
+      data-testid={`${side}-portrait`}
+      aria-label={`Imagen de ${name} (placeholder)`}
+      role="img"
+    >
+      <span className="font-display text-2xl text-white/40" aria-hidden>
+        {side === "player" ? "TÚ" : "VS"}
+      </span>
+      <span className="mt-1 px-1 text-center text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
+        Sin imagen
+      </span>
+    </div>
+  );
+}
+
+function StatRow({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 text-sm">
+      <span className="text-[var(--color-muted)]">{label}</span>
+      <span className="font-display text-base tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+function CycleControl({
+  label,
+  value,
+  onPrev,
+  onNext,
+  disabled,
+  testId,
+}: {
+  label: string;
+  value: string;
+  onPrev: () => void;
+  onNext: () => void;
+  disabled?: boolean;
+  testId?: string;
+}) {
+  return (
+    <div className="flex items-center gap-2" data-testid={testId}>
+      <span className="w-16 shrink-0 text-xs uppercase tracking-wide text-[var(--color-muted)]">
+        {label}
+      </span>
+      <div className="flex min-h-touch flex-1 items-center justify-between gap-1 rounded-md bg-white/5 px-1">
+        <button
+          type="button"
+          className="touch-target flex items-center justify-center rounded-md px-2 text-lg font-bold disabled:opacity-30"
+          aria-label={`${label} anterior`}
+          disabled={disabled}
+          onClick={onPrev}
+        >
+          ‹
+        </button>
+        <span className="flex-1 truncate text-center text-sm font-semibold">
+          {value}
+        </span>
+        <button
+          type="button"
+          className="touch-target flex items-center justify-center rounded-md px-2 text-lg font-bold disabled:opacity-30"
+          aria-label={`${label} siguiente`}
+          disabled={disabled}
+          onClick={onNext}
+        >
+          ›
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function FighterStrip({
+  fighter,
+  side,
+  styleEditable,
+  onStylePrev,
+  onStyleNext,
+}: {
+  fighter: PrepFighterCard;
+  side: "player" | "rival";
+  styleEditable?: boolean;
+  onStylePrev?: () => void;
+  onStyleNext?: () => void;
+}) {
+  const multiStyle = fighter.availableStyles.length > 1;
+  return (
+    <div
+      className="flex gap-3"
+      data-testid={`${side}-ficha`}
+    >
+      <FighterPlaceholder name={fighter.name} side={side} />
+      <div className="min-w-0 flex-1">
+        <div className="font-display text-lg leading-tight">{fighter.name}</div>
+        {styleEditable && multiStyle ? (
+          <div className="mt-1">
+            <CycleControl
+              label="Estilo"
+              value={labelOf(STYLE_LABELS, fighter.style)}
+              onPrev={() => onStylePrev?.()}
+              onNext={() => onStyleNext?.()}
+              testId={`${side}-style-picker`}
+            />
+          </div>
+        ) : (
+          <p className="mt-0.5 text-sm text-[var(--color-muted)]">
+            Estilo:{" "}
+            <span className="text-white">
+              {labelOf(STYLE_LABELS, fighter.style)}
+            </span>
+          </p>
+        )}
+        <div className="mt-2 space-y-0.5">
+          <StatRow label="Fuerza" value={fighter.fuerza} />
+          <StatRow label="Agilidad" value={fighter.agilidad} />
+          <StatRow label="Vitalidad" value={fighter.vitalidad} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function slotValue(
+  plan: ReturnType<typeof usePreparationStore.getState>["plan"],
+  n: number,
+): string | null {
+  const key = ROUND_PLAN_SLOT_KEYS[n - 1] as RoundPlanSlotKey;
+  return plan[key] ?? null;
+}
+
+/** Mobile fight-prep ficha: dual profiles + per-round stance/guard + 7 slots. */
+export function RoundPreparation({ onConfirm }: Props) {
   const {
     plan,
+    round,
+    totalRounds,
     modalOpen,
     activeSlot,
-    selectStance,
-    selectGuard,
+    cycleStance,
+    cycleGuard,
+    cycleStyle,
     openSlotModal,
     closeModal,
     assignSlot,
+    goNextRound,
+    goPrevRound,
     confirm,
-  } = usePreparation(onConfirm);
+  } = usePreparation((confirmed) => onConfirm?.(confirmed));
 
-  const rivalName = usePreparationStore((s) => s.rivalName);
-  const rivalStyle = usePreparationStore((s) => s.rivalStyle);
+  const player = usePreparationStore((s) => s.player);
+  const rival = usePreparationStore((s) => s.rival);
+  const eventType = usePreparationStore((s) => s.eventType);
   const actionFilter = usePreparationStore((s) => s.actionFilter);
   const search = usePreparationStore((s) => s.search);
   const setActionFilter = usePreparationStore((s) => s.setActionFilter);
   const setSearch = usePreparationStore((s) => s.setSearch);
-  const round = usePreparationStore((s) => s.round);
 
   const profile = createFighterProfile({
-    skills,
-    baseStats: { fuerza, agilidad: 50, vitalidad: 50 },
+    skills: player.skills,
+    baseStats: {
+      fuerza: player.fuerza,
+      agilidad: player.agilidad,
+      vitalidad: player.vitalidad,
+    },
+    style: player.style,
+    availableStyles: player.availableStyles,
+    learnedStances: player.learnedStances,
+    learnedGuards: player.learnedGuards,
   });
 
-  const slotValue = (n: 1 | 2 | 3) =>
-    n === 1 ? plan.slot1 : n === 2 ? plan.slot2 : plan.slot3;
+  const stanceOptions = player.learnedStances;
+  const guardOptions = player.learnedGuards;
 
   const filtered = ACTIONS.filter((a) => {
     if (actionFilter !== "all" && a.tier !== actionFilter) return false;
@@ -82,70 +250,114 @@ export function RoundPreparation({
     return true;
   });
 
+  const eventLabel = eventType === "friendly" ? "Amistoso" : "Ranking";
+
   return (
-    <section className="flex flex-col gap-4 pb-24" data-testid="round-preparation">
-      <header>
-        <h1 className="font-display text-2xl">Preparación — Asalto {round}</h1>
-        <p className="text-sm text-[var(--color-muted)]">
-          Rival: <span className="text-white">{rivalName}</span> · {rivalStyle}
-        </p>
+    <section
+      className="flex flex-col gap-5 pb-28"
+      data-testid="round-preparation"
+    >
+      <header className="flex items-end justify-between gap-2">
+        <div>
+          <h1 className="font-display text-2xl leading-none">Preparación</h1>
+          <p className="mt-1 text-xs uppercase tracking-wide text-[var(--color-muted)]">
+            {eventLabel} · {totalRounds} rounds
+          </p>
+        </div>
       </header>
 
-      <div>
-        <h2 className="mb-2 text-xs uppercase tracking-wide text-[var(--color-muted)]">
-          Postura
+      <FighterStrip
+        fighter={player}
+        side="player"
+        styleEditable
+        onStylePrev={() =>
+          cycleStyle(-1, player.availableStyles, player.style)
+        }
+        onStyleNext={() =>
+          cycleStyle(1, player.availableStyles, player.style)
+        }
+      />
+
+      <div className="border-t border-white/10 pt-4">
+        <FighterStrip fighter={rival} side="rival" />
+      </div>
+
+      <div
+        className="flex items-center justify-between gap-2 border-y border-white/10 py-1"
+        data-testid="round-nav"
+      >
+        <button
+          type="button"
+          className="touch-target flex min-w-[48px] items-center justify-center text-2xl font-bold disabled:opacity-30"
+          aria-label="Round anterior"
+          disabled={round <= 1}
+          onClick={goPrevRound}
+        >
+          ‹
+        </button>
+        <h2 className="font-display text-xl tracking-wide">
+          Round {round}
+          <span className="ml-2 text-sm font-body text-[var(--color-muted)]">
+            / {totalRounds}
+          </span>
         </h2>
-        <div className="flex gap-2 overflow-x-auto pb-2">
-          {STANCES.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={`touch-target shrink-0 rounded-md px-4 py-3 text-sm font-semibold ${plan.postura === s.id ? "bg-brand text-white" : "bg-white/10"}`}
-              onClick={() => selectStance(s.id)}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          className="touch-target flex min-w-[48px] items-center justify-center text-2xl font-bold disabled:opacity-30"
+          aria-label="Round siguiente"
+          disabled={round >= totalRounds}
+          onClick={goNextRound}
+        >
+          ›
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <CycleControl
+          label="Postura"
+          value={labelOf(STANCE_LABELS, plan.postura)}
+          onPrev={() => cycleStance(-1, stanceOptions)}
+          onNext={() => cycleStance(1, stanceOptions)}
+          testId="stance-picker"
+        />
+        <CycleControl
+          label="Guardia"
+          value={labelOf(GUARD_LABELS, plan.guardia)}
+          onPrev={() => cycleGuard(-1, guardOptions)}
+          onNext={() => cycleGuard(1, guardOptions)}
+          testId="guard-picker"
+        />
       </div>
 
       <div>
-        <h2 className="mb-2 text-xs uppercase tracking-wide text-[var(--color-muted)]">
-          Guardia
+        <h2 className="mb-2 font-display text-base tracking-wide">
+          Golpes o Movimientos
         </h2>
-        <div className="flex gap-2 overflow-x-auto pb-2">
-          {GUARDS.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              className={`touch-target shrink-0 rounded-md px-4 py-3 text-sm font-semibold ${plan.guardia === g.id ? "bg-brand text-white" : "bg-white/10"}`}
-              onClick={() => selectGuard(g.id)}
-            >
-              {g.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <h2 className="mb-2 text-xs uppercase tracking-wide text-[var(--color-muted)]">
-          Golpes (3 slots)
-        </h2>
-        <div className="flex justify-between gap-3">
-          {([1, 2, 3] as const).map((n) => (
-            <button
-              key={n}
-              type="button"
-              className="flex h-[120px] w-[120px] flex-col items-center justify-center rounded-lg border border-white/15 bg-white/5 text-sm font-semibold active:bg-white/10"
-              onClick={() => openSlotModal(n)}
-              aria-label={`Elegir golpe slot ${n}`}
-            >
-              <span className="text-[var(--color-muted)]">Slot {n}</span>
-              <span className="mt-2 font-display text-base capitalize">
-                {slotValue(n) ?? "—"}
-              </span>
-            </button>
-          ))}
+        <div
+          className="flex gap-2 overflow-x-auto pb-1"
+          data-testid="move-slots"
+        >
+          {Array.from({ length: ROUND_PLAN_SLOT_COUNT }, (_, i) => i + 1).map(
+            (n) => {
+              const value = slotValue(plan, n);
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  className="flex h-[72px] w-[64px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 text-xs font-semibold active:bg-white/10"
+                  onClick={() => openSlotModal(n)}
+                  aria-label={`Elegir golpe slot ${n}`}
+                >
+                  <span className="text-[10px] text-[var(--color-muted)]">
+                    {n}
+                  </span>
+                  <span className="mt-1 max-w-full truncate px-1 capitalize">
+                    {value ? (ACTION_LABEL[value] ?? value) : "—"}
+                  </span>
+                </button>
+              );
+            },
+          )}
         </div>
       </div>
 
@@ -154,7 +366,7 @@ export function RoundPreparation({
           className="h-16 w-full !min-h-[64px] text-base"
           onClick={confirm}
         >
-          Confirmar plan
+          Confirmar pelea
         </Button>
       </div>
 
@@ -173,7 +385,7 @@ export function RoundPreparation({
               key={id}
               variant={actionFilter === id ? "primary" : "secondary"}
               className="!min-h-touch text-xs"
-              onClick={() => setActionFilter(id)}
+              onClick={() => setActionFilter(id!)}
             >
               {label}
             </Button>
@@ -190,6 +402,17 @@ export function RoundPreparation({
           />
         </label>
         <ul className="flex flex-col gap-2">
+          <li>
+            <button
+              type="button"
+              className="flex min-h-touch w-full items-center justify-between rounded-md bg-white/5 px-3 py-3 text-left"
+              onClick={() => assignSlot(null)}
+            >
+              <span className="font-semibold text-[var(--color-muted)]">
+                Vaciar slot
+              </span>
+            </button>
+          </li>
           {filtered.map((a) => {
             const unlock = DEFAULT_SKILL_CONFIG.actions[a.id]
               ? isActionUnlocked(a.id, profile, DEFAULT_SKILL_CONFIG)
