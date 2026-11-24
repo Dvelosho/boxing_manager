@@ -102,15 +102,22 @@ export function initFighterState(
     t.equilibriumBase + secondaries.equilibrio * t.equilibriumPerSecondary;
 
   const resistencia = secondaries.resistencia;
-  const baseThreshold =
-    tuningCatalog.combat.knockdownRules?.baseThreshold ?? 35;
-  const resistCoef =
-    tuningCatalog.combat.knockdownRules?.resistenciaCoefficient ?? 0.4;
-  const minT = tuningCatalog.combat.knockdownRules?.minThreshold ?? 20;
-  const maxT = tuningCatalog.combat.knockdownRules?.maxThreshold ?? 80;
+  const kd = tuningCatalog.combat.knockdownRules;
+  const baseThreshold = kd?.baseThreshold ?? 35;
+  const resistCoef = kd?.resistenciaCoefficient ?? 0.4;
+  const vitCoef = kd?.vitalidadCoefficient ?? 0.2;
+  const fueCoef = kd?.fuerzaCoefficient ?? 0.12;
+  const minT = kd?.minThreshold ?? 20;
+  const maxT = kd?.maxThreshold ?? 80;
   const threshold = Math.min(
     maxT,
-    Math.max(minT, baseThreshold + resistencia * resistCoef),
+    Math.max(
+      minT,
+      baseThreshold +
+        resistencia * resistCoef +
+        base.vitalidad * vitCoef +
+        base.fuerza * fueCoef,
+    ),
   );
 
   return {
@@ -138,6 +145,7 @@ export function initFighterState(
     knockdownsTotal: 0,
     roundDamage: 0,
     roundDamageThreshold: threshold,
+    fightResidualDamage: 0,
     getupAttemptsRemaining:
       tuningCatalog.combat.knockdownRules?.maxGetupAttempts ?? 3,
     isDown: false,

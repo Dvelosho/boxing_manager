@@ -32,6 +32,20 @@ export type GetupResult = {
   events: GameEvent[];
 };
 
+/** Snapshot of standing-room bar state for UI / telemetry. */
+export type StandingRoomSnapshot = {
+  /** Full threshold capacity (vitalidad + fuerza + resistencia). */
+  threshold: number;
+  /** Current accumulated round damage (includes residual floor). */
+  roundDamage: number;
+  /** Permanent fight-long residual floor. */
+  residual: number;
+  /** Remaining standing room before knockdown (threshold − roundDamage). */
+  remaining: number;
+  /** 1 = full bar at capacity; 0 = knockdown. */
+  ratio: number;
+};
+
 const KnockdownEventEntrySchema = z.object({
   highlight: z.enum(["critical", "major", "epic"]),
   templates: z.array(z.string()).min(1),
@@ -76,17 +90,65 @@ export function resolveKnockdownRules(
   return KnockdownRulesSchema.parse({ ...base, ...override });
 }
 
+function primaryOf(
+  fighter: FighterState,
+  key: "fuerza" | "agilidad" | "vitalidad",
+): number {
+  return fighter.primaries?.[key] ?? 0;
+}
+
 /**
- * Threshold scales with resistencia: tougher fighters absorb more round damage.
+ * Threshold scales with resistencia, vitalidad and fuerza:
+ * tougher / harder-hitting frames absorb more round damage before falling.
  */
 export function calculateRoundDamageThreshold(
   fighter: FighterState,
   rules?: KnockdownRules,
 ): number {
   const r = rules ?? resolveKnockdownRules();
+  const vitalidad = primaryOf(fighter, "vitalidad");
+  const fuerza = primaryOf(fighter, "fuerza");
   const raw =
-    r.baseThreshold + fighter.stats.resistencia * r.resistenciaCoefficient;
+    r.baseThreshold +
+    fighter.stats.resistencia * r.resistenciaCoefficient +
+    vitalidad * r.vitalidadCoefficient +
+    fuerza * r.fuerzaCoefficient;
   return Math.min(r.maxThreshold, Math.max(r.minThreshold, raw));
+}
+
+/** Cap residual so the standing bar never collapses entirely from wear alone. */
+export function clampFightResidual(
+  residual: number,
+  threshold: number,
+  rules?: KnockdownRules,
+): number {
+  const r = rules ?? resolveKnockdownRules();
+  const cap = threshold * r.residualMaxFraction;
+  return Math.max(0, Math.min(cap, residual));
+}
+
+/**
+ * Standing-room bar: full at round start (minus residual floor), depletes
+ * as roundDamage accumulates, hits 0 → knockdown.
+ */
+export function getStandingRoom(
+  fighter: FighterState,
+  rules?: KnockdownRules,
+): StandingRoomSnapshot {
+  const r = rules ?? resolveKnockdownRules();
+  const threshold =
+    fighter.roundDamageThreshold > 0
+      ? fighter.roundDamageThreshold
+      : calculateRoundDamageThreshold(fighter, r);
+  const residual = clampFightResidual(
+    fighter.fightResidualDamage ?? 0,
+    threshold,
+    r,
+  );
+  const roundDamage = Math.max(fighter.roundDamage ?? 0, residual);
+  const remaining = Math.max(0, threshold - roundDamage);
+  const ratio = threshold > 0 ? remaining / threshold : 0;
+  return { threshold, roundDamage, residual, remaining, ratio };
 }
 
 export function accumulateRoundDamage(
@@ -94,16 +156,20 @@ export function accumulateRoundDamage(
   damage: number,
   rules?: KnockdownRules,
 ): void {
-  fighter.roundDamage = (fighter.roundDamage ?? 0) + Math.max(0, damage);
+  const r = rules ?? resolveKnockdownRules();
   if (
     fighter.roundDamageThreshold === undefined ||
     fighter.roundDamageThreshold <= 0
   ) {
-    fighter.roundDamageThreshold = calculateRoundDamageThreshold(
-      fighter,
-      rules,
-    );
+    fighter.roundDamageThreshold = calculateRoundDamageThreshold(fighter, r);
   }
+  const residual = clampFightResidual(
+    fighter.fightResidualDamage ?? 0,
+    fighter.roundDamageThreshold,
+    r,
+  );
+  fighter.roundDamage =
+    Math.max(fighter.roundDamage ?? 0, residual) + Math.max(0, damage);
 }
 
 function pickTemplate(
@@ -140,6 +206,53 @@ function classifyKnockdownType(
   const roll = rng.next();
   if (roll < 0.25) return "SLIP";
   return "CLEAN";
+}
+
+function applyResidualFromKnockdown(
+  fighter: FighterState,
+  type: KnockdownType,
+  rules: KnockdownRules,
+): number {
+  const threshold =
+    fighter.roundDamageThreshold > 0
+      ? fighter.roundDamageThreshold
+      : calculateRoundDamageThreshold(fighter, rules);
+  let add = rules.residualPerKnockdown;
+  if (type === "HARD") add *= rules.residualHardMultiplier;
+  else if (type === "BODYSHOT") add *= 1.15;
+  else if (type === "SLIP") add *= 0.6;
+
+  const next = clampFightResidual(
+    (fighter.fightResidualDamage ?? 0) + add,
+    threshold,
+    rules,
+  );
+  fighter.fightResidualDamage = next;
+  fighter.getupPenalty =
+    (fighter.getupPenalty ?? 0) + rules.residualGetupPenalty;
+  return next;
+}
+
+/**
+ * After a successful getup, refill the standing bar down to the residual floor
+ * (never above full capacity; never below permanent fight wear).
+ */
+export function applyGetupStandingReset(
+  fighter: FighterState,
+  rules?: KnockdownRules,
+): StandingRoomSnapshot {
+  const r = rules ?? resolveKnockdownRules();
+  if (fighter.roundDamageThreshold <= 0) {
+    fighter.roundDamageThreshold = calculateRoundDamageThreshold(fighter, r);
+  }
+  const residual = clampFightResidual(
+    fighter.fightResidualDamage ?? 0,
+    fighter.roundDamageThreshold,
+    r,
+  );
+  fighter.fightResidualDamage = residual;
+  fighter.roundDamage = residual;
+  return getStandingRoom(fighter, r);
 }
 
 /**
@@ -209,8 +322,13 @@ export function checkRoundKnockdown(
   fighter.knockdownsTotal = (fighter.knockdownsTotal ?? 0) + 1;
   fighter.lastKnockdownEvent = type;
   fighter.getupPenalty = (fighter.getupPenalty ?? 0) + getupPenalty;
-  // Consume threshold so a second KD needs fresh accumulation
+  // Consume threshold so a second KD needs fresh accumulation (partial reset)
   fighter.roundDamage = Math.max(0, fighter.roundDamage - threshold);
+  const residual = applyResidualFromKnockdown(fighter, type, rules);
+  // Keep residual floor after the partial consume
+  fighter.roundDamage = Math.max(fighter.roundDamage, residual);
+
+  const standing = getStandingRoom(fighter, rules);
 
   const event: GameEvent = {
     type: "KNOCKDOWN",
@@ -230,6 +348,9 @@ export function checkRoundKnockdown(
       getupAttemptsRemaining: fighter.getupAttemptsRemaining,
       countDurationTicks,
       getupPenalty,
+      fightResidualDamage: residual,
+      standingRoom: standing.remaining,
+      standingRatio: standing.ratio,
     },
   };
 
@@ -346,6 +467,8 @@ export function attemptGetup(
     fighter.equilibriumMax * 0.4,
   );
 
+  const standing = applyGetupStandingReset(fighter, rules);
+
   events.push({
     type: "getup",
     tick: opts.tick,
@@ -360,6 +483,9 @@ export function attemptGetup(
       attemptsRemaining: fighter.getupAttemptsRemaining,
       chance,
       roll,
+      fightResidualDamage: standing.residual,
+      standingRoom: standing.remaining,
+      standingRatio: standing.ratio,
     },
   });
 
@@ -372,14 +498,23 @@ export function attemptGetup(
   };
 }
 
-/** Clear per-round knockdown accumulators (call at round start / after rest). */
+/**
+ * Clear per-round knockdown accumulators (call at round start / after rest).
+ * Keeps fightResidualDamage — the standing bar starts from that floor.
+ */
 export function resetRoundAccumulators(
   fighter: FighterState,
   rules?: KnockdownRules,
 ): void {
   const r = resolveKnockdownRules(rules);
-  fighter.roundDamage = 0;
   fighter.roundDamageThreshold = calculateRoundDamageThreshold(fighter, r);
+  const residual = clampFightResidual(
+    fighter.fightResidualDamage ?? 0,
+    fighter.roundDamageThreshold,
+    r,
+  );
+  fighter.fightResidualDamage = residual;
+  fighter.roundDamage = residual;
   fighter.knockdownsThisRound = 0;
   fighter.getupAttemptsRemaining = r.maxGetupAttempts;
   fighter.isDown = false;
@@ -387,6 +522,6 @@ export function resetRoundAccumulators(
   fighter.getupRolls = 0;
   fighter.lastKnockdownEvent = null;
   fighter.cannotAttack = false;
-  fighter.getupPenalty = 0;
+  // Keep getupPenalty across rounds — cumulative wear makes later getups harder
   fighter.preventKnockdownTicks = 0;
 }

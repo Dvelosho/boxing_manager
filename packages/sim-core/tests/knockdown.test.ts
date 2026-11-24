@@ -29,7 +29,9 @@ describe("calculateRoundDamageThreshold", () => {
     );
     glass.stats.resistencia = 0;
     const tGlass = calculateRoundDamageThreshold(glass, rules);
-    expect(tGlass).toBe(rules.baseThreshold);
+    // Still above min: vitalidad + fuerza contribute even with 0 resistencia
+    expect(tGlass).toBeGreaterThanOrEqual(rules.minThreshold);
+    expect(tGlass).toBeLessThan(t);
   });
 });
 

@@ -120,6 +120,12 @@ export const FighterStateSchema = z.object({
   roundDamage: z.number().nonnegative().default(0),
   /** Damage threshold that triggers a knockdown check. */
   roundDamageThreshold: z.number().nonnegative().default(0),
+  /**
+   * Permanent residual damage for the rest of the fight.
+   * Raises the roundDamage floor after knockdowns so the standing bar
+   * starts lower and getups become harder.
+   */
+  fightResidualDamage: z.number().nonnegative().default(0),
   /** Remaining get-up attempts after a knockdown. */
   getupAttemptsRemaining: z.number().int().nonnegative().default(3),
   /** True while the fighter is on the canvas. */
@@ -245,6 +251,10 @@ export type GameEvent = z.infer<typeof GameEventSchema>;
 export const KnockdownRulesSchema = z.object({
   baseThreshold: z.number().positive().default(35),
   resistenciaCoefficient: z.number().nonnegative().default(0.4),
+  /** Vitalidad contributes to standing-room capacity. */
+  vitalidadCoefficient: z.number().nonnegative().default(0.2),
+  /** Fuerza contributes to standing-room capacity (chin / frame). */
+  fuerzaCoefficient: z.number().nonnegative().default(0.12),
   minThreshold: z.number().positive().default(20),
   maxThreshold: z.number().positive().default(80),
   maxGetupAttempts: z.number().int().positive().default(3),
@@ -253,6 +263,14 @@ export const KnockdownRulesSchema = z.object({
   countDurationTicks: z.number().int().positive().default(10),
   hardDamageRatio: z.number().positive().default(1.5),
   bodyshotCategories: z.array(z.string()).default(["heavy"]),
+  /** Permanent residual added to fightResidualDamage per knockdown. */
+  residualPerKnockdown: z.number().nonnegative().default(5),
+  /** Extra residual multiplier for HARD knockdowns. */
+  residualHardMultiplier: z.number().positive().default(1.5),
+  /** Cap residual as a fraction of the fighter's threshold. */
+  residualMaxFraction: z.number().min(0).max(0.95).default(0.65),
+  /** Extra getupPenalty stacked per knockdown from residual wear. */
+  residualGetupPenalty: z.number().nonnegative().default(0.04),
 });
 export type KnockdownRules = z.infer<typeof KnockdownRulesSchema>;
 

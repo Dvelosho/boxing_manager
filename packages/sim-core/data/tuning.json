@@ -32,13 +32,19 @@
     "knockdownRules": {
       "baseThreshold": 35,
       "resistenciaCoefficient": 0.4,
+      "vitalidadCoefficient": 0.2,
+      "fuerzaCoefficient": 0.12,
       "minThreshold": 20,
       "maxThreshold": 80,
       "maxGetupAttempts": 3,
       "getupChances": [0.85, 0.55, 0.35],
       "countDurationTicks": 10,
       "hardDamageRatio": 1.5,
-      "bodyshotCategories": ["heavy"]
+      "bodyshotCategories": ["heavy"],
+      "residualPerKnockdown": 5,
+      "residualHardMultiplier": 1.5,
+      "residualMaxFraction": 0.65,
+      "residualGetupPenalty": 0.04
     }
   },
   "stats": {
