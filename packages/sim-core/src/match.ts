@@ -1,6 +1,14 @@
-import { DecisionEngine, type RoundPhase } from "./ai.js";
+import { DecisionEngine } from "./ai.js";
 import { tuningCatalog } from "./catalog.js";
 import { checkCut, checkKO } from "./critical.js";
+import { EventLog } from "./eventLog.js";
+import { GetupSequence } from "./getupSequence.js";
+import {
+  resetRoundAccumulators,
+  resolveKnockdownRules,
+} from "./knockdown.js";
+import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
+import { PhaseEventEngine } from "./phaseEvents.js";
 import { createRng, type RNG } from "./rng.js";
 import { resolveHit } from "./resolve.js";
 import { initFighterState } from "./stats.js";
@@ -8,7 +16,9 @@ import type {
   Action,
   FighterState,
   GameEvent,
+  KnockdownRules,
   MatchConfig,
+  PreparationSession,
   RoundPlan,
 } from "./types.js";
 
@@ -78,6 +88,10 @@ export type SimulateMatchOptions = {
   fighter2?: FighterState;
   style1?: string;
   style2?: string;
+  /** Optional preparation session for fighter1 → overrides plan1 per round. */
+  preparation?: PreparationSession;
+  /** Optional preparation session for fighter2 → overrides plan2 per round. */
+  preparation2?: PreparationSession;
 };
 
 export type SimulateMatchResult = {
@@ -103,6 +117,8 @@ type Actor = {
   punchesLanded: number;
   knockdownsScored: number;
   actions: Record<string, number>;
+  consecutiveHits: number;
+  getup: GetupSequence | null;
 };
 
 function cloneFighter(f: FighterState): FighterState {
@@ -113,26 +129,21 @@ function cloneFighter(f: FighterState): FighterState {
   };
 }
 
-function phaseForTick(tick: number): RoundPhase {
-  const study = tuningCatalog.ai.studyPhaseTicks;
-  const closingStart =
-    tuningCatalog.combat.roundDurationTicks - tuningCatalog.ai.closingPhaseTicks;
-  if (tick < study) return "study";
-  if (tick >= closingStart) return "closing";
-  return "exchange";
-}
-
 function canAct(actor: Actor, tick: number): boolean {
+  if (actor.state.isDown) return false;
   if (actor.state.cannotAttack || actor.state.staggerTicks > 0) return false;
   if (tick < actor.busyUntil) return false;
   return true;
 }
 
-function spendEnergy(actor: Actor, action: Action, phase: RoundPhase): void {
-  let cost = action.cost;
-  if (phase === "closing") {
-    cost *= 1 + tuningCatalog.ai.closingEnergyPenalty;
-  }
+function spendEnergy(
+  actor: Actor,
+  action: Action,
+  phase: Phase,
+  energyCostFactor = 1,
+): void {
+  const mods = getPhaseModifiers(phase);
+  const cost = action.cost * mods.energyCostMod * energyCostFactor;
   actor.state.energy = Math.max(0, actor.state.energy - cost);
 }
 
@@ -141,6 +152,7 @@ function applyDefensive(
   opponent: Actor,
   action: Action,
   tick: number,
+  phase: Phase,
 ): GameEvent[] {
   const events: GameEvent[] = [];
   switch (action.id) {
@@ -179,6 +191,9 @@ function applyDefensive(
     type: "info",
     tick,
     target: actor.state.id,
+    highlight: "none",
+    category: "combat",
+    phase,
     data: { actionId: action.id, kind: "defensive" },
   });
   return events;
@@ -190,11 +205,13 @@ function resolveAction(
   action: Action,
   rng: RNG,
   tick: number,
-  phase: RoundPhase,
+  phase: Phase,
+  rules: KnockdownRules,
+  energyCostFactor = 1,
 ): GameEvent[] {
   const events: GameEvent[] = [];
   actor.actions[action.id] = (actor.actions[action.id] ?? 0) + 1;
-  spendEnergy(actor, action, phase);
+  spendEnergy(actor, action, phase, energyCostFactor);
 
   actor.state.tick = tick;
   opponent.state.tick = tick;
@@ -207,27 +224,46 @@ function resolveAction(
 
   if (action.type === "offensive") {
     actor.punchesThrown += 1;
-    // Counter specialty is expressed via AI action choice + style mods.
-    // Full COUNTER_HIT ×1.35 is reserved for explicit resolveCounter callers.
-    const result = resolveHit(actor.state, opponent.state, action, rng, { tick });
+    const result = resolveHit(actor.state, opponent.state, action, rng, {
+      tick,
+      phase,
+      knockdownRules: rules,
+    });
 
     events.push(...result.events);
     if (result.hit) {
       actor.punchesLanded += 1;
       actor.damageDealt += result.damage;
+      actor.consecutiveHits += 1;
       const cut = checkCut(opponent.state, result.damage, rng);
       events.push(...cut.events);
-      if (result.events.some((e) => e.type === "KNOCKDOWN")) {
+      if (result.knockedDown || result.events.some((e) => e.type === "KNOCKDOWN")) {
         actor.knockdownsScored += 1;
+        opponent.getup = new GetupSequence(opponent.state, rng.fork(), {
+          rules,
+          countDurationTicks:
+            typeof result.events.find((e) => e.type === "KNOCKDOWN")?.data
+              ?.countDurationTicks === "number"
+              ? (result.events.find((e) => e.type === "KNOCKDOWN")!.data
+                  .countDurationTicks as number)
+              : rules.countDurationTicks,
+        });
       }
+    } else {
+      actor.consecutiveHits = 0;
     }
   } else if (action.type === "defensive") {
-    events.push(...applyDefensive(actor, opponent, action, tick));
+    actor.consecutiveHits = 0;
+    events.push(...applyDefensive(actor, opponent, action, tick, phase));
   } else {
+    actor.consecutiveHits = 0;
     events.push({
       type: "info",
       tick,
       target: actor.state.id,
+      highlight: "none",
+      category: "combat",
+      phase,
       data: { actionId: action.id, kind: action.type },
     });
   }
@@ -236,7 +272,11 @@ function resolveAction(
 }
 
 function tickRegen(actor: Actor, tick: number): void {
-  if (actor.state.staggerTicks > 0) {
+  if (actor.state.preventKnockdownTicks > 0) {
+    actor.state.preventKnockdownTicks -= 1;
+  }
+
+  if (actor.state.staggerTicks > 0 && !actor.state.isDown) {
     actor.state.staggerTicks -= 1;
     if (actor.state.staggerTicks <= 0) {
       actor.state.staggerTicks = 0;
@@ -266,6 +306,14 @@ function tickRegen(actor: Actor, tick: number): void {
   // Decay temporary evasion boost slowly toward 0
   if (actor.state.evasion > 0) {
     actor.state.evasion = Math.max(0, actor.state.evasion - 0.01);
+  }
+
+  // Decay mitigation bonus / momentum slowly
+  if (actor.state.mitigationBonus > 0) {
+    actor.state.mitigationBonus = Math.max(0, actor.state.mitigationBonus - 0.005);
+  }
+  if (actor.state.momentum > 0) {
+    actor.state.momentum = Math.max(0, actor.state.momentum - 0.01);
   }
 }
 
@@ -344,6 +392,8 @@ function makeActor(
     punchesLanded: 0,
     knockdownsScored: 0,
     actions: {},
+    consecutiveHits: 0,
+    getup: null,
   };
 }
 
@@ -366,9 +416,12 @@ export function simulateRound(
   options: SimulateRoundOptions = {},
 ): SimulateRoundResult {
   const ticks = config.ticksPerRound;
+  const rules = resolveKnockdownRules(config.knockdownRules);
   const rng = createRng(seed);
   const rng1 = rng.fork();
   const rng2 = rng.fork();
+  const phaseRng = rng.fork();
+  const phaseEngine = new PhaseEventEngine(phaseRng);
 
   const f1 =
     options.fighter1 ??
@@ -394,61 +447,121 @@ export function simulateRound(
   f1.guard = plan1.guardia;
   f2.stance = plan2.postura;
   f2.guard = plan2.guardia;
-  f1.knockdownsThisRound = 0;
-  f2.knockdownsThisRound = 0;
+  resetRoundAccumulators(f1, rules);
+  resetRoundAccumulators(f2, rules);
 
   const a = makeActor(f1, plan1, rng1, "fighter1");
   const b = makeActor(f2, plan2, rng2, "fighter2");
-  // Only Contragolpeador specializes in counter windows
   a.state.canCounter = a.state.style === "contragolpeador";
   b.state.canCounter = b.state.style === "contragolpeador";
 
-  const eventLog: GameEvent[] = [
-    {
-      type: "round_start",
-      tick: 0,
-      target: "match",
-      data: { round: options.round ?? 1, seed },
-    },
-  ];
+  const log = new EventLog();
+  log.push({
+    type: "round_start",
+    tick: 0,
+    target: "match",
+    highlight: "none",
+    category: "system",
+    phase: Phase.INITIAL,
+    data: { round: options.round ?? 1, seed },
+  });
 
   let endedEarly = false;
   let method: "ko" | "tko" | null = null;
   let winner: FighterSide | null = null;
   let duration = ticks;
+  let pauseUntil = 0;
 
   for (let tick = 0; tick < ticks; tick++) {
-    const phase = phaseForTick(tick);
+    const phase = getPhase(tick);
     a.state.tick = tick;
     b.state.tick = tick;
 
     tickRegen(a, tick);
     tickRegen(b, tick);
 
-    const order: Actor[] =
-      rng.next() < 0.5 ? [a, b] : [b, a];
+    // Get-up sequences — skip normal AI while down
+    for (const actor of [a, b]) {
+      if (actor.state.isDown) {
+        if (!actor.getup) {
+          actor.getup = new GetupSequence(actor.state, rng.fork(), { rules });
+        }
+        const gu = actor.getup.tick(tick, phase);
+        log.pushMany(gu.events);
+        if (gu.finished) {
+          actor.getup = null;
+          if (gu.isKO) {
+            endedEarly = true;
+            method = "ko";
+            winner = actor === a ? b.side : a.side;
+            duration = tick + 1;
+          }
+        }
+      }
+    }
+    if (endedEarly) break;
+
+    if (tick < pauseUntil) {
+      continue;
+    }
+
+    const order: Actor[] = rng.next() < 0.5 ? [a, b] : [b, a];
 
     for (const actor of order) {
+      if (actor.state.isDown) continue;
       if (!canAct(actor, tick)) continue;
 
       const opponent = actor === a ? b : a;
+      const distance =
+        actor.state.style === "fajador"
+          ? ("close" as const)
+          : actor.state.style === "estilista"
+            ? ("long" as const)
+            : ("medium" as const);
+
+      // Phase event before AI
+      const applied = phaseEngine.rollPhaseEvent({
+        tick,
+        attacker: actor.state,
+        defender: opponent.state,
+        distance,
+        consecutiveHits: actor.consecutiveHits,
+      });
+
+      let forcedAction: Action | null = null;
+      let energyCostFactor = 1;
+      if (applied) {
+        log.push(applied.gameEvent);
+        if (applied.pauseTicks > 0) {
+          pauseUntil = Math.max(pauseUntil, tick + applied.pauseTicks);
+        }
+        energyCostFactor = applied.energyCostFactor;
+        if (applied.forcedActionId) {
+          forcedAction = actor.engine.resolveId(applied.forcedActionId);
+        }
+      }
+
       const context = {
         opponent: opponent.state,
         tick,
         ticksPerRound: ticks,
         rivalInClinch: tick < opponent.clinchingUntil,
         phase,
-        distance:
-          actor.state.style === "fajador"
-            ? ("close" as const)
-            : actor.state.style === "estilista"
-              ? ("long" as const)
-              : ("medium" as const),
+        distance,
       };
 
-      const action = actor.engine.chooseAction(context);
-      const ev = resolveAction(actor, opponent, action, rng, tick, phase);
-      eventLog.push(...ev);
+      const action = forcedAction ?? actor.engine.chooseAction(context);
+      const ev = resolveAction(
+        actor,
+        opponent,
+        action,
+        rng,
+        tick,
+        phase,
+        rules,
+        energyCostFactor,
+      );
+      log.pushMany(ev);
     }
 
     // Terminal checks
@@ -457,7 +570,7 @@ export function simulateRound(
       [b, a],
     ] as const) {
       const ko = checkKO(self.state);
-      eventLog.push(...ko.events);
+      log.pushMany(ko.events);
       if (ko.ko || ko.tko) {
         endedEarly = true;
         method = ko.ko ? "ko" : "tko";
@@ -469,10 +582,13 @@ export function simulateRound(
     if (endedEarly) break;
   }
 
-  eventLog.push({
+  log.push({
     type: endedEarly ? "match_end" : "round_end",
     tick: duration - 1,
     target: "match",
+    highlight: endedEarly ? "epic" : "none",
+    category: "system",
+    phase: getPhase(Math.max(0, duration - 1)),
     data: { method, winner, duration },
   });
 
@@ -494,7 +610,7 @@ export function simulateRound(
   };
 
   return {
-    eventLog,
+    eventLog: log.toJSON(),
     finalStats,
     duration,
     fighter1: a.state,
@@ -514,6 +630,7 @@ export function simulateRest(
   _config: MatchConfig,
 ): RestResult {
   const combat = tuningCatalog.combat;
+  const rules = resolveKnockdownRules(_config.knockdownRules);
 
   const recover = (f: FighterState) => {
     const energyBefore = f.energy;
@@ -539,7 +656,8 @@ export function simulateRest(
     f.guarding = false;
     f.inRecovery = false;
     f.evasion = Math.max(0, f.evasion);
-    f.knockdownsThisRound = 0;
+    resetRoundAccumulators(f, rules);
+    // Preserve lifetime knockdownsTotal across rounds
     return {
       energyRecovered: f.energy - energyBefore,
       hpRecovered: f.hp - hpBefore,
@@ -564,9 +682,20 @@ export function simulateRest(
   };
 }
 
+function planFromPreparation(
+  prep: PreparationSession | undefined,
+  roundIndex0: number,
+  fallback: RoundPlan,
+): RoundPlan {
+  if (!prep) return fallback;
+  const plan = prep.plansByRound[String(roundIndex0 + 1)];
+  return plan ?? fallback;
+}
+
 /**
  * Full match simulation across `config.rounds`.
  * `plans[i]` supplies both fighters' RoundPlans for round i.
+ * Optional `preparation` / `preparation2` override plans per round.
  */
 export function simulateMatch(
   config: MatchConfig,
@@ -611,7 +740,9 @@ export function simulateMatch(
   for (let r = 0; r < config.rounds; r++) {
     const roundSeed = (matchRng.next() * 0x100000000) >>> 0;
     const pair = plans[r]!;
-    const result = simulateRound(config, pair.plan1, pair.plan2, roundSeed, {
+    const plan1 = planFromPreparation(options.preparation, r, pair.plan1);
+    const plan2 = planFromPreparation(options.preparation2, r, pair.plan2);
+    const result = simulateRound(config, plan1, plan2, roundSeed, {
       fighter1: cloneFighter(f1),
       fighter2: cloneFighter(f2),
       round: r + 1,
@@ -650,6 +781,8 @@ export function simulateMatch(
     type: "match_end",
     tick: 0,
     target: "match",
+    highlight: "epic",
+    category: "system",
     data: {
       winner: matchWinner,
       method: matchMethod,

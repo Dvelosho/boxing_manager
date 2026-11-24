@@ -39,6 +39,43 @@ export const FighterStatsSchema = z.object({
 });
 export type FighterStats = z.infer<typeof FighterStatsSchema>;
 
+export const KnockdownTypeSchema = z.enum([
+  "HARD",
+  "BODYSHOT",
+  "SLIP",
+  "CLEAN",
+]);
+export type KnockdownType = z.infer<typeof KnockdownTypeSchema>;
+
+export const GetupTypeSchema = z.enum([
+  "EASY",
+  "HEROIC",
+  "STRUGGLE",
+  "FAILED",
+]);
+export type GetupType = z.infer<typeof GetupTypeSchema>;
+
+export const GameEventHighlightSchema = z.enum([
+  "none",
+  "phase",
+  "major",
+  "critical",
+  "epic",
+  "knockdown",
+  "getup",
+]);
+export type GameEventHighlight = z.infer<typeof GameEventHighlightSchema>;
+
+export const GameEventCategorySchema = z.enum([
+  "combat",
+  "phase",
+  "knockdown",
+  "getup",
+  "system",
+  "info",
+]);
+export type GameEventCategory = z.infer<typeof GameEventCategorySchema>;
+
 /**
  * Runtime fighter state for a bout.
  * - hp / energy / equilibrium (+ maxes): live vitals (see data/tuning.json)
@@ -77,10 +114,38 @@ export const FighterStateSchema = z.object({
   cannotAttack: z.boolean().default(false),
   /** Knockdowns scored against this fighter in the current round. */
   knockdownsThisRound: z.number().int().nonnegative().default(0),
+  /** Lifetime knockdowns in the match. */
+  knockdownsTotal: z.number().int().nonnegative().default(0),
+  /** Accumulated damage this round (feeds knockdown threshold). */
+  roundDamage: z.number().nonnegative().default(0),
+  /** Damage threshold that triggers a knockdown check. */
+  roundDamageThreshold: z.number().nonnegative().default(0),
+  /** Remaining get-up attempts after a knockdown. */
+  getupAttemptsRemaining: z.number().int().nonnegative().default(3),
+  /** True while the fighter is on the canvas. */
+  isDown: z.boolean().default(false),
+  /** Ticks spent down in the current knockdown. */
+  downTicks: z.number().int().nonnegative().default(0),
+  /** Number of get-up rolls attempted this knockdown. */
+  getupRolls: z.number().int().nonnegative().default(0),
+  /** Last knockdown type id (HARD/BODYSHOT/…). */
+  lastKnockdownEvent: z.string().nullable().default(null),
   /** Active cut / visual state (e.g. "cut"). */
   visual: z.string().nullable().default(null),
   /** HP drained per tick while bleeding. */
   bleedPerTick: z.number().nonnegative().default(0),
+  /** Temporary damage multiplier from phase events. */
+  damageModifier: z.number().default(1),
+  /** Temporary accuracy multiplier from phase events. */
+  accuracyModifier: z.number().default(1),
+  /** Temporary mitigation bonus from phase events. */
+  mitigationBonus: z.number().default(0),
+  /** Momentum bonus from phase events. */
+  momentum: z.number().default(0),
+  /** Ticks remaining where knockdown is prevented (campana salvadora). */
+  preventKnockdownTicks: z.number().int().nonnegative().default(0),
+  /** Getup chance penalty stacked from hard knockdowns. */
+  getupPenalty: z.number().nonnegative().default(0),
 });
 export type FighterState = z.infer<typeof FighterStateSchema>;
 
@@ -153,6 +218,8 @@ export const GameEventTypeSchema = z.enum([
   "round_start",
   "round_end",
   "match_end",
+  "phase_event",
+  "getup",
   "info",
 ]);
 export type GameEventType = z.infer<typeof GameEventTypeSchema>;
@@ -163,8 +230,31 @@ export const GameEventSchema = z.object({
   /** Fighter id or "match" for global events. */
   target: z.string().min(1),
   data: z.record(z.unknown()).default({}),
+  /** Visual priority for UI log (phase / major / critical / epic). */
+  highlight: GameEventHighlightSchema.default("none"),
+  /** Round phase when the event fired (initial/middle/final). */
+  phase: z.string().optional(),
+  /** Logical category for filters. */
+  category: GameEventCategorySchema.default("combat"),
 });
 export type GameEvent = z.infer<typeof GameEventSchema>;
+
+/**
+ * Knockdown / get-up rules (mirrored in data/tuning.json combat.knockdownRules).
+ */
+export const KnockdownRulesSchema = z.object({
+  baseThreshold: z.number().positive().default(35),
+  resistenciaCoefficient: z.number().nonnegative().default(0.4),
+  minThreshold: z.number().positive().default(20),
+  maxThreshold: z.number().positive().default(80),
+  maxGetupAttempts: z.number().int().positive().default(3),
+  /** Success chance by attempt index: 85% / 55% / 35%. */
+  getupChances: z.array(z.number().min(0).max(1)).min(1).default([0.85, 0.55, 0.35]),
+  countDurationTicks: z.number().int().positive().default(10),
+  hardDamageRatio: z.number().positive().default(1.5),
+  bodyshotCategories: z.array(z.string()).default(["heavy"]),
+});
+export type KnockdownRules = z.infer<typeof KnockdownRulesSchema>;
 
 /**
  * Bout configuration.
@@ -179,6 +269,7 @@ export const MatchConfigSchema = z.object({
   seed: z.number().int(),
   /** Rest ticks between rounds (tuning: restDurationTicks). */
   restTicksBetweenRounds: z.number().int().nonnegative().default(150),
+  knockdownRules: KnockdownRulesSchema.optional(),
 });
 export type MatchConfig = z.infer<typeof MatchConfigSchema>;
 
@@ -194,6 +285,29 @@ export const RoundPlanSchema = z.object({
   slot3: z.string().min(1).nullable(),
 });
 export type RoundPlan = z.infer<typeof RoundPlanSchema>;
+
+/** Calendar window for fight preparation (ISO date strings YYYY-MM-DD). */
+export const FightScheduleSchema = z.object({
+  matchId: z.string().min(1),
+  /** Date the fight was scheduled / fijada. */
+  scheduledAt: z.string().min(1),
+  /** Calendar date of the bout. */
+  fightDate: z.string().min(1),
+  rounds: z.number().int().min(1).max(15).default(4),
+});
+export type FightSchedule = z.infer<typeof FightScheduleSchema>;
+
+export const PreparationSessionSchema = z.object({
+  matchId: z.string().min(1),
+  fighterId: z.string().min(1),
+  schedule: FightScheduleSchema,
+  /** 1-based round → RoundPlan. */
+  plansByRound: z.record(z.string(), RoundPlanSchema).default({}),
+  locked: z.boolean().default(false),
+  lockedAt: z.string().nullable().default(null),
+  updatedAt: z.string().nullable().default(null),
+});
+export type PreparationSession = z.infer<typeof PreparationSessionSchema>;
 
 export function parseMatchConfig(input: unknown): MatchConfig {
   return MatchConfigSchema.parse(input);
@@ -215,10 +329,26 @@ export function parseGameEvent(input: unknown): GameEvent {
   return GameEventSchema.parse(input);
 }
 
+export function parseKnockdownRules(input: unknown): KnockdownRules {
+  return KnockdownRulesSchema.parse(input);
+}
+
+export function parseFightSchedule(input: unknown): FightSchedule {
+  return FightScheduleSchema.parse(input);
+}
+
+export function parsePreparationSession(input: unknown): PreparationSession {
+  return PreparationSessionSchema.parse(input);
+}
+
 export function safeParseMatchConfig(input: unknown) {
   return MatchConfigSchema.safeParse(input);
 }
 
 export function safeParseRoundPlan(input: unknown) {
   return RoundPlanSchema.safeParse(input);
+}
+
+export function safeParsePreparationSession(input: unknown) {
+  return PreparationSessionSchema.safeParse(input);
 }

@@ -58,6 +58,8 @@ export function checkKnockdown(
     type: "STAGGER",
     tick,
     target: fighter.id,
+    highlight: "major",
+    category: "combat",
     data: {
       durationTicks: STAGGER_TICKS,
       evasionModifier: STAGGER_EVASION,
@@ -80,6 +82,8 @@ export function checkKnockdown(
       type: "KNOCKDOWN",
       tick,
       target: fighter.id,
+      highlight: "critical",
+      category: "knockdown",
       data: {
         damage,
         probability,
@@ -105,6 +109,8 @@ export function checkKO(fighter: FighterState): CheckKoResult {
       type: "KO",
       tick,
       target: fighter.id,
+      highlight: "epic",
+      category: "system",
       data: { reason: "hp <= 0" },
     });
     return { ko: true, tko: false, events };
@@ -115,6 +121,8 @@ export function checkKO(fighter: FighterState): CheckKoResult {
       type: "TKO",
       tick,
       target: fighter.id,
+      highlight: "epic",
+      category: "system",
       data: {
         reason: "knockdownsThisRound >= 3",
         knockdownsThisRound: fighter.knockdownsThisRound,
@@ -147,6 +155,8 @@ export function checkCut(
     type: "CUT",
     tick: fighter.tick,
     target: fighter.id,
+    highlight: "major",
+    category: "combat",
     data: {
       damage,
       bleedPerTick: BLEED_PER_TICK,

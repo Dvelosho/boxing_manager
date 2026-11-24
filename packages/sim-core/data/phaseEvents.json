@@ -1,0 +1,172 @@
+{
+  "version": "1.0",
+  "phases": {
+    "initial": {
+      "events": [
+        {
+          "id": "RUSH_UPPERCUT",
+          "name": "Abalanzarse con uppercut",
+          "weight": 0.15,
+          "condition": "style != 'contragolpeador' && energy > 0.70",
+          "template": "{attacker} se abalanza sobre {defender} y conecta un uppercut de apertura",
+          "effects": [
+            { "type": "forceAction", "action": "uppercut", "target": "attacker" },
+            { "type": "applyDamageModifier", "factor": 1.10 },
+            { "type": "applyEnergyCost", "amount": 1.20 }
+          ]
+        },
+        {
+          "id": "JAB_TANTEO",
+          "name": "Tanteo con jab",
+          "weight": 0.35,
+          "condition": "true",
+          "template": "{attacker} sale con jab de tanteo para medir distancia",
+          "effects": [
+            { "type": "forceAction", "action": "jab", "target": "attacker" },
+            { "type": "applyAccuracyModifier", "factor": 1.10 }
+          ]
+        },
+        {
+          "id": "ESTUDIO_DISTANCIA",
+          "name": "Estudio de distancia",
+          "weight": 0.25,
+          "condition": "style == 'estilista' || style == 'contragolpeador'",
+          "template": "{attacker} estudia la distancia con juego de pies",
+          "effects": [
+            { "type": "forceAction", "action": "juegoPies", "target": "attacker" }
+          ]
+        },
+        {
+          "id": "PRESION_INICIAL",
+          "name": "Presión inicial",
+          "weight": 0.20,
+          "condition": "style == 'fajador'",
+          "template": "{attacker} presiona de entrada buscando el cuerpo a cuerpo",
+          "effects": [
+            { "type": "forceAction", "action": "directo", "target": "attacker" },
+            { "type": "reduceDistance", "amount": 0.20 }
+          ]
+        },
+        {
+          "id": "BLOQUEO_INICIAL",
+          "name": "Bloqueo inicial cauteloso",
+          "weight": 0.05,
+          "condition": "hp < 0.60",
+          "template": "{attacker} se protege detrás de la guardia de entrada",
+          "effects": [
+            { "type": "forceAction", "action": "guardia", "target": "attacker" },
+            { "type": "applyMitigationBonus", "amount": 0.10 }
+          ]
+        }
+      ]
+    },
+    "middle": {
+      "events": [
+        {
+          "id": "COMBO_CLEAN",
+          "name": "Combinación limpia",
+          "weight": 0.10,
+          "condition": "consecutiveHits >= 2 && rng < 0.25",
+          "template": "{attacker} encadena una combinación limpia",
+          "effects": [
+            { "type": "chainActions", "actions": ["jab", "directo", "gancho"] },
+            { "type": "applyMomentum", "amount": 0.15 }
+          ]
+        },
+        {
+          "id": "COUNTER_LIMPIO",
+          "name": "Contragolpe limpio",
+          "weight": 0.12,
+          "condition": "defender.style == 'contragolpeador' && attacker.inRecovery",
+          "template": "{defender} lee el golpe y responde con un contragolpe limpio",
+          "effects": [
+            { "type": "forceCounter", "target": "defender" },
+            { "type": "applyDamageModifier", "factor": 1.35 }
+          ]
+        },
+        {
+          "id": "CLINCH_FORZADO",
+          "name": "Clinch forzado por agotamiento",
+          "weight": 0.08,
+          "condition": "both.energy < 0.30 && distance.close",
+          "template": "El árbitro separa a ambos en un clinch forzoso",
+          "effects": [
+            { "type": "pauseCombat", "durationTicks": 25 },
+            { "type": "drainEnergy", "target": "both", "amount": 0.10 }
+          ]
+        },
+        {
+          "id": "GOLPE_CUERPO",
+          "name": "Golpe al cuerpo",
+          "weight": 0.15,
+          "condition": "rng < 0.20",
+          "template": "{attacker} castiga el cuerpo de {defender}",
+          "effects": [
+            { "type": "forceAction", "action": "gancho", "target": "attacker" },
+            { "type": "targetBody", "multiplier": 1.0 },
+            { "type": "applyFatigue", "target": "defender", "amount": 0.08 }
+          ]
+        }
+      ]
+    },
+    "final": {
+      "events": [
+        {
+          "id": "CIERRE_AGRESIVO",
+          "name": "Cierre agresivo",
+          "weight": 0.25,
+          "condition": "energy > 0.25",
+          "template": "{attacker} cierra el round con una ráfaga agresiva",
+          "effects": [
+            { "type": "chainActions", "actions": ["directo", "gancho"] },
+            { "type": "applyDamageModifier", "factor": 1.15 },
+            { "type": "applyEnergyCost", "factor": 1.25 }
+          ]
+        },
+        {
+          "id": "ULTIMO_PUSH",
+          "name": "Último empujón",
+          "weight": 0.15,
+          "condition": "hpDifference > 0.15 && energy > 0.40",
+          "template": "{attacker} busca el golpe definitorio antes de la campana",
+          "effects": [
+            { "type": "forceAction", "action": "uppercut", "target": "attacker" },
+            { "type": "applyDamageModifier", "factor": 1.25 }
+          ]
+        },
+        {
+          "id": "DEFENSA_FINAL",
+          "name": "Defensa final",
+          "weight": 0.20,
+          "condition": "hp < 0.40 || energy < 0.20",
+          "template": "{attacker} se cubre para sobrevivir hasta la campana",
+          "effects": [
+            { "type": "forceAction", "action": "guardia", "target": "attacker" },
+            { "type": "applyMitigationBonus", "amount": 0.15 }
+          ]
+        },
+        {
+          "id": "CONSERVAR_ENERGIA",
+          "name": "Conservar para el descanso",
+          "weight": 0.10,
+          "condition": "energy < 0.15",
+          "template": "{attacker} administra los últimos segundos buscando el descanso",
+          "effects": [
+            { "type": "forceAction", "action": "juegoPies", "target": "attacker" },
+            { "type": "applyEnergyRegen", "amount": 0.05 }
+          ]
+        },
+        {
+          "id": "CAMPANA_SALVADORA",
+          "name": "Campana salvadora",
+          "weight": 0.05,
+          "condition": "equilibrium < 0.20 && tick >= 295",
+          "template": "La campana salva a {defender} en el último instante",
+          "effects": [
+            { "type": "preventKnockdown", "durationTicks": 5 }
+          ]
+        }
+      ]
+    }
+  }
+}

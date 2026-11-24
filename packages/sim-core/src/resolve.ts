@@ -4,8 +4,19 @@ import {
   tuningCatalog,
 } from "./catalog.js";
 import { checkKnockdown } from "./critical.js";
+import {
+  accumulateRoundDamage,
+  checkRoundKnockdown,
+  resolveKnockdownRules,
+} from "./knockdown.js";
+import type { Phase } from "./phase.js";
 import type { RNG } from "./rng.js";
-import type { Action, FighterState, GameEvent } from "./types.js";
+import type {
+  Action,
+  FighterState,
+  GameEvent,
+  KnockdownRules,
+} from "./types.js";
 
 export type ResolveHitOptions = {
   /** COUNTER_HIT pipeline: ×1.35 damage, ×0.5 mitigation. */
@@ -14,6 +25,8 @@ export type ResolveHitOptions = {
   damageMultiplier?: number;
   /** Sim tick override for emitted events. */
   tick?: number;
+  phase?: Phase | string;
+  knockdownRules?: KnockdownRules;
 };
 
 export type ResolveHitResult = {
@@ -23,6 +36,7 @@ export type ResolveHitResult = {
   events: GameEvent[];
   /** Hit probability after clamp (exposed for tests / telemetry). */
   hitChance: number;
+  knockedDown?: boolean;
 };
 
 function clamp(n: number, min: number, max: number): number {
@@ -48,6 +62,7 @@ export function resolveHit(
   const events: GameEvent[] = [];
   const formulas = tuningCatalog.formulas;
   const styleMods = getStyleActionMods(attacker.style, action.id);
+  const rules = resolveKnockdownRules(options.knockdownRules);
 
   const skill = action.skill ?? 50;
   const baseDamage = action.baseDamage ?? 0;
@@ -71,6 +86,11 @@ export function resolveHit(
     dañoBruto *= extraMult;
   }
 
+  // Phase-event temporary damage modifier on attacker
+  if (attacker.damageModifier && attacker.damageModifier !== 1) {
+    dañoBruto *= attacker.damageModifier;
+  }
+
   // Accuracy pipeline
   let p =
     actionAccuracy(action) +
@@ -83,6 +103,12 @@ export function resolveHit(
   if (styleMods.accuracy !== undefined) {
     p += styleMods.accuracy;
   }
+  if (attacker.accuracyModifier && attacker.accuracyModifier !== 1) {
+    p *= attacker.accuracyModifier;
+  }
+  if (attacker.momentum) {
+    p += attacker.momentum * 0.05;
+  }
 
   p = clamp(p, formulas.accuracy.min, formulas.accuracy.max);
 
@@ -92,6 +118,9 @@ export function resolveHit(
       type: "punch_missed",
       tick,
       target: defender.id,
+      highlight: "none",
+      category: "combat",
+      phase: options.phase !== undefined ? String(options.phase) : undefined,
       data: { actionId: action.id, attackerId: attacker.id, p },
     });
     return { hit: false, damage: 0, equilibriumDamage: 0, events, hitChance: p };
@@ -105,6 +134,7 @@ export function resolveHit(
   if (defender.guarding) {
     mitigación += formulas.mitigation.guardBonus;
   }
+  mitigación += defender.mitigationBonus ?? 0;
   mitigación = Math.min(mitigación, formulas.mitigation.guardCap);
 
   if (options.isCounter) {
@@ -114,6 +144,9 @@ export function resolveHit(
       type: "COUNTER_HIT",
       tick,
       target: defender.id,
+      highlight: "major",
+      category: "combat",
+      phase: options.phase !== undefined ? String(options.phase) : undefined,
       data: {
         actionId: action.id,
         attackerId: attacker.id,
@@ -143,6 +176,9 @@ export function resolveHit(
     type: "punch_landed",
     tick,
     target: defender.id,
+    highlight: "none",
+    category: "combat",
+    phase: options.phase !== undefined ? String(options.phase) : undefined,
     data: {
       actionId: action.id,
       attackerId: attacker.id,
@@ -152,14 +188,39 @@ export function resolveHit(
     },
   });
 
-  if (defender.equilibrium <= 0) {
+  // Round-damage knockdown system (REFACTOR v4)
+  accumulateRoundDamage(defender, damage, rules);
+  const kd = checkRoundKnockdown(defender, {
+    damage,
+    attackerId: attacker.id,
+    action,
+    rng,
+    tick,
+    rules,
+    ...(options.phase !== undefined ? { phase: options.phase } : {}),
+  });
+  events.push(...kd.events);
+
+  // Legacy equilibrium stagger path (ÉPICA 0–2) when not already downed by round KD
+  if (!kd.knockedDown && defender.equilibrium <= 0) {
     defender.equilibrium = 0;
     defender.tick = tick;
-    const kd = checkKnockdown(defender, damage, rng);
-    events.push(...kd.events);
+    const legacy = checkKnockdown(defender, damage, rng);
+    events.push(...legacy.events);
   }
 
-  return { hit: true, damage, equilibriumDamage, events, hitChance: p };
+  // Decay one-shot phase modifiers after a landed punch
+  attacker.damageModifier = 1;
+  attacker.accuracyModifier = 1;
+
+  return {
+    hit: true,
+    damage,
+    equilibriumDamage,
+    events,
+    hitChance: p,
+    knockedDown: kd.knockedDown,
+  };
 }
 
 /**

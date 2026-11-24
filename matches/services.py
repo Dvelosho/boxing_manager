@@ -193,6 +193,21 @@ def schedule_match(
     return match
 
 
+@transaction.atomic
+def delete_scheduled_match(*, manager, match: Match) -> None:
+    """
+    Hard-delete a pending (fijada) match.
+
+    Only managers involved in the bout (or staff) may delete; completed fights
+    cannot be removed.
+    """
+    if match.status != MatchStatus.PENDING:
+        raise ValidationError("Solo se pueden eliminar peleas pendientes / fijadas.")
+    if not getattr(manager, "is_staff", False) and manager.pk not in match.managers_involved():
+        raise ValidationError("No tienes permiso para eliminar este combate.")
+    match.delete()
+
+
 # ---------------------------------------------------------------------------
 # Skill rating + fighter snapshot
 # ---------------------------------------------------------------------------
