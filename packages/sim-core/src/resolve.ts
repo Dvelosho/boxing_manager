@@ -7,6 +7,7 @@ import { checkKnockdown } from "./critical.js";
 import {
   accumulateRoundDamage,
   checkRoundKnockdown,
+  getStandingRoom,
   resolveKnockdownRules,
 } from "./knockdown.js";
 import type { Phase } from "./phase.js";
@@ -172,6 +173,10 @@ export function resolveHit(
   defender.hp = Math.max(0, defender.hp - damage);
   defender.equilibrium = Math.max(0, defender.equilibrium - equilibriumDamage);
 
+  // Round-damage knockdown system (REFACTOR v4)
+  accumulateRoundDamage(defender, damage, rules);
+  const standing = getStandingRoom(defender, rules);
+
   events.push({
     type: "punch_landed",
     tick,
@@ -185,11 +190,14 @@ export function resolveHit(
       damage,
       equilibriumDamage,
       mitigation: mitigación,
+      roundDamage: standing.roundDamage,
+      roundDamageThreshold: standing.threshold,
+      fightResidualDamage: standing.residual,
+      standingRoom: standing.remaining,
+      standingRatio: standing.ratio,
     },
   });
 
-  // Round-damage knockdown system (REFACTOR v4)
-  accumulateRoundDamage(defender, damage, rules);
   const kd = checkRoundKnockdown(defender, {
     damage,
     attackerId: attacker.id,

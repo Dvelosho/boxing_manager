@@ -60,13 +60,25 @@ export {
   attemptGetup,
   resetRoundAccumulators,
   resolveKnockdownRules,
+  getStandingRoom,
+  clampFightResidual,
+  applyGetupStandingReset,
   type KnockdownResult,
   type GetupResult,
+  type StandingRoomSnapshot,
 } from "./knockdown.js";
 
 export { GetupSequence, type GetupSequenceResult } from "./getupSequence.js";
 
 export { EventLog } from "./eventLog.js";
+
+export {
+  summarizeWindow,
+  buildNarratorFeed,
+  type NarratorSummary,
+  type SummarizeWindowOptions,
+  type NarratorFeedOptions,
+} from "./narrator.js";
 
 export {
   PreparationService,

@@ -30,6 +30,7 @@ from .services import (
     schedule_match,
     simulate_and_complete,
     simulate_bout,
+    standing_threshold_for,
 )
 
 User = get_user_model()
@@ -222,6 +223,65 @@ class SimulationDeterminismTests(MatchFixturesMixin, TestCase):
         first = result.round_log[0]
         self.assertIn("events", first)
         self.assertTrue(any(e.get("type") for e in first["events"]))
+
+    def test_standing_threshold_scales_with_vitalidad_fuerza(self):
+        soft = standing_threshold_for(self.boxer_b)
+        self.boxer_a.vitalidad = min(100, self.boxer_a.vitalidad + 40)
+        self.boxer_a.fuerza = min(100, self.boxer_a.fuerza + 40)
+        self.boxer_a.resistencia = self.boxer_b.resistencia
+        self.boxer_a.save()
+        tough = standing_threshold_for(self.boxer_a)
+        self.assertGreater(tough, soft)
+
+    def test_hit_events_include_standing_room(self):
+        result = simulate_bout(
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            rounds=4,
+            seed="standing-bar-1",
+        )
+        hits = [
+            e
+            for rnd in result.round_log
+            for e in rnd["events"]
+            if e.get("type") in ("hit", "knockdown")
+        ]
+        self.assertTrue(hits)
+        sample = hits[0]
+        self.assertIn("standing_a", sample)
+        self.assertIn("standing_b", sample)
+        self.assertIn("ratio", sample["standing_a"])
+        self.assertIn("threshold", sample["standing_a"])
+        self.assertIn("standing", result.fight_stats)
+        self.assertIn("a", result.fight_stats["standing"])
+
+    def test_knockdown_may_emit_getup_and_residual(self):
+        # Glass-jaw defender + heavy attacker to force standing KDs.
+        self.boxer_b.vitalidad = 15
+        self.boxer_b.fuerza = 15
+        self.boxer_b.resistencia = 10
+        self.boxer_b.save()
+        self.boxer_a.fuerza = 90
+        self.boxer_a.daño = 80
+        self.boxer_a.save()
+        found_kd = False
+        found_getup_or_ko = False
+        for i in range(12):
+            result = simulate_bout(
+                boxer_a=self.boxer_a,
+                boxer_b=self.boxer_b,
+                rounds=6,
+                seed=f"kd-residual-{i}",
+            )
+            events = [e for rnd in result.round_log for e in rnd["events"]]
+            if any(e.get("type") == "knockdown" for e in events):
+                found_kd = True
+            if any(e.get("type") in ("getup", "stoppage") for e in events):
+                found_getup_or_ko = True
+            if found_kd and found_getup_or_ko:
+                break
+        self.assertTrue(found_kd)
+        self.assertTrue(found_getup_or_ko)
 
 
 class SimulateCompleteChauchTests(MatchFixturesMixin, TestCase):

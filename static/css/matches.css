@@ -166,6 +166,50 @@
   background: linear-gradient(90deg, #a16207, #ca8a04);
 }
 
+.bar-head-standing {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.standing-label {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.meter-standing {
+  height: 10px;
+  margin-bottom: 0;
+}
+
+.meter-fill.standing {
+  background: linear-gradient(90deg, #0f766e, #14b8a6);
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+.meter-fill.standing.is-low {
+  background: linear-gradient(90deg, #b45309, #f59e0b);
+}
+
+.meter-fill.standing.is-critical {
+  background: linear-gradient(90deg, #9f1239, #e11d48);
+}
+
+.event-log-hint {
+  margin: 0 0 0.55rem;
+  font-size: 0.85rem;
+}
+
+.event-log-list .evt-narrator {
+  color: #292524;
+  font-style: italic;
+}
+
+.event-log-list .evt-getup {
+  color: #0f766e;
+  font-weight: 700;
+}
+
 .live-stats {
   display: flex;
   flex-wrap: wrap;

@@ -42,6 +42,13 @@
       </div>
       <div class="meter"><div class="meter-fill hp" id="hp-a" style="width:100%"></div></div>
       <div class="meter meter-sm"><div class="meter-fill energy" id="energy-a" style="width:100%"></div></div>
+      <div class="bar-head bar-head-standing">
+        <span class="standing-label">Resistencia en pie</span>
+        <span id="standing-a-text">100%</span>
+      </div>
+      <div class="meter meter-standing" title="Daño acumulado del asalto — al llegar a 0, caída">
+        <div class="meter-fill standing" id="standing-a" style="width:100%"></div>
+      </div>
     </div>
     <div class="bar-block">
       <div class="bar-head">
@@ -50,6 +57,13 @@
       </div>
       <div class="meter"><div class="meter-fill hp" id="hp-b" style="width:100%"></div></div>
       <div class="meter meter-sm"><div class="meter-fill energy" id="energy-b" style="width:100%"></div></div>
+      <div class="bar-head bar-head-standing">
+        <span class="standing-label">Resistencia en pie</span>
+        <span id="standing-b-text">100%</span>
+      </div>
+      <div class="meter meter-standing" title="Daño acumulado del asalto — al llegar a 0, caída">
+        <div class="meter-fill standing" id="standing-b" style="width:100%"></div>
+      </div>
     </div>
   </div>
 
@@ -67,7 +81,8 @@
   </div>
 
   <div class="event-log panel-inset">
-    <h2>Log de asaltos</h2>
+    <h2>Crónica del combate</h2>
+    <p class="muted event-log-hint">Resumen del narrador cada intercambio; las caídas y el KO salen al instante.</p>
     <ol id="event-log" class="event-log-list"></ol>
   </div>
 

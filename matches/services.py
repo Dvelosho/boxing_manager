@@ -82,6 +82,17 @@ DRAW_MORAL = -2
 WIN_POP = {MatchType.AMISTOSO: 1, MatchType.RANKING: 3, MatchType.TITULO: 6}
 LOSS_POP = {MatchType.AMISTOSO: 0, MatchType.RANKING: -1, MatchType.TITULO: -2}
 
+# Standing-room bar (mirrors packages/sim-core knockdownRules).
+STANDING_BASE_THRESHOLD = 35.0
+STANDING_RESISTENCIA_COEF = 0.4
+STANDING_VITALIDAD_COEF = 0.2
+STANDING_FUERZA_COEF = 0.12
+STANDING_MIN_THRESHOLD = 20.0
+STANDING_MAX_THRESHOLD = 80.0
+STANDING_RESIDUAL_PER_KD = 5.0
+STANDING_RESIDUAL_MAX_FRAC = 0.65
+STANDING_RESIDUAL_GETUP_PENALTY = 0.04
+
 
 def iso_week_key(d: date) -> tuple[int, int]:
     iso = d.isocalendar()
@@ -136,6 +147,36 @@ def default_rounds_for(match_type: str) -> int:
 
 def clamp_stat(value: int, lo: int = 0, hi: int = 100) -> int:
     return max(lo, min(hi, int(value)))
+
+
+def standing_threshold_for(boxer: Boxer) -> float:
+    """Standing-room capacity from vitalidad, fuerza and resistencia."""
+    raw = (
+        STANDING_BASE_THRESHOLD
+        + float(boxer.resistencia) * STANDING_RESISTENCIA_COEF
+        + float(boxer.vitalidad) * STANDING_VITALIDAD_COEF
+        + float(boxer.fuerza) * STANDING_FUERZA_COEF
+    )
+    return max(STANDING_MIN_THRESHOLD, min(STANDING_MAX_THRESHOLD, raw))
+
+
+def clamp_fight_residual(residual: float, threshold: float) -> float:
+    cap = threshold * STANDING_RESIDUAL_MAX_FRAC
+    return max(0.0, min(cap, residual))
+
+
+def standing_snapshot(fighter: "FighterState") -> dict[str, float]:
+    remaining = max(0.0, fighter.standing_threshold - fighter.round_standing_damage)
+    ratio = (
+        remaining / fighter.standing_threshold if fighter.standing_threshold > 0 else 0.0
+    )
+    return {
+        "threshold": round(fighter.standing_threshold, 1),
+        "round_damage": round(fighter.round_standing_damage, 1),
+        "residual": round(fighter.fight_residual, 1),
+        "remaining": round(remaining, 1),
+        "ratio": round(ratio, 4),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -362,8 +403,13 @@ class FighterState:
     punches_landed: int = 0
     damage_dealt: float = 0.0
     rounds_won: int = 0
+    standing_threshold: float = STANDING_BASE_THRESHOLD
+    round_standing_damage: float = 0.0
+    fight_residual: float = 0.0
+    getup_penalty: float = 0.0
 
     def snapshot(self) -> dict[str, Any]:
+        standing = standing_snapshot(self)
         data = {
             "boxer_id": self.boxer_id,
             "name": self.name,
@@ -376,6 +422,7 @@ class FighterState:
             "punches_landed": self.punches_landed,
             "damage_dealt": round(self.damage_dealt, 1),
             "rounds_won": self.rounds_won,
+            "standing": standing,
         }
         if self.use_combat_config:
             data["effective_daño"] = round(self.effective_daño, 2)
@@ -478,6 +525,7 @@ def _fighter_from_boxer(
     else:
         skills = {p: punch_skill for p in PUNCH_TYPES}
 
+    threshold = standing_threshold_for(boxer)
     return FighterState(
         boxer_id=boxer.pk,
         name=boxer.display_name,
@@ -498,6 +546,10 @@ def _fighter_from_boxer(
         preferred_punches=preferred,
         use_combat_config=use_config,
         style=style,
+        standing_threshold=threshold,
+        round_standing_damage=0.0,
+        fight_residual=0.0,
+        getup_penalty=0.0,
     )
 
 
@@ -650,6 +702,12 @@ def simulate_bout(
         events: list[dict[str, Any]] = []
         round_damage = {a.boxer_id: 0.0, b.boxer_id: 0.0}
         kd_this_round = {a.boxer_id: 0, b.boxer_id: 0}
+        # Standing bar starts from residual floor each round (sim-core aligned).
+        for f in (a, b):
+            f.fight_residual = clamp_fight_residual(
+                f.fight_residual, f.standing_threshold
+            )
+            f.round_standing_damage = f.fight_residual
         exchanges = 10 + int((a.velocidad + b.velocidad) / 50) + rng.randint(0, 3)
 
         for _ in range(exchanges):
@@ -737,6 +795,13 @@ def simulate_bout(
             attacker.damage_dealt += damage
             round_damage[attacker.boxer_id] += damage
 
+            # Accumulate standing-room damage (bar depletes toward knockdown).
+            defender.round_standing_damage = max(
+                defender.round_standing_damage, defender.fight_residual
+            ) + damage
+
+            stand_a = standing_snapshot(a)
+            stand_b = standing_snapshot(b)
             event: dict[str, Any] = {
                 "type": "hit",
                 "attacker_id": attacker.boxer_id,
@@ -750,43 +815,104 @@ def simulate_bout(
                 "hp_b": round(b.hp, 1),
                 "energy_a": round(a.energy, 1),
                 "energy_b": round(b.energy, 1),
+                "standing_a": stand_a,
+                "standing_b": stand_b,
             }
 
-            kd_chance = 0.02 + damage / 80 - defender.chin / 500
-            if defender.hp < defender.max_hp * 0.35:
-                kd_chance += 0.08
-            if defender.hp <= 0 or (damage > 12 and rng.random() < max(0.0, kd_chance)):
+            # Knockdown when standing room hits 0, or HP is gone.
+            standing_kd = defender.round_standing_damage >= defender.standing_threshold
+            if defender.hp <= 0 or standing_kd:
                 defender.knockdowns += 1
                 kd_this_round[attacker.boxer_id] += 1
                 event["type"] = "knockdown"
                 event["text"] = (
                     f"¡{defender.name} cae ante un {choice.nombre} de {attacker.name}!"
                 )
-                if defender.hp > 0:
+                # Partial consume + permanent residual (sim-core aligned).
+                defender.round_standing_damage = max(
+                    0.0, defender.round_standing_damage - defender.standing_threshold
+                )
+                defender.fight_residual = clamp_fight_residual(
+                    defender.fight_residual + STANDING_RESIDUAL_PER_KD,
+                    defender.standing_threshold,
+                )
+                defender.getup_penalty += STANDING_RESIDUAL_GETUP_PENALTY
+                defender.round_standing_damage = max(
+                    defender.round_standing_damage, defender.fight_residual
+                )
+                event["standing_a"] = standing_snapshot(a)
+                event["standing_b"] = standing_snapshot(b)
+
+                events.append(event)
+
+                if defender.hp <= 0 or defender.knockdowns >= 3:
+                    winner_id = attacker.boxer_id
+                    result_method = (
+                        ResultMethod.KO if defender.hp <= 0 else ResultMethod.TKO
+                    )
+                    finished_early = True
+                    events.append(
+                        {
+                            "type": "stoppage",
+                            "winner_id": winner_id,
+                            "method": result_method,
+                            "text": (
+                                f"El árbitro detiene el combate. "
+                                f"{'KO' if result_method == ResultMethod.KO else 'TKO'} "
+                                f"para {attacker.name}."
+                            ),
+                            "standing_a": standing_snapshot(a),
+                            "standing_b": standing_snapshot(b),
+                        }
+                    )
+                    break
+
+                # Getup: refill bar down to residual floor; harder with wear.
+                getup_chance = max(0.15, 0.85 - defender.getup_penalty)
+                got_up = rng.random() < getup_chance
+                if got_up:
                     defender.hp = min(
                         defender.max_hp * 0.28, defender.hp + rng.uniform(2, 6)
                     )
                     defender.energy = max(5.0, defender.energy * 0.7)
+                    defender.round_standing_damage = defender.fight_residual
+                    events.append(
+                        {
+                            "type": "getup",
+                            "fighter_id": defender.boxer_id,
+                            "text": (
+                                f"{defender.name} se levanta "
+                                f"{'con firmeza' if getup_chance > 0.7 else 'con dificultad'}."
+                            ),
+                            "standing_a": standing_snapshot(a),
+                            "standing_b": standing_snapshot(b),
+                            "hp_a": round(a.hp, 1),
+                            "hp_b": round(b.hp, 1),
+                            "energy_a": round(a.energy, 1),
+                            "energy_b": round(b.energy, 1),
+                        }
+                    )
+                else:
+                    winner_id = attacker.boxer_id
+                    result_method = ResultMethod.KO
+                    finished_early = True
+                    events.append(
+                        {
+                            "type": "stoppage",
+                            "winner_id": winner_id,
+                            "method": result_method,
+                            "text": (
+                                f"{defender.name} no responde a la cuenta. "
+                                f"¡KO para {attacker.name}!"
+                            ),
+                            "standing_a": standing_snapshot(a),
+                            "standing_b": standing_snapshot(b),
+                        }
+                    )
+                    break
+                continue
 
             events.append(event)
-
-            if defender.hp <= 0 or defender.knockdowns >= 3:
-                winner_id = attacker.boxer_id
-                result_method = ResultMethod.KO if defender.hp <= 0 else ResultMethod.TKO
-                finished_early = True
-                events.append(
-                    {
-                        "type": "stoppage",
-                        "winner_id": winner_id,
-                        "method": result_method,
-                        "text": (
-                            f"El árbitro detiene el combate. "
-                            f"{'KO' if result_method == ResultMethod.KO else 'TKO'} "
-                            f"para {attacker.name}."
-                        ),
-                    }
-                )
-                break
 
         for f in (a, b):
             f.energy = min(f.max_energy, f.energy + 8 + rng.uniform(0, 4))
@@ -855,6 +981,16 @@ def simulate_bout(
         "combat_config": {
             "a": bool(config_a),
             "b": bool(config_b),
+        },
+        "standing": {
+            "a": {
+                "threshold": round(a.standing_threshold, 1),
+                "residual": round(a.fight_residual, 1),
+            },
+            "b": {
+                "threshold": round(b.standing_threshold, 1),
+                "residual": round(b.fight_residual, 1),
+            },
         },
     }
 
