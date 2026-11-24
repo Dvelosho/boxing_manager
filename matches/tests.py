@@ -25,6 +25,7 @@ from gyms.services import create_starter_gym
 from .models import Match, MatchStatus, MatchType, ResultMethod
 from .services import (
     apply_style_percent_mods,
+    delete_scheduled_match,
     overall_rating,
     schedule_match,
     simulate_and_complete,
@@ -356,6 +357,73 @@ class MatchViewTests(MatchFixturesMixin, TestCase):
         self.assertContains(page, "El Martillo")
         self.assertContains(page, "La Cobra")
         self.assertContains(page, "rival por defecto")
+
+    def test_delete_pending_match_with_confirm(self):
+        match = schedule_match(
+            manager=self.user,
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            scheduled_date=self.week_date,
+        )
+        self.client.force_login(self.user)
+        detail = self.client.get(reverse("matches:detail", args=[match.pk]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "Eliminar pelea fijada")
+
+        # Missing confirm → no delete
+        denied = self.client.post(reverse("matches:delete", args=[match.pk]), {})
+        self.assertEqual(denied.status_code, 302)
+        self.assertTrue(Match.objects.filter(pk=match.pk).exists())
+
+        ok = self.client.post(
+            reverse("matches:delete", args=[match.pk]),
+            {"confirm": "eliminar"},
+        )
+        self.assertEqual(ok.status_code, 302)
+        self.assertFalse(Match.objects.filter(pk=match.pk).exists())
+
+    def test_cannot_delete_completed_match(self):
+        match = schedule_match(
+            manager=self.user,
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            scheduled_date=self.week_date,
+            simulation_seed="del-seed",
+        )
+        simulate_and_complete(match, seed="del-seed")
+        self.client.force_login(self.user)
+        resp = self.client.post(
+            reverse("matches:delete", args=[match.pk]),
+            {"confirm": "eliminar"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(Match.objects.filter(pk=match.pk).exists())
+
+    def test_delete_ownership_rejected_for_stranger(self):
+        match = schedule_match(
+            manager=self.user,
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            scheduled_date=self.week_date,
+        )
+        stranger = _manager(username="stranger", email="stranger@example.com")
+        self.client.force_login(stranger)
+        resp = self.client.post(
+            reverse("matches:delete", args=[match.pk]),
+            {"confirm": "eliminar"},
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assertTrue(Match.objects.filter(pk=match.pk).exists())
+
+    def test_delete_scheduled_match_service(self):
+        match = schedule_match(
+            manager=self.user,
+            boxer_a=self.boxer_a,
+            boxer_b=self.boxer_b,
+            scheduled_date=self.week_date,
+        )
+        delete_scheduled_match(manager=self.user, match=match)
+        self.assertFalse(Match.objects.filter(pk=match.pk).exists())
 
 
 class CombatConfigSimulationTests(MatchFixturesMixin, TestCase):

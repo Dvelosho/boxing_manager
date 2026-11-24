@@ -1,0 +1,77 @@
+{
+  "version": "1.0",
+  "knockdownEvents": {
+    "KNOCKDOWN_HARD": {
+      "highlight": "critical",
+      "templates": [
+        "{attacker} conecta un golpe devastador que manda a {defender} a la lona",
+        "¡Tremendo golpe! {defender} cae aparatosamente",
+        "{defender} se desploma tras recibir un impacto brutal de {attacker}"
+      ],
+      "countDurationMod": 1.20,
+      "getupPenalty": 0.10
+    },
+    "KNOCKDOWN_BODYSHOT": {
+      "highlight": "critical",
+      "templates": [
+        "{attacker} castiga el hígado de {defender} que se desploma",
+        "Golpe al cuerpo demoledor, {defender} cae de rodillas",
+        "{defender} no puede con el golpe al cuerpo y va a la lona"
+      ],
+      "countDurationMod": 1.00,
+      "getupPenalty": 0.05
+    },
+    "KNOCKDOWN_SLIP": {
+      "highlight": "major",
+      "templates": [
+        "{defender} pierde el equilibrio y cae tras el impacto",
+        "Las piernas de {defender} flaquean y va al suelo",
+        "{attacker} desestabiliza a {defender} que termina en la lona"
+      ],
+      "countDurationMod": 0.90,
+      "getupPenalty": 0.00
+    },
+    "KNOCKDOWN_CLEAN": {
+      "highlight": "major",
+      "templates": [
+        "{defender} cae a la lona tras el golpe de {attacker}",
+        "¡Knockdown! {attacker} manda a {defender} al suelo",
+        "{defender} va a la lona, el árbitro inicia la cuenta"
+      ],
+      "countDurationMod": 1.00,
+      "getupPenalty": 0.00
+    },
+    "GETUP_EASY": {
+      "highlight": "major",
+      "templates": [
+        "{fighter} se levanta con rapidez, sin efectos aparentes",
+        "{fighter} se incorpora ágil y vuelve a la guardia",
+        "Cuenta rápida, {fighter} está listo para continuar"
+      ]
+    },
+    "GETUP_STRUGGLE": {
+      "highlight": "critical",
+      "templates": [
+        "{fighter} se levanta con esfuerzo visiblemente afectado",
+        "Le cuesta incorporarse, pero {fighter} logra ponerse en pie",
+        "{fighter} se apoya en las cuerdas para levantarse"
+      ]
+    },
+    "GETUP_HEROIC": {
+      "highlight": "epic",
+      "templates": [
+        "¡Qué corazón! {fighter} se levanta pese a estar muy lastimado",
+        "El público se pone de pie, {fighter} se niega a caer",
+        "Levantada épica de {fighter}, aún queda pelea"
+      ]
+    },
+    "FAILED_GETUP": {
+      "highlight": "epic",
+      "templates": [
+        "{fighter} no puede responder a la cuenta, ¡KO!",
+        "El árbitro detiene la cuenta, {fighter} no puede continuar",
+        "¡No se puede levantar! El árbitro decreta el KO"
+      ]
+    }
+  }
+}

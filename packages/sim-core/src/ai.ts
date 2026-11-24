@@ -4,15 +4,14 @@ import {
   getStyleEntry,
   type CatalogAction,
 } from "./catalog.js";
+import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
 import type { RNG } from "./rng.js";
 import type { Action, FighterState, RoundPlan } from "./types.js";
 
 const ENERGY_CRITICAL = 0.3;
 const HP_CRITICAL = 0.4;
 const HP_SURVIVAL_BONUS = 0.3;
-const CLOSING_AGGRESSION_BONUS = 0.2;
-/** Last 6 real-time seconds → 60 ticks at 100ms/tick. */
-const CLOSING_TICKS = 60;
+const PREFERRED_ACTION_BONUS = 0.2;
 
 const OFFENSIVE_IDS = new Set(["jab", "directo", "gancho", "uppercut"]);
 const DEFENSIVE_IDS = new Set([
@@ -25,7 +24,11 @@ const DEFENSIVE_IDS = new Set([
 const RECOVERY_IDS = ["respiro", "clinch", "juegoPies"] as const;
 const HEAVY_OFFENSE = ["uppercut", "gancho", "directo", "jab"] as const;
 
-export type RoundPhase = "study" | "exchange" | "closing";
+/**
+ * @deprecated Prefer Phase from phase.ts (INITIAL/MIDDLE/FINAL).
+ * Kept for ÉPICA 0–2 callers; mapped onto the new 3-phase model.
+ */
+export type RoundPhase = "study" | "exchange" | "closing" | Phase;
 
 export type CombatContext = {
   opponent: FighterState;
@@ -35,7 +38,10 @@ export type CombatContext = {
   /** Opponent is holding/clinching — offensive slots are not viable. */
   rivalInClinch?: boolean;
   distance?: "long" | "medium" | "close";
-  /** Round phase from tuning.ai study/exchange/closing windows. */
+  /**
+   * Round phase. Accepts legacy study/exchange/closing or Phase enum.
+   * When omitted, derived from `tick` via getPhase().
+   */
   phase?: RoundPhase;
 };
 
@@ -81,6 +87,21 @@ function idleAction(): Action {
   };
 }
 
+function resolvePhase(context: CombatContext): Phase {
+  const p = context.phase;
+  if (p === undefined) return getPhase(context.tick);
+  // Phase enum values are the string literals "initial"|"middle"|"final"
+  if (p === Phase.INITIAL) return Phase.INITIAL;
+  if (p === Phase.MIDDLE) return Phase.MIDDLE;
+  if (p === Phase.FINAL) return Phase.FINAL;
+  // Legacy mapping: study→initial, closing→final, exchange→middle
+  // Updated for REFACTOR v4 3-phase model (INITIAL/MIDDLE/FINAL).
+  if (p === "study") return Phase.INITIAL;
+  if (p === "closing") return Phase.FINAL;
+  if (p === "exchange") return Phase.MIDDLE;
+  return getPhase(context.tick);
+}
+
 /**
  * Round-plan + style-driven combat AI.
  * Deterministic given the injected RNG (no Math.random / Date.now).
@@ -106,6 +127,9 @@ export class DecisionEngine {
       return this.resolveId("guardia") ?? idleAction();
     }
 
+    const phase = resolvePhase(context);
+    const mods = getPhaseModifiers(phase);
+
     const energyFrac =
       this.fighter.energyMax > 0
         ? this.fighter.energy / this.fighter.energyMax
@@ -114,88 +138,132 @@ export class DecisionEngine {
       this.fighter.hpMax > 0 ? this.fighter.hp / this.fighter.hpMax : 0;
     const rivalStaggering =
       context.opponent.cannotAttack || context.opponent.staggerTicks > 0;
-    const closing =
-      context.phase === "closing" ||
-      context.ticksPerRound - context.tick <= CLOSING_TICKS;
-
-    // Study phase: jab / footwork only
-    if (context.phase === "study") {
-      return (
-        this.pickWeighted(["jab", "juegoPies"], context) ??
-        this.resolveId("jab") ??
-        idleAction()
-      );
-    }
 
     // Low energy: ignore offensive slots, prioritize recovery tools
     if (energyFrac < ENERGY_CRITICAL) {
-      return this.pickWeighted(RECOVERY_IDS, context) ?? idleAction();
+      return this.pickWeighted(RECOVERY_IDS, context, mods) ?? idleAction();
     }
 
     // Rival staggering: ignore defensive slots, throw the heaviest punch
     if (rivalStaggering) {
-      const heavy = this.firstAffordable(HEAVY_OFFENSE);
+      const heavy = this.firstAffordable(HEAVY_OFFENSE, mods);
       if (heavy) return heavy;
     }
 
     // Survival bias when hurt
     if (hpFrac < HP_CRITICAL && this.rng.next() < HP_SURVIVAL_BONUS) {
-      const survival = this.pickWeighted(["clinch", "respiro"], context);
+      const survival = this.pickWeighted(["clinch", "respiro"], context, mods);
       if (survival) return survival;
     }
 
-    // Closing aggression: bias toward preferred offense
-    if (closing && this.rng.next() < CLOSING_AGGRESSION_BONUS) {
-      const styleOffense = this.stylePreferred().filter((id) =>
-        OFFENSIVE_IDS.has(id),
-      );
-      const pick =
-        this.pickWeighted(
-          styleOffense.length > 0 ? styleOffense : [...HEAVY_OFFENSE],
-          context,
-        ) ?? this.firstAffordable(HEAVY_OFFENSE);
-      if (pick) return pick;
+    // Score-based selection over slots + phase preferred actions.
+    // Argmax keeps slot priority deterministic (ÉPICA 0–2); RNG breaks ties.
+    const scored = this.scoreCandidates(context, phase, mods);
+    if (scored.length > 0) {
+      let best = scored[0]!.score;
+      for (const c of scored) best = Math.max(best, c.score);
+      const top = scored.filter((c) => Math.abs(c.score - best) < 1e-9);
+      const idx = Math.floor(this.rng.next() * top.length);
+      return top[Math.min(idx, top.length - 1)]!.action;
     }
 
-    // Walk slots in priority order
+    return this.chooseAdaptive(context, mods);
+  }
+
+  /** Effective energy cost after phase energyCostMod. */
+  effectiveCost(action: Action, mods = getPhaseModifiers(Phase.MIDDLE)): number {
+    return action.cost * mods.energyCostMod;
+  }
+
+  private scoreCandidates(
+    context: CombatContext,
+    phase: Phase,
+    mods: ReturnType<typeof getPhaseModifiers>,
+  ): Array<{ action: Action; score: number }> {
+    const preferred = new Set(mods.preferredActions);
+    const ids: string[] = [];
+
     for (const slot of this.slotIds()) {
-      if (!slot) continue;
-      if (slot === "adaptativo") {
-        return this.chooseAdaptive(context);
-      }
-      if (!this.isSlotViable(slot, context, { rivalStaggering })) {
+      if (!slot || slot === "adaptativo") continue;
+      if (
+        !this.isSlotViable(slot, context, {
+          rivalStaggering: false,
+          energyCostMod: mods.energyCostMod,
+        })
+      ) {
         continue;
       }
-      const action = this.resolveId(slot);
-      if (action) return action;
+      ids.push(slot);
     }
 
-    return this.chooseAdaptive(context);
+    // Adaptive fallback pool when slots empty
+    if (ids.length === 0) {
+      ids.push(...this.stylePreferred());
+      if (ids.length === 0) ids.push("jab", "guardia");
+    }
+
+    // Ensure phase preferred actions are in the pool when present
+    for (const p of mods.preferredActions) {
+      if (!ids.includes(p)) ids.push(p);
+    }
+
+    const out: Array<{ action: Action; score: number }> = [];
+    for (const id of ids) {
+      if (
+        !this.isSlotViable(id, context, {
+          rivalStaggering: false,
+          energyCostMod: mods.energyCostMod,
+        })
+      ) {
+        continue;
+      }
+      const action = this.resolveId(id);
+      if (!action) continue;
+
+      let score = 1;
+      if (OFFENSIVE_IDS.has(id)) {
+        score += mods.aggressionBonus;
+      }
+      if (preferred.size > 0 && preferred.has(id)) {
+        score += PREFERRED_ACTION_BONUS;
+      }
+      // FINAL: extra nudge toward gancho/uppercut (preferred already covers this)
+      if (phase === Phase.FINAL && (id === "gancho" || id === "uppercut")) {
+        score += 0.1;
+      }
+      // Slot priority: slot1 > slot2 > slot3
+      const slotIndex = this.slotIds().indexOf(id);
+      if (slotIndex === 0) score += 0.35;
+      else if (slotIndex === 1) score += 0.2;
+      else if (slotIndex === 2) score += 0.1;
+
+      out.push({ action, score: Math.max(0.01, score) });
+    }
+    return out;
   }
 
   /** Free choice driven by styles.json aiBehavior. */
-  chooseAdaptive(context: CombatContext): Action {
+  chooseAdaptive(
+    context: CombatContext,
+    mods = getPhaseModifiers(resolvePhase(context)),
+  ): Action {
     const preferred = this.stylePreferred();
     const style = getStyleEntry(this.fighter.style);
     const distance = context.distance ?? style?.aiBehavior?.distancePreference;
 
     let pool = preferred.length > 0 ? [...preferred] : ["jab", "guardia"];
 
-    // Style-specific shaping
     switch (this.fighter.style) {
       case "estilista":
-        // jab/directo, keep distance, esquiva
         pool = this.biasPool(pool, ["jab", "directo", "esquiva", "juegoPies"], 2);
         if (distance === "close") {
           pool = this.biasPool(pool, ["juegoPies", "esquiva"], 2);
         }
         break;
       case "fajador":
-        // hooks/uppercuts, clinch, guard
         pool = this.biasPool(pool, ["gancho", "uppercut", "clinch", "guardia"], 2);
         break;
       case "contragolpeador":
-        // Mix defense with light offense; lean into counters when rival recovers
         if (context.opponent.inRecovery) {
           pool = this.biasPool(pool, ["jab", "directo"], 2);
         } else {
@@ -206,31 +274,36 @@ export class DecisionEngine {
         break;
     }
 
-    // Filter unaffordable / blocked
+    for (const p of mods.preferredActions) {
+      pool.push(p);
+    }
+
     const viable = pool.filter((id) =>
-      this.isSlotViable(id, context, { rivalStaggering: false }),
+      this.isSlotViable(id, context, {
+        rivalStaggering: false,
+        energyCostMod: mods.energyCostMod,
+      }),
     );
     const pickFrom = viable.length > 0 ? viable : pool;
-    return this.pickWeighted(pickFrom, context) ?? idleAction();
+    return this.pickWeighted(pickFrom, context, mods) ?? idleAction();
   }
 
   isSlotViable(
     slotId: string,
     context: CombatContext,
-    opts: { rivalStaggering: boolean },
+    opts: { rivalStaggering: boolean; energyCostMod?: number },
   ): boolean {
     if (slotId === "adaptativo") return true;
     const entry = getCatalogAction(slotId);
     if (!entry) return false;
 
-    const cost = entry.baseEnergyCost ?? 0;
+    const cost = (entry.baseEnergyCost ?? 0) * (opts.energyCostMod ?? 1);
     if (this.fighter.energy < cost) return false;
 
     if (context.rivalInClinch && OFFENSIVE_IDS.has(slotId)) {
       return false;
     }
 
-    // While hunting a staggered rival, skip defensive slots
     if (opts.rivalStaggering && DEFENSIVE_IDS.has(slotId)) {
       return false;
     }
@@ -249,11 +322,15 @@ export class DecisionEngine {
     return pref ? [...pref] : [];
   }
 
-  private firstAffordable(ids: readonly string[]): Action | null {
+  private firstAffordable(
+    ids: readonly string[],
+    mods: ReturnType<typeof getPhaseModifiers>,
+  ): Action | null {
     for (const id of ids) {
       const entry = getCatalogAction(id);
       if (!entry) continue;
-      if (this.fighter.energy < (entry.baseEnergyCost ?? 0)) continue;
+      const cost = (entry.baseEnergyCost ?? 0) * mods.energyCostMod;
+      if (this.fighter.energy < cost) continue;
       return catalogToAction(entry);
     }
     return null;
@@ -274,12 +351,13 @@ export class DecisionEngine {
   private pickWeighted(
     ids: readonly string[],
     context: CombatContext,
+    mods: ReturnType<typeof getPhaseModifiers>,
   ): Action | null {
     const candidates: Action[] = [];
     for (const id of ids) {
       const action = this.resolveId(id);
       if (!action) continue;
-      if (this.fighter.energy < action.cost) continue;
+      if (this.fighter.energy < action.cost * mods.energyCostMod) continue;
       if (context.rivalInClinch && OFFENSIVE_IDS.has(id)) continue;
       candidates.push(action);
     }

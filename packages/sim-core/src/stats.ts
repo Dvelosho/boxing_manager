@@ -101,6 +101,18 @@ export function initFighterState(
   const equilibriumMax =
     t.equilibriumBase + secondaries.equilibrio * t.equilibriumPerSecondary;
 
+  const resistencia = secondaries.resistencia;
+  const baseThreshold =
+    tuningCatalog.combat.knockdownRules?.baseThreshold ?? 35;
+  const resistCoef =
+    tuningCatalog.combat.knockdownRules?.resistenciaCoefficient ?? 0.4;
+  const minT = tuningCatalog.combat.knockdownRules?.minThreshold ?? 20;
+  const maxT = tuningCatalog.combat.knockdownRules?.maxThreshold ?? 80;
+  const threshold = Math.min(
+    maxT,
+    Math.max(minT, baseThreshold + resistencia * resistCoef),
+  );
+
   return {
     id,
     hp: hpMax,
@@ -123,7 +135,22 @@ export function initFighterState(
     staggerTicks: 0,
     cannotAttack: false,
     knockdownsThisRound: 0,
+    knockdownsTotal: 0,
+    roundDamage: 0,
+    roundDamageThreshold: threshold,
+    getupAttemptsRemaining:
+      tuningCatalog.combat.knockdownRules?.maxGetupAttempts ?? 3,
+    isDown: false,
+    downTicks: 0,
+    getupRolls: 0,
+    lastKnockdownEvent: null,
     visual: null,
     bleedPerTick: 0,
+    damageModifier: 1,
+    accuracyModifier: 1,
+    mitigationBonus: 0,
+    momentum: 0,
+    preventKnockdownTicks: 0,
+    getupPenalty: 0,
   };
 }

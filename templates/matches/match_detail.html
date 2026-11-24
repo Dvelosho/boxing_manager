@@ -53,6 +53,19 @@
         <button type="submit">Simular combate</button>
       </div>
     </form>
+    <form
+      method="post"
+      action="{% url 'matches:delete' match.pk %}"
+      class="auth-form"
+      style="margin-top:1rem"
+      onsubmit="return confirm('¿Eliminar esta pelea fijada? Esta acción no se puede deshacer.');"
+    >
+      {% csrf_token %}
+      <input type="hidden" name="confirm" value="eliminar">
+      <div class="hero-actions">
+        <button type="submit" class="btn btn-secondary">Eliminar pelea fijada</button>
+      </div>
+    </form>
   {% else %}
     <div class="stat-row">
       <div class="stat">

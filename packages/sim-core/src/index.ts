@@ -36,6 +36,45 @@ export {
 } from "./ai.js";
 
 export {
+  Phase,
+  getPhase,
+  getPhaseModifiers,
+  isInClosingSeconds,
+  PhaseModifiersSchema,
+  type PhaseModifiers,
+} from "./phase.js";
+
+export {
+  PhaseEventEngine,
+  evaluatePhaseCondition,
+  type PhaseEventContext,
+  type PhaseEventDef,
+  type AppliedPhaseEvent,
+  type PhaseEventsConfig,
+} from "./phaseEvents.js";
+
+export {
+  calculateRoundDamageThreshold,
+  accumulateRoundDamage,
+  checkRoundKnockdown,
+  attemptGetup,
+  resetRoundAccumulators,
+  resolveKnockdownRules,
+  type KnockdownResult,
+  type GetupResult,
+} from "./knockdown.js";
+
+export { GetupSequence, type GetupSequenceResult } from "./getupSequence.js";
+
+export { EventLog } from "./eventLog.js";
+
+export {
+  PreparationService,
+  InMemoryPreparationStorage,
+  type PreparationStorage,
+} from "./preparation.js";
+
+export {
   simulateRound,
   simulateRest,
   simulateMatch,
@@ -58,6 +97,8 @@ export {
   getStyleEntry,
   getCatalogAction,
   normalizeStyleId,
+  TuningCatalogSchema,
+  type TuningCatalog,
 } from "./catalog.js";
 
 export {
@@ -68,15 +109,26 @@ export {
   ActionSchema,
   GameEventTypeSchema,
   GameEventSchema,
+  GameEventHighlightSchema,
+  GameEventCategorySchema,
   MatchConfigSchema,
   RoundPlanSchema,
+  KnockdownRulesSchema,
+  KnockdownTypeSchema,
+  GetupTypeSchema,
+  FightScheduleSchema,
+  PreparationSessionSchema,
   parseMatchConfig,
   parseRoundPlan,
   parseFighterState,
   parseAction,
   parseGameEvent,
+  parseKnockdownRules,
+  parseFightSchedule,
+  parsePreparationSession,
   safeParseMatchConfig,
   safeParseRoundPlan,
+  safeParsePreparationSession,
   type CatalogId,
   type StanceId,
   type GuardId,
@@ -89,6 +141,13 @@ export {
   type Action,
   type GameEventType,
   type GameEvent,
+  type GameEventHighlight,
+  type GameEventCategory,
   type MatchConfig,
   type RoundPlan,
+  type KnockdownRules,
+  type KnockdownType,
+  type GetupType,
+  type FightSchedule,
+  type PreparationSession,
 } from "./types.js";

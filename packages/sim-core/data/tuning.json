@@ -1,12 +1,45 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "combat": {
     "tickDurationMs": 100,
     "roundDurationTicks": 300,
     "restDurationTicks": 150,
     "energyRecoveryBetweenRounds": 0.55,
     "hpRecoveryBetweenRounds": 0.06,
-    "equilibriumResetBetweenRounds": 1.0
+    "equilibriumResetBetweenRounds": 1.0,
+    "phases": {
+      "initial": { "startTick": 0, "endTick": 49, "name": "Inicial" },
+      "middle": { "startTick": 50, "endTick": 249, "name": "Media" },
+      "final": { "startTick": 250, "endTick": 299, "name": "Final" }
+    },
+    "phaseModifiers": {
+      "initial": {
+        "aggressionBonus": 0.15,
+        "energyCostMod": 1.1,
+        "preferredActions": ["jab", "directo", "uppercut"]
+      },
+      "middle": {
+        "aggressionBonus": 0.0,
+        "energyCostMod": 1.0,
+        "preferredActions": []
+      },
+      "final": {
+        "aggressionBonus": 0.2,
+        "energyCostMod": 1.08,
+        "preferredActions": ["gancho", "uppercut", "directo"]
+      }
+    },
+    "knockdownRules": {
+      "baseThreshold": 35,
+      "resistenciaCoefficient": 0.4,
+      "minThreshold": 20,
+      "maxThreshold": 80,
+      "maxGetupAttempts": 3,
+      "getupChances": [0.85, 0.55, 0.35],
+      "countDurationTicks": 10,
+      "hardDamageRatio": 1.5,
+      "bodyshotCategories": ["heavy"]
+    }
   },
   "stats": {
     "hpBase": 120,
@@ -26,26 +59,26 @@
       "skillCeiling": 1.0
     },
     "energyCost": {
-      "vitalityCoefficient": 0.30,
-      "skillReduction": 0.40,
+      "vitalityCoefficient": 0.3,
+      "skillReduction": 0.4,
       "floor": 0.35
     },
     "accuracy": {
       "skillCoefficient": 0.0015,
       "speedDifferenceCoefficient": 0.002,
-      "min": 0.10,
+      "min": 0.1,
       "max": 0.95
     },
     "mitigation": {
       "defenseCoefficient": 200,
-      "guardBonus": 0.30,
-      "guardCap": 0.70
+      "guardBonus": 0.3,
+      "guardCap": 0.7
     },
     "fatigue": [
-      { "threshold": 0.60, "speed": 0, "damage": 0, "evasion": 0 },
-      { "threshold": 0.30, "speed": -0.05, "damage": -0.05, "evasion": -0.05 },
-      { "threshold": 0.10, "speed": -0.15, "damage": -0.15, "evasion": -0.12 },
-      { "threshold": 0.0, "speed": -0.30, "damage": -0.30, "evasion": -0.25 }
+      { "threshold": 0.6, "speed": 0, "damage": 0, "evasion": 0 },
+      { "threshold": 0.3, "speed": -0.05, "damage": -0.05, "evasion": -0.05 },
+      { "threshold": 0.1, "speed": -0.15, "damage": -0.15, "evasion": -0.12 },
+      { "threshold": 0.0, "speed": -0.3, "damage": -0.3, "evasion": -0.25 }
     ],
     "knockdown": {
       "baseProbability": 0.15,
@@ -58,13 +91,13 @@
     "studyPhaseTicks": 30,
     "exchangePhaseTicks": 210,
     "closingPhaseTicks": 60,
-    "closingAggressionBonus": 0.10,
+    "closingAggressionBonus": 0.1,
     "closingEnergyPenalty": 0.08
   },
   "judging": {
     "effectiveDamage": 0.45,
     "cleanPunches": 0.25,
-    "knockdowns": 0.20,
-    "ringControl": 0.10
+    "knockdowns": 0.2,
+    "ringControl": 0.1
   }
 }

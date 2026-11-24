@@ -15,6 +15,7 @@ from django.views.decorators.http import require_http_methods
 from .forms import ScheduleMatchForm
 from .models import Match, MatchStatus
 from .services import (
+    delete_scheduled_match,
     schedule_match,
     simulate_and_complete,
     upcoming_for_manager,
@@ -145,6 +146,32 @@ def match_precombat(request: HttpRequest, pk: int) -> HttpResponse:
             "vite_dev": vite_dev,
         },
     )
+
+
+@login_required
+@require_http_methods(["POST"])
+def match_delete(request: HttpRequest, pk: int) -> HttpResponse:
+    """Eliminar una pelea fijada (pending). Requiere confirmación en el form."""
+    match = _owned_match(request.user, pk)
+    confirm = (request.POST.get("confirm") or "").strip().lower()
+    if confirm not in {"1", "true", "yes", "on", "eliminar"}:
+        messages.error(
+            request,
+            "Debes confirmar la eliminación de la pelea fijada.",
+        )
+        return redirect("matches:detail", pk=pk)
+
+    try:
+        delete_scheduled_match(manager=request.user, match=match)
+    except ValidationError as exc:
+        messages.error(
+            request,
+            "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc),
+        )
+        return redirect("matches:detail", pk=pk)
+
+    messages.success(request, "Pelea fijada eliminada.")
+    return redirect("matches:list")
 
 
 @login_required
