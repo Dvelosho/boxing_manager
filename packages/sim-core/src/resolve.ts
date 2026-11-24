@@ -11,6 +11,12 @@ import {
   resolveKnockdownRules,
 } from "./knockdown.js";
 import type { Phase } from "./phase.js";
+import {
+  applyRitmoGain,
+  getRitmoModifier,
+  ritmoGainHitConnected,
+  ritmoGainHitReceived,
+} from "./ritmo.js";
 import type { RNG } from "./rng.js";
 import type {
   Action,
@@ -38,6 +44,10 @@ export type ResolveHitResult = {
   /** Hit probability after clamp (exposed for tests / telemetry). */
   hitChance: number;
   knockedDown?: boolean;
+  /** True when the punch was absorbed on a high guard (block ritmo gain). */
+  blocked?: boolean;
+  /** True when the miss was aided by defender evasion. */
+  evaded?: boolean;
 };
 
 function clamp(n: number, min: number, max: number): number {
@@ -46,6 +56,29 @@ function clamp(n: number, min: number, max: number): number {
 
 function actionAccuracy(action: Action): number {
   return action.accuracy ?? action.hitChance ?? 0.5;
+}
+
+function pushRitmo(
+  events: GameEvent[],
+  fighter: FighterState,
+  delta: number,
+  tick: number,
+  phase: Phase | string | undefined,
+  reason: string,
+): void {
+  if (delta === 0) return;
+  const change = applyRitmoGain(fighter, delta);
+  if (change === 0) return;
+  events.push({
+    type: "info",
+    tick,
+    target: fighter.id,
+    highlight: "none",
+    category: "combat",
+    phase: phase !== undefined ? String(phase) : undefined,
+    ritmoChange: change,
+    data: { kind: "ritmo", reason, ritmo: fighter.ritmo },
+  });
 }
 
 /**
@@ -64,6 +97,9 @@ export function resolveHit(
   const formulas = tuningCatalog.formulas;
   const styleMods = getStyleActionMods(attacker.style, action.id);
   const rules = resolveKnockdownRules(options.knockdownRules);
+  const atkRitmo = getRitmoModifier(attacker.ritmo);
+  const defRitmo = getRitmoModifier(defender.ritmo);
+  const gains = tuningCatalog.ritmo.gains;
 
   const skill = action.skill ?? 50;
   const baseDamage = action.baseDamage ?? 0;
@@ -92,18 +128,24 @@ export function resolveHit(
     dañoBruto *= attacker.damageModifier;
   }
 
+  // Ritmo damage band
+  dañoBruto *= 1 + atkRitmo.damage;
+
   // Accuracy pipeline
   let p =
     actionAccuracy(action) +
     skill * formulas.accuracy.skillCoefficient +
     (attacker.stats.velocidad - defender.stats.velocidad) *
       formulas.accuracy.speedDifferenceCoefficient -
-    defender.evasion -
+    (defender.evasion + defRitmo.evasion) -
     attacker.fatiguePenalty;
 
   if (styleMods.accuracy !== undefined) {
     p += styleMods.accuracy;
   }
+  // Ritmo accuracy (additive probability)
+  p += atkRitmo.accuracy;
+
   if (attacker.accuracyModifier && attacker.accuracyModifier !== 1) {
     p *= attacker.accuracyModifier;
   }
@@ -115,6 +157,7 @@ export function resolveHit(
 
   const hit = rng.next() < p;
   if (!hit) {
+    const evaded = defender.evasion > 0 || defRitmo.evasion > 0;
     events.push({
       type: "punch_missed",
       tick,
@@ -122,9 +165,26 @@ export function resolveHit(
       highlight: "none",
       category: "combat",
       phase: options.phase !== undefined ? String(options.phase) : undefined,
-      data: { actionId: action.id, attackerId: attacker.id, p },
+      ritmoChange: gains.missed,
+      data: {
+        actionId: action.id,
+        attackerId: attacker.id,
+        p,
+        evaded,
+      },
     });
-    return { hit: false, damage: 0, equilibriumDamage: 0, events, hitChance: p };
+    pushRitmo(events, attacker, gains.missed, tick, options.phase, "missed");
+    if (evaded) {
+      pushRitmo(events, defender, gains.evaded, tick, options.phase, "evaded");
+    }
+    return {
+      hit: false,
+      damage: 0,
+      equilibriumDamage: 0,
+      events,
+      hitChance: p,
+      evaded,
+    };
   }
 
   // Mitigation
@@ -169,6 +229,9 @@ export function resolveHit(
     equilibriumDamage *= 1.35;
   }
   equilibriumDamage *= 1 - mitigación;
+  // Ritmo also scales eq damage via attacker's damage band (already in dañoBruto path);
+  // eqBase path applies the same band for consistency.
+  equilibriumDamage *= 1 + atkRitmo.damage;
 
   defender.hp = Math.max(0, defender.hp - damage);
   defender.equilibrium = Math.max(0, defender.equilibrium - equilibriumDamage);
@@ -177,7 +240,9 @@ export function resolveHit(
   accumulateRoundDamage(defender, damage, rules);
   const standing = getStandingRoom(defender, rules);
 
+  const blocked = Boolean(defender.guarding);
   events.push({
+    // Keep punch_landed for ÉPICA/v4 consumers; block is ritmo + data flag only.
     type: "punch_landed",
     tick,
     target: defender.id,
@@ -195,8 +260,28 @@ export function resolveHit(
       fightResidualDamage: standing.residual,
       standingRoom: standing.remaining,
       standingRatio: standing.ratio,
+      blocked,
     },
   });
+
+  // Ritmo gains: hit connected / received / block / counter
+  const connectedGain = ritmoGainHitConnected(damage);
+  const receivedGain = ritmoGainHitReceived(damage);
+  pushRitmo(events, attacker, connectedGain, tick, options.phase, "hitConnected");
+  pushRitmo(events, defender, receivedGain, tick, options.phase, "hitReceived");
+  if (blocked) {
+    pushRitmo(events, defender, gains.blocked, tick, options.phase, "blocked");
+  }
+  if (options.isCounter) {
+    pushRitmo(
+      events,
+      attacker,
+      gains.counterHit,
+      tick,
+      options.phase,
+      "counterHit",
+    );
+  }
 
   const kd = checkRoundKnockdown(defender, {
     damage,
@@ -208,6 +293,25 @@ export function resolveHit(
     ...(options.phase !== undefined ? { phase: options.phase } : {}),
   });
   events.push(...kd.events);
+
+  if (kd.knockedDown) {
+    pushRitmo(
+      events,
+      attacker,
+      gains.knockdownInflicted,
+      tick,
+      options.phase,
+      "knockdownInflicted",
+    );
+    pushRitmo(
+      events,
+      defender,
+      gains.knockdownReceived,
+      tick,
+      options.phase,
+      "knockdownReceived",
+    );
+  }
 
   // Legacy equilibrium stagger path (ÉPICA 0–2) when not already downed by round KD
   if (!kd.knockedDown && defender.equilibrium <= 0) {
@@ -228,6 +332,7 @@ export function resolveHit(
     events,
     hitChance: p,
     knockedDown: kd.knockedDown,
+    blocked,
   };
 }
 

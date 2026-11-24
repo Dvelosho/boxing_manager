@@ -50,9 +50,11 @@ describe("DecisionEngine slot priority", () => {
 
   it("falls through to slot2 when slot1 is not affordable", () => {
     const fighter = initFighterState(BASE, "estilista", "orthodox", "media", "a");
-    // Keep energy ≥ 30% so recovery adaptation does not fire, but below uppercut cost (15)
-    fighter.energyMax = 40;
-    fighter.energy = 14;
+    // Ritmo/economy: calculateEnergyCost applies skill+vit multipliers, so raw
+    // uppercut catalog cost 15 becomes ~9.75. Keep energy ≥ 30% of max (no
+    // recovery adaptation) but below that effective uppercut cost.
+    fighter.energyMax = 30;
+    fighter.energy = 9;
     const engine = new DecisionEngine(
       fighter,
       plan("uppercut", "jab", "gancho"),

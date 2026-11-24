@@ -4,9 +4,18 @@ import {
   getStyleEntry,
   type CatalogAction,
 } from "./catalog.js";
+import { calculateEnergyCost } from "./economy.js";
 import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
 import type { RNG } from "./rng.js";
 import type { Action, FighterState, RoundPlan } from "./types.js";
+
+/** Ritmo AI score multipliers (orden C). */
+const RITMO_LOW = 15;
+const RITMO_HIGH = 70;
+const RITMO_LOW_DEF = 1.3;
+const RITMO_LOW_OFF = 0.8;
+const RITMO_HIGH_OFF = 1.15;
+const RITMO_HIGH_DEF = 0.9;
 
 const ENERGY_CRITICAL = 0.3;
 const HP_CRITICAL = 0.4;
@@ -170,9 +179,26 @@ export class DecisionEngine {
     return this.chooseAdaptive(context, mods);
   }
 
-  /** Effective energy cost after phase energyCostMod. */
+  /** Effective energy cost after phase + ritmo costMult. */
   effectiveCost(action: Action, mods = getPhaseModifiers(Phase.MIDDLE)): number {
-    return action.cost * mods.energyCostMod;
+    return calculateEnergyCost(action, this.fighter, {
+      phaseEnergyCostMod: mods.energyCostMod,
+    });
+  }
+
+  /** Offensive/defensive score multipliers from ritmo bands. */
+  ritmoActionMult(actionId: string): number {
+    const r = this.fighter.ritmo;
+    const offensive = OFFENSIVE_IDS.has(actionId);
+    const defensive = DEFENSIVE_IDS.has(actionId);
+    if (r < RITMO_LOW) {
+      if (defensive) return RITMO_LOW_DEF;
+      if (offensive) return RITMO_LOW_OFF;
+    } else if (r > RITMO_HIGH) {
+      if (offensive) return RITMO_HIGH_OFF;
+      if (defensive) return RITMO_HIGH_DEF;
+    }
+    return 1;
   }
 
   private scoreCandidates(
@@ -237,6 +263,8 @@ export class DecisionEngine {
       else if (slotIndex === 1) score += 0.2;
       else if (slotIndex === 2) score += 0.1;
 
+      score *= this.ritmoActionMult(id);
+
       out.push({ action, score: Math.max(0.01, score) });
     }
     return out;
@@ -297,7 +325,12 @@ export class DecisionEngine {
     const entry = getCatalogAction(slotId);
     if (!entry) return false;
 
-    const cost = (entry.baseEnergyCost ?? 0) * (opts.energyCostMod ?? 1);
+    const probe = this.resolveId(slotId);
+    const cost = probe
+      ? calculateEnergyCost(probe, this.fighter, {
+          phaseEnergyCostMod: opts.energyCostMod ?? 1,
+        })
+      : (entry.baseEnergyCost ?? 0) * (opts.energyCostMod ?? 1);
     if (this.fighter.energy < cost) return false;
 
     if (context.rivalInClinch && OFFENSIVE_IDS.has(slotId)) {
@@ -327,11 +360,13 @@ export class DecisionEngine {
     mods: ReturnType<typeof getPhaseModifiers>,
   ): Action | null {
     for (const id of ids) {
-      const entry = getCatalogAction(id);
-      if (!entry) continue;
-      const cost = (entry.baseEnergyCost ?? 0) * mods.energyCostMod;
+      const action = this.resolveId(id);
+      if (!action) continue;
+      const cost = calculateEnergyCost(action, this.fighter, {
+        phaseEnergyCostMod: mods.energyCostMod,
+      });
       if (this.fighter.energy < cost) continue;
-      return catalogToAction(entry);
+      return action;
     }
     return null;
   }
@@ -357,7 +392,10 @@ export class DecisionEngine {
     for (const id of ids) {
       const action = this.resolveId(id);
       if (!action) continue;
-      if (this.fighter.energy < action.cost * mods.energyCostMod) continue;
+      const cost = calculateEnergyCost(action, this.fighter, {
+        phaseEnergyCostMod: mods.energyCostMod,
+      });
+      if (this.fighter.energy < cost) continue;
       if (context.rivalInClinch && OFFENSIVE_IDS.has(id)) continue;
       candidates.push(action);
     }
