@@ -3,6 +3,7 @@ import {
   normalizeStyleId,
   tuningCatalog,
 } from "./catalog.js";
+import { initRitmo } from "./ritmo.js";
 import type { FighterState, GuardId, StanceId, StyleId } from "./types.js";
 
 /** Primary attributes allocated on the boxer. */
@@ -160,5 +161,7 @@ export function initFighterState(
     momentum: 0,
     preventKnockdownTicks: 0,
     getupPenalty: 0,
+    ritmo: initRitmo(),
+    ritmoMax: tuningCatalog.ritmo.max,
   };
 }

@@ -152,6 +152,10 @@ export const FighterStateSchema = z.object({
   preventKnockdownTicks: z.number().int().nonnegative().default(0),
   /** Getup chance penalty stacked from hard knockdowns. */
   getupPenalty: z.number().nonnegative().default(0),
+  /** Combat rhythm meter (0–ritmoMax). */
+  ritmo: z.number().min(0).default(50),
+  /** Cap for ritmo (tuning: ritmo.max). */
+  ritmoMax: z.number().positive().default(100),
 });
 export type FighterState = z.infer<typeof FighterStateSchema>;
 
@@ -225,6 +229,7 @@ export const GameEventTypeSchema = z.enum([
   "round_end",
   "match_end",
   "phase_event",
+  "ritmo_event",
   "getup",
   "info",
 ]);
@@ -242,6 +247,8 @@ export const GameEventSchema = z.object({
   phase: z.string().optional(),
   /** Logical category for filters. */
   category: GameEventCategorySchema.default("combat"),
+  /** Signed ritmo delta applied for this event (when relevant). */
+  ritmoChange: z.number().optional(),
 });
 export type GameEvent = z.infer<typeof GameEventSchema>;
 

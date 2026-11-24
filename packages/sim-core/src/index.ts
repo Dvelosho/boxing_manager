@@ -94,6 +94,7 @@ export {
   scoreRound,
   type SimulateRoundResult,
   type SimulateRoundOptions,
+  type SimulateRestOptions,
   type RestResult,
   type MatchRoundPlans,
   type SimulateMatchOptions,
@@ -104,13 +105,44 @@ export {
 } from "./match.js";
 
 export {
+  initRitmo,
+  applyRitmoGain,
+  getRitmoModifier,
+  getRitmoBand,
+  recoverRitmoBetweenRounds,
+  ritmoGainHitConnected,
+  ritmoGainHitReceived,
+  getRitmoHUD,
+  type RitmoMod,
+  type RitmoBand,
+  type RitmoHUD,
+} from "./ritmo.js";
+
+export {
+  RitmoEventEngine,
+  evaluateRitmoCondition,
+  RitmoEventsFileSchema,
+  type RitmoEventDef,
+  type RitmoEventsConfig,
+  type RitmoEventContext,
+  type AppliedRitmoEvent,
+} from "./ritmoEvents.js";
+
+export {
+  calculateEnergyCost,
+  type EnergyCostOptions,
+} from "./economy.js";
+
+export {
   getStyleActionMods,
   getCounterDamageBonus,
   getStyleEntry,
   getCatalogAction,
   normalizeStyleId,
   TuningCatalogSchema,
+  RitmoTuningSchema,
   type TuningCatalog,
+  type RitmoTuning,
 } from "./catalog.js";
 
 export {

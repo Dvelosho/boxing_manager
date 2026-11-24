@@ -69,6 +69,46 @@ const PhaseModifiersSchema = z.object({
   preferredActions: z.array(z.string()),
 });
 
+const RitmoBandModsSchema = z.object({
+  damage: z.number(),
+  accuracy: z.number(),
+  cost: z.number(),
+  evasion: z.number(),
+});
+
+const RitmoScaledGainSchema = z.object({
+  factor: z.number(),
+  max: z.number(),
+});
+
+export const RitmoTuningSchema = z.object({
+  initial: z.number(),
+  max: z.number().positive(),
+  recoveryBetweenRounds: z.number(),
+  winRoundBonus: z.number(),
+  thresholds: z.object({
+    dominant: z.number(),
+    neutral: z.number(),
+    pressed: z.number(),
+  }),
+  modifiers: z.object({
+    dominant: RitmoBandModsSchema,
+    pressed: RitmoBandModsSchema,
+    desperate: RitmoBandModsSchema,
+  }),
+  gains: z.object({
+    hitConnected: RitmoScaledGainSchema,
+    hitReceived: RitmoScaledGainSchema,
+    blocked: z.number(),
+    evaded: z.number(),
+    knockdownInflicted: z.number(),
+    knockdownReceived: z.number(),
+    counterHit: z.number(),
+    missed: z.number(),
+  }),
+});
+export type RitmoTuning = z.infer<typeof RitmoTuningSchema>;
+
 export const TuningCatalogSchema = z.object({
   version: z.string().optional(),
   combat: z.object({
@@ -118,6 +158,13 @@ export const TuningCatalogSchema = z.object({
       skillFloor: z.number(),
       skillCeiling: z.number(),
     }),
+    energyCost: z
+      .object({
+        vitalityCoefficient: z.number(),
+        skillReduction: z.number(),
+        floor: z.number(),
+      })
+      .optional(),
     knockdown: z
       .object({
         baseProbability: z.number(),
@@ -140,6 +187,7 @@ export const TuningCatalogSchema = z.object({
     knockdowns: z.number(),
     ringControl: z.number(),
   }),
+  ritmo: RitmoTuningSchema,
 });
 
 export type TuningCatalog = z.infer<typeof TuningCatalogSchema>;

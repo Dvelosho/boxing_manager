@@ -105,5 +105,31 @@
     "cleanPunches": 0.25,
     "knockdowns": 0.2,
     "ringControl": 0.1
+  },
+  "ritmo": {
+    "initial": 50,
+    "max": 100,
+    "recoveryBetweenRounds": 20,
+    "winRoundBonus": 10,
+    "thresholds": {
+      "dominant": 70,
+      "neutral": 30,
+      "pressed": 15
+    },
+    "modifiers": {
+      "dominant": { "damage": 0.10, "accuracy": 0.05, "cost": -0.05, "evasion": 0.05 },
+      "pressed": { "damage": -0.10, "accuracy": -0.05, "cost": 0.05, "evasion": -0.05 },
+      "desperate": { "damage": -0.20, "accuracy": -0.10, "cost": 0.10, "evasion": -0.15 }
+    },
+    "gains": {
+      "hitConnected": { "factor": 0.3, "max": 15 },
+      "hitReceived": { "factor": -0.4, "max": -20 },
+      "blocked": 8,
+      "evaded": 10,
+      "knockdownInflicted": 50,
+      "knockdownReceived": -50,
+      "counterHit": 12,
+      "missed": -3
+    }
   }
 }
