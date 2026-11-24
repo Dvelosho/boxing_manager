@@ -254,7 +254,7 @@ export function RoundPreparation({ onConfirm }: Props) {
 
   return (
     <section
-      className="flex flex-col gap-5 pb-28"
+      className="flex flex-col gap-5 pb-36"
       data-testid="round-preparation"
     >
       <header className="flex items-end justify-between gap-2">
