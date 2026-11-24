@@ -1,0 +1,87 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { GameEvent } from "@boxing-manager/sim-core/types";
+
+const MAX_QUEUE = 3;
+const FADE_MS = 2500;
+
+const TEMPLATES: Record<string, (e: GameEvent) => string> = {
+  punch_landed: (e) =>
+    `¡${String(e.data.action ?? "Golpe")} conecta${e.highlight === "critical" ? " limpio" : ""}!`,
+  punch_missed: () => "Falla el intento…",
+  punch_blocked: () => "Bloqueado con la guardia.",
+  KNOCKDOWN: () => "¡¡CAÍDA!! El árbitro empieza la cuenta.",
+  getup: (e) =>
+    e.data.success === false
+      ? "No se levanta a tiempo…"
+      : "¡Se levanta! Sigue en pelea.",
+  KO: () => "¡KNOCKOUT! Fin del combate.",
+  TKO: () => "El árbitro detiene el combate. ¡TKO!",
+  CUT: () => "Se abre un corte.",
+  STAGGER: () => "Tambalea tras el impacto.",
+  COUNTER_HIT: () => "¡Contragolpe demoledor!",
+  round_start: (e) => `Comienza el asalto ${String(e.data.round ?? "")}.`,
+  round_end: () => "Fin del asalto.",
+  match_end: () => "Suena la campana final.",
+  phase_event: (e) => String(e.data.message ?? "El ritmo cambia."),
+  info: (e) => String(e.data.message ?? ""),
+};
+
+function lineFor(event: GameEvent): string {
+  const fn = TEMPLATES[event.type];
+  if (fn) return fn(event);
+  if (event.highlight === "epic") return "¡Momento épico en el ring!";
+  return "";
+}
+
+type QueueItem = { id: number; text: string; epic: boolean };
+
+type Props = {
+  event: GameEvent | null;
+};
+
+/** Floating Spanish narrator (ÉPICA 8 B.7). */
+export function Narrator({ event }: Props) {
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const seqRef = useRef(0);
+  const lastKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!event) return;
+    const key = `${event.tick}:${event.type}:${event.target}`;
+    if (lastKey.current === key) return;
+    lastKey.current = key;
+    const text = lineFor(event);
+    if (!text) return;
+    const id = ++seqRef.current;
+    setQueue((q) => {
+      const next = [
+        ...q,
+        { id, text, epic: event.highlight === "epic" || event.type === "KO" },
+      ];
+      return next.slice(-MAX_QUEUE);
+    });
+    const t = window.setTimeout(() => {
+      setQueue((q) => q.filter((item) => item.id !== id));
+    }, FADE_MS);
+    return () => window.clearTimeout(t);
+  }, [event]);
+
+  const items = useMemo(() => queue, [queue]);
+
+  return (
+    <div
+      className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex w-[90%] -translate-x-1/2 flex-col items-center gap-1"
+      data-testid="narrator"
+      aria-live="polite"
+    >
+      {items.map((item) => (
+        <div
+          key={item.id}
+          className={`narrator-line rounded bg-black/70 px-3 py-1.5 text-center text-sm shadow ${item.epic ? "narrator-epic" : ""}`}
+        >
+          {item.text}
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -1,0 +1,18 @@
+---
+description: Mobile-first UI rules for Boxing Manager web-app (ÉPICA 8)
+globs: packages/web-app/**
+alwaysApply: false
+---
+
+# Mobile-First (ÉPICA 8)
+
+- Design for **360–414 px** width first; desktop is an adaptation.
+- Touch targets: min **44×44** (Apple) / prefer **48×48** (Material). Use `spacing.touch` (44px).
+- Gestures: swipe for nav, tap for actions, long-press for contextual menus.
+- Target **60 fps** on mid-range phones; keep assets under **~5 MB** total.
+- PWA: offline after first load (Workbox cache-first static, network-first dynamic).
+- Rendering: **Canvas 2D or PixiJS only** — no Three.js / Phaser.
+- Persistence: **IndexedDB** local; sync optional later.
+- Responsive strategy: mobile-first Tailwind (`xs` 360 → `sm` 640 → `md` 768 → `lg` 1024).
+- Layout: header 56px, main scroll with 16px padding, bottom nav 64px (Pelea / Entrenar / Perfil / Ajustes).
+- Spanish UI copy.
