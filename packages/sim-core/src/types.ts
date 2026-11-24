@@ -370,3 +370,25 @@ export function safeParseRoundPlan(input: unknown) {
 export function safeParsePreparationSession(input: unknown) {
   return PreparationSessionSchema.safeParse(input);
 }
+
+/** Skill levels keyed by action id (ÉPICA 9). */
+export type SkillMap = Record<string, number>;
+
+/**
+ * Persistent fighter profile for skill unlocks / career (ÉPICA 9).
+ * learnedStances / learnedGuards default to all catalog options for now.
+ */
+export const FighterProfileSchema = z.object({
+  baseStats: PrimaryStatsSchema,
+  age: z.number().int().nonnegative().default(22),
+  careerDays: z.number().int().nonnegative().default(0),
+  learnedStances: z.array(z.string()).default([]),
+  learnedGuards: z.array(z.string()).default([]),
+  skills: z.record(z.string(), z.number()).default({}),
+  style: z.string().default(""),
+});
+export type FighterProfile = z.infer<typeof FighterProfileSchema>;
+
+export function parseFighterProfile(input: unknown): FighterProfile {
+  return FighterProfileSchema.parse(input);
+}

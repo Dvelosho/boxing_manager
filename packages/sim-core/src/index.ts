@@ -114,9 +114,24 @@ export {
 } from "./catalog.js";
 
 export {
+  isActionUnlocked,
+  createFighterProfile,
+  DEFAULT_SKILL_ACTIONS,
+  DEFAULT_SKILL_CONFIG,
+  ALL_STANCE_IDS,
+  ALL_GUARD_IDS,
+  type UnlockRequirements,
+  type SkillActionDef,
+  type SkillSystemConfig,
+  type UnlockStatus,
+  type UnlockResult,
+} from "./unlocks.js";
+
+export {
   PrimaryStatsSchema,
   FighterStatsSchema,
   FighterStateSchema,
+  FighterProfileSchema,
   ActionTypeSchema,
   ActionSchema,
   GameEventTypeSchema,
@@ -133,6 +148,7 @@ export {
   parseMatchConfig,
   parseRoundPlan,
   parseFighterState,
+  parseFighterProfile,
   parseAction,
   parseGameEvent,
   parseKnockdownRules,
@@ -149,6 +165,8 @@ export {
   type PrimaryStats,
   type FighterStats,
   type FighterState,
+  type FighterProfile,
+  type SkillMap,
   type ActionType,
   type Action,
   type GameEventType,
