@@ -75,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loadForUid("demo-uid");
       const store = useManagerStore.getState();
       if (!store.gym) {
-        store.setGym({
+        void store.setGym({
           name: "Gimnasio Centro",
           city: "Santiago",
           country: "Chile",

@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { CreateGymPage } from "../src/components/gym/CreateGymPage";
+import { ProtectedRoute } from "../src/components/auth/ProtectedRoute";
+import { useManagerStore } from "../src/stores/managerStore";
+
+const authState = vi.hoisted(() => ({
+  user: { uid: "uid-create", email: "a@b.c", displayName: "Mgr" } as {
+    uid: string;
+    email: string;
+    displayName: string;
+  } | null,
+  loading: false,
+  configured: true,
+  error: null as string | null,
+  loginEmail: vi.fn(),
+  registerEmail: vi.fn(),
+  loginGoogle: vi.fn(),
+  logout: vi.fn(),
+  clearError: vi.fn(),
+}));
+
+vi.mock("../src/auth/AuthContext", () => ({
+  useAuth: () => authState,
+  AuthProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+vi.mock("../src/lib/firebase", () => ({
+  isFirebaseConfigured: () => true,
+  getFirebaseAuth: () => ({}),
+  getFirebaseApp: () => ({}),
+  googleProvider: {},
+}));
+
+function HomeStub() {
+  const gym = useManagerStore((s) => s.gym);
+  return <div data-testid="home">Home: {gym?.name ?? "none"}</div>;
+}
+
+function renderFlow(initial = "/gimnasio/nuevo") {
+  return render(
+    <MemoryRouter initialEntries={[initial]}>
+      <Routes>
+        <Route element={<ProtectedRoute requireGym={false} />}>
+          <Route path="/gimnasio/nuevo" element={<CreateGymPage />} />
+        </Route>
+        <Route element={<ProtectedRoute requireGym />}>
+          <Route path="/" element={<HomeStub />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("CreateGymPage flow", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useManagerStore.getState().clear();
+    authState.user = { uid: "uid-create", email: "a@b.c", displayName: "Mgr" };
+    authState.loading = false;
+    authState.configured = true;
+    useManagerStore.getState().loadForUid("uid-create");
+  });
+
+  it("crear gimnasio navega al home y persiste gym", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    expect(
+      screen.getByRole("heading", { name: /Tu primer gimnasio/i }),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Norte");
+    await user.type(screen.getByLabelText(/^Ciudad$/i), "Santiago");
+    await user.type(screen.getByLabelText(/^País$/i), "Chile");
+    await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("home")).toHaveTextContent("Ring Norte");
+    });
+    expect(useManagerStore.getState().gym?.name).toBe("Ring Norte");
+  });
+
+  it("submit vacío muestra error visible (no validación HTML silenciosa)", async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /Nombre, ciudad y país son obligatorios/i,
+    );
+    expect(screen.queryByTestId("home")).toBeNull();
+    expect(useManagerStore.getState().gym).toBeNull();
+  });
+
+  it("si el store no tiene uid, hidrata desde auth y crea el gym", async () => {
+    const user = userEvent.setup();
+    // Race: UI ready but store uid missing — previously commit() no-op'd silently.
+    useManagerStore.setState({ uid: null, hydrated: true, gym: null });
+    renderFlow();
+
+    await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Sur");
+    await user.type(screen.getByLabelText(/^Ciudad$/i), "Valparaíso");
+    await user.type(screen.getByLabelText(/^País$/i), "Chile");
+    await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("home")).toHaveTextContent("Ring Sur");
+    });
+    expect(useManagerStore.getState().uid).toBe("uid-create");
+    expect(useManagerStore.getState().gym?.name).toBe("Ring Sur");
+  });
+});

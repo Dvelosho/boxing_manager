@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../auth/AuthContext";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
@@ -7,6 +8,8 @@ import { AuthField } from "../auth/AuthForm";
 const PLACEHOLDER_LOGO = "/sprites/icon-192.png";
 
 export function CreateGymPage() {
+  const { user } = useAuth();
+  const loadForUid = useManagerStore((s) => s.loadForUid);
   const setGym = useManagerStore((s) => s.setGym);
   const navigate = useNavigate();
 
@@ -18,16 +21,35 @@ export function CreateGymPage() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
+    setError(null);
+
     if (!name.trim() || !city.trim() || !country.trim()) {
       setError("Nombre, ciudad y país son obligatorios.");
       return;
     }
+
+    if (!user?.uid) {
+      setError("Debes iniciar sesión para crear un gimnasio.");
+      return;
+    }
+
+    // Ensure store is keyed to the auth uid (avoids silent no-op in commit).
+    if (!useManagerStore.getState().uid) {
+      loadForUid(user.uid);
+    }
+
     setGym({
       name,
       city,
       country,
       logoUrl: logoUrl.trim() || PLACEHOLDER_LOGO,
     });
+
+    if (!useManagerStore.getState().gym) {
+      setError("No se pudo guardar el gimnasio. Intenta de nuevo.");
+      return;
+    }
+
     navigate("/", { replace: true });
   }
 
@@ -41,7 +63,11 @@ export function CreateGymPage() {
         Nombre, ciudad, país y un logo (URL opcional o placeholder).
       </p>
 
-      <form className="mt-6 flex flex-col gap-4" onSubmit={onSubmit}>
+      <form
+        className="mt-6 flex flex-col gap-4"
+        onSubmit={onSubmit}
+        noValidate
+      >
         <AuthField
           id="gym-name"
           label="Nombre del gimnasio"
