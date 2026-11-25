@@ -1,0 +1,168 @@
+import { FormEvent, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  MATCH_EVENT_ROUNDS,
+  type MatchEventType,
+} from "@boxing-manager/sim-core/types";
+import { useManagerStore } from "../../stores/managerStore";
+import { Button } from "../common/Button";
+
+export function NewEventPage() {
+  const roster = useManagerStore((s) => s.roster());
+  const rivals = useManagerStore((s) => s.rivals());
+  const createEvent = useManagerStore((s) => s.createEvent);
+  const navigate = useNavigate();
+
+  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const [date, setDate] = useState(today);
+  const [eventType, setEventType] = useState<MatchEventType>("friendly");
+  const [rounds, setRounds] = useState(MATCH_EVENT_ROUNDS.friendly);
+  const [boxerId, setBoxerId] = useState(roster[0]?.id ?? "");
+  const [rivalId, setRivalId] = useState(rivals[0]?.id ?? "");
+  const [error, setError] = useState<string | null>(null);
+
+  function onTypeChange(next: MatchEventType) {
+    setEventType(next);
+    setRounds(MATCH_EVENT_ROUNDS[next]);
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!boxerId) {
+      setError("Necesitas al menos un boxeador en plantilla.");
+      return;
+    }
+    if (!rivalId) {
+      setError("Elige un rival.");
+      return;
+    }
+    const event = createEvent({
+      date,
+      eventType,
+      rounds,
+      boxerId,
+      rivalId,
+    });
+    navigate(`/evento/${event.id}/prep`);
+  }
+
+  if (roster.length === 0) {
+    return (
+      <section className="flex flex-col gap-4">
+        <h1 className="font-display text-2xl">Pelea libre</h1>
+        <p className="text-sm text-[var(--color-muted)]">
+          Primero crea un boxeador en tu plantilla.
+        </p>
+        <Link
+          to="/boxeadores/nuevo"
+          className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+        >
+          Crear boxeador
+        </Link>
+      </section>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-4">
+      <h1 className="font-display text-2xl">Pelea libre</h1>
+      <p className="text-sm text-[var(--color-muted)]">
+        Fecha, tipo/rounds y rival. Luego preparación y combate.
+      </p>
+
+      <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+        <label className="flex flex-col gap-1.5 text-sm" htmlFor="event-date">
+          <span className="font-semibold">Fecha</span>
+          <input
+            id="event-date"
+            type="date"
+            required
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+          />
+        </label>
+
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-semibold">Tipo</legend>
+          {(
+            [
+              ["friendly", "Amistoso"],
+              ["ranking", "Ranking"],
+            ] as const
+          ).map(([value, label]) => (
+            <label
+              key={value}
+              className="flex min-h-touch items-center gap-3 text-sm"
+            >
+              <input
+                type="radio"
+                name="eventType"
+                className="h-5 w-5 accent-brand"
+                checked={eventType === value}
+                onChange={() => onTypeChange(value)}
+              />
+              {label} ({MATCH_EVENT_ROUNDS[value]} rounds)
+            </label>
+          ))}
+        </fieldset>
+
+        <label className="flex flex-col gap-1.5 text-sm" htmlFor="event-rounds">
+          <span className="font-semibold">Rounds</span>
+          <input
+            id="event-rounds"
+            type="number"
+            min={1}
+            max={12}
+            value={rounds}
+            onChange={(e) => setRounds(Number(e.target.value))}
+            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1.5 text-sm" htmlFor="event-boxer">
+          <span className="font-semibold">Tu boxeador</span>
+          <select
+            id="event-boxer"
+            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+            value={boxerId}
+            onChange={(e) => setBoxerId(e.target.value)}
+          >
+            {roster.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1.5 text-sm" htmlFor="event-rival">
+          <span className="font-semibold">Rival</span>
+          <select
+            id="event-rival"
+            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+            value={rivalId}
+            onChange={(e) => setRivalId(e.target.value)}
+          >
+            {rivals.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+                {r.nickname ? ` «${r.nickname}»` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {error && (
+          <p className="text-sm text-brand-light" role="alert">
+            {error}
+          </p>
+        )}
+
+        <Button type="submit" className="w-full">
+          Ir a preparación
+        </Button>
+      </form>
+    </section>
+  );
+}

@@ -1,6 +1,28 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { App } from "../src/App";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { AppShell } from "../src/components/layout/AppShell";
+import { HomePage } from "../src/components/home/HomePage";
+import { RoundPreparation } from "../src/components/preparation/RoundPreparation";
+import { useManagerStore } from "../src/stores/managerStore";
+
+vi.mock("../src/auth/AuthContext", () => ({
+  useAuth: () => ({
+    user: { uid: "u1", email: "t@t.com", displayName: "Tester" },
+    loading: false,
+    configured: true,
+    error: null,
+    clearError: vi.fn(),
+    loginEmail: vi.fn(),
+    registerEmail: vi.fn(),
+    loginGoogle: vi.fn(),
+    logout: vi.fn(),
+  }),
+}));
+
+vi.mock("../src/render/PixiRenderer", () => ({
+  PixiRenderer: () => <div data-testid="pixi-renderer" />,
+}));
 
 vi.mock("../src/hooks/useStorage", () => ({
   useStorage: () => ({
@@ -21,25 +43,47 @@ vi.mock("../src/hooks/useStorage", () => ({
   }),
 }));
 
-vi.mock("../src/render/PixiRenderer", () => ({
-  PixiRenderer: () => <div data-testid="pixi-renderer" />,
-}));
-
 describe("App layout mobile-first", () => {
-  it("renderiza marca, nav español y preparación", () => {
-    render(<App />);
-    expect(screen.getByText("Boxing Manager")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Principal" })).toBeInTheDocument();
-    expect(screen.getByText("Pelea")).toBeInTheDocument();
-    expect(screen.getByText("Entrenar")).toBeInTheDocument();
-    expect(screen.getByText("Perfil")).toBeInTheDocument();
-    expect(screen.getByText("Ajustes")).toBeInTheDocument();
-    expect(screen.getByTestId("round-preparation")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Confirmar pelea/i })).toBeInTheDocument();
+  beforeEach(() => {
+    useManagerStore.setState({
+      uid: "u1",
+      gym: {
+        id: "g1",
+        name: "Gym Demo",
+        city: "Santiago",
+        country: "Chile",
+        logoUrl: null,
+        createdAt: "",
+      },
+      boxers: [],
+      events: [],
+      hydrated: true,
+    });
   });
 
-  it("botón confirmar tiene touch target ≥44px (clase h-16 / min-h)", () => {
-    render(<App />);
+  it("renderiza marca, nav español e inicio", () => {
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route index element={<HomePage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Boxing Manager")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Principal" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Inicio" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    expect(nav).toHaveTextContent("Inicio");
+    expect(nav).toHaveTextContent("Boxeadores");
+    expect(nav).toHaveTextContent("Entrenar");
+    expect(nav).toHaveTextContent("Pelea");
+  });
+
+  it("botón confirmar prep tiene touch target ≥44px", () => {
+    render(<RoundPreparation />);
+    expect(screen.getByTestId("round-preparation")).toBeInTheDocument();
     const btn = screen.getByRole("button", { name: /Confirmar pelea/i });
     expect(btn.className).toMatch(/min-h-\[64px\]|h-16/);
   });

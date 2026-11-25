@@ -131,6 +131,14 @@ type PreparationStore = {
    * Empty move slots are allowed — DecisionEngine uses AI defaults.
    */
   confirmFight: () => ConfirmedPreparation;
+  /** Wire manager event fighters + round count into prep UI. */
+  configureMatch: (opts: {
+    matchId: string;
+    eventType: MatchEventType;
+    rounds: number;
+    player: PrepFighterCard;
+    rival: PrepFighterCard;
+  }) => void;
   reset: () => void;
 };
 
@@ -235,6 +243,26 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
     };
     set({ confirmed });
     return confirmed;
+  },
+
+  configureMatch: ({ matchId, eventType, rounds, player, rival }) => {
+    const totalRounds = Math.min(12, Math.max(1, rounds));
+    const plansByRound = buildPlans(totalRounds);
+    set({
+      matchId,
+      eventType,
+      totalRounds,
+      round: 1,
+      plansByRound,
+      plan: currentPlan(plansByRound, 1),
+      player,
+      rival,
+      modalOpen: false,
+      activeSlot: null,
+      actionFilter: "all",
+      search: "",
+      confirmed: null,
+    });
   },
 
   reset: () => {

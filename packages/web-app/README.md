@@ -2,6 +2,29 @@
 
 Mobile-first PWA (ÉPICA 8) for Boxing Manager. Spanish UI. Depends on `@boxing-manager/sim-core`.
 
+PR1 adds **Firebase Auth** (Email/Password + Google) and the manager flow (gym → home → boxers → free event → prep → fight → result) with **local persistence** keyed by Firebase `uid`. Django stays online; no Django API yet.
+
+## Firebase env
+
+```bash
+# from packages/web-app
+cp .env.example .env
+# fill VITE_FIREBASE_* from Firebase console (project boxingmanager-9334e)
+```
+
+Required keys:
+
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_STORAGE_BUCKET`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- `VITE_FIREBASE_APP_ID`
+
+Analytics (`measurementId` / `getAnalytics`) is **skipped in v1**. Enable Email/Password and Google providers in the Firebase console. Add authorized domains for local (`localhost`) and your deploy host.
+
+`.env` is gitignored; commit only `.env.example`.
+
 ## Run
 
 ```bash
@@ -25,9 +48,18 @@ pnpm --filter @boxing-manager/web-app test
 pnpm --filter @boxing-manager/web-app build
 ```
 
+## Flow (v1)
+
+1. `/register` or `/login` (email or Google)
+2. First gym: name, city, country, logo URL optional (placeholder icon)
+3. Home — fixed news placeholder
+4. Boxers CRUD (local) + seeded circuit rivals
+5. Free event: date + type/rounds + rival → prep → fight → result
+6. Training tab: **Próximamente**
+
 ## Leftovers / placeholders
 
-- **Sprites**: `/public/sprites/` has generated icon/ring/fighter placeholders. `PixiRenderer` draws procedural graphics until real sheets land. See `public/sprites/README.md`.
-- **Audio**: empty stub files under `/public/audio/` — pool wiring documented in `src/render/sprites.ts`.
-- **Entrenar / Perfil**: shell tabs; training planner stays on Django for now.
+- **Sprites**: `/public/sprites/` placeholders. `PixiRenderer` draws procedural graphics until real sheets land.
+- **Audio**: stub files under `/public/audio/`.
+- **Fight playback**: demo event log until live sim wiring.
 - **Manual checks** (CI limited): Lighthouse PWA, 60fps on mid-range Android, offline after first load, touch targets on a 360px device.
