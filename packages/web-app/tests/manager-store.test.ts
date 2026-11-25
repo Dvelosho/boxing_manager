@@ -32,13 +32,52 @@ describe("managerStore local persistence", () => {
       agilidad: 50,
       vitalidad: 40,
       style: "estilista",
+      learnedGuards: ["alta", "philly_shell"],
+      skills: { jab: 30, uppercut: 30 },
     });
 
     useManagerStore.getState().clear();
     useManagerStore.getState().loadForUid("uid-b");
     expect(useManagerStore.getState().gym?.name).toBe("Ring Sur");
     expect(useManagerStore.getState().roster()).toHaveLength(1);
-    expect(useManagerStore.getState().roster()[0]?.name).toBe("Ana Pérez");
+    const ana = useManagerStore.getState().roster()[0]!;
+    expect(ana.name).toBe("Ana Pérez");
+    expect(ana.learnedGuards).toEqual(["alta", "philly_shell"]);
+    expect(Object.keys(ana.skills).sort()).toEqual(["jab", "uppercut"]);
+  });
+
+  it("normaliza boxeadores antiguos sin unlocks al hidratar", () => {
+    localStorage.setItem(
+      "bm-manager-v1:uid-legacy",
+      JSON.stringify({
+        version: 1,
+        uid: "uid-legacy",
+        gym: null,
+        boxers: [
+          {
+            id: "boxer-old",
+            name: "Viejo",
+            nickname: "",
+            weightClass: "Medio",
+            fuerza: 40,
+            agilidad: 40,
+            vitalidad: 40,
+            style: "estilista",
+            wins: 0,
+            losses: 0,
+            draws: 0,
+            isRival: false,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        events: [],
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+    useManagerStore.getState().loadForUid("uid-legacy");
+    const boxer = useManagerStore.getState().getBoxer("boxer-old");
+    expect(boxer?.learnedGuards).toEqual(["alta", "baja"]);
+    expect(Object.keys(boxer?.skills ?? {}).sort()).toEqual(["cross", "jab"]);
   });
 
   it("setGym sin uid no muta estado y retorna null", () => {

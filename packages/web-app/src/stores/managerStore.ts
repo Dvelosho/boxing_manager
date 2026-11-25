@@ -7,6 +7,11 @@ import {
   roundsForEventType,
   type MatchEventType,
 } from "@boxing-manager/sim-core/types";
+import {
+  DEFAULT_BOXER_STYLE,
+  NOVICE_MOVE_SKILL,
+  skillsFromMoves,
+} from "../data/boxerCreate";
 import { seedRivals } from "../data/rivals";
 import type {
   ManagerBoxer,
@@ -14,6 +19,24 @@ import type {
   ManagerGym,
   ManagerSnapshot,
 } from "../data/types";
+
+/** Backfill unlocks for snapshots saved before create redesign. */
+function normalizeBoxer(b: ManagerBoxer): ManagerBoxer {
+  const learnedGuards =
+    Array.isArray(b.learnedGuards) && b.learnedGuards.length > 0
+      ? b.learnedGuards
+      : ["alta", "baja"];
+  const skills =
+    b.skills && Object.keys(b.skills).length > 0
+      ? b.skills
+      : skillsFromMoves(["jab", "cross"], NOVICE_MOVE_SKILL);
+  return {
+    ...b,
+    style: b.style || DEFAULT_BOXER_STYLE,
+    learnedGuards,
+    skills,
+  };
+}
 
 const STORAGE_PREFIX = "bm-manager-v1:";
 
@@ -53,7 +76,10 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       return true;
     });
     void rivalIds;
-    return { ...parsed, boxers: deduped };
+    return {
+      ...parsed,
+      boxers: deduped.map((b) => normalizeBoxer(b as ManagerBoxer)),
+    };
   } catch {
     return emptySnapshot(uid);
   }
@@ -108,6 +134,8 @@ type ManagerState = {
         | "agilidad"
         | "vitalidad"
         | "style"
+        | "learnedGuards"
+        | "skills"
       >
     >,
   ) => void;
@@ -201,7 +229,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   },
 
   addBoxer: (input) => {
-    const boxer: ManagerBoxer = {
+    const boxer: ManagerBoxer = normalizeBoxer({
       id: newId("boxer"),
       name: input.name.trim(),
       nickname: input.nickname.trim(),
@@ -209,13 +237,15 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       fuerza: input.fuerza,
       agilidad: input.agilidad,
       vitalidad: input.vitalidad,
-      style: input.style,
+      style: input.style || DEFAULT_BOXER_STYLE,
+      learnedGuards: input.learnedGuards ?? [],
+      skills: input.skills ?? {},
       wins: input.wins ?? 0,
       losses: input.losses ?? 0,
       draws: input.draws ?? 0,
       isRival: false,
       createdAt: new Date().toISOString(),
-    };
+    });
     commit(set, get, { boxers: [...get().boxers, boxer] });
     return boxer;
   },

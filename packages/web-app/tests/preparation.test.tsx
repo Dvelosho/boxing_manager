@@ -63,6 +63,52 @@ describe("RoundPreparation", () => {
     );
     expect(usePreparationStore.getState().player.style).toBe("fajador");
   });
+
+  it("modal de golpes solo lista moves desbloqueados", async () => {
+    const user = userEvent.setup();
+    usePreparationStore.getState().configureMatch({
+      matchId: "novice-1",
+      eventType: "friendly",
+      rounds: 3,
+      player: {
+        id: "p1",
+        name: "Novato",
+        imageUrl: null,
+        fuerza: 45,
+        agilidad: 45,
+        vitalidad: 45,
+        style: "estilista",
+        availableStyles: ["estilista"],
+        learnedStances: ["orthodox"],
+        learnedGuards: ["alta", "philly_shell"],
+        skills: { jab: 30, hook: 30 },
+      },
+      rival: {
+        id: "r1",
+        name: "Rival",
+        imageUrl: null,
+        fuerza: 50,
+        agilidad: 50,
+        vitalidad: 50,
+        style: "fajador",
+        availableStyles: ["fajador"],
+        learnedStances: ["orthodox"],
+        learnedGuards: ["baja"],
+        skills: { jab: 40, cross: 40 },
+      },
+    });
+    render(<RoundPreparation />);
+
+    expect(usePreparationStore.getState().plan.guardia).toBe("alta");
+
+    await user.click(screen.getByRole("button", { name: /Elegir golpe slot 1/i }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: /Jab/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Gancho/i })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /Cross/i })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /Uppercut/i })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /Overhand/i })).not.toBeInTheDocument();
+  });
 });
 
 describe("RestScreen", () => {

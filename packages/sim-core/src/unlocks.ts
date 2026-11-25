@@ -63,7 +63,16 @@ export const DEFAULT_SKILL_CONFIG: SkillSystemConfig = {
 };
 
 export const ALL_STANCE_IDS = ["orthodox", "southpaw", "peekaboo"] as const;
-export const ALL_GUARD_IDS = ["alta", "media", "baja", "flexible"] as const;
+export const ALL_GUARD_IDS = [
+  "alta",
+  "media",
+  "baja",
+  "flexible",
+  "philly_shell",
+  "peek_a_boo",
+  "cruzada",
+  "larga",
+] as const;
 export const ALL_STYLE_IDS = [
   "estilista",
   "fajador",
