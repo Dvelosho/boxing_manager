@@ -1,6 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { RoundPreparation } from "../preparation/RoundPreparation";
+import {
+  DEFAULT_BOXER_STYLE,
+  NOVICE_MOVE_SKILL,
+  skillsFromMoves,
+} from "../../data/boxerCreate";
 import { useManagerStore } from "../../stores/managerStore";
 import {
   usePreparationStore,
@@ -9,6 +14,14 @@ import {
 import type { ManagerBoxer } from "../../data/types";
 
 function toPrepCard(b: ManagerBoxer): PrepFighterCard {
+  const style = b.style || DEFAULT_BOXER_STYLE;
+  const learnedGuards =
+    b.learnedGuards?.length > 0 ? b.learnedGuards : ["alta", "baja"];
+  const skills =
+    b.skills && Object.keys(b.skills).length > 0
+      ? b.skills
+      : skillsFromMoves(["jab", "cross"], NOVICE_MOVE_SKILL);
+
   return {
     id: b.id,
     name: b.nickname ? `${b.name} «${b.nickname}»` : b.name,
@@ -16,26 +29,12 @@ function toPrepCard(b: ManagerBoxer): PrepFighterCard {
     fuerza: b.fuerza,
     agilidad: b.agilidad,
     vitalidad: b.vitalidad,
-    style: b.style,
-    availableStyles: [b.style, "estilista", "fajador"].filter(
-      (v, i, a) => a.indexOf(v) === i,
-    ),
-    learnedStances: ["orthodox", "southpaw", "peekaboo"],
-    learnedGuards: ["alta", "media", "baja", "flexible"],
-    skills: {
-      jab: 40,
-      cross: 35,
-      hook: 30,
-      uppercut: 28,
-      directo: 32,
-      gancho: 30,
-      overhand: 20,
-      esquiva: 25,
-      guardia: 30,
-      juegoPies: 22,
-      clinch: 18,
-      respiro: 15,
-    },
+    style,
+    // Novice: single style only (no create-time style picker).
+    availableStyles: [style],
+    learnedStances: ["orthodox", "southpaw"],
+    learnedGuards,
+    skills,
   };
 }
 
@@ -85,3 +84,5 @@ export function EventPrepPage() {
     />
   );
 }
+
+export { toPrepCard };

@@ -18,7 +18,12 @@ export type ManagerBoxer = {
   fuerza: number;
   agilidad: number;
   vitalidad: number;
+  /** Internal combat style; create UI no longer picks this for novices. */
   style: string;
+  /** Guard ids unlocked for prep (novice: exactly 2). */
+  learnedGuards: string[];
+  /** Move skill map; keys present = unlocked for prep slots. */
+  skills: Record<string, number>;
   wins: number;
   losses: number;
   draws: number;

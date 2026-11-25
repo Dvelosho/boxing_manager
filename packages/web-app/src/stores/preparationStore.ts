@@ -39,7 +39,7 @@ export type ConfirmedPreparation = {
 /** Empty round plan: postura/guardia defaults; all 7 slots null → AI fallback. */
 export function emptyRoundPlan(
   postura = "orthodox",
-  guardia = "media",
+  guardia = "alta",
 ): RoundPlan {
   return {
     postura,
@@ -54,10 +54,14 @@ export function emptyRoundPlan(
   };
 }
 
-function buildPlans(rounds: number): Record<string, RoundPlan> {
+function buildPlans(
+  rounds: number,
+  postura = "orthodox",
+  guardia = "alta",
+): Record<string, RoundPlan> {
   const out: Record<string, RoundPlan> = {};
   for (let r = 1; r <= rounds; r++) {
-    out[String(r)] = emptyRoundPlan();
+    out[String(r)] = emptyRoundPlan(postura, guardia);
   }
   return out;
 }
@@ -72,17 +76,13 @@ const defaultPlayer = (): PrepFighterCard => ({
   style: "estilista",
   // New boxers start with one style; demo allows two to exercise the selector.
   availableStyles: ["estilista", "fajador"],
-  learnedStances: ["orthodox", "southpaw", "peekaboo"],
-  learnedGuards: ["alta", "media", "baja", "flexible"],
+  learnedStances: ["orthodox", "southpaw"],
+  learnedGuards: ["alta", "baja", "philly_shell", "flexible"],
   skills: {
     jab: 40,
     cross: 35,
     hook: 30,
     uppercut: 25,
-    directo: 40,
-    gancho: 30,
-    esquiva: 20,
-    guardia: 20,
   },
 });
 
@@ -96,8 +96,11 @@ const defaultRival = (): PrepFighterCard => ({
   style: "contragolpeador",
   availableStyles: ["contragolpeador"],
   learnedStances: ["orthodox", "southpaw"],
-  learnedGuards: ["alta", "media", "baja"],
-  skills: {},
+  learnedGuards: ["alta", "baja"],
+  skills: {
+    jab: 35,
+    cross: 30,
+  },
 });
 
 type PreparationStore = {
@@ -247,7 +250,9 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
 
   configureMatch: ({ matchId, eventType, rounds, player, rival }) => {
     const totalRounds = Math.min(12, Math.max(1, rounds));
-    const plansByRound = buildPlans(totalRounds);
+    const postura = player.learnedStances[0] ?? "orthodox";
+    const guardia = player.learnedGuards[0] ?? "alta";
+    const plansByRound = buildPlans(totalRounds, postura, guardia);
     set({
       matchId,
       eventType,

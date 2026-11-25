@@ -22,10 +22,14 @@ const STANCE_LABELS: Record<string, string> = {
 };
 
 const GUARD_LABELS: Record<string, string> = {
-  alta: "Alta",
+  alta: "Guardia alta",
   media: "Media",
-  baja: "Baja",
+  baja: "Guardia baja",
   flexible: "Flexible",
+  philly_shell: "Philly Shell",
+  peek_a_boo: "Peek-a-Boo",
+  cruzada: "Guardia cruzada",
+  larga: "Guardia larga",
 };
 
 const STYLE_LABELS: Record<string, string> = {
@@ -56,6 +60,30 @@ const ACTION_LABEL: Record<string, string> = Object.fromEntries(
 type Props = {
   onConfirm?: (confirmed: ConfirmedPreparation) => void;
 };
+
+function actionUnlock(
+  actionId: string,
+  profile: ReturnType<typeof createFighterProfile>,
+  skills: Record<string, number>,
+) {
+  if (DEFAULT_SKILL_CONFIG.actions[actionId]) {
+    return isActionUnlocked(actionId, profile, DEFAULT_SKILL_CONFIG);
+  }
+  // Non-catalog actions: only if present on the boxer's skill map.
+  if (actionId in skills) {
+    return {
+      status: "learned" as const,
+      unlocked: true,
+      reason: null,
+      currentSkill: skills[actionId],
+    };
+  }
+  return {
+    status: "notLearned" as const,
+    unlocked: false,
+    reason: "Golpe no aprendido",
+  };
+}
 
 function labelOf(map: Record<string, string>, id: string): string {
   return map[id] ?? id;
@@ -247,7 +275,9 @@ export function RoundPreparation({ onConfirm }: Props) {
     if (search && !a.label.toLowerCase().includes(search.toLowerCase())) {
       return false;
     }
-    return true;
+    // Prep only offers unlocked (learned) moves for this boxer.
+    const unlock = actionUnlock(a.id, profile, player.skills);
+    return unlock.status === "learned";
   });
 
   const eventLabel = eventType === "friendly" ? "Amistoso" : "Ranking";
@@ -413,35 +443,20 @@ export function RoundPreparation({ onConfirm }: Props) {
               </span>
             </button>
           </li>
-          {filtered.map((a) => {
-            const unlock = DEFAULT_SKILL_CONFIG.actions[a.id]
-              ? isActionUnlocked(a.id, profile, DEFAULT_SKILL_CONFIG)
-              : { status: "learned" as const, unlocked: true, reason: null };
-            const locked = unlock.status === "locked";
-            const notLearned = unlock.status === "notLearned";
-            return (
-              <li key={a.id}>
-                <button
-                  type="button"
-                  disabled={locked}
-                  className="flex min-h-touch w-full items-center justify-between rounded-md bg-white/5 px-3 py-3 text-left disabled:opacity-40"
-                  onClick={() => !locked && !notLearned && assignSlot(a.id)}
-                >
-                  <span>
-                    <span className="font-semibold">{a.label}</span>
-                    {(locked || notLearned) && (
-                      <span className="mt-0.5 block text-xs text-amber-300">
-                        {unlock.reason ?? "No disponible"}
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-xs uppercase text-[var(--color-muted)]">
-                    {unlock.status}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+          {filtered.map((a) => (
+            <li key={a.id}>
+              <button
+                type="button"
+                className="flex min-h-touch w-full items-center justify-between rounded-md bg-white/5 px-3 py-3 text-left"
+                onClick={() => assignSlot(a.id)}
+              >
+                <span className="font-semibold">{a.label}</span>
+                <span className="text-xs uppercase text-[var(--color-muted)]">
+                  learned
+                </span>
+              </button>
+            </li>
+          ))}
         </ul>
       </Modal>
     </section>

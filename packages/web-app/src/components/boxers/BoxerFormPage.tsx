@@ -1,6 +1,21 @@
 import { FormEvent, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { BOXER_STYLES, WEIGHT_CLASSES } from "../../data/types";
+import {
+  CREATE_GUARD_COUNT,
+  CREATE_GUARDS,
+  CREATE_MOVE_COUNT,
+  CREATE_MOVES,
+  DEFAULT_BOXER_STYLE,
+  NOVICE_MOVE_SKILL,
+  pickRandom,
+  RANDOM_MALE_NAMES,
+  RANDOM_NICKNAMES,
+  skillsFromMoves,
+  STAT_INFO,
+  togglePick,
+  weightClassRangeLabel,
+} from "../../data/boxerCreate";
+import { WEIGHT_CLASSES } from "../../data/types";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
@@ -21,12 +36,19 @@ export function BoxerFormPage() {
     [getBoxer, id, isNew],
   );
 
+  const existingMoves = useMemo(() => {
+    if (!existing?.skills) return ["jab", "cross"];
+    const keys = Object.keys(existing.skills).filter((k) =>
+      CREATE_MOVES.some((m) => m.id === k),
+    );
+    return keys.length > 0 ? keys : ["jab", "cross"];
+  }, [existing]);
+
   const [name, setName] = useState(existing?.name ?? "");
   const [nickname, setNickname] = useState(existing?.nickname ?? "");
   const [weightClass, setWeightClass] = useState(
     existing?.weightClass ?? WEIGHT_CLASSES[3],
   );
-  const [style, setStyle] = useState(existing?.style ?? BOXER_STYLES[0]);
   const [fuerza, setFuerza] = useState(existing?.fuerza ?? PRIMARY_BASE + 10);
   const [agilidad, setAgilidad] = useState(
     existing?.agilidad ?? PRIMARY_BASE + 10,
@@ -34,15 +56,22 @@ export function BoxerFormPage() {
   const [vitalidad, setVitalidad] = useState(
     existing?.vitalidad ?? PRIMARY_BASE + 10,
   );
+  const [moves, setMoves] = useState<string[]>(
+    existingMoves.slice(0, CREATE_MOVE_COUNT),
+  );
+  const [guards, setGuards] = useState<string[]>(
+    (existing?.learnedGuards ?? ["alta", "baja"]).slice(0, CREATE_GUARD_COUNT),
+  );
+  const [statInfoOpen, setStatInfoOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (!isNew && (!existing || existing.isRival)) {
     return <Navigate to="/boxeadores" replace />;
   }
 
-  const spent =
-    fuerza + agilidad + vitalidad - PRIMARY_BASE * 3;
+  const spent = fuerza + agilidad + vitalidad - PRIMARY_BASE * 3;
   const remaining = PRIMARY_POOL - spent;
+  const weightRange = weightClassRangeLabel(weightClass);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -54,25 +83,37 @@ export function BoxerFormPage() {
       setError(`Te pasaste del pool de ${PRIMARY_POOL} puntos.`);
       return;
     }
+    if (moves.length !== CREATE_MOVE_COUNT) {
+      setError(`Elige exactamente ${CREATE_MOVE_COUNT} movimientos.`);
+      return;
+    }
+    if (guards.length !== CREATE_GUARD_COUNT) {
+      setError(`Elige exactamente ${CREATE_GUARD_COUNT} guardias.`);
+      return;
+    }
+    const payload = {
+      name,
+      nickname,
+      weightClass,
+      style: existing?.style ?? DEFAULT_BOXER_STYLE,
+      fuerza,
+      agilidad,
+      vitalidad,
+      learnedGuards: guards,
+      skills: skillsFromMoves(moves, NOVICE_MOVE_SKILL),
+    };
     if (isNew) {
-      addBoxer({
-        name,
-        nickname,
-        weightClass,
-        style,
-        fuerza,
-        agilidad,
-        vitalidad,
-      });
+      addBoxer(payload);
     } else if (id) {
       updateBoxer(id, {
         name: name.trim(),
         nickname: nickname.trim(),
         weightClass,
-        style,
         fuerza,
         agilidad,
         vitalidad,
+        learnedGuards: guards,
+        skills: skillsFromMoves(moves, NOVICE_MOVE_SKILL),
       });
     }
     navigate("/boxeadores");
@@ -89,23 +130,67 @@ export function BoxerFormPage() {
         </h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           Primarios base {PRIMARY_BASE}; reparte {PRIMARY_POOL} puntos extra.
+          Novato: {CREATE_MOVE_COUNT} golpes y {CREATE_GUARD_COUNT} guardias.
         </p>
       </div>
 
+      <div
+        className="mx-auto flex aspect-[3/4] w-[120px] flex-col items-center justify-center border border-dashed border-white/25 bg-gradient-to-b from-white/10 to-black/40"
+        data-testid="boxer-portrait-placeholder"
+        aria-label="Imagen del boxeador (placeholder)"
+        role="img"
+      >
+        <span className="font-display text-2xl text-white/40" aria-hidden>
+          BOX
+        </span>
+        <span className="mt-1 px-1 text-center text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
+          Sin imagen
+        </span>
+      </div>
+
       <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-        <AuthField
-          id="boxer-name"
-          label="Nombre"
-          value={name}
-          onChange={setName}
-        />
-        <AuthField
-          id="boxer-nick"
-          label="Apodo"
-          value={nickname}
-          onChange={setNickname}
-          required={false}
-        />
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <AuthField
+              id="boxer-name"
+              label="Nombre"
+              value={name}
+              onChange={setName}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            className="!min-h-touch shrink-0"
+            onClick={() => setName(pickRandom(RANDOM_MALE_NAMES, name))}
+            aria-label="Nombre aleatorio"
+          >
+            Random
+          </Button>
+        </div>
+
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <AuthField
+              id="boxer-nick"
+              label="Apodo"
+              value={nickname}
+              onChange={setNickname}
+              required={false}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            className="!min-h-touch shrink-0"
+            onClick={() =>
+              setNickname(pickRandom(RANDOM_NICKNAMES, nickname))
+            }
+            aria-label="Apodo aleatorio"
+          >
+            Random
+          </Button>
+        </div>
 
         <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-weight">
           <span className="font-semibold">Categoría</span>
@@ -121,30 +206,42 @@ export function BoxerFormPage() {
               </option>
             ))}
           </select>
+          {weightRange && (
+            <span
+              className="text-xs text-[var(--color-muted)]"
+              data-testid="weight-range"
+            >
+              Rango oficial aprox.: {weightRange}
+            </span>
+          )}
         </label>
 
-        <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-style">
-          <span className="font-semibold">Estilo</span>
-          <select
-            id="boxer-style"
-            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
-            value={style}
-            onChange={(e) => setStyle(e.target.value)}
-          >
-            {BOXER_STYLES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <StatSlider label="Fuerza" value={fuerza} onChange={setFuerza} />
-        <StatSlider label="Agilidad" value={agilidad} onChange={setAgilidad} />
+        <StatSlider
+          label="Fuerza"
+          value={fuerza}
+          onChange={setFuerza}
+          infoOpen={statInfoOpen === "Fuerza"}
+          onToggleInfo={() =>
+            setStatInfoOpen((s) => (s === "Fuerza" ? null : "Fuerza"))
+          }
+        />
+        <StatSlider
+          label="Agilidad"
+          value={agilidad}
+          onChange={setAgilidad}
+          infoOpen={statInfoOpen === "Agilidad"}
+          onToggleInfo={() =>
+            setStatInfoOpen((s) => (s === "Agilidad" ? null : "Agilidad"))
+          }
+        />
         <StatSlider
           label="Vitalidad"
           value={vitalidad}
           onChange={setVitalidad}
+          infoOpen={statInfoOpen === "Vitalidad"}
+          onToggleInfo={() =>
+            setStatInfoOpen((s) => (s === "Vitalidad" ? null : "Vitalidad"))
+          }
         />
 
         <p
@@ -152,6 +249,82 @@ export function BoxerFormPage() {
         >
           Puntos restantes: {remaining}
         </p>
+
+        <fieldset data-testid="move-picker">
+          <legend className="mb-2 font-semibold">
+            Movimientos ({moves.length}/{CREATE_MOVE_COUNT})
+          </legend>
+          <p className="mb-2 text-xs text-[var(--color-muted)]">
+            Elige exactamente {CREATE_MOVE_COUNT}. El resto queda bloqueado.
+          </p>
+          <div className="flex flex-col gap-2">
+            {CREATE_MOVES.map((m) => {
+              const checked = moves.includes(m.id);
+              const disabled = !checked && moves.length >= CREATE_MOVE_COUNT;
+              return (
+                <label
+                  key={m.id}
+                  className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
+                    checked
+                      ? "border-brand bg-brand/20"
+                      : "border-white/15 bg-black/20"
+                  } ${disabled ? "opacity-40" : ""}`}
+                >
+                  <input
+                    type="checkbox"
+                    className="h-5 w-5 accent-brand"
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={() =>
+                      setMoves((prev) =>
+                        togglePick(prev, m.id, CREATE_MOVE_COUNT),
+                      )
+                    }
+                  />
+                  <span className="font-semibold">{m.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <fieldset data-testid="guard-picker">
+          <legend className="mb-2 font-semibold">
+            Guardias ({guards.length}/{CREATE_GUARD_COUNT})
+          </legend>
+          <p className="mb-2 text-xs text-[var(--color-muted)]">
+            Elige exactamente {CREATE_GUARD_COUNT} de 6.
+          </p>
+          <div className="flex flex-col gap-2">
+            {CREATE_GUARDS.map((g) => {
+              const checked = guards.includes(g.id);
+              const disabled = !checked && guards.length >= CREATE_GUARD_COUNT;
+              return (
+                <label
+                  key={g.id}
+                  className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
+                    checked
+                      ? "border-brand bg-brand/20"
+                      : "border-white/15 bg-black/20"
+                  } ${disabled ? "opacity-40" : ""}`}
+                >
+                  <input
+                    type="checkbox"
+                    className="h-5 w-5 accent-brand"
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={() =>
+                      setGuards((prev) =>
+                        togglePick(prev, g.id, CREATE_GUARD_COUNT),
+                      )
+                    }
+                  />
+                  <span className="font-semibold">{g.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
 
         {error && (
           <p className="text-sm text-brand-light" role="alert">
@@ -171,17 +344,40 @@ function StatSlider({
   label,
   value,
   onChange,
+  infoOpen,
+  onToggleInfo,
 }: {
   label: string;
   value: number;
   onChange: (n: number) => void;
+  infoOpen: boolean;
+  onToggleInfo: () => void;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span className="flex justify-between font-semibold">
-        {label}
+    <div className="flex flex-col gap-1 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 font-semibold">
+          {label}
+          <button
+            type="button"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 text-xs text-[var(--color-muted)]"
+            aria-label={`Info de ${label}`}
+            aria-expanded={infoOpen}
+            onClick={onToggleInfo}
+          >
+            i
+          </button>
+        </span>
         <span>{value}</span>
-      </span>
+      </div>
+      {infoOpen && (
+        <p
+          className="rounded-md bg-white/5 px-2 py-1.5 text-xs text-[var(--color-muted)]"
+          role="note"
+        >
+          {STAT_INFO[label]}
+        </p>
+      )}
       <input
         type="range"
         min={PRIMARY_BASE}
@@ -189,7 +385,8 @@ function StatSlider({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         className="min-h-touch accent-brand"
+        aria-label={label}
       />
-    </label>
+    </div>
   );
 }

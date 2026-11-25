@@ -91,6 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           agilidad: 50,
           vitalidad: 40,
           style: "estilista",
+          learnedGuards: ["alta", "baja"],
+          skills: { jab: 30, cross: 30 },
         });
       }
       setLoading(false);
