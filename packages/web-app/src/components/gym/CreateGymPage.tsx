@@ -33,24 +33,30 @@ export function CreateGymPage() {
       return;
     }
 
-    // Ensure store is keyed to the auth uid (avoids silent no-op in commit).
-    if (!useManagerStore.getState().uid) {
-      loadForUid(user.uid);
-    }
+    try {
+      // Ensure store is keyed to the auth uid (avoids silent no-op in commit).
+      if (!useManagerStore.getState().uid) {
+        loadForUid(user.uid);
+      }
 
-    setGym({
-      name,
-      city,
-      country,
-      logoUrl: logoUrl.trim() || PLACEHOLDER_LOGO,
-    });
+      // Logo URL is optional — empty uses app icon placeholder.
+      const saved = setGym({
+        name,
+        city,
+        country,
+        logoUrl: logoUrl.trim() || PLACEHOLDER_LOGO,
+      });
 
-    if (!useManagerStore.getState().gym) {
+      if (!saved) {
+        setError("No se pudo guardar el gimnasio. Intenta de nuevo.");
+        return;
+      }
+
+      navigate("/", { replace: true });
+    } catch {
+      // Persist / id generation must never look like a dead button.
       setError("No se pudo guardar el gimnasio. Intenta de nuevo.");
-      return;
     }
-
-    navigate("/", { replace: true });
   }
 
   return (

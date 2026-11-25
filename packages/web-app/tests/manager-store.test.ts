@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useManagerStore } from "../src/stores/managerStore";
 
 describe("managerStore local persistence", () => {
@@ -49,6 +49,26 @@ describe("managerStore local persistence", () => {
     });
     expect(result).toBeNull();
     expect(useManagerStore.getState().gym).toBeNull();
+  });
+
+  it("setGym sigue en memoria si localStorage.setItem lanza", () => {
+    const store = useManagerStore.getState();
+    store.loadForUid("uid-storage-blocked");
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("QuotaExceededError");
+    });
+    try {
+      const result = useManagerStore.getState().setGym({
+        name: "Ring Memoria",
+        city: "Santiago",
+        country: "Chile",
+        logoUrl: "",
+      });
+      expect(result?.name).toBe("Ring Memoria");
+      expect(useManagerStore.getState().gym?.name).toBe("Ring Memoria");
+    } finally {
+      setItem.mockRestore();
+    }
   });
 
   it("finishEvent actualiza marcador del boxeador", () => {
