@@ -5,6 +5,11 @@ import {
 } from "./catalog.js";
 import { checkKnockdown } from "./critical.js";
 import {
+  isDistanceValidForAction,
+  normalizeDistance,
+  type DistanceInput,
+} from "./distance.js";
+import {
   accumulateRoundDamage,
   checkRoundKnockdown,
   getStandingRoom,
@@ -18,6 +23,8 @@ import {
   ritmoGainHitReceived,
 } from "./ritmo.js";
 import type { RNG } from "./rng.js";
+import { skillMultipliers } from "./skills.js";
+import { resolveGuardIntercept } from "./targets.js";
 import type {
   Action,
   FighterState,
@@ -34,6 +41,8 @@ export type ResolveHitOptions = {
   tick?: number;
   phase?: Phase | string;
   knockdownRules?: KnockdownRules;
+  /** Shared bout distance; invalid → automatic miss. */
+  distance?: DistanceInput;
 };
 
 export type ResolveHitResult = {
@@ -46,8 +55,12 @@ export type ResolveHitResult = {
   knockedDown?: boolean;
   /** True when the punch was absorbed on a high guard (block ritmo gain). */
   blocked?: boolean;
+  /** True when defender guard intercepted (hit-to-guard). */
+  hitToGuard?: boolean;
   /** True when the miss was aided by defender evasion. */
   evaded?: boolean;
+  /** True when action was invalid at current distance. */
+  invalidDistance?: boolean;
 };
 
 function clamp(n: number, min: number, max: number): number {
@@ -100,18 +113,52 @@ export function resolveHit(
   const atkRitmo = getRitmoModifier(attacker.ritmo);
   const defRitmo = getRitmoModifier(defender.ritmo);
   const gains = tuningCatalog.ritmo.gains;
+  const distance = normalizeDistance(options.distance ?? "mid");
+
+  // Invalid distance → automatic miss (or ineligible if mode says so — same outcome).
+  if (!isDistanceValidForAction(action.validDistances, distance)) {
+    const missDelta = gains.missed;
+    events.push({
+      type: "punch_missed",
+      tick,
+      target: defender.id,
+      highlight: "none",
+      category: "combat",
+      phase: options.phase !== undefined ? String(options.phase) : undefined,
+      ritmoChange: missDelta,
+      data: {
+        actionId: action.id,
+        attackerId: attacker.id,
+        p: 0,
+        invalidDistance: true,
+        distance,
+        punchTarget: action.punchTarget ?? "head",
+      },
+    });
+    pushRitmo(events, attacker, missDelta, tick, options.phase, "invalidDistance");
+    return {
+      hit: false,
+      damage: 0,
+      equilibriumDamage: 0,
+      events,
+      hitChance: 0,
+      invalidDistance: true,
+    };
+  }
 
   const skill = action.skill ?? 50;
+  const curve = skillMultipliers(skill);
   const baseDamage = action.baseDamage ?? 0;
   const kFue = action.kFue ?? 0;
   const eqBase = action.equilibriumDamage ?? 0;
 
-  // factorSkill = 0.5 + 0.5 * (skill / 100)  ∈ [0.5, 1.0]
+  // Legacy factorSkill kept as soft floor; skillCurve is the primary mult.
   const factorSkill =
     formulas.damage.skillFloor +
     (formulas.damage.skillCeiling - formulas.damage.skillFloor) * (skill / 100);
 
-  let dañoBruto = baseDamage * factorSkill + attacker.stats.daño * kFue;
+  let dañoBruto =
+    baseDamage * factorSkill * curve.damageMult + attacker.stats.daño * kFue;
 
   // Style actionMods.damage (e.g. Fajador gancho +20%)
   if (styleMods.damage !== undefined) {
@@ -128,12 +175,12 @@ export function resolveHit(
     dañoBruto *= attacker.damageModifier;
   }
 
-  // Ritmo damage band
+  // Ritmo damage band (frozen → ×1.0)
   dañoBruto *= 1 + atkRitmo.damage;
 
   // Accuracy pipeline
   let p =
-    actionAccuracy(action) +
+    actionAccuracy(action) * curve.accuracyMult +
     skill * formulas.accuracy.skillCoefficient +
     (attacker.stats.velocidad - defender.stats.velocidad) *
       formulas.accuracy.speedDifferenceCoefficient -
@@ -171,6 +218,8 @@ export function resolveHit(
         attackerId: attacker.id,
         p,
         evaded,
+        distance,
+        punchTarget: action.punchTarget ?? "head",
       },
     });
     pushRitmo(events, attacker, gains.missed, tick, options.phase, "missed");
@@ -217,7 +266,8 @@ export function resolveHit(
     });
   }
 
-  const damage = dañoBruto * (1 - mitigación);
+  const intercept = resolveGuardIntercept(defender, action);
+  let damage = dañoBruto * (1 - mitigación) * intercept.damageMult;
   let equilibriumDamage = eqBase;
   if (styleMods.damage !== undefined) {
     equilibriumDamage *= 1 + styleMods.damage;
@@ -229,9 +279,8 @@ export function resolveHit(
     equilibriumDamage *= 1.35;
   }
   equilibriumDamage *= 1 - mitigación;
-  // Ritmo also scales eq damage via attacker's damage band (already in dañoBruto path);
-  // eqBase path applies the same band for consistency.
   equilibriumDamage *= 1 + atkRitmo.damage;
+  equilibriumDamage *= intercept.damageMult;
 
   defender.hp = Math.max(0, defender.hp - damage);
   defender.equilibrium = Math.max(0, defender.equilibrium - equilibriumDamage);
@@ -240,10 +289,10 @@ export function resolveHit(
   accumulateRoundDamage(defender, damage, rules);
   const standing = getStandingRoom(defender, rules);
 
-  const blocked = Boolean(defender.guarding);
+  const blocked = Boolean(defender.guarding) || intercept.intercepted;
+  const eventType = intercept.intercepted ? "punch_blocked" : "punch_landed";
   events.push({
-    // Keep punch_landed for ÉPICA/v4 consumers; block is ritmo + data flag only.
-    type: "punch_landed",
+    type: eventType,
     tick,
     target: defender.id,
     highlight: "none",
@@ -261,18 +310,25 @@ export function resolveHit(
       standingRoom: standing.remaining,
       standingRatio: standing.ratio,
       blocked,
+      hitToGuard: intercept.intercepted,
+      interceptReason: intercept.reason,
+      punchTarget: action.punchTarget ?? "head",
+      distance,
     },
   });
 
   // Ritmo gains: hit connected / received / block / counter
-  const connectedGain = ritmoGainHitConnected(damage);
-  const receivedGain = ritmoGainHitReceived(damage);
-  pushRitmo(events, attacker, connectedGain, tick, options.phase, "hitConnected");
-  pushRitmo(events, defender, receivedGain, tick, options.phase, "hitReceived");
+  // Hit-to-guard: attacker does not "break" ritmo (gains still applied via frozen no-op).
+  if (!intercept.intercepted) {
+    const connectedGain = ritmoGainHitConnected(damage);
+    const receivedGain = ritmoGainHitReceived(damage);
+    pushRitmo(events, attacker, connectedGain, tick, options.phase, "hitConnected");
+    pushRitmo(events, defender, receivedGain, tick, options.phase, "hitReceived");
+  }
   if (blocked) {
     pushRitmo(events, defender, gains.blocked, tick, options.phase, "blocked");
   }
-  if (options.isCounter) {
+  if (options.isCounter && !intercept.intercepted) {
     pushRitmo(
       events,
       attacker,
@@ -333,6 +389,7 @@ export function resolveHit(
     hitChance: p,
     knockedDown: kd.knockedDown,
     blocked,
+    hitToGuard: intercept.intercepted,
   };
 }
 

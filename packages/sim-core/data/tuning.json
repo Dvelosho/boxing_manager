@@ -64,6 +64,26 @@
       "skillFloor": 0.5,
       "skillCeiling": 1.0
     },
+    "skillCurve": {
+      "pivot": 20,
+      "below": {
+        "accuracyMin": 0.85,
+        "damageMin": 0.85,
+        "costMax": 1.15
+      },
+      "above": {
+        "damageBonusMax": 0.25,
+        "costReductionMax": 0.15,
+        "accuracyBonusMax": 0.1
+      }
+    },
+    "guardIntercept": {
+      "damageMult": 0.05,
+      "alwaysInterceptGuarding": true
+    },
+    "invalidDistance": {
+      "mode": "miss"
+    },
     "energyCost": {
       "vitalityCoefficient": 0.3,
       "skillReduction": 0.4,
@@ -93,6 +113,10 @@
       "maxAttempts": 3
     }
   },
+  "distance": {
+    "initial": "mid",
+    "footworkEnergyScale": 1.0
+  },
   "ai": {
     "studyPhaseTicks": 30,
     "exchangePhaseTicks": 210,
@@ -107,6 +131,7 @@
     "ringControl": 0.1
   },
   "ritmo": {
+    "frozen": true,
     "initial": 50,
     "max": 100,
     "recoveryBetweenRounds": 20,

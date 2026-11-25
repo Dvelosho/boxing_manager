@@ -30,7 +30,7 @@ function ctx(
     tick: 10,
     ticksPerRound: 300,
     rivalInClinch: false,
-    distance: "medium",
+    distance: "mid",
     ...overrides,
   };
 }

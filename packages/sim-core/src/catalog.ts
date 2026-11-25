@@ -20,7 +20,8 @@ export type ActionMod = {
 export type AiBehavior = {
   preferredActions?: string[];
   aggressionThreshold?: number;
-  distancePreference?: "long" | "medium" | "close";
+  /** Preferred bout distance (mid replaces legacy medium). */
+  distancePreference?: "long" | "mid" | "medium" | "close";
   breatheAtEnergy?: number;
   counterDamageBonus?: number;
 };
@@ -45,6 +46,21 @@ export type CatalogAction = {
   recoveryTicks?: number;
   category?: string;
   description?: string;
+  punchTarget?: "head" | "body" | "guard";
+  validDistances?: Array<"close" | "mid" | "long">;
+  distanceDelta?: number;
+  tier?: "basic" | "intermediate" | "advanced";
+  aliasOf?: string;
+  unlockRequirements?: Record<string, number | string>;
+  evasionBonus?: number;
+  energyRegenBonus?: number;
+  rivalEnergyDrain?: number;
+  selfEnergyRegen?: number;
+  energyRegen?: number;
+  resistenciaBonus?: number;
+  defensePenalty?: number;
+  mitigationBonus?: number;
+  equilibriumDrain?: number;
 };
 
 export type ActionsCatalog = {
@@ -55,6 +71,36 @@ export type ActionsCatalog = {
 export type StylesCatalog = {
   version: string;
   styles: Record<string, StyleEntry>;
+};
+
+export type GuardEntry = {
+  id: string;
+  name: string;
+  mitigation: number;
+  vision: number;
+  energyCostPerTick: number;
+  covers?: Array<"head" | "body">;
+};
+
+export type GuardsCatalog = {
+  version: string;
+  guards: Record<string, GuardEntry>;
+};
+
+export type StanceEntry = {
+  id: string;
+  name: string;
+  tier?: string;
+  range: number;
+  headDefense: number;
+  bodyDefense: number;
+  speed: number;
+  skillKey?: string;
+};
+
+export type StancesCatalog = {
+  version: string;
+  stances: Record<string, StanceEntry>;
 };
 
 const PhaseWindowSchema = z.object({
@@ -82,6 +128,7 @@ const RitmoScaledGainSchema = z.object({
 });
 
 export const RitmoTuningSchema = z.object({
+  frozen: z.boolean().optional().default(false),
   initial: z.number(),
   max: z.number().positive(),
   recoveryBetweenRounds: z.number(),
@@ -108,6 +155,20 @@ export const RitmoTuningSchema = z.object({
   }),
 });
 export type RitmoTuning = z.infer<typeof RitmoTuningSchema>;
+
+const SkillCurveSchema = z.object({
+  pivot: z.number(),
+  below: z.object({
+    accuracyMin: z.number(),
+    damageMin: z.number(),
+    costMax: z.number(),
+  }),
+  above: z.object({
+    damageBonusMax: z.number(),
+    costReductionMax: z.number(),
+    accuracyBonusMax: z.number(),
+  }),
+});
 
 export const TuningCatalogSchema = z.object({
   version: z.string().optional(),
@@ -158,6 +219,18 @@ export const TuningCatalogSchema = z.object({
       skillFloor: z.number(),
       skillCeiling: z.number(),
     }),
+    skillCurve: SkillCurveSchema.optional(),
+    guardIntercept: z
+      .object({
+        damageMult: z.number().min(0).max(1),
+        alwaysInterceptGuarding: z.boolean(),
+      })
+      .optional(),
+    invalidDistance: z
+      .object({
+        mode: z.enum(["miss", "ineligible"]),
+      })
+      .optional(),
     energyCost: z
       .object({
         vitalityCoefficient: z.number(),
@@ -174,6 +247,12 @@ export const TuningCatalogSchema = z.object({
       })
       .optional(),
   }),
+  distance: z
+    .object({
+      initial: z.enum(["close", "mid", "long"]),
+      footworkEnergyScale: z.number().positive(),
+    })
+    .optional(),
   ai: z.object({
     studyPhaseTicks: z.number(),
     exchangePhaseTicks: z.number(),
@@ -206,8 +285,26 @@ export const actionsCatalog = loadJson<ActionsCatalog>(
   import.meta.url,
 );
 
+export const guardsCatalog = loadJson<GuardsCatalog>(
+  "../data/guards.json",
+  import.meta.url,
+);
+
+export const stancesCatalog = loadJson<StancesCatalog>(
+  "../data/stances.json",
+  import.meta.url,
+);
+
 export function getCatalogAction(id: string): CatalogAction | undefined {
   return actionsCatalog.actions[id];
+}
+
+export function getGuardEntry(id: string): GuardEntry | undefined {
+  return guardsCatalog.guards[id];
+}
+
+export function getStanceEntry(id: string): StanceEntry | undefined {
+  return stancesCatalog.stances[id];
 }
 
 export function normalizeStyleId(estilo: string): string {
@@ -229,4 +326,9 @@ export function getStyleActionMods(
 
 export function getCounterDamageBonus(estilo: string): number {
   return getStyleEntry(estilo)?.aiBehavior?.counterDamageBonus ?? 0;
+}
+
+/** Initial shared bout distance from tuning (default mid). */
+export function initialCombatDistance(): "close" | "mid" | "long" {
+  return tuningCatalog.distance?.initial ?? "mid";
 }

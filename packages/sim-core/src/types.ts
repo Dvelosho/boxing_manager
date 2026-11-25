@@ -170,6 +170,14 @@ export const ActionTypeSchema = z.enum([
 ]);
 export type ActionType = z.infer<typeof ActionTypeSchema>;
 
+/** Shared bout distance (close / mid / long). */
+export const CombatDistanceSchema = z.enum(["close", "mid", "long"]);
+export type CombatDistance = z.infer<typeof CombatDistanceSchema>;
+
+/** Punch landing zone (head / body / guard). */
+export const PunchTargetSchema = z.enum(["head", "body", "guard"]);
+export type PunchTarget = z.infer<typeof PunchTargetSchema>;
+
 /**
  * Discrete sim action (Golpe / defensive move).
  * Fields mirror data/actions.json; `cost` / `ticks` are the runtime values.
@@ -206,9 +214,22 @@ export const ActionSchema = z.object({
       "control",
       "recovery",
       "block",
+      "footwork",
     ])
     .optional(),
+  /** Entity target (opponent vs self). */
   target: z.enum(["opponent", "self"]).default("opponent"),
+  /** Punch landing zone for offensive actions. */
+  punchTarget: PunchTargetSchema.optional(),
+  /** Distances where this action is valid; empty/omitted = all. */
+  validDistances: z.array(CombatDistanceSchema).optional(),
+  /**
+   * Footwork shift applied on success: −1 closer, +1 farther.
+   * Shared bout distance moves for both fighters.
+   */
+  distanceDelta: z.number().int().min(-2).max(2).optional(),
+  /** Catalog tier for unlock scaffolding. */
+  tier: z.enum(["basic", "intermediate", "advanced"]).optional(),
 });
 export type Action = z.infer<typeof ActionSchema>;
 
