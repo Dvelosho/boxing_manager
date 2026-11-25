@@ -12,10 +12,12 @@
   },
   "dependencies": {
     "@boxing-manager/sim-core": "workspace:*",
+    "firebase": "^13.4.0",
     "idb": "^7.1.1",
     "pixi.js": "^7.3.3",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
+    "react-router-dom": "^7.18.6",
     "workbox-window": "^7.0.0",
     "zustand": "^4.4.7"
   },
