@@ -59,12 +59,22 @@ function loadSnapshot(uid: string): ManagerSnapshot {
   }
 }
 
-function persist(snapshot: ManagerSnapshot): void {
-  localStorage.setItem(storageKey(snapshot.uid), JSON.stringify(snapshot));
+/** Best-effort localStorage write. Returns false when storage is blocked/full. */
+function persist(snapshot: ManagerSnapshot): boolean {
+  try {
+    localStorage.setItem(storageKey(snapshot.uid), JSON.stringify(snapshot));
+    return true;
+  } catch {
+    // Safari private mode / quota / security errors — keep in-memory state.
+    return false;
+  }
 }
 
 function newId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID()}`;
+  const uuid =
+    globalThis.crypto?.randomUUID?.() ??
+    `${Date.now().toString(36)}-${Math.random().toString(16).slice(2)}`;
+  return `${prefix}-${uuid}`;
 }
 
 type ManagerState = {
@@ -137,6 +147,8 @@ function commit(
     events: patch.events ?? events,
     updatedAt: new Date().toISOString(),
   };
+  // Always update memory when uid is present. Persist is best-effort so a
+  // blocked localStorage cannot throw out of setGym / AuthProvider hydrate.
   persist(next);
   set({
     gym: next.gym,

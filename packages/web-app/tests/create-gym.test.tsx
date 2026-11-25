@@ -113,4 +113,50 @@ describe("CreateGymPage flow", () => {
     expect(useManagerStore.getState().uid).toBe("uid-create");
     expect(useManagerStore.getState().gym?.name).toBe("Ring Sur");
   });
+
+  it("localStorage bloqueado: crea gym en memoria y navega (no botón muerto)", async () => {
+    const user = userEvent.setup();
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("QuotaExceededError");
+    });
+    try {
+      renderFlow();
+
+      await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Bloqueado");
+      await user.type(screen.getByLabelText(/^Ciudad$/i), "Santiago");
+      await user.type(screen.getByLabelText(/^País$/i), "Chile");
+      // Logo left empty on purpose (optional).
+      await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("home")).toHaveTextContent("Ring Bloqueado");
+      });
+      expect(useManagerStore.getState().gym?.logoUrl).toBe("/sprites/icon-192.png");
+      expect(screen.queryByRole("alert")).toBeNull();
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it("si setGym retorna null muestra error y no navega", async () => {
+    const user = userEvent.setup();
+    const spy = vi
+      .spyOn(useManagerStore.getState(), "setGym")
+      .mockReturnValue(null);
+    try {
+      renderFlow();
+
+      await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "X");
+      await user.type(screen.getByLabelText(/^Ciudad$/i), "Y");
+      await user.type(screen.getByLabelText(/^País$/i), "Z");
+      await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        /No se pudo guardar el gimnasio/i,
+      );
+      expect(screen.queryByTestId("home")).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
