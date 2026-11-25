@@ -41,6 +41,16 @@ describe("managerStore local persistence", () => {
     expect(useManagerStore.getState().roster()[0]?.name).toBe("Ana Pérez");
   });
 
+  it("setGym sin uid no muta estado y retorna null", () => {
+    const result = useManagerStore.getState().setGym({
+      name: "Fantasma",
+      city: "Santiago",
+      country: "Chile",
+    });
+    expect(result).toBeNull();
+    expect(useManagerStore.getState().gym).toBeNull();
+  });
+
   it("finishEvent actualiza marcador del boxeador", () => {
     const store = useManagerStore.getState();
     store.loadForUid("uid-c");

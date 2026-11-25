@@ -80,7 +80,7 @@ type ManagerState = {
     city: string;
     country: string;
     logoUrl?: string | null;
-  }) => ManagerGym;
+  }) => ManagerGym | null;
   addBoxer: (input: Omit<ManagerBoxer, "id" | "createdAt" | "isRival" | "wins" | "losses" | "draws"> & {
     wins?: number;
     losses?: number;
@@ -124,9 +124,11 @@ function commit(
   set: (partial: Partial<ManagerState>) => void,
   get: () => ManagerState,
   patch: Partial<Pick<ManagerSnapshot, "gym" | "boxers" | "events">>,
-): void {
+): boolean {
   const { uid, gym, boxers, events } = get();
-  if (!uid) return;
+  // Without a uid, persist would write under a null key and leave React
+  // state unchanged — callers (e.g. CreateGymPage) would look like a no-op.
+  if (!uid) return false;
   const next: ManagerSnapshot = {
     version: 1,
     uid,
@@ -141,6 +143,7 @@ function commit(
     boxers: next.boxers,
     events: next.events,
   });
+  return true;
 }
 
 export const useManagerStore = create<ManagerState>((set, get) => ({
@@ -181,7 +184,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       logoUrl: input.logoUrl?.trim() || null,
       createdAt: get().gym?.createdAt ?? new Date().toISOString(),
     };
-    commit(set, get, { gym });
+    if (!commit(set, get, { gym })) return null;
     return gym;
   },
 
