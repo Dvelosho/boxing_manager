@@ -208,10 +208,12 @@ function cmp(left: number, op: string, right: number): boolean {
 }
 
 function effectRecipient(
-  effect: { target?: unknown },
+  effect: PhaseEventDef["effects"][number],
   context: PhaseEventContext,
 ): FighterState {
-  return effect.target === "defender" ? context.defender : context.attacker;
+  return (effect as { target?: string }).target === "defender"
+    ? context.defender
+    : context.attacker;
 }
 
 function renderTemplate(
