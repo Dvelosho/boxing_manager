@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   MATCH_EVENT_ROUNDS,
@@ -13,8 +13,8 @@ export function NewEventPage() {
   const createEvent = useManagerStore((s) => s.createEvent);
   const navigate = useNavigate();
 
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
-  const [date, setDate] = useState(today);
+  const gameDate = useManagerStore((s) => s.gameDate);
+  const [date, setDate] = useState(gameDate);
   const [eventType, setEventType] = useState<MatchEventType>("friendly");
   const [rounds, setRounds] = useState(MATCH_EVENT_ROUNDS.friendly);
   const [boxerId, setBoxerId] = useState(roster[0]?.id ?? "");
@@ -77,6 +77,7 @@ export function NewEventPage() {
             id="event-date"
             type="date"
             required
+            min={gameDate}
             value={date}
             onChange={(e) => setDate(e.target.value)}
             className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"

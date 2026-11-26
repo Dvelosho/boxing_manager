@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { daysBetween } from "@boxing-manager/sim-core/training";
+import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 
 const NEWS_PLACEHOLDER =
@@ -8,6 +10,11 @@ export function HomePage() {
   const gym = useManagerStore((s) => s.gym);
   const roster = useManagerStore((s) => s.roster());
   const events = useManagerStore((s) => s.events);
+  const gameDate = useManagerStore((s) => s.gameDate);
+  const nextFight = events
+    .filter((e) => e.status !== "done" && e.date >= gameDate)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const daysToFight = nextFight ? daysBetween(gameDate, nextFight.date) : null;
 
   return (
     <section className="flex flex-col gap-6">
@@ -38,6 +45,38 @@ export function HomePage() {
           <p className="font-display text-2xl">{events.length}</p>
         </div>
       </div>
+
+      <article
+        className="rounded-md border border-white/10 p-3"
+        data-testid="home-calendar"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+              Fecha del juego
+            </p>
+            <p className="font-display text-xl">{formatGameDate(gameDate)}</p>
+            <p className="mt-1 text-xs text-[var(--color-muted)]">
+              {nextFight && daysToFight !== null
+                ? daysToFight === 0
+                  ? "Hoy es la pelea"
+                  : `Pelea en ${daysToFight} ${daysToFight === 1 ? "día" : "días"} (${formatGameDate(nextFight.date)})`
+                : "Sin peleas programadas"}
+            </p>
+          </div>
+          <Link
+            to={
+              nextFight
+                ? `/entrenamiento?boxeador=${nextFight.boxerId}&evento=${nextFight.id}`
+                : "/entrenamiento"
+            }
+            className="touch-target inline-flex shrink-0 items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+            data-testid="home-train"
+          >
+            Entrenar
+          </Link>
+        </div>
+      </article>
 
       <div className="flex flex-col gap-2">
         <Link

@@ -137,6 +137,24 @@ describe("BoxerFormPage create redesign", () => {
     expect(card.availableStyles).toEqual(["estilista"]);
   });
 
+  it("la edad es elegible entre 18 y 40 y se guarda", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const select = screen.getByLabelText(/^Edad/i) as HTMLSelectElement;
+    expect(select.value).toBe("22");
+    const values = Array.from(select.options).map((o) => Number(o.value));
+    expect(Math.min(...values)).toBe(18);
+    expect(Math.max(...values)).toBe(40);
+
+    await user.type(screen.getByLabelText(/^Nombre$/i), "Vieja Guardia");
+    await user.selectOptions(select, "35");
+    await user.click(screen.getByRole("button", { name: /^Crear$/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("roster")).toHaveTextContent("Vieja Guardia");
+    });
+    expect(useManagerStore.getState().roster()[0]!.age).toBe(35);
+  });
+
   it("Random rellena nombre y apodo", async () => {
     const user = userEvent.setup();
     renderForm();

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { LoginPage } from "../src/components/auth/LoginPage";
 import { RegisterPage } from "../src/components/auth/RegisterPage";
 import { HomePage } from "../src/components/home/HomePage";
-import { TrainingPlaceholder } from "../src/components/training/TrainingPlaceholder";
+import { TrainingPage } from "../src/components/training/TrainingPage";
 import { useManagerStore } from "../src/stores/managerStore";
 
 const authState = vi.hoisted(() => ({
@@ -90,15 +90,15 @@ describe("Home + entrenamiento placeholders", () => {
     expect(screen.getByText(/placeholder fijo/i)).toBeInTheDocument();
   });
 
-  it("entrenamiento muestra Próximamente", () => {
+  it("entrenamiento sin boxeadores pide crear uno", () => {
     render(
       <MemoryRouter>
         <Routes>
-          <Route path="/" element={<TrainingPlaceholder />} />
+          <Route path="/" element={<TrainingPage />} />
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByTestId("training-placeholder")).toBeInTheDocument();
-    expect(screen.getByText("Próximamente")).toBeInTheDocument();
+    expect(screen.getByTestId("training-empty")).toBeInTheDocument();
+    expect(screen.getByText(/crea un boxeador/i)).toBeInTheDocument();
   });
 });

@@ -15,6 +15,9 @@ import {
   togglePick,
   weightClassRangeLabel,
 } from "../../data/boxerCreate";
+import { DEFAULT_BOXER_AGE } from "../../data/boxerTraining";
+import { targetLabel, formatLevel } from "../../data/trainingLabels";
+import { trainingConfig } from "@boxing-manager/sim-core/training";
 import { WEIGHT_CLASSES } from "../../data/types";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -49,6 +52,7 @@ export function BoxerFormPage() {
   const [weightClass, setWeightClass] = useState(
     existing?.weightClass ?? WEIGHT_CLASSES[3],
   );
+  const [age, setAge] = useState(existing?.age ?? DEFAULT_BOXER_AGE);
   const [fuerza, setFuerza] = useState(existing?.fuerza ?? PRIMARY_BASE + 10);
   const [agilidad, setAgilidad] = useState(
     existing?.agilidad ?? PRIMARY_BASE + 10,
@@ -79,15 +83,25 @@ export function BoxerFormPage() {
       setError("El nombre es obligatorio.");
       return;
     }
-    if (remaining < 0) {
+    if (isNew && remaining < 0) {
       setError(`Te pasaste del pool de ${PRIMARY_POOL} puntos.`);
       return;
     }
-    if (moves.length !== CREATE_MOVE_COUNT) {
+    if (
+      isNew &&
+      (age < trainingConfig.calendar.minAge ||
+        age > trainingConfig.calendar.maxAge)
+    ) {
+      setError(
+        `La edad debe estar entre ${trainingConfig.calendar.minAge} y ${trainingConfig.calendar.maxAge}.`,
+      );
+      return;
+    }
+    if (isNew && moves.length !== CREATE_MOVE_COUNT) {
       setError(`Elige exactamente ${CREATE_MOVE_COUNT} movimientos.`);
       return;
     }
-    if (guards.length !== CREATE_GUARD_COUNT) {
+    if (isNew && guards.length !== CREATE_GUARD_COUNT) {
       setError(`Elige exactamente ${CREATE_GUARD_COUNT} guardias.`);
       return;
     }
@@ -96,6 +110,7 @@ export function BoxerFormPage() {
       nickname,
       weightClass,
       style: existing?.style ?? DEFAULT_BOXER_STYLE,
+      age,
       fuerza,
       agilidad,
       vitalidad,
@@ -105,15 +120,11 @@ export function BoxerFormPage() {
     if (isNew) {
       addBoxer(payload);
     } else if (id) {
+      // Stats, moves and guards evolve with training: never reset them here.
       updateBoxer(id, {
         name: name.trim(),
         nickname: nickname.trim(),
         weightClass,
-        fuerza,
-        agilidad,
-        vitalidad,
-        learnedGuards: guards,
-        skills: skillsFromMoves(moves, NOVICE_MOVE_SKILL),
       });
     }
     navigate("/boxeadores");
@@ -129,8 +140,9 @@ export function BoxerFormPage() {
           {isNew ? "Nuevo boxeador" : "Editar boxeador"}
         </h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          Primarios base {PRIMARY_BASE}; reparte {PRIMARY_POOL} puntos extra.
-          Novato: {CREATE_MOVE_COUNT} golpes y {CREATE_GUARD_COUNT} guardias.
+          {isNew
+            ? `Primarios base ${PRIMARY_BASE}; reparte ${PRIMARY_POOL} puntos extra. Novato: ${CREATE_MOVE_COUNT} golpes y ${CREATE_GUARD_COUNT} guardias.`
+            : "Stats, golpes y guardias evolucionan con el entrenamiento."}
         </p>
       </div>
 
@@ -183,9 +195,7 @@ export function BoxerFormPage() {
             type="button"
             variant="secondary"
             className="!min-h-touch shrink-0"
-            onClick={() =>
-              setNickname(pickRandom(RANDOM_NICKNAMES, nickname))
-            }
+            onClick={() => setNickname(pickRandom(RANDOM_NICKNAMES, nickname))}
             aria-label="Apodo aleatorio"
           >
             Random
@@ -216,115 +226,188 @@ export function BoxerFormPage() {
           )}
         </label>
 
-        <StatSlider
-          label="Fuerza"
-          value={fuerza}
-          onChange={setFuerza}
-          infoOpen={statInfoOpen === "Fuerza"}
-          onToggleInfo={() =>
-            setStatInfoOpen((s) => (s === "Fuerza" ? null : "Fuerza"))
-          }
-        />
-        <StatSlider
-          label="Agilidad"
-          value={agilidad}
-          onChange={setAgilidad}
-          infoOpen={statInfoOpen === "Agilidad"}
-          onToggleInfo={() =>
-            setStatInfoOpen((s) => (s === "Agilidad" ? null : "Agilidad"))
-          }
-        />
-        <StatSlider
-          label="Vitalidad"
-          value={vitalidad}
-          onChange={setVitalidad}
-          infoOpen={statInfoOpen === "Vitalidad"}
-          onToggleInfo={() =>
-            setStatInfoOpen((s) => (s === "Vitalidad" ? null : "Vitalidad"))
-          }
-        />
-
-        <p
-          className={`text-sm ${remaining < 0 ? "text-brand-light" : "text-[var(--color-muted)]"}`}
-        >
-          Puntos restantes: {remaining}
-        </p>
-
-        <fieldset data-testid="move-picker">
-          <legend className="mb-2 font-semibold">
-            Movimientos ({moves.length}/{CREATE_MOVE_COUNT})
-          </legend>
-          <p className="mb-2 text-xs text-[var(--color-muted)]">
-            Elige exactamente {CREATE_MOVE_COUNT}. El resto queda bloqueado.
-          </p>
-          <div className="flex flex-col gap-2">
-            {CREATE_MOVES.map((m) => {
-              const checked = moves.includes(m.id);
-              const disabled = !checked && moves.length >= CREATE_MOVE_COUNT;
-              return (
-                <label
-                  key={m.id}
-                  className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
-                    checked
-                      ? "border-brand bg-brand/20"
-                      : "border-white/15 bg-black/20"
-                  } ${disabled ? "opacity-40" : ""}`}
-                >
-                  <input
-                    type="checkbox"
-                    className="h-5 w-5 accent-brand"
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={() =>
-                      setMoves((prev) =>
-                        togglePick(prev, m.id, CREATE_MOVE_COUNT),
-                      )
-                    }
-                  />
-                  <span className="font-semibold">{m.label}</span>
-                </label>
-              );
-            })}
+        {isNew ? (
+          <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-age">
+            <span className="font-semibold">Edad</span>
+            <select
+              id="boxer-age"
+              className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+              value={age}
+              onChange={(e) => setAge(Number(e.target.value))}
+            >
+              {Array.from(
+                {
+                  length:
+                    trainingConfig.calendar.maxAge -
+                    trainingConfig.calendar.minAge +
+                    1,
+                },
+                (_, i) => trainingConfig.calendar.minAge + i,
+              ).map((n) => (
+                <option key={n} value={n}>
+                  {n} años
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-[var(--color-muted)]">
+              Entre {trainingConfig.calendar.minAge} y{" "}
+              {trainingConfig.calendar.maxAge}. Cada{" "}
+              {trainingConfig.calendar.daysPerYear} días de carrera cumple un
+              año; la edad cambia cómo progresa.
+            </span>
+          </label>
+        ) : (
+          <div className="text-sm" data-testid="boxer-age-readonly">
+            <span className="font-semibold">Edad</span>
+            <p className="text-[var(--color-muted)]">
+              {existing?.age} años (avanza con el calendario)
+            </p>
           </div>
-        </fieldset>
+        )}
 
-        <fieldset data-testid="guard-picker">
-          <legend className="mb-2 font-semibold">
-            Guardias ({guards.length}/{CREATE_GUARD_COUNT})
-          </legend>
-          <p className="mb-2 text-xs text-[var(--color-muted)]">
-            Elige exactamente {CREATE_GUARD_COUNT} de 6.
-          </p>
-          <div className="flex flex-col gap-2">
-            {CREATE_GUARDS.map((g) => {
-              const checked = guards.includes(g.id);
-              const disabled = !checked && guards.length >= CREATE_GUARD_COUNT;
-              return (
-                <label
-                  key={g.id}
-                  className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
-                    checked
-                      ? "border-brand bg-brand/20"
-                      : "border-white/15 bg-black/20"
-                  } ${disabled ? "opacity-40" : ""}`}
-                >
-                  <input
-                    type="checkbox"
-                    className="h-5 w-5 accent-brand"
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={() =>
-                      setGuards((prev) =>
-                        togglePick(prev, g.id, CREATE_GUARD_COUNT),
-                      )
-                    }
-                  />
-                  <span className="font-semibold">{g.label}</span>
-                </label>
-              );
-            })}
+        {!isNew && existing && (
+          <div
+            className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+            data-testid="boxer-progress-summary"
+          >
+            <p>
+              Fuerza {formatLevel(existing.fuerza)} · Agilidad{" "}
+              {formatLevel(existing.agilidad)} · Vitalidad{" "}
+              {formatLevel(existing.vitalidad)}
+            </p>
+            <p className="mt-1 text-xs text-[var(--color-muted)]">
+              Golpes:{" "}
+              {Object.entries(existing.skills)
+                .map(
+                  ([k, v]) =>
+                    `${targetLabel({ kind: "move", id: k })} ${formatLevel(v)}`,
+                )
+                .join(" · ")}
+            </p>
+            <p className="mt-1 text-xs text-[var(--color-muted)]">
+              Guardias:{" "}
+              {existing.learnedGuards
+                .map((g) => targetLabel({ kind: "guard", id: g }))
+                .join(" · ")}
+            </p>
           </div>
-        </fieldset>
+        )}
+
+        {isNew && (
+          <>
+            <StatSlider
+              label="Fuerza"
+              value={fuerza}
+              onChange={setFuerza}
+              infoOpen={statInfoOpen === "Fuerza"}
+              onToggleInfo={() =>
+                setStatInfoOpen((s) => (s === "Fuerza" ? null : "Fuerza"))
+              }
+            />
+            <StatSlider
+              label="Agilidad"
+              value={agilidad}
+              onChange={setAgilidad}
+              infoOpen={statInfoOpen === "Agilidad"}
+              onToggleInfo={() =>
+                setStatInfoOpen((s) => (s === "Agilidad" ? null : "Agilidad"))
+              }
+            />
+            <StatSlider
+              label="Vitalidad"
+              value={vitalidad}
+              onChange={setVitalidad}
+              infoOpen={statInfoOpen === "Vitalidad"}
+              onToggleInfo={() =>
+                setStatInfoOpen((s) => (s === "Vitalidad" ? null : "Vitalidad"))
+              }
+            />
+
+            <p
+              className={`text-sm ${remaining < 0 ? "text-brand-light" : "text-[var(--color-muted)]"}`}
+            >
+              Puntos restantes: {remaining}
+            </p>
+
+            <fieldset data-testid="move-picker">
+              <legend className="mb-2 font-semibold">
+                Movimientos ({moves.length}/{CREATE_MOVE_COUNT})
+              </legend>
+              <p className="mb-2 text-xs text-[var(--color-muted)]">
+                Elige exactamente {CREATE_MOVE_COUNT}. El resto queda bloqueado.
+              </p>
+              <div className="flex flex-col gap-2">
+                {CREATE_MOVES.map((m) => {
+                  const checked = moves.includes(m.id);
+                  const disabled =
+                    !checked && moves.length >= CREATE_MOVE_COUNT;
+                  return (
+                    <label
+                      key={m.id}
+                      className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
+                        checked
+                          ? "border-brand bg-brand/20"
+                          : "border-white/15 bg-black/20"
+                      } ${disabled ? "opacity-40" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="h-5 w-5 accent-brand"
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() =>
+                          setMoves((prev) =>
+                            togglePick(prev, m.id, CREATE_MOVE_COUNT),
+                          )
+                        }
+                      />
+                      <span className="font-semibold">{m.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <fieldset data-testid="guard-picker">
+              <legend className="mb-2 font-semibold">
+                Guardias ({guards.length}/{CREATE_GUARD_COUNT})
+              </legend>
+              <p className="mb-2 text-xs text-[var(--color-muted)]">
+                Elige exactamente {CREATE_GUARD_COUNT} de 6.
+              </p>
+              <div className="flex flex-col gap-2">
+                {CREATE_GUARDS.map((g) => {
+                  const checked = guards.includes(g.id);
+                  const disabled =
+                    !checked && guards.length >= CREATE_GUARD_COUNT;
+                  return (
+                    <label
+                      key={g.id}
+                      className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
+                        checked
+                          ? "border-brand bg-brand/20"
+                          : "border-white/15 bg-black/20"
+                      } ${disabled ? "opacity-40" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="h-5 w-5 accent-brand"
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() =>
+                          setGuards((prev) =>
+                            togglePick(prev, g.id, CREATE_GUARD_COUNT),
+                          )
+                        }
+                      />
+                      <span className="font-semibold">{g.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </>
+        )}
 
         {error && (
           <p className="text-sm text-brand-light" role="alert">

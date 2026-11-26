@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { daysBetween } from "@boxing-manager/sim-core/training";
 import { RoundPreparation } from "../preparation/RoundPreparation";
 import {
   DEFAULT_BOXER_STYLE,
@@ -32,7 +33,8 @@ function toPrepCard(b: ManagerBoxer): PrepFighterCard {
     style,
     // Novice: single style only (no create-time style picker).
     availableStyles: [style],
-    learnedStances: ["orthodox", "southpaw"],
+    learnedStances:
+      b.learnedStances?.length > 0 ? b.learnedStances : ["orthodox", "southpaw"],
     learnedGuards,
     skills,
   };
@@ -43,6 +45,7 @@ export function EventPrepPage() {
   const getEvent = useManagerStore((s) => s.getEvent);
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const updateEvent = useManagerStore((s) => s.updateEvent);
+  const gameDate = useManagerStore((s) => s.gameDate);
   const navigate = useNavigate();
   const configureMatch = usePreparationStore((s) => s.configureMatch);
   const configuredFor = useRef<string | null>(null);
@@ -75,13 +78,38 @@ export function EventPrepPage() {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
   }
 
+  const daysLeft = daysBetween(gameDate, event.date);
+
   return (
-    <RoundPreparation
-      onConfirm={() => {
-        updateEvent(event.id, { status: "fight" });
-        navigate(`/evento/${event.id}/pelea`);
-      }}
-    />
+    <>
+      {daysLeft > 0 && (
+        <aside
+          className="mb-4 flex items-center justify-between gap-3 rounded-md border border-white/10 bg-white/5 p-3"
+          data-testid="prep-training-cta"
+        >
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold">
+              Faltan {daysLeft} {daysLeft === 1 ? "día" : "días"} para la pelea
+            </p>
+            <p className="text-xs text-[var(--color-muted)]">
+              Planifica el entrenamiento hasta el {event.date}.
+            </p>
+          </div>
+          <Link
+            to={`/entrenamiento?boxeador=${player.id}&evento=${event.id}`}
+            className="touch-target inline-flex shrink-0 items-center justify-center rounded-md bg-brand px-3 py-2 text-sm font-semibold text-white"
+          >
+            Entrenar
+          </Link>
+        </aside>
+      )}
+      <RoundPreparation
+        onConfirm={() => {
+          updateEvent(event.id, { status: "fight" });
+          navigate(`/evento/${event.id}/pelea`);
+        }}
+      />
+    </>
   );
 }
 

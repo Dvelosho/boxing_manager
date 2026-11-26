@@ -459,6 +459,13 @@ export const FighterProfileSchema = z.object({
   combosSkill: z.number().min(0).max(100).default(0),
   /** Combo ids learned (see data/ritmoCombos.json). */
   learnedCombos: z.array(z.string()).default([]),
+  /**
+   * Training aptitudes (not moves): stance_*, guard_* and defense_* levels 0–100
+   * (data/training.json). Kept apart from `skills`, whose keys are moves.
+   */
+  aptitudes: z.record(z.string(), z.number()).default({}),
+  /** Learning progress in sessions, keyed "move:id" / "combo:id" / "stance:id" / "guard:id". */
+  learningProgress: z.record(z.string(), z.number()).default({}),
 });
 export type FighterProfile = z.infer<typeof FighterProfileSchema>;
 
