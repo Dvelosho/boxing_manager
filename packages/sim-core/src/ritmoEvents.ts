@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { loadJson } from "./catalog.js";
+import ritmoEventsJson from "../data/ritmoEvents.json" with { type: "json" };
 import type { RNG } from "./rng.js";
 import { GameEventHighlightSchema, type FighterState, type GameEvent } from "./types.js";
 
@@ -19,9 +19,8 @@ export const RitmoEventsFileSchema = z.object({
 });
 export type RitmoEventsConfig = z.infer<typeof RitmoEventsFileSchema>;
 
-const defaultConfig: RitmoEventsConfig = RitmoEventsFileSchema.parse(
-  loadJson("../data/ritmoEvents.json", import.meta.url),
-);
+const defaultConfig: RitmoEventsConfig =
+  RitmoEventsFileSchema.parse(ritmoEventsJson);
 
 export type RitmoEventContext = {
   tick: number;

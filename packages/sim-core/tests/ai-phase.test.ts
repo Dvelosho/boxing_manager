@@ -30,6 +30,7 @@ describe("DecisionEngine phase modifiers (REFACTOR v4)", () => {
           tick: phase === Phase.INITIAL ? 10 : 100,
           ticksPerRound: 300,
           phase,
+          distance: "long",
         });
         if (["jab", "directo", "gancho", "uppercut"].includes(action.id)) {
           offense += 1;

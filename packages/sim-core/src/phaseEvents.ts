@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { loadJson } from "./catalog.js";
+import phaseEventsJson from "../data/phaseEvents.json" with { type: "json" };
 import { getPhase, Phase } from "./phase.js";
 import type { RNG } from "./rng.js";
 import type { FighterState, GameEvent } from "./types.js";
@@ -31,9 +31,8 @@ const PhaseEventsFileSchema = z.object({
 
 export type PhaseEventsConfig = z.infer<typeof PhaseEventsFileSchema>;
 
-const defaultConfig: PhaseEventsConfig = PhaseEventsFileSchema.parse(
-  loadJson("../data/phaseEvents.json", import.meta.url),
-);
+const defaultConfig: PhaseEventsConfig =
+  PhaseEventsFileSchema.parse(phaseEventsJson);
 
 export type PhaseEventContext = {
   tick: number;
@@ -208,6 +207,15 @@ function cmp(left: number, op: string, right: number): boolean {
   }
 }
 
+function effectRecipient(
+  effect: PhaseEventDef["effects"][number],
+  context: PhaseEventContext,
+): FighterState {
+  return (effect as { target?: string }).target === "defender"
+    ? context.defender
+    : context.attacker;
+}
+
 function renderTemplate(
   template: string,
   ctx: PhaseEventContext,
@@ -292,16 +300,20 @@ export class PhaseEventEngine {
         case "forceCounter":
           forceCounter = true;
           break;
-        case "applyDamageModifier":
-          damageModifier *= Number((effect as { factor?: number }).factor ?? 1);
-          context.attacker.damageModifier =
-            (context.attacker.damageModifier || 1) * damageModifier;
+        // One-shot modifiers (consumed by the recipient's next landed punch):
+        // a new event replaces a pending one instead of compounding with it.
+        case "applyDamageModifier": {
+          const factor = Number((effect as { factor?: number }).factor ?? 1);
+          damageModifier *= factor;
+          effectRecipient(effect, context).damageModifier = factor;
           break;
-        case "applyAccuracyModifier":
-          accuracyModifier *= Number((effect as { factor?: number }).factor ?? 1);
-          context.attacker.accuracyModifier =
-            (context.attacker.accuracyModifier || 1) * accuracyModifier;
+        }
+        case "applyAccuracyModifier": {
+          const factor = Number((effect as { factor?: number }).factor ?? 1);
+          accuracyModifier *= factor;
+          effectRecipient(effect, context).accuracyModifier = factor;
           break;
+        }
         case "applyEnergyCost": {
           const amount = Number(
             (effect as { amount?: number; factor?: number }).amount ??

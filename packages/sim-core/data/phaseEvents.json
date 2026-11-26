@@ -81,7 +81,7 @@
           "template": "{defender} lee el golpe y responde con un contragolpe limpio",
           "effects": [
             { "type": "forceCounter", "target": "defender" },
-            { "type": "applyDamageModifier", "factor": 1.35 }
+            { "type": "applyDamageModifier", "factor": 1.2, "target": "defender" }
           ]
         },
         {

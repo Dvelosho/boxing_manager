@@ -5,7 +5,7 @@
       "id": "estilista",
       "name": "Estilista",
       "secondaryMods": {
-        "daño": -0.05,
+        "daño": 0.05,
         "defensa": 0.08,
         "velocidad": 0.12,
         "equilibrio": 0.05,
@@ -27,7 +27,7 @@
         "footwork_out": { "energyCost": -0.05 }
       },
       "aiBehavior": {
-        "preferredActions": ["jab", "directo", "esquiva", "juegoPies"],
+        "preferredActions": ["jab", "directo", "esquiva", "juegoPies", "footwork_out"],
         "aggressionThreshold": 0.40,
         "distancePreference": "long",
         "breatheAtEnergy": 0.40
@@ -59,7 +59,7 @@
         "footwork_in": { "energyCost": -0.05 }
       },
       "aiBehavior": {
-        "preferredActions": ["gancho", "uppercut", "clinch", "guardia"],
+        "preferredActions": ["gancho", "uppercut", "clinch", "guardia", "footwork_in"],
         "aggressionThreshold": 0.25,
         "distancePreference": "close",
         "breatheAtEnergy": 0.25

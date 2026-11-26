@@ -82,3 +82,44 @@ describe("PhaseEventEngine pools", () => {
     expect(found).toBeTruthy();
   });
 });
+
+describe("PhaseEventEngine one-shot modifiers", () => {
+  it("COUNTER_LIMPIO buffs the countering defender, not the attacker", () => {
+    const attacker = initFighterState(BASE, "fajador", "orthodox", "media", "atk");
+    const defender = initFighterState(
+      BASE,
+      "contragolpeador",
+      "orthodox",
+      "media",
+      "def",
+    );
+    const engine = new PhaseEventEngine(createRng(7));
+    const counter = engine
+      .poolFor(Phase.MIDDLE)
+      .find((e) => e.id === "COUNTER_LIMPIO")!;
+
+    const applied = engine.applyEffects(counter, {
+      tick: 100,
+      attacker,
+      defender,
+    });
+
+    expect(applied.forceCounter).toBe(true);
+    expect(defender.damageModifier).toBeCloseTo(1.2);
+    expect(attacker.damageModifier).toBe(1);
+  });
+
+  it("repeated events do not compound a pending damage modifier", () => {
+    const { attacker, defender } = fighters("fajador");
+    const engine = new PhaseEventEngine(createRng(7));
+    const rush = engine
+      .poolFor(Phase.FINAL)
+      .find((e) => e.id === "ULTIMO_PUSH")!;
+
+    for (let i = 0; i < 5; i++) {
+      engine.applyEffects(rush, { tick: 260, attacker, defender });
+    }
+
+    expect(attacker.damageModifier).toBeCloseTo(1.25);
+  });
+});
