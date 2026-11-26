@@ -16,6 +16,25 @@ describe("managerStore local persistence", () => {
     );
   });
 
+  it("un boxeador nuevo recibe los combos de sus 2 golpes iniciales", () => {
+    const store = useManagerStore.getState();
+    store.loadForUid("uid-combos");
+    const boxer = store.addBoxer({
+      name: "Leo Díaz",
+      nickname: "El Rayo",
+      weightClass: "Ligero",
+      fuerza: 50,
+      agilidad: 50,
+      vitalidad: 50,
+      style: "estilista",
+      learnedGuards: ["alta", "baja"],
+      skills: { hook: 30, uppercut: 30 },
+    });
+    expect(boxer.learnedCombos).toEqual(["hook_uppercut"]);
+    expect(boxer.combosSkill).toBeGreaterThan(0);
+    expect(boxer.combosSkill).toBeLessThanOrEqual(20);
+  });
+
   it("persiste gym y boxeadores por uid", () => {
     const store = useManagerStore.getState();
     store.loadForUid("uid-b");

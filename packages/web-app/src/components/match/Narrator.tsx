@@ -18,6 +18,7 @@ const TEMPLATES: Record<string, (e: GameEvent) => string> = {
   CUT: () => "Se abre un corte.",
   STAGGER: () => "Tambalea tras el impacto.",
   COUNTER_HIT: () => "¡Contragolpe demoledor!",
+  combo: (e) => `¡Combinación! ${String(e.data.name ?? e.data.comboId ?? "")}`.trim(),
   round_start: (e) => `Comienza el asalto ${String(e.data.round ?? "")}.`,
   round_end: () => "Fin del asalto.",
   match_end: () => "Suena la campana final.",

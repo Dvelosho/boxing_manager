@@ -7,6 +7,7 @@ import {
   roundsForEventType,
   type MatchEventType,
 } from "@boxing-manager/sim-core/types";
+import { createFighterProfile } from "@boxing-manager/sim-core/unlocks";
 import {
   DEFAULT_BOXER_STYLE,
   NOVICE_MOVE_SKILL,
@@ -30,11 +31,15 @@ function normalizeBoxer(b: ManagerBoxer): ManagerBoxer {
     b.skills && Object.keys(b.skills).length > 0
       ? b.skills
       : skillsFromMoves(["jab", "cross"], NOVICE_MOVE_SKILL);
+  // New boxers start with the combos of their starting punches (sim-core rule).
+  const starter = createFighterProfile({ skills });
   return {
     ...b,
     style: b.style || DEFAULT_BOXER_STYLE,
     learnedGuards,
     skills,
+    combosSkill: b.combosSkill ?? starter.combosSkill,
+    learnedCombos: b.learnedCombos ?? starter.learnedCombos,
   };
 }
 
