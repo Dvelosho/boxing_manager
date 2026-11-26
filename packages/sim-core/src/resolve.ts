@@ -10,7 +10,9 @@ import {
   getStandingRoom,
   resolveKnockdownRules,
 } from "./knockdown.js";
+import type { ComboModifiers } from "./combos.js";
 import type { Phase } from "./phase.js";
+import { registerRitmoReceived, registerRitmoSuccess } from "./ritmo.js";
 import type { RNG } from "./rng.js";
 import { skillMultipliers } from "./skills.js";
 import { resolveGuardIntercept } from "./targets.js";
@@ -28,6 +30,8 @@ export type ResolveHitOptions = {
   knockdownRules?: KnockdownRules;
   /** Shared bout distance; invalid → automatic miss. */
   distance?: DistanceInput;
+  /** Set when this punch is step `step` (0-based) of a combo. */
+  combo?: { id: string; step: number; modifiers: ComboModifiers };
 };
 
 export type ResolveHitResult = {
@@ -54,6 +58,22 @@ function clamp(n: number, min: number, max: number): number {
 
 function actionAccuracy(action: Action): number {
   return action.accuracy ?? 0.5;
+}
+
+/** Post-punch ritmo of both fighters, keyed by id (HUD / log consumers). */
+function ritmoSnapshot(
+  attacker: FighterState,
+  defender: FighterState,
+): Record<string, number> {
+  return { [attacker.id]: attacker.ritmo, [defender.id]: defender.ritmo };
+}
+
+function comboData(
+  options: ResolveHitOptions,
+): Record<string, unknown> {
+  return options.combo
+    ? { comboId: options.combo.id, comboStep: options.combo.step }
+    : {};
 }
 
 /**
@@ -90,6 +110,8 @@ export function resolveHit(
         invalidDistance: true,
         distance,
         punchTarget: action.punchTarget ?? "head",
+        ritmo: ritmoSnapshot(attacker, defender),
+        ...comboData(options),
       },
     });
     return {
@@ -121,6 +143,10 @@ export function resolveHit(
     dañoBruto *= 1 + styleMods.damage;
   }
 
+  if (options.combo) {
+    dañoBruto *= options.combo.modifiers.damageMult;
+  }
+
   // Phase-event temporary damage modifier on attacker
   if (attacker.damageModifier && attacker.damageModifier !== 1) {
     dañoBruto *= attacker.damageModifier;
@@ -138,6 +164,10 @@ export function resolveHit(
   if (styleMods.accuracy !== undefined) {
     p += styleMods.accuracy;
   }
+  if (options.combo) {
+    p = (p + options.combo.modifiers.accuracyBonus) *
+      options.combo.modifiers.accuracyMult;
+  }
   if (attacker.accuracyModifier && attacker.accuracyModifier !== 1) {
     p *= attacker.accuracyModifier;
   }
@@ -150,6 +180,7 @@ export function resolveHit(
   const hit = rng.next() < p;
   if (!hit) {
     const evaded = defender.evasion > 0;
+    if (evaded) registerRitmoSuccess(defender, "evaded");
     events.push({
       type: "punch_missed",
       tick,
@@ -164,6 +195,8 @@ export function resolveHit(
         evaded,
         distance,
         punchTarget: action.punchTarget ?? "head",
+        ritmo: ritmoSnapshot(attacker, defender),
+        ...comboData(options),
       },
     });
     return {
@@ -203,6 +236,14 @@ export function resolveHit(
   accumulateRoundDamage(defender, damage, rules);
   const standing = getStandingRoom(defender, rules);
 
+  if (intercept.intercepted) {
+    registerRitmoSuccess(attacker, "guardHit");
+    registerRitmoReceived(defender, "guard");
+  } else {
+    registerRitmoSuccess(attacker, "hitLanded");
+    registerRitmoReceived(defender, action.punchTarget === "body" ? "body" : "head");
+  }
+
   const blocked = Boolean(defender.guarding) || intercept.intercepted;
   const eventType = intercept.intercepted ? "punch_blocked" : "punch_landed";
   events.push({
@@ -228,6 +269,8 @@ export function resolveHit(
       interceptReason: intercept.reason,
       punchTarget: action.punchTarget ?? "head",
       distance,
+      ritmo: ritmoSnapshot(attacker, defender),
+      ...comboData(options),
     },
   });
 

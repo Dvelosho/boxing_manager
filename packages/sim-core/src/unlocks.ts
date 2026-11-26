@@ -4,6 +4,8 @@
  */
 
 import { actionsCatalog } from "./catalog.js";
+import { starterCombos } from "./combos.js";
+import { ritmoCombosConfig } from "./ritmo.js";
 import type { FighterProfile, SkillMap } from "./types.js";
 
 export type { FighterProfile, SkillMap };
@@ -155,13 +157,19 @@ export const STANCE_SKILL_KEYS = [
   "stance_peekaboo",
 ] as const;
 
-/** Create a FighterProfile with all stances/guards learned (compat with existing tests). */
+/**
+ * Create a FighterProfile with all stances/guards learned (compat with existing tests).
+ * New boxers start with a low combos skill and the combos made only of their
+ * starting moves (e.g. jab+cross → Uno-dos) whose requirements they meet.
+ */
 export function createFighterProfile(
   partial: Partial<FighterProfile> & {
     baseStats?: Partial<FighterProfile["baseStats"]>;
   } = {},
 ): FighterProfile {
   const style = partial.style ?? "estilista";
+  const combosSkill =
+    partial.combosSkill ?? ritmoCombosConfig.combos.starterCombosSkill;
   const availableStyles =
     partial.availableStyles ??
     (style ? [style] : (["estilista"] as string[]));
@@ -177,6 +185,9 @@ export function createFighterProfile(
     learnedGuards: partial.learnedGuards ?? [...ALL_GUARD_IDS],
     skills: partial.skills ?? {},
     style,
+    combosSkill,
+    learnedCombos:
+      partial.learnedCombos ?? starterCombos(partial.skills ?? {}, combosSkill),
     availableStyles:
       availableStyles.includes(style) || !style
         ? availableStyles

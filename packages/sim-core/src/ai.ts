@@ -5,6 +5,12 @@ import {
   type CatalogAction,
 } from "./catalog.js";
 import {
+  availableCombos,
+  comboModifiers,
+  isComboValidAtDistance,
+  type ComboDef,
+} from "./combos.js";
+import {
   footworkDeltaToward,
   isDistanceValidForAction,
   normalizeDistance,
@@ -13,6 +19,7 @@ import {
 } from "./distance.js";
 import { calculateEnergyCost } from "./economy.js";
 import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
+import { ritmoCombosConfig, ritmoMax } from "./ritmo.js";
 import type { RNG } from "./rng.js";
 import type { Action, FighterState, RoundPlan } from "./types.js";
 
@@ -198,6 +205,68 @@ export class DecisionEngine {
     if (footwork) return footwork;
 
     return this.chooseAdaptive(context, mods);
+  }
+
+  /**
+   * Combo decision (deterministic, no RNG). Returns the combo to open now or null.
+   * - Needs: not staggered, rival not clinching/down, energy ≥ ai.minEnergyFraction.
+   * - Style trigger: "affordable" fires as soon as a combo is paid;
+   *   "rivalInRecovery" (contragolpeador) waits for the rival's post-punch
+   *   recovery unless ritmo reached fireAnywayAtRitmo (default: max).
+   * - Candidates: learned + requirements met, ritmo ≥ cost, valid at the
+   *   current distance, total discounted energy affordable.
+   * - Styles with preferredPunches only open combos containing at least one.
+   * - Pick: most punches from the style's preferredPunches, then the higher
+   *   ritmo cost (bigger combo), then catalog order.
+   */
+  chooseCombo(context: CombatContext): ComboDef | null {
+    const f = this.fighter;
+    if (f.cannotAttack || f.staggerTicks > 0) return null;
+    if (context.rivalInClinch || context.opponent.isDown) return null;
+    const ai = ritmoCombosConfig.combos.ai;
+    const energyFrac = f.energyMax > 0 ? f.energy / f.energyMax : 0;
+    if (energyFrac < ai.minEnergyFraction) return null;
+
+    const styleAi = ai.styles[f.style] ?? ai.styles.default;
+    if (
+      styleAi?.trigger === "rivalInRecovery" &&
+      !context.opponent.inRecovery &&
+      f.ritmo < (styleAi.fireAnywayAtRitmo ?? ritmoMax())
+    ) {
+      return null;
+    }
+    const preferred = new Set(styleAi?.preferredPunches ?? []);
+    const mods = getPhaseModifiers(resolvePhase(context));
+    const distance = normalizeDistance(context.distance ?? "mid");
+
+    let best: ComboDef | null = null;
+    let bestScore = -1;
+    for (const combo of availableCombos(f)) {
+      if (combo.ritmoCost > f.ritmo) continue;
+      if (!isComboValidAtDistance(combo, distance)) continue;
+      const { energyFactor } = comboModifiers(combo, f.combosSkill);
+      let energy = 0;
+      for (const id of combo.punches) {
+        const action = this.resolveId(id);
+        if (!action) {
+          energy = Number.POSITIVE_INFINITY;
+          break;
+        }
+        energy += calculateEnergyCost(action, f, {
+          phaseEnergyCostMod: mods.energyCostMod,
+          energyCostFactor: energyFactor,
+        });
+      }
+      if (energy > f.energy) continue;
+      const affinity = combo.punches.filter((p) => preferred.has(p)).length;
+      if (preferred.size > 0 && affinity === 0) continue;
+      const score = affinity * 100 + combo.ritmoCost;
+      if (score > bestScore) {
+        best = combo;
+        bestScore = score;
+      }
+    }
+    return best;
   }
 
   /** Effective energy cost after phase modifiers. */

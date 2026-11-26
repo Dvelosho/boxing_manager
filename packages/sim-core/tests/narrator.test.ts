@@ -56,6 +56,23 @@ describe("summarizeWindow", () => {
     expect(summary!.text.toLowerCase()).toMatch(/falla|pero/);
   });
 
+  it("mentions a combo by name", () => {
+    const combo: GameEvent = {
+      type: "combo",
+      tick: 1,
+      target: "alpha",
+      highlight: "major",
+      category: "combat",
+      data: { attackerId: "alpha", comboId: "jab_cross", name: "Uno-dos" },
+    };
+    const events = [combo, landed(1, "alpha", "bravo", "jab"), landed(2, "alpha", "bravo", "cross")];
+    const s = summarizeWindow(events, 0, 9, { names: { alpha: "Rocky" } });
+    expect(s?.text).toContain("Rocky lanza la combinación «Uno-dos»");
+    expect(s?.highlight).toBe("major");
+    const feed = buildNarratorFeed(events);
+    expect(feed.some((f) => f.text.includes("«Uno-dos»"))).toBe(true);
+  });
+
   it("is deterministic for the same inputs", () => {
     const events: GameEvent[] = [
       landed(0, "a", "b", "jab"),
