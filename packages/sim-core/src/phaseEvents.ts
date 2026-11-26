@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { loadJson } from "./catalog.js";
+import phaseEventsJson from "../data/phaseEvents.json" with { type: "json" };
 import { getPhase, Phase } from "./phase.js";
 import type { RNG } from "./rng.js";
 import type { FighterState, GameEvent } from "./types.js";
@@ -31,9 +31,8 @@ const PhaseEventsFileSchema = z.object({
 
 export type PhaseEventsConfig = z.infer<typeof PhaseEventsFileSchema>;
 
-const defaultConfig: PhaseEventsConfig = PhaseEventsFileSchema.parse(
-  loadJson("../data/phaseEvents.json", import.meta.url),
-);
+const defaultConfig: PhaseEventsConfig =
+  PhaseEventsFileSchema.parse(phaseEventsJson);
 
 export type PhaseEventContext = {
   tick: number;

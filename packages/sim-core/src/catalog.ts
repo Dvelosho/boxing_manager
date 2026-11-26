@@ -1,11 +1,10 @@
-import { readFileSync } from "node:fs";
 import { z } from "zod";
+import actionsJson from "../data/actions.json" with { type: "json" };
+import guardsJson from "../data/guards.json" with { type: "json" };
+import stancesJson from "../data/stances.json" with { type: "json" };
+import stylesJson from "../data/styles.json" with { type: "json" };
+import tuningJson from "../data/tuning.json" with { type: "json" };
 import { KnockdownRulesSchema } from "./types.js";
-
-export function loadJson<T>(relativeFromCaller: string, callerUrl: string): T {
-  const url = new URL(relativeFromCaller, callerUrl);
-  return JSON.parse(readFileSync(url, "utf8")) as T;
-}
 
 export type ActionMod = {
   damage?: number;
@@ -271,29 +270,16 @@ export const TuningCatalogSchema = z.object({
 
 export type TuningCatalog = z.infer<typeof TuningCatalogSchema>;
 
-export const stylesCatalog = loadJson<StylesCatalog>(
-  "../data/styles.json",
-  import.meta.url,
-);
+export const stylesCatalog = stylesJson as StylesCatalog;
 
-export const tuningCatalog: TuningCatalog = TuningCatalogSchema.parse(
-  loadJson("../data/tuning.json", import.meta.url),
-);
+export const tuningCatalog: TuningCatalog =
+  TuningCatalogSchema.parse(tuningJson);
 
-export const actionsCatalog = loadJson<ActionsCatalog>(
-  "../data/actions.json",
-  import.meta.url,
-);
+export const actionsCatalog = actionsJson as ActionsCatalog;
 
-export const guardsCatalog = loadJson<GuardsCatalog>(
-  "../data/guards.json",
-  import.meta.url,
-);
+export const guardsCatalog = guardsJson as GuardsCatalog;
 
-export const stancesCatalog = loadJson<StancesCatalog>(
-  "../data/stances.json",
-  import.meta.url,
-);
+export const stancesCatalog = stancesJson as StancesCatalog;
 
 export function getCatalogAction(id: string): CatalogAction | undefined {
   return actionsCatalog.actions[id];

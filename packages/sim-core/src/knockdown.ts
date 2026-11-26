@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { loadJson, tuningCatalog } from "./catalog.js";
+import knockdownEventsJson from "../data/knockdownEvents.json" with { type: "json" };
+import { tuningCatalog } from "./catalog.js";
 import type { Phase } from "./phase.js";
 import type { RNG } from "./rng.js";
 import {
@@ -58,9 +59,8 @@ const KnockdownEventsFileSchema = z.object({
   knockdownEvents: z.record(KnockdownEventEntrySchema),
 });
 
-const knockdownEventsCatalog = KnockdownEventsFileSchema.parse(
-  loadJson("../data/knockdownEvents.json", import.meta.url),
-);
+const knockdownEventsCatalog =
+  KnockdownEventsFileSchema.parse(knockdownEventsJson);
 
 const KD_EVENT_KEY: Record<KnockdownType, string> = {
   HARD: "KNOCKDOWN_HARD",
