@@ -24,6 +24,10 @@ export type ManagerBoxer = {
   learnedGuards: string[];
   /** Move skill map; keys present = unlocked for prep slots. */
   skills: Record<string, number>;
+  /** Combos skill 0–100 (sim-core pivot-20 curve); backfilled on load. */
+  combosSkill?: number;
+  /** Learned combo ids (sim-core data/ritmoCombos.json); backfilled on load. */
+  learnedCombos?: string[];
   wins: number;
   losses: number;
   draws: number;

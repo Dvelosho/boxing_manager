@@ -150,6 +150,18 @@ export const FighterStateSchema = z.object({
   preventKnockdownTicks: z.number().int().nonnegative().default(0),
   /** Getup chance penalty stacked from hard knockdowns. */
   getupPenalty: z.number().nonnegative().default(0),
+  /** Ritmo this round (0–max in data/ritmoCombos.json); only pays combos. */
+  ritmo: z.number().min(0).default(0),
+  /** Consecutive successes (landed / evaded / guard hit) since last punch received. */
+  ritmoStreak: z.number().int().nonnegative().default(0),
+  /** Tick of the last punch this fighter evaded (-1 = none this round). */
+  lastEvadeTick: z.number().int().default(-1),
+  /** Skill per action id (combo requirements). Missing → combos.defaultSimSkill. */
+  skills: z.record(z.string(), z.number()).default({}),
+  /** "combos" skill 0–100 (same pivot-20 curve as the other skills). */
+  combosSkill: z.number().min(0).max(100).default(0),
+  /** Combo ids this fighter has learned. */
+  learnedCombos: z.array(z.string()).default([]),
 });
 export type FighterState = z.infer<typeof FighterStateSchema>;
 
@@ -242,6 +254,7 @@ export const GameEventTypeSchema = z.enum([
   "round_end",
   "match_end",
   "phase_event",
+  "combo",
   "getup",
   "info",
 ]);
@@ -442,6 +455,10 @@ export const FighterProfileSchema = z.object({
   style: z.string().default(""),
   /** Styles unlocked for this fighter (active style must be one of these). */
   availableStyles: z.array(z.string()).default([]),
+  /** "combos" skill 0–100 (kept apart from `skills`, whose keys are moves). */
+  combosSkill: z.number().min(0).max(100).default(0),
+  /** Combo ids learned (see data/ritmoCombos.json). */
+  learnedCombos: z.array(z.string()).default([]),
 });
 export type FighterProfile = z.infer<typeof FighterProfileSchema>;
 

@@ -52,6 +52,8 @@ type PunchBucket = {
   missed: Record<string, number>;
   blocked: number;
   counters: number;
+  /** Combo names opened in this window, in order. */
+  combos: string[];
   totalLanded: number;
   totalMissed: number;
 };
@@ -75,6 +77,7 @@ function emptyBucket(): PunchBucket {
     missed: {},
     blocked: 0,
     counters: 0,
+    combos: [],
     totalLanded: 0,
     totalMissed: 0,
   };
@@ -210,14 +213,19 @@ function narrativeFromBuckets(
       b.totalLanded > 0 ||
       b.totalMissed > 0 ||
       b.blocked > 0 ||
-      b.counters > 0,
+      b.counters > 0 ||
+      b.combos.length > 0,
   );
   if (entries.length === 0) return null;
 
   // Prefer the busiest attacker as subject
   entries.sort((a, b) => {
     const score = (x: PunchBucket) =>
-      x.totalLanded * 3 + x.counters * 2 + x.totalMissed + x.blocked;
+      x.totalLanded * 3 +
+      x.counters * 2 +
+      x.combos.length * 2 +
+      x.totalMissed +
+      x.blocked;
     return score(b[1]) - score(a[1]);
   });
 
@@ -226,6 +234,12 @@ function narrativeFromBuckets(
   for (const [attackerId, bucket] of entries) {
     const attacker = displayName(attackerId, names);
     const parts: string[] = [];
+
+    if (bucket.combos.length > 0) {
+      parts.push(
+        `lanza la combinación ${joinSpanish(bucket.combos.map((c) => `«${c}»`))}`,
+      );
+    }
 
     if (bucket.totalLanded > 0) {
       const landed = landedPhrase(bucket);
@@ -376,6 +390,10 @@ export function summarizeWindow(
       bucket.counters += 1;
       bump(bucket.landed, actionId);
       bucket.totalLanded += 1;
+    } else if (event.type === "combo") {
+      bucket.combos.push(
+        typeof data.name === "string" ? data.name : String(data.comboId ?? "combo"),
+      );
     }
   }
 
@@ -442,7 +460,8 @@ export function buildNarratorFeed(
       event.type === "punch_landed" ||
       event.type === "punch_missed" ||
       event.type === "punch_blocked" ||
-      event.type === "COUNTER_HIT"
+      event.type === "COUNTER_HIT" ||
+      event.type === "combo"
     ) {
       if (combatBuffer.length === 0) {
         windowStart = event.tick;

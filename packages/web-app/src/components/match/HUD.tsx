@@ -15,6 +15,8 @@ function Side({
   equilibrium,
   equilibriumMax,
   punches,
+  ritmo,
+  ritmoMax,
   align,
 }: {
   name: string;
@@ -25,6 +27,8 @@ function Side({
   equilibrium: number;
   equilibriumMax: number;
   punches: number;
+  ritmo: number | undefined;
+  ritmoMax: number | undefined;
   align: "left" | "right";
 }) {
   return (
@@ -47,6 +51,16 @@ function Side({
         tone="eq"
         className="w-full"
       />
+      {ritmo !== undefined && ritmoMax !== undefined ? (
+        <ProgressBar
+          value={ritmo}
+          max={ritmoMax}
+          label="Ritmo"
+          tone="#ab47bc"
+          blinkBelow={0}
+          className="w-full"
+        />
+      ) : null}
       <div className="text-[11px] text-[var(--color-muted)]">
         Golpes: {punches}
       </div>
@@ -72,6 +86,8 @@ export function HUD({ hud }: Props) {
         equilibrium={hud.fighterA.equilibrium}
         equilibriumMax={hud.fighterA.equilibriumMax}
         punches={hud.fighterA.punchesLanded}
+        ritmo={hud.fighterA.ritmo}
+        ritmoMax={hud.fighterA.ritmoMax}
       />
       <div className="flex flex-col items-center pt-1">
         <div className="rounded bg-black/50 px-3 py-1 font-display text-lg tabular-nums">
@@ -91,6 +107,8 @@ export function HUD({ hud }: Props) {
         equilibrium={hud.fighterB.equilibrium}
         equilibriumMax={hud.fighterB.equilibriumMax}
         punches={hud.fighterB.punchesLanded}
+        ritmo={hud.fighterB.ritmo}
+        ritmoMax={hud.fighterB.ritmoMax}
       />
     </div>
   );

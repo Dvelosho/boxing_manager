@@ -17,6 +17,9 @@ export type MatchHudSnapshot = {
     equilibrium: number;
     equilibriumMax: number;
     punchesLanded: number;
+    /** Combo ritmo (resets each round); hidden when absent. */
+    ritmo?: number;
+    ritmoMax?: number;
   };
   fighterB: {
     id: string;
@@ -28,6 +31,9 @@ export type MatchHudSnapshot = {
     equilibrium: number;
     equilibriumMax: number;
     punchesLanded: number;
+    /** Combo ritmo (resets each round); hidden when absent. */
+    ritmo?: number;
+    ritmoMax?: number;
   };
 };
 

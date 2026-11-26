@@ -10,6 +10,7 @@ import { RoundRestOverlay } from "./RoundRestOverlay";
 import { haptic } from "../../utils/haptic";
 import { PLAYBACK_SPEEDS } from "../../config/fightTiming";
 import { roundAt } from "../../utils/playbackTiming";
+import { ritmoAt } from "../../utils/ritmo";
 
 type MatchResult = {
   events: number;
@@ -88,9 +89,15 @@ export function MatchPlayer({
     fighterA: { ...DEMO_HUD.fighterA, name: fighterAName },
     fighterB: { ...DEMO_HUD.fighterB, name: fighterBName },
   };
-  const hud = hudProp
+  const ritmo = ritmoAt(eventLog, seekIndex);
+  const hud: MatchHudSnapshot = hudProp
     ? baseHud
-    : { ...baseHud, round: roundAt(eventLog, seekIndex) };
+    : {
+        ...baseHud,
+        round: roundAt(eventLog, seekIndex),
+        fighterA: { ...baseHud.fighterA, ritmo: ritmo.a, ritmoMax: ritmo.max },
+        fighterB: { ...baseHud.fighterB, ritmo: ritmo.b, ritmoMax: ritmo.max },
+      };
 
   const major = useMemo(
     () =>

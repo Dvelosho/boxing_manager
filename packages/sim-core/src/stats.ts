@@ -3,6 +3,8 @@ import {
   normalizeStyleId,
   tuningCatalog,
 } from "./catalog.js";
+import { comboPunchIds, listCombos } from "./combos.js";
+import { ritmoCombosConfig } from "./ritmo.js";
 import type { FighterState, GuardId, StanceId, StyleId } from "./types.js";
 
 /** Primary attributes allocated on the boxer. */
@@ -82,6 +84,26 @@ export function deriveSecondaries(
   return applyMods(afterStyle, mods);
 }
 
+/** Move skills + combos progression carried into a bout. */
+export type FighterCombatProfile = {
+  skills?: Record<string, number>;
+  combosSkill?: number;
+  learnedCombos?: string[];
+};
+
+/**
+ * Fighters built without a profile (default sims, balance harness) know every
+ * combo at combos.defaultSimSkill — the same flat skill the sim uses for punches.
+ */
+function defaultCombatProfile(): Required<FighterCombatProfile> {
+  const skill = ritmoCombosConfig.combos.defaultSimSkill;
+  return {
+    skills: Object.fromEntries(comboPunchIds().map((id) => [id, skill])),
+    combosSkill: skill,
+    learnedCombos: listCombos().map((c) => c.id),
+  };
+}
+
 /**
  * Build a full initial FighterState from primaries + style + stance/guard.
  * Max vitals use data/tuning.json coefficients.
@@ -92,7 +114,15 @@ export function initFighterState(
   postura: StanceId,
   guardia: GuardId,
   id = "fighter",
+  combat?: FighterCombatProfile,
 ): FighterState {
+  const progression = combat
+    ? {
+        skills: { ...(combat.skills ?? {}) },
+        combosSkill: combat.combosSkill ?? 0,
+        learnedCombos: [...(combat.learnedCombos ?? [])],
+      }
+    : defaultCombatProfile();
   const secondaries = deriveSecondaries(base, estilo);
   const t = tuningCatalog.stats;
 
@@ -159,5 +189,9 @@ export function initFighterState(
     momentum: 0,
     preventKnockdownTicks: 0,
     getupPenalty: 0,
+    ritmo: 0,
+    ritmoStreak: 0,
+    lastEvadeTick: -1,
+    ...progression,
   };
 }

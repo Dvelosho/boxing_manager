@@ -7,6 +7,7 @@ export {
   deriveSecondaries,
   getStyleSecondaryMods,
   initFighterState,
+  type FighterCombatProfile,
   type SecondaryStats,
   type SecondaryMods,
   type SecondaryModKey,
@@ -98,6 +99,46 @@ export {
   type FighterRoundStats,
   type FighterSide,
 } from "./match.js";
+
+export {
+  ritmoCombosConfig,
+  RitmoCombosFileSchema,
+  ComboDefSchema,
+  ritmoMax,
+  applyRitmoDelta,
+  ritmoSuccessGain,
+  registerRitmoSuccess,
+  registerRitmoReceived,
+  spendRitmo,
+  resetRitmo,
+  type RitmoCombosConfig,
+  type RitmoSuccess,
+  type RitmoReceived,
+  type ComboTrigger,
+  ComboWindowSchema,
+  type ComboWindow,
+} from "./ritmo.js";
+
+export {
+  listCombos,
+  getCombo,
+  comboPunchIds,
+  comboRequirementGaps,
+  meetsComboRequirements,
+  isComboAvailable,
+  availableCombos,
+  learnableCombos,
+  learnCombo,
+  starterCombos,
+  isComboValidAtDistance,
+  isExclusiveCombo,
+  isComboAllowedForStyle,
+  comboModifiers,
+  type ComboDef,
+  type ComboSkillSource,
+  type ComboModifiers,
+  type LearnComboResult,
+} from "./combos.js";
 
 export {
   COMBAT_DISTANCES,

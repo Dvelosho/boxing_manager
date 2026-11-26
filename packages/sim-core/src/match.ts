@@ -1,7 +1,13 @@
 import { DecisionEngine } from "./ai.js";
 import { initialCombatDistance, tuningCatalog } from "./catalog.js";
+import {
+  comboModifiers,
+  type ComboDef,
+  type ComboModifiers,
+} from "./combos.js";
 import { checkCut, checkKO } from "./critical.js";
 import {
+  isDistanceValidForAction,
   normalizeDistance,
   shiftDistance,
   type CombatDistance,
@@ -15,6 +21,7 @@ import {
 } from "./knockdown.js";
 import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
 import { PhaseEventEngine } from "./phaseEvents.js";
+import { resetRitmo, ritmoMax, spendRitmo } from "./ritmo.js";
 import { createRng, type RNG } from "./rng.js";
 import { resolveHit } from "./resolve.js";
 import { initFighterState } from "./stats.js";
@@ -40,6 +47,8 @@ export type FighterRoundStats = {
   punchesLanded: number;
   knockdownsScored: number;
   actions: Record<string, number>;
+  /** Combos opened this round (ritmo spent). */
+  combosUsed: number;
   hpEnd: number;
   hpMax: number;
   energyEnd: number;
@@ -111,6 +120,13 @@ export type SimulateMatchResult = {
   score2: number;
 };
 
+type ActiveCombo = {
+  def: ComboDef;
+  /** Index of the next punch to throw. */
+  step: number;
+  modifiers: ComboModifiers;
+};
+
 type Actor = {
   state: FighterState;
   busyUntil: number;
@@ -125,12 +141,16 @@ type Actor = {
   actions: Record<string, number>;
   consecutiveHits: number;
   getup: GetupSequence | null;
+  combo: ActiveCombo | null;
+  combosUsed: number;
 };
 
 function cloneFighter(f: FighterState): FighterState {
   return {
     ...f,
     stats: { ...f.stats },
+    skills: { ...f.skills },
+    learnedCombos: [...f.learnedCombos],
     ...(f.primaries ? { primaries: { ...f.primaries } } : {}),
   };
 }
@@ -249,6 +269,7 @@ function resolveAction(
   rules: KnockdownRules,
   energyCostFactor = 1,
   distance: CombatDistance,
+  combo?: { id: string; step: number; modifiers: ComboModifiers },
 ): { events: GameEvent[]; distance: CombatDistance } {
   const events: GameEvent[] = [];
   let nextDistance = distance;
@@ -274,6 +295,7 @@ function resolveAction(
       phase,
       knockdownRules: rules,
       distance,
+      ...(combo ? { combo } : {}),
     });
 
     events.push(...result.events);
@@ -386,6 +408,7 @@ function buildFighterRoundStats(
     punchesLanded: actor.punchesLanded,
     knockdownsScored: actor.knockdownsScored,
     actions: { ...actor.actions },
+    combosUsed: actor.combosUsed,
     hpEnd: actor.state.hp,
     hpMax: actor.state.hpMax,
     energyEnd: actor.state.energy,
@@ -451,7 +474,67 @@ function makeActor(
     actions: {},
     consecutiveHits: 0,
     getup: null,
+    combo: null,
+    combosUsed: 0,
   };
+}
+
+function comboEvent(
+  actor: Actor,
+  opponent: Actor,
+  def: ComboDef,
+  tick: number,
+  phase: Phase,
+): GameEvent {
+  return {
+    type: "combo",
+    tick,
+    target: actor.state.id,
+    highlight: "major",
+    category: "combat",
+    phase,
+    data: {
+      comboId: def.id,
+      name: def.name,
+      punches: [...def.punches],
+      exclusive: def.styles.length > 0,
+      ritmoCost: def.ritmoCost,
+      attackerId: actor.state.id,
+      defenderId: opponent.state.id,
+      ritmo: {
+        [actor.state.id]: actor.state.ritmo,
+        [opponent.state.id]: opponent.state.ritmo,
+      },
+    },
+  };
+}
+
+/**
+ * Next combo punch for an actor mid-combo, or null (combo dropped) when the
+ * punch no longer reaches at this distance or energy does not cover it.
+ */
+function nextComboPunch(
+  actor: Actor,
+  distance: CombatDistance,
+  phase: Phase,
+): Action | null {
+  const combo = actor.combo;
+  if (!combo) return null;
+  const id = combo.def.punches[combo.step];
+  const action = id ? actor.engine.resolveId(id) : null;
+  const ok =
+    action !== null &&
+    isDistanceValidForAction(action.validDistances, distance) &&
+    actor.state.energy >=
+      calculateEnergyCost(action, actor.state, {
+        phaseEnergyCostMod: getPhaseModifiers(phase).energyCostMod,
+        energyCostFactor: combo.modifiers.energyFactor,
+      });
+  if (!ok) {
+    actor.combo = null;
+    return null;
+  }
+  return action;
 }
 
 export type SimulateRoundOptions = {
@@ -506,6 +589,8 @@ export function simulateRound(
   f2.guard = plan2.guardia;
   resetRoundAccumulators(f1, rules);
   resetRoundAccumulators(f2, rules);
+  resetRitmo(f1);
+  resetRitmo(f2);
 
   const a = makeActor(f1, plan1, rng1, "fighter1");
   const b = makeActor(f2, plan2, rng2, "fighter2");
@@ -520,7 +605,7 @@ export function simulateRound(
     highlight: "none",
     category: "system",
     phase: Phase.INITIAL,
-    data: { round: options.round ?? 1, seed, distance },
+    data: { round: options.round ?? 1, seed, distance, ritmoMax: ritmoMax() },
   });
 
   let endedEarly = false;
@@ -565,6 +650,13 @@ export function simulateRound(
     const order: Actor[] = rng.next() < 0.5 ? [a, b] : [b, a];
 
     for (const actor of order) {
+      if (
+        actor.state.isDown ||
+        actor.state.cannotAttack ||
+        actor.state.staggerTicks > 0
+      ) {
+        actor.combo = null;
+      }
       if (actor.state.isDown) continue;
       if (!canAct(actor, tick)) continue;
 
@@ -601,7 +693,24 @@ export function simulateRound(
         distance,
       };
 
-      const action = forcedAction ?? actor.engine.chooseAction(context);
+      // An open combo keeps its order over forced phase actions; a new one
+      // only opens when the AI is free to choose.
+      let action = nextComboPunch(actor, distance, phase);
+      if (!action && !forcedAction) {
+        const def = actor.engine.chooseCombo(context);
+        if (def && spendRitmo(actor.state, def.ritmoCost)) {
+          actor.combo = {
+            def,
+            step: 0,
+            modifiers: comboModifiers(def, actor.state.combosSkill),
+          };
+          actor.combosUsed += 1;
+          log.push(comboEvent(actor, opponent, def, tick, phase));
+          action = nextComboPunch(actor, distance, phase);
+        }
+      }
+      const combo = action ? actor.combo : null;
+      if (!action) action = forcedAction ?? actor.engine.chooseAction(context);
       const resolved = resolveAction(
         actor,
         opponent,
@@ -610,9 +719,16 @@ export function simulateRound(
         tick,
         phase,
         rules,
-        energyCostFactor,
+        combo ? energyCostFactor * combo.modifiers.energyFactor : energyCostFactor,
         distance,
+        combo
+          ? { id: combo.def.id, step: combo.step, modifiers: combo.modifiers }
+          : undefined,
       );
+      if (combo) {
+        combo.step += 1;
+        if (combo.step >= combo.def.punches.length) actor.combo = null;
+      }
       distance = normalizeDistance(resolved.distance);
       log.pushMany(resolved.events);
     }
@@ -709,6 +825,7 @@ export function simulateRest(
     f.guarding = false;
     f.inRecovery = false;
     f.evasion = Math.max(0, f.evasion);
+    resetRitmo(f);
     resetRoundAccumulators(f, rules);
     // Preserve lifetime knockdownsTotal across rounds
     return {
