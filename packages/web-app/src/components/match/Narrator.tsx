@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 
-const MAX_QUEUE = 3;
-const FADE_MS = 2500;
+import { NARRATOR_FADE_MS, NARRATOR_MAX_QUEUE } from "../../config/fightTiming";
 
 const TEMPLATES: Record<string, (e: GameEvent) => string> = {
   punch_landed: (e) =>
@@ -58,11 +57,11 @@ export function Narrator({ event }: Props) {
         ...q,
         { id, text, epic: event.highlight === "epic" || event.type === "KO" },
       ];
-      return next.slice(-MAX_QUEUE);
+      return next.slice(-NARRATOR_MAX_QUEUE);
     });
     const t = window.setTimeout(() => {
       setQueue((q) => q.filter((item) => item.id !== id));
-    }, FADE_MS);
+    }, NARRATOR_FADE_MS);
     return () => window.clearTimeout(t);
   }, [event]);
 

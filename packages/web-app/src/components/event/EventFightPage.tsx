@@ -1,77 +1,9 @@
 import { useMemo } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import type { GameEvent } from "@boxing-manager/sim-core/types";
 import { MatchPlayer } from "../match/MatchPlayer";
 import { useManagerStore } from "../../stores/managerStore";
 import { usePreparationStore } from "../../stores/preparationStore";
-
-/** Demo event log until live sim wiring lands (keeps MatchPlayer working). */
-const DEMO_EVENTS: GameEvent[] = [
-  {
-    type: "round_start",
-    tick: 0,
-    target: "match",
-    data: { round: 1 },
-    highlight: "phase",
-    category: "phase",
-  },
-  {
-    type: "punch_landed",
-    tick: 40,
-    target: "fighter2",
-    data: { action: "Jab", damage: 8 },
-    highlight: "none",
-    category: "combat",
-  },
-  {
-    type: "punch_blocked",
-    tick: 80,
-    target: "fighter1",
-    data: {},
-    highlight: "none",
-    category: "combat",
-  },
-  {
-    type: "punch_landed",
-    tick: 120,
-    target: "fighter2",
-    data: { action: "Cross", damage: 18 },
-    highlight: "major",
-    category: "combat",
-  },
-  {
-    type: "COUNTER_HIT",
-    tick: 160,
-    target: "fighter1",
-    data: {},
-    highlight: "critical",
-    category: "combat",
-  },
-  {
-    type: "KNOCKDOWN",
-    tick: 200,
-    target: "fighter2",
-    data: {},
-    highlight: "knockdown",
-    category: "knockdown",
-  },
-  {
-    type: "getup",
-    tick: 240,
-    target: "fighter2",
-    data: { success: true },
-    highlight: "getup",
-    category: "getup",
-  },
-  {
-    type: "round_end",
-    tick: 300,
-    target: "match",
-    data: { round: 1 },
-    highlight: "phase",
-    category: "phase",
-  },
-];
+import { buildDemoEvents } from "../../data/demoFight";
 
 export function EventFightPage() {
   const { id } = useParams<{ id: string }>();
@@ -94,6 +26,11 @@ export function EventFightPage() {
     [player, playerCard.name, rival, rivalCard.name],
   );
 
+  const demoEvents = useMemo(
+    () => buildDemoEvents(event?.rounds ?? 1),
+    [event?.rounds],
+  );
+
   if (!event || !player || !rival) {
     return <Navigate to="/evento/nuevo" replace />;
   }
@@ -104,7 +41,8 @@ export function EventFightPage() {
 
   return (
     <MatchPlayer
-      eventLog={DEMO_EVENTS}
+      eventLog={demoEvents}
+      totalRounds={event.rounds}
       fighterAName={names.a}
       fighterBName={names.b}
       onComplete={() => {

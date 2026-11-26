@@ -6,7 +6,10 @@ import { Narrator } from "./Narrator";
 import { Button } from "../common/Button";
 import { useMatch } from "../../hooks/useMatch";
 import { useMatchStore, type PlaybackSpeed, type MatchHudSnapshot } from "../../stores/matchStore";
+import { RoundRestOverlay } from "./RoundRestOverlay";
 import { haptic } from "../../utils/haptic";
+import { PLAYBACK_SPEEDS } from "../../config/fightTiming";
+import { roundAt } from "../../utils/playbackTiming";
 
 type MatchResult = {
   events: number;
@@ -19,9 +22,11 @@ type Props = {
   fighterAName?: string;
   fighterBName?: string;
   hud?: MatchHudSnapshot;
+  /** Rounds of the event (friendly 3, ranking 5); shown during breaks. */
+  totalRounds?: number;
 };
 
-const SPEEDS: PlaybackSpeed[] = [1, 2, 4];
+const SPEEDS: readonly PlaybackSpeed[] = PLAYBACK_SPEEDS;
 
 const DEMO_HUD: MatchHudSnapshot = {
   round: 1,
@@ -58,6 +63,7 @@ export function MatchPlayer({
   fighterAName = "Tú",
   fighterBName = "Rival",
   hud: hudProp,
+  totalRounds,
 }: Props) {
   const handleComplete = useCallback(() => {
     onComplete?.({
@@ -66,21 +72,25 @@ export function MatchPlayer({
     });
   }, [eventLog, onComplete]);
 
-  const { playing, speed, seekIndex, currentEvent, progress } = useMatch(
-    eventLog,
-    handleComplete,
-  );
+  const { playing, speed, seekIndex, currentEvent, progress, rest, skipRest } =
+    useMatch(
+      eventLog,
+      handleComplete,
+    );
 
   const togglePlaying = useMatchStore((s) => s.togglePlaying);
   const setSpeed = useMatchStore((s) => s.setSpeed);
   const setSeekIndex = useMatchStore((s) => s.setSeekIndex);
   const storeHud = useMatchStore((s) => s.hud);
 
-  const hud = hudProp ?? storeHud ?? {
+  const baseHud = hudProp ?? storeHud ?? {
     ...DEMO_HUD,
     fighterA: { ...DEMO_HUD.fighterA, name: fighterAName },
     fighterB: { ...DEMO_HUD.fighterB, name: fighterBName },
   };
+  const hud = hudProp
+    ? baseHud
+    : { ...baseHud, round: roundAt(eventLog, seekIndex) };
 
   const major = useMemo(
     () =>
@@ -101,6 +111,14 @@ export function MatchPlayer({
           fighterBName={fighterBName}
         />
         <Narrator event={currentEvent} />
+        {rest ? (
+          <RoundRestOverlay
+            rest={rest}
+            speed={speed}
+            totalRounds={totalRounds}
+            onSkip={skipRest}
+          />
+        ) : null}
       </div>
 
       <HUD hud={hud} />
