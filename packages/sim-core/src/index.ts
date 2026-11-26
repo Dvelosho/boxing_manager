@@ -113,10 +113,31 @@ export {
   ritmoGainHitConnected,
   ritmoGainHitReceived,
   getRitmoHUD,
+  isRitmoFrozen,
   type RitmoMod,
   type RitmoBand,
   type RitmoHUD,
 } from "./ritmo.js";
+
+export {
+  COMBAT_DISTANCES,
+  normalizeDistance,
+  shiftDistance,
+  isDistanceValidForAction,
+  footworkDeltaToward,
+  distanceIndex,
+  type CombatDistance,
+  type DistanceInput,
+} from "./distance.js";
+
+export { skillMultipliers, type SkillMultipliers } from "./skills.js";
+
+export {
+  resolveGuardIntercept,
+  guardCoversTarget,
+  type PunchTarget,
+  type GuardInterceptResult,
+} from "./targets.js";
 
 export {
   RitmoEventEngine,
@@ -138,11 +159,16 @@ export {
   getCounterDamageBonus,
   getStyleEntry,
   getCatalogAction,
+  getGuardEntry,
+  getStanceEntry,
   normalizeStyleId,
+  initialCombatDistance,
   TuningCatalogSchema,
   RitmoTuningSchema,
   type TuningCatalog,
   type RitmoTuning,
+  type GuardEntry,
+  type StanceEntry,
 } from "./catalog.js";
 
 export {
@@ -152,7 +178,9 @@ export {
   DEFAULT_SKILL_CONFIG,
   ALL_STANCE_IDS,
   ALL_GUARD_IDS,
+  PRIMARY_GUARD_IDS,
   ALL_STYLE_IDS,
+  STANCE_SKILL_KEYS,
   type UnlockRequirements,
   type SkillActionDef,
   type SkillSystemConfig,
@@ -167,6 +195,8 @@ export {
   FighterProfileSchema,
   ActionTypeSchema,
   ActionSchema,
+  CombatDistanceSchema,
+  PunchTargetSchema,
   GameEventTypeSchema,
   GameEventSchema,
   GameEventHighlightSchema,
@@ -221,3 +251,5 @@ export {
   type FightSchedule,
   type PreparationSession,
 } from "./types.js";
+
+// CombatDistance / PunchTarget runtime types come from distance.ts / targets.ts.

@@ -1,9 +1,10 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "actions": {
     "jab": {
       "id": "jab",
       "type": "offensive",
+      "tier": "basic",
       "baseDamage": 12,
       "kFue": 0.15,
       "baseEnergyCost": 5,
@@ -11,11 +12,15 @@
       "accuracy": 0.80,
       "equilibriumDamage": 6,
       "recoveryTicks": 3,
-      "category": "light"
+      "category": "light",
+      "punchTarget": "head",
+      "validDistances": ["mid", "long"]
     },
-    "directo": {
-      "id": "directo",
+    "cross": {
+      "id": "cross",
       "type": "offensive",
+      "tier": "basic",
+      "aliasOf": "directo",
       "baseDamage": 20,
       "kFue": 0.35,
       "baseEnergyCost": 9,
@@ -23,11 +28,30 @@
       "accuracy": 0.70,
       "equilibriumDamage": 12,
       "recoveryTicks": 6,
-      "category": "medium"
+      "category": "medium",
+      "punchTarget": "head",
+      "validDistances": ["mid", "long"]
     },
-    "gancho": {
-      "id": "gancho",
+    "directo": {
+      "id": "directo",
       "type": "offensive",
+      "tier": "basic",
+      "baseDamage": 20,
+      "kFue": 0.35,
+      "baseEnergyCost": 9,
+      "baseTicks": 20,
+      "accuracy": 0.70,
+      "equilibriumDamage": 12,
+      "recoveryTicks": 6,
+      "category": "medium",
+      "punchTarget": "head",
+      "validDistances": ["mid", "long"]
+    },
+    "hook": {
+      "id": "hook",
+      "type": "offensive",
+      "tier": "basic",
+      "aliasOf": "gancho",
       "baseDamage": 24,
       "kFue": 0.45,
       "baseEnergyCost": 12,
@@ -35,11 +59,29 @@
       "accuracy": 0.62,
       "equilibriumDamage": 18,
       "recoveryTicks": 8,
-      "category": "heavy"
+      "category": "heavy",
+      "punchTarget": "head",
+      "validDistances": ["close", "mid"]
+    },
+    "gancho": {
+      "id": "gancho",
+      "type": "offensive",
+      "tier": "basic",
+      "baseDamage": 24,
+      "kFue": 0.45,
+      "baseEnergyCost": 12,
+      "baseTicks": 22,
+      "accuracy": 0.62,
+      "equilibriumDamage": 18,
+      "recoveryTicks": 8,
+      "category": "heavy",
+      "punchTarget": "head",
+      "validDistances": ["close", "mid"]
     },
     "uppercut": {
       "id": "uppercut",
       "type": "offensive",
+      "tier": "basic",
       "baseDamage": 30,
       "kFue": 0.55,
       "baseEnergyCost": 15,
@@ -47,7 +89,153 @@
       "accuracy": 0.55,
       "equilibriumDamage": 24,
       "recoveryTicks": 10,
-      "category": "heavy"
+      "category": "heavy",
+      "punchTarget": "head",
+      "validDistances": ["close", "mid"]
+    },
+    "jab_body": {
+      "id": "jab_body",
+      "type": "offensive",
+      "tier": "basic",
+      "baseDamage": 10,
+      "kFue": 0.12,
+      "baseEnergyCost": 5,
+      "baseTicks": 14,
+      "accuracy": 0.78,
+      "equilibriumDamage": 8,
+      "recoveryTicks": 3,
+      "category": "light",
+      "punchTarget": "body",
+      "validDistances": ["mid", "long"]
+    },
+    "hook_body": {
+      "id": "hook_body",
+      "type": "offensive",
+      "tier": "basic",
+      "baseDamage": 22,
+      "kFue": 0.42,
+      "baseEnergyCost": 11,
+      "baseTicks": 22,
+      "accuracy": 0.60,
+      "equilibriumDamage": 20,
+      "recoveryTicks": 8,
+      "category": "heavy",
+      "punchTarget": "body",
+      "validDistances": ["close", "mid"]
+    },
+    "overhand": {
+      "id": "overhand",
+      "type": "offensive",
+      "tier": "intermediate",
+      "baseDamage": 28,
+      "kFue": 0.50,
+      "baseEnergyCost": 14,
+      "baseTicks": 24,
+      "accuracy": 0.52,
+      "equilibriumDamage": 22,
+      "recoveryTicks": 9,
+      "category": "heavy",
+      "punchTarget": "head",
+      "validDistances": ["mid"],
+      "unlockRequirements": {
+        "cross": 70,
+        "stat_fuerza": 60
+      }
+    },
+    "long_guard_play": {
+      "id": "long_guard_play",
+      "type": "offensive",
+      "tier": "intermediate",
+      "baseDamage": 14,
+      "kFue": 0.20,
+      "baseEnergyCost": 7,
+      "baseTicks": 16,
+      "accuracy": 0.74,
+      "equilibriumDamage": 8,
+      "recoveryTicks": 4,
+      "category": "medium",
+      "punchTarget": "head",
+      "validDistances": ["mid", "long"],
+      "unlockRequirements": {
+        "jab": 70
+      }
+    },
+    "peek_pressure": {
+      "id": "peek_pressure",
+      "type": "offensive",
+      "tier": "intermediate",
+      "baseDamage": 18,
+      "kFue": 0.30,
+      "baseEnergyCost": 10,
+      "baseTicks": 18,
+      "accuracy": 0.66,
+      "equilibriumDamage": 14,
+      "recoveryTicks": 6,
+      "category": "medium",
+      "punchTarget": "head",
+      "validDistances": ["close", "mid"],
+      "unlockRequirements": {
+        "hook": 70
+      }
+    },
+    "clinch_work": {
+      "id": "clinch_work",
+      "type": "offensive",
+      "tier": "intermediate",
+      "baseDamage": 8,
+      "kFue": 0.25,
+      "baseEnergyCost": 9,
+      "baseTicks": 20,
+      "accuracy": 0.85,
+      "equilibriumDamage": 10,
+      "recoveryTicks": 8,
+      "category": "control",
+      "punchTarget": "body",
+      "validDistances": ["close"],
+      "unlockRequirements": {
+        "hook": 70,
+        "uppercut": 50
+      }
+    },
+    "check_hook": {
+      "id": "check_hook",
+      "type": "offensive",
+      "tier": "advanced",
+      "baseDamage": 26,
+      "kFue": 0.40,
+      "baseEnergyCost": 13,
+      "baseTicks": 20,
+      "accuracy": 0.58,
+      "equilibriumDamage": 16,
+      "recoveryTicks": 7,
+      "category": "heavy",
+      "punchTarget": "head",
+      "validDistances": ["close", "mid"],
+      "unlockRequirements": {
+        "hook": 70,
+        "jab": 70,
+        "basicCount": 3,
+        "basicMinSkill": 70
+      }
+    },
+    "liver_shot": {
+      "id": "liver_shot",
+      "type": "offensive",
+      "tier": "advanced",
+      "baseDamage": 32,
+      "kFue": 0.48,
+      "baseEnergyCost": 14,
+      "baseTicks": 24,
+      "accuracy": 0.50,
+      "equilibriumDamage": 28,
+      "recoveryTicks": 10,
+      "category": "heavy",
+      "punchTarget": "body",
+      "validDistances": ["close"],
+      "unlockRequirements": {
+        "hook_body": 70,
+        "stat_fuerza": 65
+      }
     },
     "esquiva": {
       "id": "esquiva",
@@ -56,7 +244,8 @@
       "baseTicks": 12,
       "evasionBonus": 0.35,
       "recoveryTicks": 4,
-      "category": "evasion"
+      "category": "evasion",
+      "validDistances": ["close", "mid", "long"]
     },
     "juegoPies": {
       "id": "juegoPies",
@@ -66,7 +255,30 @@
       "evasionBonus": 0.15,
       "energyRegenBonus": 0.5,
       "recoveryTicks": 3,
-      "category": "movement"
+      "category": "movement",
+      "validDistances": ["close", "mid", "long"]
+    },
+    "footwork_in": {
+      "id": "footwork_in",
+      "type": "movement",
+      "tier": "basic",
+      "baseEnergyCost": 5,
+      "baseTicks": 10,
+      "recoveryTicks": 2,
+      "category": "footwork",
+      "validDistances": ["mid", "long"],
+      "distanceDelta": -1
+    },
+    "footwork_out": {
+      "id": "footwork_out",
+      "type": "movement",
+      "tier": "basic",
+      "baseEnergyCost": 5,
+      "baseTicks": 10,
+      "recoveryTicks": 2,
+      "category": "footwork",
+      "validDistances": ["close", "mid"],
+      "distanceDelta": 1
     },
     "clinch": {
       "id": "clinch",
@@ -76,7 +288,8 @@
       "rivalEnergyDrain": 0.4,
       "selfEnergyRegen": 0.3,
       "recoveryTicks": 10,
-      "category": "control"
+      "category": "control",
+      "validDistances": ["close"]
     },
     "respiro": {
       "id": "respiro",
@@ -87,7 +300,8 @@
       "resistenciaBonus": 0.15,
       "defensePenalty": 0.25,
       "recoveryTicks": 8,
-      "category": "recovery"
+      "category": "recovery",
+      "validDistances": ["close", "mid", "long"]
     },
     "guardia": {
       "id": "guardia",
@@ -97,7 +311,8 @@
       "mitigationBonus": 0.30,
       "equilibriumDrain": 1.4,
       "recoveryTicks": 2,
-      "category": "block"
+      "category": "block",
+      "validDistances": ["close", "mid", "long"]
     },
     "adaptativo": {
       "id": "adaptativo",

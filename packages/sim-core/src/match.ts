@@ -1,6 +1,11 @@
 import { DecisionEngine } from "./ai.js";
-import { tuningCatalog } from "./catalog.js";
+import { initialCombatDistance, tuningCatalog } from "./catalog.js";
 import { checkCut, checkKO } from "./critical.js";
+import {
+  normalizeDistance,
+  shiftDistance,
+  type CombatDistance,
+} from "./distance.js";
 import { calculateEnergyCost } from "./economy.js";
 import { EventLog } from "./eventLog.js";
 import { GetupSequence } from "./getupSequence.js";
@@ -207,6 +212,37 @@ function applyDefensive(
   return events;
 }
 
+function applyFootwork(
+  action: Action,
+  distance: CombatDistance,
+  tick: number,
+  phase: Phase,
+  actorId: string,
+): { distance: CombatDistance; events: GameEvent[] } {
+  const events: GameEvent[] = [];
+  const delta = action.distanceDelta ?? 0;
+  if (!delta) {
+    return { distance, events };
+  }
+  const next = shiftDistance(distance, delta);
+  events.push({
+    type: "info",
+    tick,
+    target: actorId,
+    highlight: "none",
+    category: "combat",
+    phase,
+    data: {
+      actionId: action.id,
+      kind: "footwork",
+      distanceBefore: distance,
+      distanceAfter: next,
+      distanceDelta: delta,
+    },
+  });
+  return { distance: next, events };
+}
+
 function resolveAction(
   actor: Actor,
   opponent: Actor,
@@ -216,8 +252,10 @@ function resolveAction(
   phase: Phase,
   rules: KnockdownRules,
   energyCostFactor = 1,
-): GameEvent[] {
+  distance: CombatDistance,
+): { events: GameEvent[]; distance: CombatDistance } {
   const events: GameEvent[] = [];
+  let nextDistance = distance;
   actor.actions[action.id] = (actor.actions[action.id] ?? 0) + 1;
   spendEnergy(actor, action, phase, energyCostFactor);
 
@@ -236,10 +274,11 @@ function resolveAction(
       tick,
       phase,
       knockdownRules: rules,
+      distance,
     });
 
     events.push(...result.events);
-    if (result.hit) {
+    if (result.hit && !result.hitToGuard) {
       actor.punchesLanded += 1;
       actor.damageDealt += result.damage;
       actor.consecutiveHits += 1;
@@ -258,12 +297,24 @@ function resolveAction(
               : rules.countDurationTicks,
         });
       }
+    } else if (result.hit && result.hitToGuard) {
+      actor.consecutiveHits = 0;
     } else {
       actor.consecutiveHits = 0;
     }
   } else if (action.type === "defensive") {
     actor.consecutiveHits = 0;
     events.push(...applyDefensive(actor, opponent, action, tick, phase));
+    if (action.distanceDelta) {
+      const fw = applyFootwork(action, nextDistance, tick, phase, actor.state.id);
+      nextDistance = fw.distance;
+      events.push(...fw.events);
+    }
+  } else if (action.type === "movement" || action.distanceDelta) {
+    actor.consecutiveHits = 0;
+    const fw = applyFootwork(action, nextDistance, tick, phase, actor.state.id);
+    nextDistance = fw.distance;
+    events.push(...fw.events);
   } else {
     actor.consecutiveHits = 0;
     events.push({
@@ -277,7 +328,7 @@ function resolveAction(
     });
   }
 
-  return events;
+  return { events, distance: nextDistance };
 }
 
 function tickRegen(actor: Actor, tick: number): void {
@@ -467,6 +518,8 @@ export function simulateRound(
   a.state.canCounter = a.state.style === "contragolpeador";
   b.state.canCounter = b.state.style === "contragolpeador";
 
+  let distance: CombatDistance = initialCombatDistance();
+
   const log = new EventLog();
   log.push({
     type: "round_start",
@@ -475,7 +528,7 @@ export function simulateRound(
     highlight: "none",
     category: "system",
     phase: Phase.INITIAL,
-    data: { round: options.round ?? 1, seed },
+    data: { round: options.round ?? 1, seed, distance },
   });
 
   let endedEarly = false;
@@ -526,14 +579,8 @@ export function simulateRound(
       if (!canAct(actor, tick)) continue;
 
       const opponent = actor === a ? b : a;
-      const distance =
-        actor.state.style === "fajador"
-          ? ("close" as const)
-          : actor.state.style === "estilista"
-            ? ("long" as const)
-            : ("medium" as const);
 
-      // Phase event before AI
+      // Phase event before AI (shared bout distance)
       const applied = phaseEngine.rollPhaseEvent({
         tick,
         attacker: actor.state,
@@ -565,7 +612,7 @@ export function simulateRound(
       };
 
       const action = forcedAction ?? actor.engine.chooseAction(context);
-      const ev = resolveAction(
+      const resolved = resolveAction(
         actor,
         opponent,
         action,
@@ -574,8 +621,10 @@ export function simulateRound(
         phase,
         rules,
         energyCostFactor,
+        distance,
       );
-      log.pushMany(ev);
+      distance = normalizeDistance(resolved.distance);
+      log.pushMany(resolved.events);
     }
 
     // Ritmo narrative pool — every tick, independent of phase

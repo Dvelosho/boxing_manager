@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "styles": {
     "estilista": {
       "id": "estilista",
@@ -14,13 +14,17 @@
       },
       "actionMods": {
         "jab": { "accuracy": 0.10, "energyCost": -0.05 },
+        "cross": { "accuracy": 0.08, "energyCost": -0.05 },
         "directo": { "damage": 0.05 },
         "gancho": { "damage": -0.08 },
+        "hook": { "damage": -0.08 },
         "uppercut": { "damage": -0.10 },
         "guardia": { "mitigation": 0.05 },
         "esquiva": { "evasion": 0.10, "energyCost": -0.05 },
         "clinch": { "rivalDrain": 0.10 },
-        "respiro": { "regen": 0.10 }
+        "respiro": { "regen": 0.10 },
+        "long_guard_play": { "accuracy": 0.08 },
+        "footwork_out": { "energyCost": -0.05 }
       },
       "aiBehavior": {
         "preferredActions": ["jab", "directo", "esquiva", "juegoPies"],
@@ -43,12 +47,16 @@
       "actionMods": {
         "jab": { "accuracy": -0.05 },
         "directo": { "damage": 0.08, "energyCost": 0.05 },
+        "cross": { "damage": 0.08, "energyCost": 0.05 },
         "gancho": { "damage": 0.12, "energyCost": -0.05 },
+        "hook": { "damage": 0.12, "energyCost": -0.05 },
         "uppercut": { "damage": 0.15, "energyCost": -0.08 },
         "guardia": { "mitigation": -0.05 },
         "esquiva": { "evasion": -0.08, "energyCost": 0.05 },
         "clinch": { "rivalDrain": 0.15, "energyCost": -0.10 },
-        "respiro": { "regen": -0.05 }
+        "clinch_work": { "damage": 0.10, "energyCost": -0.08 },
+        "respiro": { "regen": -0.05 },
+        "footwork_in": { "energyCost": -0.05 }
       },
       "aiBehavior": {
         "preferredActions": ["gancho", "uppercut", "clinch", "guardia"],
@@ -71,19 +79,48 @@
       "actionMods": {
         "jab": { "accuracy": 0.04 },
         "directo": { "damage": 0.02 },
+        "cross": { "damage": 0.02 },
         "gancho": { "damage": -0.04 },
+        "hook": { "damage": -0.04 },
         "uppercut": { "damage": -0.06 },
         "guardia": { "mitigation": 0.05 },
         "esquiva": { "evasion": 0.08 },
         "clinch": { "rivalDrain": -0.08 },
-        "respiro": { "regen": 0.04 }
+        "respiro": { "regen": 0.04 },
+        "check_hook": { "accuracy": 0.06, "damage": 0.08 }
       },
       "aiBehavior": {
         "preferredActions": ["esquiva", "guardia", "jab", "directo"],
         "aggressionThreshold": 0.35,
-        "distancePreference": "medium",
+        "distancePreference": "mid",
         "breatheAtEnergy": 0.35,
         "counterDamageBonus": 0.10
+      }
+    },
+    "presionador": {
+      "id": "presionador",
+      "name": "Presionador",
+      "secondaryMods": {
+        "daño": 0.05,
+        "defensa": -0.02,
+        "velocidad": 0.04,
+        "equilibrio": 0.02,
+        "resistencia": 0.06,
+        "energia": 0.04
+      },
+      "actionMods": {
+        "jab": { "accuracy": 0.04 },
+        "hook": { "damage": 0.06 },
+        "gancho": { "damage": 0.06 },
+        "peek_pressure": { "damage": 0.12, "accuracy": 0.05 },
+        "footwork_in": { "energyCost": -0.08 },
+        "guardia": { "mitigation": 0.02 }
+      },
+      "aiBehavior": {
+        "preferredActions": ["jab", "hook", "peek_pressure", "guardia"],
+        "aggressionThreshold": 0.30,
+        "distancePreference": "mid",
+        "breatheAtEnergy": 0.30
       }
     }
   }

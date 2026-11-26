@@ -34,10 +34,10 @@ describe("isActionUnlocked", () => {
     expect(result.reason).toMatch(/cross/i);
   });
 
-  it("cross 60 + FUE 60 desbloquea overhand pero aún debe aprenderlo", () => {
+  it("cross 70 + FUE 60 desbloquea overhand pero aún debe aprenderlo", () => {
     const fighter = createFighterProfile({
       baseStats: { fuerza: 60, agilidad: 50, vitalidad: 50 },
-      skills: { cross: 60 },
+      skills: { cross: 70 },
     });
     const result = isActionUnlocked("overhand", fighter, DEFAULT_SKILL_CONFIG);
     expect(result.status).toBe("notLearned");
@@ -48,12 +48,21 @@ describe("isActionUnlocked", () => {
   it("overhand aprendido → learned", () => {
     const fighter = createFighterProfile({
       baseStats: { fuerza: 60, agilidad: 50, vitalidad: 50 },
-      skills: { cross: 60, overhand: 25 },
+      skills: { cross: 70, overhand: 25 },
     });
     const result = isActionUnlocked("overhand", fighter, DEFAULT_SKILL_CONFIG);
     expect(result.status).toBe("learned");
     expect(result.unlocked).toBe(true);
     expect(result.currentSkill).toBe(25);
+  });
+
+  it("cross 60 no alcanza umbral intermedio (≥70)", () => {
+    const fighter = createFighterProfile({
+      baseStats: { fuerza: 60, agilidad: 50, vitalidad: 50 },
+      skills: { cross: 60 },
+    });
+    const result = isActionUnlocked("overhand", fighter, DEFAULT_SKILL_CONFIG);
+    expect(result.status).toBe("locked");
   });
 });
 

@@ -39,7 +39,7 @@ export type PhaseEventContext = {
   tick: number;
   attacker: FighterState;
   defender: FighterState;
-  distance?: "long" | "medium" | "close";
+  distance?: "long" | "mid" | "medium" | "close";
   consecutiveHits?: number;
   /** Optional forced rng value for condition `rng < x` (tests). */
   conditionRng?: number;
@@ -83,7 +83,10 @@ export function evaluatePhaseCondition(
   const style = a.style;
   const tick = ctx.tick;
   const consecutiveHits = ctx.consecutiveHits ?? 0;
-  const distance = ctx.distance ?? "medium";
+  // Normalize legacy "medium" → "mid" for DSL checks.
+  const rawDistance = ctx.distance ?? "mid";
+  const distance =
+    rawDistance === "medium" ? "mid" : rawDistance;
   const hpDifference = Math.abs(frac(a.hp, a.hpMax) - frac(d.hp, d.hpMax));
   const rngValue = ctx.conditionRng ?? rng.next();
 
@@ -139,8 +142,12 @@ function evalCondition(
 
   const e = expr.trim();
 
-  // distance.close
+  // distance.close / mid / long (medium accepted as mid)
   if (e === "distance.close") return distance === "close";
+  if (e === "distance.mid" || e === "distance.medium") {
+    return distance === "mid" || distance === "medium";
+  }
+  if (e === "distance.long") return distance === "long";
 
   // style == 'x' / style != 'x'
   let m = e.match(/^style\s*(==|!=)\s*'([^']+)'$/);

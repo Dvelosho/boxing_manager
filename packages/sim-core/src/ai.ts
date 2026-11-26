@@ -4,12 +4,19 @@ import {
   getStyleEntry,
   type CatalogAction,
 } from "./catalog.js";
+import {
+  footworkDeltaToward,
+  isDistanceValidForAction,
+  normalizeDistance,
+  type CombatDistance,
+  type DistanceInput,
+} from "./distance.js";
 import { calculateEnergyCost } from "./economy.js";
 import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
 import type { RNG } from "./rng.js";
 import type { Action, FighterState, RoundPlan } from "./types.js";
 
-/** Ritmo AI score multipliers (orden C). */
+/** Ritmo AI score multipliers (orden C) — no-ops while ritmo frozen at 50. */
 const RITMO_LOW = 15;
 const RITMO_HIGH = 70;
 const RITMO_LOW_DEF = 1.3;
@@ -21,8 +28,25 @@ const ENERGY_CRITICAL = 0.3;
 const HP_CRITICAL = 0.4;
 const HP_SURVIVAL_BONUS = 0.3;
 const PREFERRED_ACTION_BONUS = 0.2;
+const DISTANCE_MISMATCH_PENALTY = 0; // filtered out; keep for scoring docs
+const FOOTWORK_TOWARD_BONUS = 0.45;
 
-const OFFENSIVE_IDS = new Set(["jab", "directo", "gancho", "uppercut"]);
+const OFFENSIVE_IDS = new Set([
+  "jab",
+  "directo",
+  "cross",
+  "gancho",
+  "hook",
+  "uppercut",
+  "jab_body",
+  "hook_body",
+  "overhand",
+  "long_guard_play",
+  "peek_pressure",
+  "clinch_work",
+  "check_hook",
+  "liver_shot",
+]);
 const DEFENSIVE_IDS = new Set([
   "esquiva",
   "guardia",
@@ -30,8 +54,16 @@ const DEFENSIVE_IDS = new Set([
   "clinch",
   "respiro",
 ]);
+const FOOTWORK_IDS = new Set(["footwork_in", "footwork_out"]);
 const RECOVERY_IDS = ["respiro", "clinch", "juegoPies"] as const;
-const HEAVY_OFFENSE = ["uppercut", "gancho", "directo", "jab"] as const;
+const HEAVY_OFFENSE = [
+  "uppercut",
+  "gancho",
+  "hook",
+  "directo",
+  "cross",
+  "jab",
+] as const;
 
 /**
  * @deprecated Prefer Phase from phase.ts (INITIAL/MIDDLE/FINAL).
@@ -46,7 +78,8 @@ export type CombatContext = {
   ticksPerRound: number;
   /** Opponent is holding/clinching — offensive slots are not viable. */
   rivalInClinch?: boolean;
-  distance?: "long" | "medium" | "close";
+  /** Shared bout distance (mid replaces legacy medium). */
+  distance?: DistanceInput;
   /**
    * Round phase. Accepts legacy study/exchange/closing or Phase enum.
    * When omitted, derived from `tick` via getPhase().
@@ -78,6 +111,10 @@ function catalogToAction(entry: CatalogAction, skill = 50): Action {
     recoveryTicks: entry.recoveryTicks,
     category: entry.category as Action["category"],
     target: type === "defensive" && entry.id === "respiro" ? "self" : "opponent",
+    punchTarget: entry.punchTarget,
+    validDistances: entry.validDistances,
+    distanceDelta: entry.distanceDelta,
+    tier: entry.tier,
   };
 }
 
@@ -146,6 +183,7 @@ export class DecisionEngine {
 
     const phase = resolvePhase(context);
     const mods = getPhaseModifiers(phase);
+    const distance = normalizeDistance(context.distance ?? "mid");
 
     const energyFrac =
       this.fighter.energyMax > 0
@@ -163,7 +201,7 @@ export class DecisionEngine {
 
     // Rival staggering: ignore defensive slots, throw the heaviest punch
     if (rivalStaggering) {
-      const heavy = this.firstAffordable(HEAVY_OFFENSE, mods);
+      const heavy = this.firstAffordable(HEAVY_OFFENSE, mods, distance);
       if (heavy) return heavy;
     }
 
@@ -175,7 +213,7 @@ export class DecisionEngine {
 
     // Score-based selection over slots + phase preferred actions.
     // Argmax keeps slot priority deterministic (ÉPICA 0–2); RNG breaks ties.
-    const scored = this.scoreCandidates(context, phase, mods);
+    const scored = this.scoreCandidates(context, phase, mods, distance);
     if (scored.length > 0) {
       let best = scored[0]!.score;
       for (const c of scored) best = Math.max(best, c.score);
@@ -183,6 +221,10 @@ export class DecisionEngine {
       const idx = Math.floor(this.rng.next() * top.length);
       return top[Math.min(idx, top.length - 1)]!.action;
     }
+
+    // No viable offensive at this distance → try footwork toward preference
+    const footwork = this.chooseFootwork(context, mods, distance);
+    if (footwork) return footwork;
 
     return this.chooseAdaptive(context, mods);
   }
@@ -213,9 +255,12 @@ export class DecisionEngine {
     context: CombatContext,
     phase: Phase,
     mods: ReturnType<typeof getPhaseModifiers>,
+    distance: CombatDistance,
   ): Array<{ action: Action; score: number }> {
     const preferred = new Set(mods.preferredActions);
     const ids: string[] = [];
+    const style = getStyleEntry(this.fighter.style);
+    const preferredDist = style?.aiBehavior?.distancePreference;
 
     for (const slot of this.slotIds()) {
       if (!slot || slot === "adaptativo") continue;
@@ -241,6 +286,10 @@ export class DecisionEngine {
       if (!ids.includes(p)) ids.push(p);
     }
 
+    // Footwork is only scored when already in plan/preferred — not injected
+    // over defensive slots (keeps slot priority + clinch fallback intact).
+    const want = footworkDeltaToward(distance, preferredDist);
+
     const out: Array<{ action: Action; score: number }> = [];
     for (const id of ids) {
       if (
@@ -262,7 +311,10 @@ export class DecisionEngine {
         score += PREFERRED_ACTION_BONUS;
       }
       // FINAL: extra nudge toward gancho/uppercut (preferred already covers this)
-      if (phase === Phase.FINAL && (id === "gancho" || id === "uppercut")) {
+      if (
+        phase === Phase.FINAL &&
+        (id === "gancho" || id === "hook" || id === "uppercut")
+      ) {
         score += 0.1;
       }
       // Slot priority: earlier slots score higher (slot1…slot7)
@@ -272,11 +324,45 @@ export class DecisionEngine {
       else if (slotIndex === 2) score += 0.1;
       else if (slotIndex >= 3 && slotIndex <= 6) score += 0.05;
 
+      // Mild footwork nudge only if the id is already a candidate
+      if (FOOTWORK_IDS.has(id) && action.distanceDelta) {
+        const delta = action.distanceDelta;
+        if (want !== 0 && Math.sign(delta) === Math.sign(want)) {
+          score += FOOTWORK_TOWARD_BONUS;
+        } else if (want !== 0 && Math.sign(delta) === -Math.sign(want)) {
+          score -= 0.2;
+        }
+      }
+
       score *= this.ritmoActionMult(id);
+      void DISTANCE_MISMATCH_PENALTY;
 
       out.push({ action, score: Math.max(0.01, score) });
     }
     return out;
+  }
+
+  private chooseFootwork(
+    context: CombatContext,
+    mods: ReturnType<typeof getPhaseModifiers>,
+    distance: CombatDistance,
+  ): Action | null {
+    const style = getStyleEntry(this.fighter.style);
+    const want = footworkDeltaToward(
+      distance,
+      style?.aiBehavior?.distancePreference,
+    );
+    if (want === 0) return null;
+    const id = want < 0 ? "footwork_in" : "footwork_out";
+    if (
+      !this.isSlotViable(id, context, {
+        rivalStaggering: false,
+        energyCostMod: mods.energyCostMod,
+      })
+    ) {
+      return null;
+    }
+    return this.resolveId(id);
   }
 
   /** Free choice driven by styles.json aiBehavior. */
@@ -286,7 +372,9 @@ export class DecisionEngine {
   ): Action {
     const preferred = this.stylePreferred();
     const style = getStyleEntry(this.fighter.style);
-    const distance = context.distance ?? style?.aiBehavior?.distancePreference;
+    const distance = normalizeDistance(
+      context.distance ?? style?.aiBehavior?.distancePreference ?? "mid",
+    );
 
     let pool = preferred.length > 0 ? [...preferred] : ["jab", "guardia"];
 
@@ -294,11 +382,15 @@ export class DecisionEngine {
       case "estilista":
         pool = this.biasPool(pool, ["jab", "directo", "esquiva", "juegoPies"], 2);
         if (distance === "close") {
-          pool = this.biasPool(pool, ["juegoPies", "esquiva"], 2);
+          pool = this.biasPool(pool, ["juegoPies", "esquiva", "footwork_out"], 2);
         }
         break;
       case "fajador":
-        pool = this.biasPool(pool, ["gancho", "uppercut", "clinch", "guardia"], 2);
+        pool = this.biasPool(
+          pool,
+          ["gancho", "uppercut", "clinch", "guardia", "footwork_in"],
+          2,
+        );
         break;
       case "contragolpeador":
         if (context.opponent.inRecovery) {
@@ -306,6 +398,13 @@ export class DecisionEngine {
         } else {
           pool = this.biasPool(pool, ["esquiva", "guardia", "jab"], 1);
         }
+        break;
+      case "presionador":
+        pool = this.biasPool(
+          pool,
+          ["jab", "hook", "peek_pressure", "footwork_in"],
+          2,
+        );
         break;
       default:
         break;
@@ -350,6 +449,17 @@ export class DecisionEngine {
       return false;
     }
 
+    const distance = normalizeDistance(context.distance ?? "mid");
+    if (!isDistanceValidForAction(entry.validDistances, distance)) {
+      return false;
+    }
+
+    // Footwork that would not change distance (already at edge)
+    if (entry.distanceDelta) {
+      if (entry.distanceDelta < 0 && distance === "close") return false;
+      if (entry.distanceDelta > 0 && distance === "long") return false;
+    }
+
     return true;
   }
 
@@ -367,10 +477,12 @@ export class DecisionEngine {
   private firstAffordable(
     ids: readonly string[],
     mods: ReturnType<typeof getPhaseModifiers>,
+    distance: CombatDistance,
   ): Action | null {
     for (const id of ids) {
       const action = this.resolveId(id);
       if (!action) continue;
+      if (!isDistanceValidForAction(action.validDistances, distance)) continue;
       const cost = calculateEnergyCost(action, this.fighter, {
         phaseEnergyCostMod: mods.energyCostMod,
       });
@@ -398,6 +510,7 @@ export class DecisionEngine {
     mods: ReturnType<typeof getPhaseModifiers>,
   ): Action | null {
     const candidates: Action[] = [];
+    const distance = normalizeDistance(context.distance ?? "mid");
     for (const id of ids) {
       const action = this.resolveId(id);
       if (!action) continue;
@@ -406,6 +519,7 @@ export class DecisionEngine {
       });
       if (this.fighter.energy < cost) continue;
       if (context.rivalInClinch && OFFENSIVE_IDS.has(id)) continue;
+      if (!isDistanceValidForAction(action.validDistances, distance)) continue;
       candidates.push(action);
     }
     if (candidates.length === 0) return null;

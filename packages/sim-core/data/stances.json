@@ -1,29 +1,35 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "stances": {
     "orthodox": {
       "id": "orthodox",
       "name": "Orthodox",
+      "tier": "basic",
       "range": 0.05,
       "headDefense": 0.05,
       "bodyDefense": -0.05,
-      "speed": 0
+      "speed": 0,
+      "skillKey": "stance_orthodox"
     },
     "southpaw": {
       "id": "southpaw",
       "name": "Southpaw",
+      "tier": "basic",
       "range": 0.05,
       "headDefense": -0.05,
       "bodyDefense": 0.05,
-      "speed": -0.03
+      "speed": -0.03,
+      "skillKey": "stance_southpaw"
     },
     "peekaboo": {
       "id": "peekaboo",
       "name": "Peek-a-boo",
+      "tier": "basic",
       "range": -0.08,
       "headDefense": 0.15,
       "bodyDefense": -0.10,
-      "speed": 0.05
+      "speed": 0.05,
+      "skillKey": "stance_peekaboo"
     }
   }
 }

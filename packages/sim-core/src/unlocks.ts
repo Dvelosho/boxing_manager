@@ -1,14 +1,15 @@
 /**
- * Skill unlock system (ÉPICA 9).
+ * Skill unlock system (ÉPICA 9 + distancia/blancos catalog).
  * Distinguishes learned / notLearned / locked for combat actions.
  */
 
+import { actionsCatalog } from "./catalog.js";
 import type { FighterProfile, SkillMap } from "./types.js";
 
 export type { FighterProfile, SkillMap };
 
 export type UnlockRequirements = {
-  /** Min skill on another action (e.g. cross: 60). */
+  /** Min skill on another action (e.g. cross: 70). */
   [actionOrKey: string]: number | string | undefined;
   style?: string;
   basicCount?: number;
@@ -41,20 +42,75 @@ export type UnlockResult = {
 
 const DEFAULT_BASICS = ["jab", "cross", "hook", "uppercut"] as const;
 
+/** Build skill defs from actions.json tiers + unlockRequirements. */
+function skillDefsFromCatalog(): Record<string, SkillActionDef> {
+  const out: Record<string, SkillActionDef> = {};
+  for (const [id, entry] of Object.entries(actionsCatalog.actions)) {
+    if (entry.type !== "offensive" && entry.tier === undefined) continue;
+    if (!entry.tier) continue;
+    out[id] = {
+      id,
+      tier: entry.tier,
+      ...(entry.unlockRequirements
+        ? {
+            unlockRequirements: entry.unlockRequirements as UnlockRequirements,
+          }
+        : {}),
+    };
+  }
+  return out;
+}
+
 /** Default skill actions for unlock tests / scaffolding. */
 export const DEFAULT_SKILL_ACTIONS: Record<string, SkillActionDef> = {
   jab: { id: "jab", tier: "basic" },
   cross: { id: "cross", tier: "basic" },
   hook: { id: "hook", tier: "basic" },
   uppercut: { id: "uppercut", tier: "basic" },
+  jab_body: { id: "jab_body", tier: "basic" },
+  hook_body: { id: "hook_body", tier: "basic" },
   overhand: {
     id: "overhand",
     tier: "intermediate",
     unlockRequirements: {
-      cross: 60,
+      cross: 70,
       stat_fuerza: 60,
     },
   },
+  long_guard_play: {
+    id: "long_guard_play",
+    tier: "intermediate",
+    unlockRequirements: { jab: 70 },
+  },
+  peek_pressure: {
+    id: "peek_pressure",
+    tier: "intermediate",
+    unlockRequirements: { hook: 70 },
+  },
+  clinch_work: {
+    id: "clinch_work",
+    tier: "intermediate",
+    unlockRequirements: { hook: 70, uppercut: 50 },
+  },
+  check_hook: {
+    id: "check_hook",
+    tier: "advanced",
+    unlockRequirements: {
+      hook: 70,
+      jab: 70,
+      basicCount: 3,
+      basicMinSkill: 70,
+    },
+  },
+  liver_shot: {
+    id: "liver_shot",
+    tier: "advanced",
+    unlockRequirements: {
+      hook_body: 70,
+      stat_fuerza: 65,
+    },
+  },
+  ...skillDefsFromCatalog(),
 };
 
 export const DEFAULT_SKILL_CONFIG: SkillSystemConfig = {
@@ -63,6 +119,17 @@ export const DEFAULT_SKILL_CONFIG: SkillSystemConfig = {
 };
 
 export const ALL_STANCE_IDS = ["orthodox", "southpaw", "peekaboo"] as const;
+
+/** Six create-time primary guards + media/flexible for legacy sims. */
+export const PRIMARY_GUARD_IDS = [
+  "alta",
+  "philly_shell",
+  "peek_a_boo",
+  "baja",
+  "cruzada",
+  "larga",
+] as const;
+
 export const ALL_GUARD_IDS = [
   "alta",
   "media",
@@ -73,10 +140,19 @@ export const ALL_GUARD_IDS = [
   "cruzada",
   "larga",
 ] as const;
+
 export const ALL_STYLE_IDS = [
   "estilista",
   "fajador",
   "contragolpeador",
+  "presionador",
+] as const;
+
+/** Stance skill keys stored in FighterProfile.skills. */
+export const STANCE_SKILL_KEYS = [
+  "stance_orthodox",
+  "stance_southpaw",
+  "stance_peekaboo",
 ] as const;
 
 /** Create a FighterProfile with all stances/guards learned (compat with existing tests). */
