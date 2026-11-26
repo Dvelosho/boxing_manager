@@ -76,12 +76,12 @@
         {
           "id": "COUNTER_LIMPIO",
           "name": "Contragolpe limpio",
-          "weight": 0.12,
-          "condition": "defender.style == 'contragolpeador' && attacker.inRecovery",
+          "weight": 0.06,
+          "condition": "defender.style == 'contragolpeador' && attacker.inRecovery && rng < 0.5",
+          "cooldownTicks": 45,
           "template": "{defender} lee el golpe y responde con un contragolpe limpio",
           "effects": [
-            { "type": "forceCounter", "target": "defender" },
-            { "type": "applyDamageModifier", "factor": 1.2, "target": "defender" }
+            { "type": "applyDamageModifier", "factor": 1.35, "target": "defender" }
           ]
         },
         {

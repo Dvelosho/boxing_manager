@@ -14,24 +14,6 @@ export const PhaseModifiersSchema = z.object({
 });
 export type PhaseModifiers = z.infer<typeof PhaseModifiersSchema>;
 
-const PhaseWindowSchema = z.object({
-  startTick: z.number().int().nonnegative(),
-  endTick: z.number().int().nonnegative(),
-  name: z.string().min(1),
-});
-
-export const CombatPhasesSchema = z.object({
-  initial: PhaseWindowSchema,
-  middle: PhaseWindowSchema,
-  final: PhaseWindowSchema,
-});
-
-export const PhaseModifiersMapSchema = z.object({
-  initial: PhaseModifiersSchema,
-  middle: PhaseModifiersSchema,
-  final: PhaseModifiersSchema,
-});
-
 /** Closing seconds of the round (tick ≥ 250 with default 300-tick rounds). */
 export function isInClosingSeconds(tick: number): boolean {
   const final = tuningCatalog.combat.phases?.final;

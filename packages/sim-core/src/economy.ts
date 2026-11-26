@@ -1,5 +1,4 @@
 import { tuningCatalog } from "./catalog.js";
-import { getRitmoModifier } from "./ritmo.js";
 import { skillMultipliers } from "./skills.js";
 import type { Action, FighterState } from "./types.js";
 
@@ -12,8 +11,7 @@ export type EnergyCostOptions = {
 
 /**
  * Effective energy cost for an action.
- * Applies skillCurve costMult, legacy vitality term, ritmo costMult,
- * phase mod, and event factor.
+ * Applies skillCurve costMult, vitality term, phase mod, and event factor.
  */
 export function calculateEnergyCost(
   action: Action,
@@ -37,9 +35,6 @@ export function calculateEnergyCost(
   let mult = curve.costMult - (vit / 100) * formula.vitalityCoefficient;
   mult = Math.max(formula.floor, mult);
 
-  const ritmoCost = getRitmoModifier(fighter.ritmo).cost;
-  // costMult: dominant cost -0.05 → ×0.95; pressed +0.05 → ×1.05 (frozen → 0)
-  mult *= 1 + ritmoCost;
   mult *= options.phaseEnergyCostMod ?? 1;
   mult *= options.energyCostFactor ?? 1;
 

@@ -104,8 +104,14 @@ describe("PhaseEventEngine one-shot modifiers", () => {
       defender,
     });
 
-    expect(applied.forceCounter).toBe(true);
-    expect(defender.damageModifier).toBeCloseTo(1.2);
+    const factor = Number(
+      (counter.effects.find((e) => e.type === "applyDamageModifier") as {
+        factor?: number;
+      }).factor,
+    );
+    expect(factor).toBeGreaterThan(1);
+    expect(applied.gameEvent.data.eventId).toBe("COUNTER_LIMPIO");
+    expect(defender.damageModifier).toBeCloseTo(factor);
     expect(attacker.damageModifier).toBe(1);
   });
 
@@ -121,5 +127,72 @@ describe("PhaseEventEngine one-shot modifiers", () => {
     }
 
     expect(attacker.damageModifier).toBeCloseTo(1.25);
+  });
+});
+
+describe("COUNTER_LIMPIO restrictions", () => {
+  function counterPair() {
+    const attacker = initFighterState(BASE, "fajador", "orthodox", "media", "atk");
+    const defender = initFighterState(
+      BASE,
+      "contragolpeador",
+      "orthodox",
+      "media",
+      "def",
+    );
+    return { attacker, defender };
+  }
+
+  it("needs the attacker in recovery and passes the rng gate", () => {
+    const { attacker, defender } = counterPair();
+    const engine = new PhaseEventEngine(createRng(3));
+    const def = engine
+      .poolFor(Phase.MIDDLE)
+      .find((e) => e.id === "COUNTER_LIMPIO")!;
+    const ctx = { tick: 100, attacker, defender };
+
+    attacker.inRecovery = false;
+    expect(
+      evaluatePhaseCondition(def.condition, { ...ctx, conditionRng: 0 }, createRng(1)),
+    ).toBe(false);
+
+    attacker.inRecovery = true;
+    expect(
+      evaluatePhaseCondition(def.condition, { ...ctx, conditionRng: 0 }, createRng(1)),
+    ).toBe(true);
+    expect(
+      evaluatePhaseCondition(def.condition, { ...ctx, conditionRng: 0.99 }, createRng(1)),
+    ).toBe(false);
+  });
+
+  it("respects cooldownTicks per attacker→defender pair", () => {
+    const { attacker, defender } = counterPair();
+    attacker.inRecovery = true;
+    const base = new PhaseEventEngine(createRng(1));
+    const counter = base
+      .poolFor(Phase.MIDDLE)
+      .find((e) => e.id === "COUNTER_LIMPIO")!;
+    expect(counter.cooldownTicks).toBeGreaterThan(0);
+
+    // Pool with only COUNTER_LIMPIO and an always-true gate.
+    const onlyCounter = { ...counter, condition: "defender.style == 'contragolpeador' && attacker.inRecovery" };
+    const engine = new PhaseEventEngine(createRng(1), {
+      ...base.config,
+      phases: {
+        ...base.config.phases,
+        middle: { events: [onlyCounter] },
+      },
+    });
+
+    expect(engine.rollPhaseEvent({ tick: 100, attacker, defender })?.event.id).toBe(
+      "COUNTER_LIMPIO",
+    );
+    expect(engine.rollPhaseEvent({ tick: 101, attacker, defender })).toBeNull();
+    expect(
+      engine.rollPhaseEvent({ tick: 100 + counter.cooldownTicks - 1, attacker, defender }),
+    ).toBeNull();
+    expect(
+      engine.rollPhaseEvent({ tick: 100 + counter.cooldownTicks, attacker, defender })?.event.id,
+    ).toBe("COUNTER_LIMPIO");
   });
 });

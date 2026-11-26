@@ -15,6 +15,8 @@ const PhaseEventDefSchema = z.object({
   name: z.string().min(1),
   weight: z.number().nonnegative(),
   condition: z.string(),
+  /** Min ticks between firings for the same attacker→defender pair (0 = none). */
+  cooldownTicks: z.number().int().nonnegative().default(0),
   template: z.string(),
   effects: z.array(EffectSchema),
 });
@@ -49,7 +51,6 @@ export type AppliedPhaseEvent = {
   message: string;
   forcedActionId: string | null;
   chainActions: string[];
-  forceCounter: boolean;
   damageModifier: number;
   accuracyModifier: number;
   energyCostFactor: number;
@@ -225,9 +226,15 @@ function renderTemplate(
     .replaceAll("{defender}", ctx.defender.id);
 }
 
+function cooldownKey(event: PhaseEventDef, ctx: PhaseEventContext): string {
+  return `${event.id}|${ctx.attacker.id}|${ctx.defender.id}`;
+}
+
 export class PhaseEventEngine {
   readonly rng: RNG;
   readonly config: PhaseEventsConfig;
+  /** cooldownKey → last fired tick */
+  private readonly lastFired = new Map<string, number>();
 
   constructor(rng: RNG, config: PhaseEventsConfig = defaultConfig) {
     this.rng = rng;
@@ -247,6 +254,12 @@ export class PhaseEventEngine {
     const pool = this.poolFor(phase);
     const eligible: PhaseEventDef[] = [];
     for (const ev of pool) {
+      if (ev.cooldownTicks > 0) {
+        const last = this.lastFired.get(cooldownKey(ev, context));
+        if (last !== undefined && context.tick - last < ev.cooldownTicks) {
+          continue;
+        }
+      }
       if (evaluatePhaseCondition(ev.condition, context, this.rng)) {
         eligible.push(ev);
       }
@@ -266,6 +279,9 @@ export class PhaseEventEngine {
       }
     }
 
+    if (chosen.cooldownTicks > 0) {
+      this.lastFired.set(cooldownKey(chosen, context), context.tick);
+    }
     return this.applyEffects(chosen, context);
   }
 
@@ -276,7 +292,6 @@ export class PhaseEventEngine {
     const phase = getPhase(context.tick);
     let forcedActionId: string | null = null;
     const chainActions: string[] = [];
-    let forceCounter = false;
     let damageModifier = 1;
     let accuracyModifier = 1;
     let energyCostFactor = 1;
@@ -297,9 +312,6 @@ export class PhaseEventEngine {
           if (!forcedActionId && actions[0]) forcedActionId = actions[0];
           break;
         }
-        case "forceCounter":
-          forceCounter = true;
-          break;
         // One-shot modifiers (consumed by the recipient's next landed punch):
         // a new event replaces a pending one instead of compounding with it.
         case "applyDamageModifier": {
@@ -399,7 +411,6 @@ export class PhaseEventEngine {
         message,
         forcedActionId,
         chainActions,
-        forceCounter,
         damageModifier,
         accuracyModifier,
         energyCostFactor,
@@ -412,7 +423,6 @@ export class PhaseEventEngine {
       message,
       forcedActionId,
       chainActions,
-      forceCounter,
       damageModifier,
       accuracyModifier,
       energyCostFactor,

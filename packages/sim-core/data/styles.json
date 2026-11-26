@@ -90,7 +90,7 @@
         "check_hook": { "accuracy": 0.06, "damage": 0.08 }
       },
       "aiBehavior": {
-        "preferredActions": ["esquiva", "guardia", "jab", "directo"],
+        "preferredActions": ["esquiva", "guardia", "jab", "directo", "gancho"],
         "aggressionThreshold": 0.35,
         "distancePreference": "mid",
         "breatheAtEnergy": 0.35,

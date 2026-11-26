@@ -16,19 +16,10 @@ import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
 import type { RNG } from "./rng.js";
 import type { Action, FighterState, RoundPlan } from "./types.js";
 
-/** Ritmo AI score multipliers (orden C) — no-ops while ritmo frozen at 50. */
-const RITMO_LOW = 15;
-const RITMO_HIGH = 70;
-const RITMO_LOW_DEF = 1.3;
-const RITMO_LOW_OFF = 0.8;
-const RITMO_HIGH_OFF = 1.15;
-const RITMO_HIGH_DEF = 0.9;
-
 const ENERGY_CRITICAL = 0.3;
 const HP_CRITICAL = 0.4;
 const HP_SURVIVAL_BONUS = 0.3;
 const PREFERRED_ACTION_BONUS = 0.2;
-const DISTANCE_MISMATCH_PENALTY = 0; // filtered out; keep for scoring docs
 const FOOTWORK_TOWARD_BONUS = 0.45;
 
 const OFFENSIVE_IDS = new Set([
@@ -65,12 +56,6 @@ const HEAVY_OFFENSE = [
   "jab",
 ] as const;
 
-/**
- * @deprecated Prefer Phase from phase.ts (INITIAL/MIDDLE/FINAL).
- * Kept for ÉPICA 0–2 callers; mapped onto the new 3-phase model.
- */
-export type RoundPhase = "study" | "exchange" | "closing" | Phase;
-
 export type CombatContext = {
   opponent: FighterState;
   /** Current tick within the round (0-based). */
@@ -80,11 +65,8 @@ export type CombatContext = {
   rivalInClinch?: boolean;
   /** Shared bout distance (mid replaces legacy medium). */
   distance?: DistanceInput;
-  /**
-   * Round phase. Accepts legacy study/exchange/closing or Phase enum.
-   * When omitted, derived from `tick` via getPhase().
-   */
-  phase?: RoundPhase;
+  /** Round phase; when omitted, derived from `tick` via getPhase(). */
+  phase?: Phase;
 };
 
 function catalogToAction(entry: CatalogAction, skill = 50): Action {
@@ -134,18 +116,7 @@ function idleAction(): Action {
 }
 
 function resolvePhase(context: CombatContext): Phase {
-  const p = context.phase;
-  if (p === undefined) return getPhase(context.tick);
-  // Phase enum values are the string literals "initial"|"middle"|"final"
-  if (p === Phase.INITIAL) return Phase.INITIAL;
-  if (p === Phase.MIDDLE) return Phase.MIDDLE;
-  if (p === Phase.FINAL) return Phase.FINAL;
-  // Legacy mapping: study→initial, closing→final, exchange→middle
-  // Updated for REFACTOR v4 3-phase model (INITIAL/MIDDLE/FINAL).
-  if (p === "study") return Phase.INITIAL;
-  if (p === "closing") return Phase.FINAL;
-  if (p === "exchange") return Phase.MIDDLE;
-  return getPhase(context.tick);
+  return context.phase ?? getPhase(context.tick);
 }
 
 /**
@@ -229,26 +200,11 @@ export class DecisionEngine {
     return this.chooseAdaptive(context, mods);
   }
 
-  /** Effective energy cost after phase + ritmo costMult. */
+  /** Effective energy cost after phase modifiers. */
   effectiveCost(action: Action, mods = getPhaseModifiers(Phase.MIDDLE)): number {
     return calculateEnergyCost(action, this.fighter, {
       phaseEnergyCostMod: mods.energyCostMod,
     });
-  }
-
-  /** Offensive/defensive score multipliers from ritmo bands. */
-  ritmoActionMult(actionId: string): number {
-    const r = this.fighter.ritmo;
-    const offensive = OFFENSIVE_IDS.has(actionId);
-    const defensive = DEFENSIVE_IDS.has(actionId);
-    if (r < RITMO_LOW) {
-      if (defensive) return RITMO_LOW_DEF;
-      if (offensive) return RITMO_LOW_OFF;
-    } else if (r > RITMO_HIGH) {
-      if (offensive) return RITMO_HIGH_OFF;
-      if (defensive) return RITMO_HIGH_DEF;
-    }
-    return 1;
   }
 
   private scoreCandidates(
@@ -333,9 +289,6 @@ export class DecisionEngine {
           score -= 0.2;
         }
       }
-
-      score *= this.ritmoActionMult(id);
-      void DISTANCE_MISMATCH_PENALTY;
 
       out.push({ action, score: Math.max(0.01, score) });
     }

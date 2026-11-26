@@ -63,6 +63,10 @@ function adaptivePlan(): RoundPlan {
     slot1: "adaptativo",
     slot2: "adaptativo",
     slot3: "adaptativo",
+    slot4: null,
+    slot5: null,
+    slot6: null,
+    slot7: null,
   };
 }
 

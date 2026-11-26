@@ -15,8 +15,6 @@ import {
 } from "./knockdown.js";
 import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
 import { PhaseEventEngine } from "./phaseEvents.js";
-import { recoverRitmoBetweenRounds } from "./ritmo.js";
-import { RitmoEventEngine } from "./ritmoEvents.js";
 import { createRng, type RNG } from "./rng.js";
 import { resolveHit } from "./resolve.js";
 import { initFighterState } from "./stats.js";
@@ -127,8 +125,6 @@ type Actor = {
   actions: Record<string, number>;
   consecutiveHits: number;
   getup: GetupSequence | null;
-  /** Set for one tick after this fighter is knocked down. */
-  knockdownReceivedThisTick: boolean;
 };
 
 function cloneFighter(f: FighterState): FighterState {
@@ -263,10 +259,13 @@ function resolveAction(
   opponent.state.tick = tick;
   actor.state.guarding = action.id === "guardia";
 
-  const recovery = action.recoveryTicks ?? 0;
+  // Counter window is only the recovery after a thrown punch, never the
+  // punch's own execution; tickRegen opens it at busyUntil.
+  const recovery =
+    action.type === "offensive" ? (action.recoveryTicks ?? 0) : 0;
   actor.busyUntil = tick + action.ticks;
-  actor.recoveryUntil = tick + action.ticks + recovery;
-  actor.state.inRecovery = recovery > 0;
+  actor.recoveryUntil = actor.busyUntil + recovery;
+  actor.state.inRecovery = false;
 
   if (action.type === "offensive") {
     actor.punchesThrown += 1;
@@ -286,7 +285,6 @@ function resolveAction(
       events.push(...cut.events);
       if (result.knockedDown || result.events.some((e) => e.type === "KNOCKDOWN")) {
         actor.knockdownsScored += 1;
-        opponent.knockdownReceivedThisTick = true;
         opponent.getup = new GetupSequence(opponent.state, rng.fork(), {
           rules,
           countDurationTicks:
@@ -344,9 +342,8 @@ function tickRegen(actor: Actor, tick: number): void {
     }
   }
 
-  if (tick >= actor.recoveryUntil) {
-    actor.state.inRecovery = false;
-  }
+  actor.state.inRecovery =
+    tick >= actor.busyUntil && tick < actor.recoveryUntil;
 
   if (tick >= actor.clinchingUntil && actor.clinchingUntil > 0) {
     actor.clinchingUntil = 0;
@@ -454,7 +451,6 @@ function makeActor(
     actions: {},
     consecutiveHits: 0,
     getup: null,
-    knockdownReceivedThisTick: false,
   };
 }
 
@@ -482,9 +478,7 @@ export function simulateRound(
   const rng1 = rng.fork();
   const rng2 = rng.fork();
   const phaseRng = rng.fork();
-  const ritmoRng = rng.fork();
   const phaseEngine = new PhaseEventEngine(phaseRng);
-  const ritmoEngine = new RitmoEventEngine(ritmoRng);
 
   const f1 =
     options.fighter1 ??
@@ -515,8 +509,6 @@ export function simulateRound(
 
   const a = makeActor(f1, plan1, rng1, "fighter1");
   const b = makeActor(f2, plan2, rng2, "fighter2");
-  a.state.canCounter = a.state.style === "contragolpeador";
-  b.state.canCounter = b.state.style === "contragolpeador";
 
   let distance: CombatDistance = initialCombatDistance();
 
@@ -541,8 +533,6 @@ export function simulateRound(
     const phase = getPhase(tick);
     a.state.tick = tick;
     b.state.tick = tick;
-    a.knockdownReceivedThisTick = false;
-    b.knockdownReceivedThisTick = false;
 
     tickRegen(a, tick);
     tickRegen(b, tick);
@@ -627,18 +617,6 @@ export function simulateRound(
       log.pushMany(resolved.events);
     }
 
-    // Ritmo narrative pool — every tick, independent of phase
-    // (after actions so knockdownReceivedThisTick is visible)
-    for (const actor of [a, b]) {
-      const applied = ritmoEngine.rollRitmoEvent({
-        tick,
-        fighter: actor.state,
-        consecutiveHits: actor.consecutiveHits,
-        knockdownReceived: actor.knockdownReceivedThisTick,
-      });
-      if (applied) log.push(applied.gameEvent);
-    }
-
     // Terminal checks
     for (const [self, other] of [
       [a, b],
@@ -696,11 +674,6 @@ export function simulateRound(
   };
 }
 
-export type SimulateRestOptions = {
-  /** Round winner — receives winRoundBonus ritmo. */
-  winner?: FighterSide | "draw" | null;
-};
-
 /**
  * Between-round recovery. Mutates and returns fighter states.
  */
@@ -708,12 +681,11 @@ export function simulateRest(
   fighter1: FighterState,
   fighter2: FighterState,
   _config: MatchConfig,
-  options: SimulateRestOptions = {},
 ): RestResult {
   const combat = tuningCatalog.combat;
   const rules = resolveKnockdownRules(_config.knockdownRules);
 
-  const recover = (f: FighterState, wonRound: boolean) => {
+  const recover = (f: FighterState) => {
     const energyBefore = f.energy;
     const hpBefore = f.hp;
     const missingEnergy = f.energyMax - f.energy;
@@ -737,7 +709,6 @@ export function simulateRest(
     f.guarding = false;
     f.inRecovery = false;
     f.evasion = Math.max(0, f.evasion);
-    recoverRitmoBetweenRounds(f, wonRound);
     resetRoundAccumulators(f, rules);
     // Preserve lifetime knockdownsTotal across rounds
     return {
@@ -747,9 +718,8 @@ export function simulateRest(
     };
   };
 
-  const winner = options.winner ?? null;
-  const r1 = recover(fighter1, winner === "fighter1");
-  const r2 = recover(fighter2, winner === "fighter2");
+  const r1 = recover(fighter1);
+  const r2 = recover(fighter2);
 
   return {
     fighter1,
@@ -848,9 +818,7 @@ export function simulateMatch(
     total2 += stats.fighter2.score;
 
     if (r < config.rounds - 1) {
-      const rest = simulateRest(f1, f2, config, {
-        winner: stats.winner,
-      });
+      const rest = simulateRest(f1, f2, config);
       f1 = rest.fighter1;
       f2 = rest.fighter2;
     }

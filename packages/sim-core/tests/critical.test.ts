@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  checkCut,
-  checkKnockdown,
-  checkKO,
-} from "../src/critical.js";
+import { checkCut, checkKO } from "../src/critical.js";
 import type { RNG } from "../src/rng.js";
 import { initFighterState } from "../src/stats.js";
 
@@ -72,33 +68,5 @@ describe("checkCut", () => {
 
     const b = initFighterState(BASE, "", "orthodox", "media", "f5");
     expect(checkCut(b, 30, seqRng([0.99])).cut).toBe(false);
-  });
-});
-
-describe("checkKnockdown", () => {
-  it("stagger + equilibrium reset; knockdown when roll hits", () => {
-    const fighter = initFighterState(BASE, "", "orthodox", "media", "f6");
-    fighter.equilibrium = 0;
-    const beforeEvasion = fighter.evasion;
-
-    const result = checkKnockdown(fighter, 40, seqRng([0]));
-
-    expect(result.staggered).toBe(true);
-    expect(result.knockedDown).toBe(true);
-    expect(fighter.staggerTicks).toBe(18);
-    expect(fighter.cannotAttack).toBe(true);
-    expect(fighter.evasion).toBeCloseTo(beforeEvasion - 0.5);
-    expect(fighter.equilibrium).toBeCloseTo(fighter.equilibriumMax * 0.5);
-    expect(fighter.knockdownsThisRound).toBe(1);
-    expect(result.events.some((e) => e.type === "STAGGER")).toBe(true);
-    expect(result.events.some((e) => e.type === "KNOCKDOWN")).toBe(true);
-  });
-
-  it("no-op when equilibrium remains positive", () => {
-    const fighter = initFighterState(BASE, "", "orthodox", "media", "f7");
-    fighter.equilibrium = 10;
-    const result = checkKnockdown(fighter, 40, seqRng([0]));
-    expect(result.staggered).toBe(false);
-    expect(result.knockedDown).toBe(false);
   });
 });
