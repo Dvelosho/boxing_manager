@@ -8,7 +8,7 @@ import { AppShell } from "./components/layout/AppShell";
 import { HomePage } from "./components/home/HomePage";
 import { BoxersPage } from "./components/boxers/BoxersPage";
 import { BoxerFormPage } from "./components/boxers/BoxerFormPage";
-import { TrainingPlaceholder } from "./components/training/TrainingPlaceholder";
+import { TrainingPage } from "./components/training/TrainingPage";
 import { NewEventPage } from "./components/event/NewEventPage";
 import { EventPrepPage } from "./components/event/EventPrepPage";
 import { EventFightPage } from "./components/event/EventFightPage";
@@ -32,7 +32,7 @@ export function App() {
               <Route path="boxeadores" element={<BoxersPage />} />
               <Route path="boxeadores/nuevo" element={<BoxerFormPage />} />
               <Route path="boxeadores/:id" element={<BoxerFormPage />} />
-              <Route path="entrenamiento" element={<TrainingPlaceholder />} />
+              <Route path="entrenamiento" element={<TrainingPage />} />
               <Route path="evento/nuevo" element={<NewEventPage />} />
               <Route path="evento/:id/prep" element={<EventPrepPage />} />
               <Route path="evento/:id/pelea" element={<EventFightPage />} />

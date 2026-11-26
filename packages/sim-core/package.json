@@ -14,6 +14,14 @@
       "types": "./dist/unlocks.d.ts",
       "import": "./dist/unlocks.js"
     },
+    "./training": {
+      "types": "./dist/training.d.ts",
+      "import": "./dist/training.js"
+    },
+    "./combos": {
+      "types": "./dist/combos.d.ts",
+      "import": "./dist/combos.js"
+    },
     "./types": {
       "types": "./dist/types.d.ts",
       "import": "./dist/types.js"

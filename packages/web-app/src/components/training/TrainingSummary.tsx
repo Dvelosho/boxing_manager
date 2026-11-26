@@ -1,0 +1,214 @@
+import { Link } from "react-router-dom";
+import type { TrainingRunReport } from "@boxing-manager/sim-core/training";
+import {
+  aptitudeLabel,
+  formatGameDate,
+  STAT_LABELS,
+  targetLabel,
+} from "../../data/trainingLabels";
+import { Button } from "../common/Button";
+
+type Props = {
+  report: TrainingRunReport;
+  toDate: string;
+  boxerName: string;
+  fightEventId: string | null;
+  onAgain: () => void;
+};
+
+function fmt(n: number): string {
+  return (Math.round(n * 10) / 10).toFixed(1);
+}
+
+function ChangeRow({
+  label,
+  from,
+  to,
+}: {
+  label: string;
+  from: number;
+  to: number;
+}) {
+  const delta = to - from;
+  return (
+    <li className="flex items-baseline justify-between gap-2 text-sm">
+      <span>{label}</span>
+      <span className="tabular-nums text-[var(--color-muted)]">
+        {fmt(from)} → <span className="text-white">{fmt(to)}</span>{" "}
+        <span className={delta >= 0 ? "text-green-400" : "text-brand-light"}>
+          ({delta >= 0 ? "+" : ""}
+          {fmt(delta)})
+        </span>
+      </span>
+    </li>
+  );
+}
+
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-md border border-white/10 bg-white/5 p-3">
+      <h2 className="font-display text-base">{title}</h2>
+      <ul className="mt-2 flex flex-col gap-1.5">{children}</ul>
+    </div>
+  );
+}
+
+export function TrainingSummary({
+  report,
+  toDate,
+  boxerName,
+  fightEventId,
+  onAgain,
+}: Props) {
+  const skills = Object.entries(report.skills);
+  const stats = Object.entries(report.stats);
+  const aptitudes = Object.entries(report.aptitudes);
+  const nothing =
+    skills.length === 0 &&
+    stats.length === 0 &&
+    aptitudes.length === 0 &&
+    !report.combosSkill &&
+    report.learned.length === 0;
+
+  return (
+    <section
+      className="flex flex-col gap-4 pb-8"
+      data-testid="training-summary"
+    >
+      <header>
+        <h1 className="font-display text-2xl">Resumen</h1>
+        <p className="mt-1 text-sm text-[var(--color-muted)]">
+          {boxerName} · {report.days.length}{" "}
+          {report.days.length === 1 ? "día" : "días"} · {report.sessionsDone}{" "}
+          sesiones. Hoy es {formatGameDate(toDate)}.
+        </p>
+      </header>
+
+      {report.learned.length > 0 && (
+        <Section title="Aprendió">
+          {report.learned.map((t) => (
+            <li
+              key={`${t.kind}:${t.id}`}
+              className="text-sm font-semibold text-green-400"
+              data-testid="learned-item"
+            >
+              {targetLabel(t)}
+            </li>
+          ))}
+        </Section>
+      )}
+
+      {report.birthdays.length > 0 && (
+        <Section title="Cumpleaños">
+          <li className="text-sm">
+            {report.ageBefore} → {report.ageAfter} años (
+            {report.birthdays.length === 1
+              ? "1 cumpleaños"
+              : `${report.birthdays.length} cumpleaños`}
+            ). La edad también mueve los stats.
+          </li>
+        </Section>
+      )}
+
+      {skills.length > 0 && (
+        <Section title="Golpes">
+          {skills.map(([id, c]) => (
+            <ChangeRow
+              key={id}
+              label={targetLabel({ kind: "move", id })}
+              from={c.from}
+              to={c.to}
+            />
+          ))}
+        </Section>
+      )}
+
+      {report.combosSkill && (
+        <Section title="Combos">
+          <ChangeRow
+            label="Skill de combos"
+            from={report.combosSkill.from}
+            to={report.combosSkill.to}
+          />
+        </Section>
+      )}
+
+      {stats.length > 0 && (
+        <Section title="Stats">
+          {stats.map(([key, c]) => (
+            <ChangeRow
+              key={key}
+              label={STAT_LABELS[key] ?? key}
+              from={c.from}
+              to={c.to}
+            />
+          ))}
+        </Section>
+      )}
+
+      {aptitudes.length > 0 && (
+        <Section title="Postura, guardia y defensa">
+          {aptitudes.map(([key, c]) => (
+            <ChangeRow
+              key={key}
+              label={aptitudeLabel(key)}
+              from={c.from}
+              to={c.to}
+            />
+          ))}
+        </Section>
+      )}
+
+      {report.inProgress.length > 0 && (
+        <Section title="Aprendizaje en curso">
+          {report.inProgress.map((p) => {
+            const [kind, id] = p.key.split(":") as [string, string];
+            return (
+              <li
+                key={p.key}
+                className="flex items-baseline justify-between text-sm"
+              >
+                <span>{targetLabel({ kind, id })}</span>
+                <span className="tabular-nums text-[var(--color-muted)]">
+                  {fmt(p.value)}/{p.required} sesiones
+                </span>
+              </li>
+            );
+          })}
+        </Section>
+      )}
+
+      {nothing && (
+        <p className="text-sm text-[var(--color-muted)]">
+          Solo descansaste: sin cambios en skills ni stats.
+        </p>
+      )}
+
+      <div className="flex flex-col gap-2">
+        {fightEventId && (
+          <Link
+            to={`/evento/${fightEventId}/prep`}
+            className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+          >
+            Ir a la preparación de la pelea
+          </Link>
+        )}
+        <Button variant="secondary" onClick={onAgain}>
+          Planificar más días
+        </Button>
+        <Link
+          to="/"
+          className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
+        >
+          Volver al inicio
+        </Link>
+      </div>
+    </section>
+  );
+}

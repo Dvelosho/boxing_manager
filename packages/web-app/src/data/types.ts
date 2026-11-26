@@ -10,7 +10,19 @@ export type ManagerGym = {
   createdAt: string;
 };
 
-export type ManagerBoxer = {
+/** Career/training state; backfilled on load for boxers saved before training. */
+export type BoxerTrainingFields = {
+  /** Current age (18–40 at creation; +1 every 30 career days). */
+  age: number;
+  careerDays: number;
+  learnedStances: string[];
+  /** stance_* / guard_* / defense_* levels (sim-core data/training.json). */
+  aptitudes: Record<string, number>;
+  /** Sessions invested learning something new ("move:hook" → n). */
+  learningProgress: Record<string, number>;
+};
+
+export type ManagerBoxer = BoxerTrainingFields & {
   id: string;
   name: string;
   nickname: string;
@@ -36,6 +48,10 @@ export type ManagerBoxer = {
   createdAt: string;
 };
 
+/** Boxer as stored by older versions: training fields may be missing. */
+export type LegacyBoxer = Omit<ManagerBoxer, keyof BoxerTrainingFields> &
+  Partial<BoxerTrainingFields>;
+
 export type EventStatus = "scheduled" | "prep" | "fight" | "done";
 
 export type ManagerEvent = {
@@ -60,6 +76,8 @@ export type ManagerSnapshot = {
   gym: ManagerGym | null;
   boxers: ManagerBoxer[];
   events: ManagerEvent[];
+  /** In-game calendar date (YYYY-MM-DD); defaults to today when missing. */
+  gameDate?: string;
   updatedAt: string;
 };
 

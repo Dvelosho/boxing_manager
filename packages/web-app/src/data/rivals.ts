@@ -3,9 +3,10 @@
  * Seeded into local manager persistence per uid — no Django API.
  */
 import { NOVICE_MOVE_SKILL } from "./boxerCreate";
-import type { ManagerBoxer } from "./types";
+import { withTrainingDefaults } from "./boxerTraining";
+import type { LegacyBoxer, ManagerBoxer } from "./types";
 
-export const DEFAULT_RIVALS: Omit<ManagerBoxer, "createdAt">[] = [
+export const DEFAULT_RIVALS: Omit<LegacyBoxer, "createdAt">[] = [
   {
     id: "rival-el-martillo",
     name: "Tomás Ríos",
@@ -51,5 +52,7 @@ export const DEFAULT_RIVALS: Omit<ManagerBoxer, "createdAt">[] = [
 ];
 
 export function seedRivals(now = new Date().toISOString()): ManagerBoxer[] {
-  return DEFAULT_RIVALS.map((r) => ({ ...r, createdAt: now }));
+  return DEFAULT_RIVALS.map((r) =>
+    withTrainingDefaults({ ...r, createdAt: now }),
+  );
 }

@@ -1,0 +1,211 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  listSessionTypes,
+  sessionTargetOptions,
+  type SessionTypeId,
+  type TargetOption,
+  type TrainingSession,
+} from "@boxing-manager/sim-core/training";
+import type { FighterProfile } from "@boxing-manager/sim-core/types";
+import {
+  formatLevel,
+  KIND_LABELS,
+  targetLabel,
+} from "../../data/trainingLabels";
+import { Button } from "../common/Button";
+import { Modal } from "../common/Modal";
+
+type Props = {
+  open: boolean;
+  title: string;
+  profile: FighterProfile;
+  current: TrainingSession | null;
+  onClose: () => void;
+  onPick: (session: TrainingSession | null) => void;
+};
+
+function optionDetail(o: TargetOption): string {
+  if (o.status === "trainable") return `Nivel ${formatLevel(o.level ?? 0)}`;
+  if (o.status === "learnable") {
+    return `Nuevo · ${Math.floor(o.progress ?? 0)}/${o.required} sesiones`;
+  }
+  return o.reason ?? "Bloqueado";
+}
+
+function OptionButton({
+  option,
+  onPick,
+}: {
+  option: TargetOption;
+  onPick: (o: TargetOption) => void;
+}) {
+  const locked = option.status === "locked";
+  return (
+    <button
+      type="button"
+      disabled={locked}
+      data-testid={`target-${option.kind}-${option.id}`}
+      onClick={() => onPick(option)}
+      className={`flex min-h-[52px] w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm ${
+        locked
+          ? "border-white/10 bg-black/20 opacity-50"
+          : "border-white/15 bg-white/5 active:bg-white/10"
+      }`}
+    >
+      <span className="min-w-0">
+        <span className="block text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
+          {KIND_LABELS[option.kind]}
+        </span>
+        <span className="block truncate font-semibold">
+          {targetLabel(option)}
+        </span>
+      </span>
+      <span className="shrink-0 text-xs text-[var(--color-muted)]">
+        {optionDetail(option)}
+      </span>
+    </button>
+  );
+}
+
+export function SessionPicker({
+  open,
+  title,
+  profile,
+  current,
+  onClose,
+  onPick,
+}: Props) {
+  const [type, setType] = useState<SessionTypeId | null>(null);
+
+  useEffect(() => {
+    if (open) setType(null);
+  }, [open]);
+
+  const types = useMemo(() => listSessionTypes(), []);
+  const options = useMemo(
+    () => (type ? sessionTargetOptions(profile, type) : []),
+    [profile, type],
+  );
+  const def = type ? types.find((t) => t.id === type)?.def : undefined;
+
+  function chooseType(id: SessionTypeId, target: string) {
+    if (target === "none") {
+      onPick({ type: id });
+      return;
+    }
+    setType(id);
+  }
+
+  const trainable = options.filter((o) => o.status === "trainable");
+  const learnable = options.filter((o) => o.status === "learnable");
+  const locked = options.filter((o) => o.status === "locked");
+
+  return (
+    <Modal
+      open={open}
+      title={type && def ? def.label : title}
+      onClose={onClose}
+    >
+      {!type && (
+        <div className="flex flex-col gap-2" data-testid="session-types">
+          {types.map(({ id, def: d }) => (
+            <button
+              key={id}
+              type="button"
+              data-testid={`session-${id}`}
+              onClick={() => chooseType(id, d.target)}
+              className={`flex min-h-[56px] flex-col items-start justify-center rounded-md border px-3 py-2 text-left ${
+                current?.type === id
+                  ? "border-brand bg-brand/20"
+                  : "border-white/15 bg-white/5 active:bg-white/10"
+              }`}
+            >
+              <span className="text-sm font-semibold">{d.label}</span>
+              <span className="text-xs text-[var(--color-muted)]">
+                {d.description}
+              </span>
+            </button>
+          ))}
+          {current && (
+            <Button
+              variant="ghost"
+              className="mt-1 text-red-300"
+              onClick={() => onPick(null)}
+            >
+              Quitar sesión
+            </Button>
+          )}
+        </div>
+      )}
+
+      {type && def && (
+        <div className="flex flex-col gap-3" data-testid="session-targets">
+          <button
+            type="button"
+            className="self-start text-sm text-brand-light underline"
+            onClick={() => setType(null)}
+          >
+            ← Tipo de sesión
+          </button>
+          <p className="text-xs text-[var(--color-muted)]">{def.description}</p>
+          {def.target === "optional" && (
+            <Button
+              variant="secondary"
+              className="w-full"
+              data-testid="target-general"
+              onClick={() => onPick({ type })}
+            >
+              General (sin objetivo)
+            </Button>
+          )}
+          {trainable.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="font-display text-sm uppercase tracking-wide">
+                Entrenar
+              </h3>
+              {trainable.map((o) => (
+                <OptionButton
+                  key={`${o.kind}:${o.id}`}
+                  option={o}
+                  onPick={(x) =>
+                    onPick({ type, target: { kind: x.kind, id: x.id } })
+                  }
+                />
+              ))}
+            </div>
+          )}
+          {learnable.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="font-display text-sm uppercase tracking-wide">
+                Aprender
+              </h3>
+              {learnable.map((o) => (
+                <OptionButton
+                  key={`${o.kind}:${o.id}`}
+                  option={o}
+                  onPick={(x) =>
+                    onPick({ type, target: { kind: x.kind, id: x.id } })
+                  }
+                />
+              ))}
+            </div>
+          )}
+          {locked.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="font-display text-sm uppercase tracking-wide text-[var(--color-muted)]">
+                Bloqueado
+              </h3>
+              {locked.map((o) => (
+                <OptionButton
+                  key={`${o.kind}:${o.id}`}
+                  option={o}
+                  onPick={() => undefined}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}

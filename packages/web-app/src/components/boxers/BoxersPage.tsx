@@ -44,10 +44,11 @@ export function BoxersPage() {
                   </p>
                 )}
                 <p className="mt-1 text-xs text-[var(--color-muted)]">
-                  {b.weightClass} · {b.style} · {b.wins}-{b.losses}-{b.draws}
+                  {b.age} años · {b.weightClass} · {b.style} · {b.wins}-{b.losses}-{b.draws}
                 </p>
                 <p className="mt-1 text-xs">
-                  FUE {b.fuerza} · AGI {b.agilidad} · VIT {b.vitalidad}
+                  FUE {Math.floor(b.fuerza)} · AGI {Math.floor(b.agilidad)} · VIT{" "}
+                  {Math.floor(b.vitalidad)}
                 </p>
               </div>
               <div className="flex flex-col gap-1">
