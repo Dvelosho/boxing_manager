@@ -55,7 +55,7 @@ pnpm --filter @boxing-manager/web-app build
 3. Home — fixed news placeholder
 4. Boxers CRUD (local) + seeded circuit rivals
 5. Free event: date + type/rounds + rival → prep → fight → result
-6. Training tab: **Próximamente**
+6. Training: Home ("Entrenar"), the fight prep screen or the bottom nav tab open `/entrenamiento` (career calendar, 2-session daily agenda, summary)
 
 ## Leftovers / placeholders
 
