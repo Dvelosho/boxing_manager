@@ -1,9 +1,4 @@
-import {
-  getCounterDamageBonus,
-  getStyleActionMods,
-  tuningCatalog,
-} from "./catalog.js";
-import { checkKnockdown } from "./critical.js";
+import { getStyleActionMods, tuningCatalog } from "./catalog.js";
 import {
   isDistanceValidForAction,
   normalizeDistance,
@@ -16,12 +11,6 @@ import {
   resolveKnockdownRules,
 } from "./knockdown.js";
 import type { Phase } from "./phase.js";
-import {
-  applyRitmoGain,
-  getRitmoModifier,
-  ritmoGainHitConnected,
-  ritmoGainHitReceived,
-} from "./ritmo.js";
 import type { RNG } from "./rng.js";
 import { skillMultipliers } from "./skills.js";
 import { resolveGuardIntercept } from "./targets.js";
@@ -33,10 +22,6 @@ import type {
 } from "./types.js";
 
 export type ResolveHitOptions = {
-  /** COUNTER_HIT pipeline: ×1.35 damage, ×0.5 mitigation. */
-  isCounter?: boolean;
-  /** Extra damage multiplier (e.g. Contragolpeador +25% → 1.25). */
-  damageMultiplier?: number;
   /** Sim tick override for emitted events. */
   tick?: number;
   phase?: Phase | string;
@@ -53,7 +38,7 @@ export type ResolveHitResult = {
   /** Hit probability after clamp (exposed for tests / telemetry). */
   hitChance: number;
   knockedDown?: boolean;
-  /** True when the punch was absorbed on a high guard (block ritmo gain). */
+  /** True when the punch was absorbed on a high guard. */
   blocked?: boolean;
   /** True when defender guard intercepted (hit-to-guard). */
   hitToGuard?: boolean;
@@ -68,30 +53,7 @@ function clamp(n: number, min: number, max: number): number {
 }
 
 function actionAccuracy(action: Action): number {
-  return action.accuracy ?? action.hitChance ?? 0.5;
-}
-
-function pushRitmo(
-  events: GameEvent[],
-  fighter: FighterState,
-  delta: number,
-  tick: number,
-  phase: Phase | string | undefined,
-  reason: string,
-): void {
-  if (delta === 0) return;
-  const change = applyRitmoGain(fighter, delta);
-  if (change === 0) return;
-  events.push({
-    type: "info",
-    tick,
-    target: fighter.id,
-    highlight: "none",
-    category: "combat",
-    phase: phase !== undefined ? String(phase) : undefined,
-    ritmoChange: change,
-    data: { kind: "ritmo", reason, ritmo: fighter.ritmo },
-  });
+  return action.accuracy ?? 0.5;
 }
 
 /**
@@ -110,14 +72,10 @@ export function resolveHit(
   const formulas = tuningCatalog.formulas;
   const styleMods = getStyleActionMods(attacker.style, action.id);
   const rules = resolveKnockdownRules(options.knockdownRules);
-  const atkRitmo = getRitmoModifier(attacker.ritmo);
-  const defRitmo = getRitmoModifier(defender.ritmo);
-  const gains = tuningCatalog.ritmo.gains;
   const distance = normalizeDistance(options.distance ?? "mid");
 
   // Invalid distance → automatic miss (or ineligible if mode says so — same outcome).
   if (!isDistanceValidForAction(action.validDistances, distance)) {
-    const missDelta = gains.missed;
     events.push({
       type: "punch_missed",
       tick,
@@ -125,7 +83,6 @@ export function resolveHit(
       highlight: "none",
       category: "combat",
       phase: options.phase !== undefined ? String(options.phase) : undefined,
-      ritmoChange: missDelta,
       data: {
         actionId: action.id,
         attackerId: attacker.id,
@@ -135,7 +92,6 @@ export function resolveHit(
         punchTarget: action.punchTarget ?? "head",
       },
     });
-    pushRitmo(events, attacker, missDelta, tick, options.phase, "invalidDistance");
     return {
       hit: false,
       damage: 0,
@@ -165,18 +121,10 @@ export function resolveHit(
     dañoBruto *= 1 + styleMods.damage;
   }
 
-  const extraMult = options.damageMultiplier ?? 1;
-  if (extraMult !== 1) {
-    dañoBruto *= extraMult;
-  }
-
   // Phase-event temporary damage modifier on attacker
   if (attacker.damageModifier && attacker.damageModifier !== 1) {
     dañoBruto *= attacker.damageModifier;
   }
-
-  // Ritmo damage band (frozen → ×1.0)
-  dañoBruto *= 1 + atkRitmo.damage;
 
   // Accuracy pipeline
   let p =
@@ -184,15 +132,12 @@ export function resolveHit(
     skill * formulas.accuracy.skillCoefficient +
     (attacker.stats.velocidad - defender.stats.velocidad) *
       formulas.accuracy.speedDifferenceCoefficient -
-    (defender.evasion + defRitmo.evasion) -
+    defender.evasion -
     attacker.fatiguePenalty;
 
   if (styleMods.accuracy !== undefined) {
     p += styleMods.accuracy;
   }
-  // Ritmo accuracy (additive probability)
-  p += atkRitmo.accuracy;
-
   if (attacker.accuracyModifier && attacker.accuracyModifier !== 1) {
     p *= attacker.accuracyModifier;
   }
@@ -204,7 +149,7 @@ export function resolveHit(
 
   const hit = rng.next() < p;
   if (!hit) {
-    const evaded = defender.evasion > 0 || defRitmo.evasion > 0;
+    const evaded = defender.evasion > 0;
     events.push({
       type: "punch_missed",
       tick,
@@ -212,7 +157,6 @@ export function resolveHit(
       highlight: "none",
       category: "combat",
       phase: options.phase !== undefined ? String(options.phase) : undefined,
-      ritmoChange: gains.missed,
       data: {
         actionId: action.id,
         attackerId: attacker.id,
@@ -222,10 +166,6 @@ export function resolveHit(
         punchTarget: action.punchTarget ?? "head",
       },
     });
-    pushRitmo(events, attacker, gains.missed, tick, options.phase, "missed");
-    if (evaded) {
-      pushRitmo(events, defender, gains.evaded, tick, options.phase, "evaded");
-    }
     return {
       hit: false,
       damage: 0,
@@ -247,39 +187,13 @@ export function resolveHit(
   mitigación += defender.mitigationBonus ?? 0;
   mitigación = Math.min(mitigación, formulas.mitigation.guardCap);
 
-  if (options.isCounter) {
-    dañoBruto *= 1.35;
-    mitigación *= 0.5;
-    events.push({
-      type: "COUNTER_HIT",
-      tick,
-      target: defender.id,
-      highlight: "major",
-      category: "combat",
-      phase: options.phase !== undefined ? String(options.phase) : undefined,
-      data: {
-        actionId: action.id,
-        attackerId: attacker.id,
-        damageFactor: 1.35,
-        mitigationFactor: 0.5,
-      },
-    });
-  }
-
   const intercept = resolveGuardIntercept(defender, action);
   let damage = dañoBruto * (1 - mitigación) * intercept.damageMult;
   let equilibriumDamage = eqBase;
   if (styleMods.damage !== undefined) {
     equilibriumDamage *= 1 + styleMods.damage;
   }
-  if (extraMult !== 1) {
-    equilibriumDamage *= extraMult;
-  }
-  if (options.isCounter) {
-    equilibriumDamage *= 1.35;
-  }
   equilibriumDamage *= 1 - mitigación;
-  equilibriumDamage *= 1 + atkRitmo.damage;
   equilibriumDamage *= intercept.damageMult;
 
   defender.hp = Math.max(0, defender.hp - damage);
@@ -317,28 +231,6 @@ export function resolveHit(
     },
   });
 
-  // Ritmo gains: hit connected / received / block / counter
-  // Hit-to-guard: attacker does not "break" ritmo (gains still applied via frozen no-op).
-  if (!intercept.intercepted) {
-    const connectedGain = ritmoGainHitConnected(damage);
-    const receivedGain = ritmoGainHitReceived(damage);
-    pushRitmo(events, attacker, connectedGain, tick, options.phase, "hitConnected");
-    pushRitmo(events, defender, receivedGain, tick, options.phase, "hitReceived");
-  }
-  if (blocked) {
-    pushRitmo(events, defender, gains.blocked, tick, options.phase, "blocked");
-  }
-  if (options.isCounter && !intercept.intercepted) {
-    pushRitmo(
-      events,
-      attacker,
-      gains.counterHit,
-      tick,
-      options.phase,
-      "counterHit",
-    );
-  }
-
   const kd = checkRoundKnockdown(defender, {
     damage,
     attackerId: attacker.id,
@@ -349,33 +241,6 @@ export function resolveHit(
     ...(options.phase !== undefined ? { phase: options.phase } : {}),
   });
   events.push(...kd.events);
-
-  if (kd.knockedDown) {
-    pushRitmo(
-      events,
-      attacker,
-      gains.knockdownInflicted,
-      tick,
-      options.phase,
-      "knockdownInflicted",
-    );
-    pushRitmo(
-      events,
-      defender,
-      gains.knockdownReceived,
-      tick,
-      options.phase,
-      "knockdownReceived",
-    );
-  }
-
-  // Legacy equilibrium stagger path (ÉPICA 0–2) when not already downed by round KD
-  if (!kd.knockedDown && defender.equilibrium <= 0) {
-    defender.equilibrium = 0;
-    defender.tick = tick;
-    const legacy = checkKnockdown(defender, damage, rng);
-    events.push(...legacy.events);
-  }
 
   // Decay one-shot phase modifiers after a landed punch
   attacker.damageModifier = 1;
@@ -391,29 +256,4 @@ export function resolveHit(
     blocked,
     hitToGuard: intercept.intercepted,
   };
-}
-
-/**
- * Counter window: original `attacker` is in recovery, `defender` can counter.
- * Roles swap for the hit resolution; Contragolpeador gets +25% damage.
- */
-export function resolveCounter(
-  attacker: FighterState,
-  defender: FighterState,
-  action: Action,
-  rng: RNG,
-  options: Omit<ResolveHitOptions, "isCounter" | "damageMultiplier"> = {},
-): ResolveHitResult | null {
-  if (!attacker.inRecovery || !defender.canCounter) {
-    return null;
-  }
-
-  const counterBonus = getCounterDamageBonus(defender.style);
-  const damageMultiplier = 1 + counterBonus;
-
-  return resolveHit(defender, attacker, action, rng, {
-    ...options,
-    isCounter: true,
-    damageMultiplier,
-  });
 }

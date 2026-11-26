@@ -102,10 +102,8 @@ export const FighterStateSchema = z.object({
   fatiguePenalty: z.number().default(0),
   /** High-guard active → mitigation bonus. */
   guarding: z.boolean().default(false),
-  /** True while recovering after an action (opens counter window). */
+  /** True during the recovery right after a thrown punch (counter window). */
   inRecovery: z.boolean().default(false),
-  /** True when this fighter can fire a counter. */
-  canCounter: z.boolean().default(false),
   /** Sim tick used when emitting GameEvents. */
   tick: z.number().int().nonnegative().default(0),
   /** Remaining stagger ticks (cannot attack while > 0). */
@@ -152,10 +150,6 @@ export const FighterStateSchema = z.object({
   preventKnockdownTicks: z.number().int().nonnegative().default(0),
   /** Getup chance penalty stacked from hard knockdowns. */
   getupPenalty: z.number().nonnegative().default(0),
-  /** Combat rhythm meter (0–ritmoMax). */
-  ritmo: z.number().min(0).default(50),
-  /** Cap for ritmo (tuning: ritmo.max). */
-  ritmoMax: z.number().positive().default(100),
 });
 export type FighterState = z.infer<typeof FighterStateSchema>;
 
@@ -197,8 +191,6 @@ export const ActionSchema = z.object({
   baseDamage: z.number().min(0).default(0),
   /** Catalog accuracy (hit chance base). */
   accuracy: z.number().min(0).max(1).default(0.5),
-  /** @deprecated prefer `accuracy` — kept for older callers. */
-  hitChance: z.number().min(0).max(1).optional(),
   /** Equilibrium damage dealt on hit. */
   equilibriumDamage: z.number().min(0).default(0),
   /** Recovery ticks after the action. */
@@ -250,7 +242,6 @@ export const GameEventTypeSchema = z.enum([
   "round_end",
   "match_end",
   "phase_event",
-  "ritmo_event",
   "getup",
   "info",
 ]);
@@ -268,8 +259,6 @@ export const GameEventSchema = z.object({
   phase: z.string().optional(),
   /** Logical category for filters. */
   category: GameEventCategorySchema.default("combat"),
-  /** Signed ritmo delta applied for this event (when relevant). */
-  ritmoChange: z.number().optional(),
 });
 export type GameEvent = z.infer<typeof GameEventSchema>;
 

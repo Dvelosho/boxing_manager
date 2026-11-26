@@ -14,16 +14,13 @@ export {
 
 export {
   resolveHit,
-  resolveCounter,
   type ResolveHitOptions,
   type ResolveHitResult,
 } from "./resolve.js";
 
 export {
-  checkKnockdown,
   checkKO,
   checkCut,
-  type CheckKnockdownResult,
   type CheckKoResult,
   type CheckCutResult,
 } from "./critical.js";
@@ -32,7 +29,6 @@ export {
   DecisionEngine,
   listCatalogActionIds,
   type CombatContext,
-  type RoundPhase,
 } from "./ai.js";
 
 export {
@@ -94,7 +90,6 @@ export {
   scoreRound,
   type SimulateRoundResult,
   type SimulateRoundOptions,
-  type SimulateRestOptions,
   type RestResult,
   type MatchRoundPlans,
   type SimulateMatchOptions,
@@ -103,21 +98,6 @@ export {
   type FighterRoundStats,
   type FighterSide,
 } from "./match.js";
-
-export {
-  initRitmo,
-  applyRitmoGain,
-  getRitmoModifier,
-  getRitmoBand,
-  recoverRitmoBetweenRounds,
-  ritmoGainHitConnected,
-  ritmoGainHitReceived,
-  getRitmoHUD,
-  isRitmoFrozen,
-  type RitmoMod,
-  type RitmoBand,
-  type RitmoHUD,
-} from "./ritmo.js";
 
 export {
   COMBAT_DISTANCES,
@@ -140,23 +120,12 @@ export {
 } from "./targets.js";
 
 export {
-  RitmoEventEngine,
-  evaluateRitmoCondition,
-  RitmoEventsFileSchema,
-  type RitmoEventDef,
-  type RitmoEventsConfig,
-  type RitmoEventContext,
-  type AppliedRitmoEvent,
-} from "./ritmoEvents.js";
-
-export {
   calculateEnergyCost,
   type EnergyCostOptions,
 } from "./economy.js";
 
 export {
   getStyleActionMods,
-  getCounterDamageBonus,
   getStyleEntry,
   getCatalogAction,
   getGuardEntry,
@@ -164,9 +133,7 @@ export {
   normalizeStyleId,
   initialCombatDistance,
   TuningCatalogSchema,
-  RitmoTuningSchema,
   type TuningCatalog,
-  type RitmoTuning,
   type GuardEntry,
   type StanceEntry,
 } from "./catalog.js";

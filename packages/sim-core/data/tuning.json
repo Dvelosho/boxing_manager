@@ -105,56 +105,15 @@
       { "threshold": 0.3, "speed": -0.05, "damage": -0.05, "evasion": -0.05 },
       { "threshold": 0.1, "speed": -0.15, "damage": -0.15, "evasion": -0.12 },
       { "threshold": 0.0, "speed": -0.3, "damage": -0.3, "evasion": -0.25 }
-    ],
-    "knockdown": {
-      "baseProbability": 0.15,
-      "hpFactor": 1.0,
-      "resistanceCoefficient": 0.004,
-      "maxAttempts": 3
-    }
+    ]
   },
   "distance": {
     "initial": "mid",
     "footworkEnergyScale": 1.0
   },
-  "ai": {
-    "studyPhaseTicks": 30,
-    "exchangePhaseTicks": 210,
-    "closingPhaseTicks": 60,
-    "closingAggressionBonus": 0.1,
-    "closingEnergyPenalty": 0.08
-  },
   "judging": {
     "effectiveDamage": 0.45,
     "cleanPunches": 0.25,
-    "knockdowns": 0.2,
-    "ringControl": 0.1
-  },
-  "ritmo": {
-    "frozen": true,
-    "initial": 50,
-    "max": 100,
-    "recoveryBetweenRounds": 20,
-    "winRoundBonus": 10,
-    "thresholds": {
-      "dominant": 70,
-      "neutral": 30,
-      "pressed": 15
-    },
-    "modifiers": {
-      "dominant": { "damage": 0.10, "accuracy": 0.05, "cost": -0.05, "evasion": 0.05 },
-      "pressed": { "damage": -0.10, "accuracy": -0.05, "cost": 0.05, "evasion": -0.05 },
-      "desperate": { "damage": -0.20, "accuracy": -0.10, "cost": 0.10, "evasion": -0.15 }
-    },
-    "gains": {
-      "hitConnected": { "factor": 0.3, "max": 15 },
-      "hitReceived": { "factor": -0.4, "max": -20 },
-      "blocked": 8,
-      "evaded": 10,
-      "knockdownInflicted": 50,
-      "knockdownReceived": -50,
-      "counterHit": 12,
-      "missed": -3
-    }
+    "knockdowns": 0.2
   }
 }

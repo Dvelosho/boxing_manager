@@ -5,6 +5,7 @@ import {
   simulateRound,
   type MatchRoundPlans,
 } from "../src/match.js";
+import { getCatalogAction } from "../src/catalog.js";
 import { initFighterState } from "../src/stats.js";
 import type { MatchConfig, RoundPlan } from "../src/types.js";
 
@@ -86,6 +87,40 @@ describe("simulateRound", () => {
     expect(s.fighter2.hpEnd).toBeLessThanOrEqual(s.fighter2.hpMax);
     expect(result.eventLog.length).toBeGreaterThan(0);
     expect(result.eventLog.some((e) => e.type === "round_start")).toBe(true);
+  });
+});
+
+describe("counter window (inRecovery)", () => {
+  it("COUNTER_LIMPIO only fires during the recovery right after the attacker's punch", () => {
+    const adaptive = plan("adaptativo", "adaptativo", "adaptativo");
+    let counters = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const result = simulateRound(config(1, seed), adaptive, adaptive, seed, {
+        style1: "fajador",
+        style2: "contragolpeador",
+      });
+      const log = result.eventLog;
+      log.forEach((ev, i) => {
+        if (ev.type !== "phase_event" || ev.data.eventId !== "COUNTER_LIMPIO") return;
+        counters += 1;
+        const lastPunch = log
+          .slice(0, i)
+          .reverse()
+          .find(
+            (e) =>
+              (e.type === "punch_landed" ||
+                e.type === "punch_missed" ||
+                e.type === "punch_blocked") &&
+              e.data.attackerId === ev.target,
+          );
+        expect(lastPunch).toBeDefined();
+        const entry = getCatalogAction(String(lastPunch!.data.actionId))!;
+        const punchEnds = lastPunch!.tick + (entry.baseTicks ?? 1);
+        expect(ev.tick).toBeGreaterThanOrEqual(punchEnds);
+        expect(ev.tick).toBeLessThan(punchEnds + (entry.recoveryTicks ?? 0));
+      });
+    }
+    expect(counters).toBeGreaterThan(0);
   });
 });
 
