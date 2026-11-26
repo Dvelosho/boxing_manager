@@ -180,7 +180,10 @@ export function resolveHit(
   const hit = rng.next() < p;
   if (!hit) {
     const evaded = defender.evasion > 0;
-    if (evaded) registerRitmoSuccess(defender, "evaded");
+    if (evaded) {
+      registerRitmoSuccess(defender, "evaded");
+      defender.lastEvadeTick = tick;
+    }
     events.push({
       type: "punch_missed",
       tick,

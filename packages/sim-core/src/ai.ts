@@ -8,6 +8,7 @@ import {
   availableCombos,
   comboModifiers,
   isComboValidAtDistance,
+  isExclusiveCombo,
   type ComboDef,
 } from "./combos.js";
 import {
@@ -19,7 +20,7 @@ import {
 } from "./distance.js";
 import { calculateEnergyCost } from "./economy.js";
 import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
-import { ritmoCombosConfig, ritmoMax } from "./ritmo.js";
+import { ritmoCombosConfig, ritmoMax, type ComboWindow } from "./ritmo.js";
 import type { RNG } from "./rng.js";
 import type { Action, FighterState, RoundPlan } from "./types.js";
 
@@ -210,14 +211,17 @@ export class DecisionEngine {
   /**
    * Combo decision (deterministic, no RNG). Returns the combo to open now or null.
    * - Needs: not staggered, rival not clinching/down, energy ≥ ai.minEnergyFraction.
-   * - Style trigger: "affordable" fires as soon as a combo is paid;
-   *   "rivalInRecovery" (contragolpeador) waits for the rival's post-punch
-   *   recovery unless ritmo reached fireAnywayAtRitmo (default: max).
-   * - Candidates: learned + requirements met, ritmo ≥ cost, valid at the
-   *   current distance, total discounted energy affordable.
-   * - Styles with preferredPunches only open combos containing at least one.
-   * - Pick: most punches from the style's preferredPunches, then the higher
-   *   ritmo cost (bigger combo), then catalog order.
+   * - Candidates: learned, style allowed and requirements met, ritmo ≥ cost,
+   *   valid at the current distance, total discounted energy affordable.
+   * - Common combos: style trigger ("affordable" fires as soon as paid;
+   *   "rivalInRecovery" waits for the rival's post-punch recovery unless ritmo
+   *   reached fireAnywayAtRitmo, default max) and, for styles with
+   *   preferredPunches, at least one preferred punch.
+   * - Exclusive combos (own style only): skip the trigger and the punch filter;
+   *   if the combo has a `window` (rivalInRecovery / rivalGuarding /
+   *   afterEvade) it only opens while that situation holds.
+   * - Pick: exclusive first (ai.exclusiveScoreBonus), then most preferred
+   *   punches, then the higher ritmo cost, then catalog order.
    */
   chooseCombo(context: CombatContext): ComboDef | null {
     const f = this.fighter;
@@ -228,13 +232,21 @@ export class DecisionEngine {
     if (energyFrac < ai.minEnergyFraction) return null;
 
     const styleAi = ai.styles[f.style] ?? ai.styles.default;
-    if (
-      styleAi?.trigger === "rivalInRecovery" &&
-      !context.opponent.inRecovery &&
-      f.ritmo < (styleAi.fireAnywayAtRitmo ?? ritmoMax())
-    ) {
-      return null;
-    }
+    const commonOpen =
+      styleAi?.trigger !== "rivalInRecovery" ||
+      context.opponent.inRecovery ||
+      f.ritmo >= (styleAi.fireAnywayAtRitmo ?? ritmoMax());
+    const windowOpen = (w: ComboWindow | undefined): boolean => {
+      if (w === "rivalInRecovery") return context.opponent.inRecovery;
+      if (w === "rivalGuarding") return context.opponent.guarding;
+      if (w === "afterEvade") {
+        return (
+          f.lastEvadeTick >= 0 &&
+          context.tick - f.lastEvadeTick <= ai.afterEvadeTicks
+        );
+      }
+      return true;
+    };
     const preferred = new Set(styleAi?.preferredPunches ?? []);
     const mods = getPhaseModifiers(resolvePhase(context));
     const distance = normalizeDistance(context.distance ?? "mid");
@@ -243,6 +255,8 @@ export class DecisionEngine {
     let bestScore = -1;
     for (const combo of availableCombos(f)) {
       if (combo.ritmoCost > f.ritmo) continue;
+      const exclusive = isExclusiveCombo(combo);
+      if (exclusive ? !windowOpen(combo.window) : !commonOpen) continue;
       if (!isComboValidAtDistance(combo, distance)) continue;
       const { energyFactor } = comboModifiers(combo, f.combosSkill);
       let energy = 0;
@@ -259,8 +273,11 @@ export class DecisionEngine {
       }
       if (energy > f.energy) continue;
       const affinity = combo.punches.filter((p) => preferred.has(p)).length;
-      if (preferred.size > 0 && affinity === 0) continue;
-      const score = affinity * 100 + combo.ritmoCost;
+      if (!exclusive && preferred.size > 0 && affinity === 0) continue;
+      const score =
+        affinity * 100 +
+        combo.ritmoCost +
+        (exclusive ? ai.exclusiveScoreBonus : 0);
       if (score > bestScore) {
         best = combo;
         bestScore = score;

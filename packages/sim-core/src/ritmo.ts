@@ -21,9 +21,29 @@ const ComboStyleAiSchema = z.object({
   fireAnywayAtRitmo: z.number().int().positive().optional(),
 });
 
+/**
+ * Situation an exclusive combo answers; the AI only opens it while it holds:
+ * - rivalInRecovery: rival is in its post-punch recovery window
+ * - rivalGuarding: rival is covering up
+ * - afterEvade: this fighter evaded a punch within combos.ai.afterEvadeTicks
+ */
+export const ComboWindowSchema = z.enum([
+  "rivalInRecovery",
+  "rivalGuarding",
+  "afterEvade",
+]);
+export type ComboWindow = z.infer<typeof ComboWindowSchema>;
+
 export const ComboDefSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
+  /**
+   * Style ids allowed to use this combo. Empty = common combo (any style);
+   * non-empty = exclusive: no other style can learn, own or throw it.
+   */
+  styles: z.array(z.string().min(1)).default([]),
+  /** AI-only situation gate (replaces the style trigger for this combo). */
+  window: ComboWindowSchema.optional(),
   /** Ordered catalog action ids (offensive). */
   punches: z.array(z.string().min(1)).min(2),
   ritmoCost: z.number().int().positive(),
@@ -70,6 +90,10 @@ export const RitmoCombosFileSchema = z.object({
     defaultSimSkill: z.number().min(0).max(100),
     ai: z.object({
       minEnergyFraction: z.number().min(0).max(1),
+      /** Ticks after an evade during which "afterEvade" combos stay open. */
+      afterEvadeTicks: z.number().int().positive(),
+      /** Added to the pick score of a combo exclusive to the fighter's style. */
+      exclusiveScoreBonus: z.number().nonnegative(),
       styles: z.record(z.string(), ComboStyleAiSchema),
     }),
     catalog: z.array(ComboDefSchema).min(1),
@@ -142,4 +166,5 @@ export function spendRitmo(fighter: FighterState, cost: number): boolean {
 export function resetRitmo(fighter: FighterState): void {
   fighter.ritmo = 0;
   fighter.ritmoStreak = 0;
+  fighter.lastEvadeTick = -1;
 }

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { getCatalogAction } from "../src/catalog.js";
 import {
   availableCombos,
+  isComboAllowedForStyle,
+  isExclusiveCombo,
   comboModifiers,
   getCombo,
   isComboAvailable,
@@ -18,6 +20,9 @@ import { ritmoCombosConfig, ritmoMax } from "../src/ritmo.js";
 import { skillMultipliers } from "../src/skills.js";
 import { initFighterState } from "../src/stats.js";
 import { createFighterProfile } from "../src/unlocks.js";
+import { DecisionEngine } from "../src/ai.js";
+import { createRng } from "../src/rng.js";
+import stylesJson from "../data/styles.json" with { type: "json" };
 import type {
   Action,
   FighterState,
@@ -65,8 +70,8 @@ function comboEvents(log: GameEvent[]): GameEvent[] {
 }
 
 describe("combo catalog data", () => {
-  it("has 8–10 combos of 2 and 3 punches from jab/cross/hook/uppercut", () => {
-    const combos = listCombos();
+  it("has 8–10 common combos of 2 and 3 punches from jab/cross/hook/uppercut", () => {
+    const combos = listCombos().filter((c) => !isExclusiveCombo(c));
     expect(combos.length).toBeGreaterThanOrEqual(8);
     expect(combos.length).toBeLessThanOrEqual(10);
     expect(combos.some((c) => c.punches.length === 2)).toBe(true);
@@ -227,5 +232,195 @@ describe("combos in the simulation", () => {
     const b = simulateMatch(cfg, plans, 42, { style1: "estilista", style2: "fajador" });
     expect(a.eventLog).toEqual(b.eventLog);
     expect(comboEvents(a.eventLog).length).toBe(comboEvents(b.eventLog).length);
+  });
+});
+
+const STYLE_IDS = Object.keys(stylesJson.styles);
+const exclusivesOf = (style: string) =>
+  listCombos().filter((c) => c.styles.includes(style));
+
+describe("combos exclusivos por estilo (datos)", () => {
+  it("cada estilo tiene 2–3 exclusivos y todos usan estilos existentes", () => {
+    for (const style of STYLE_IDS) {
+      const n = exclusivesOf(style).length;
+      expect(n, style).toBeGreaterThanOrEqual(2);
+      expect(n, style).toBeLessThanOrEqual(3);
+    }
+    for (const c of listCombos()) {
+      for (const st of c.styles) expect(STYLE_IDS).toContain(st);
+    }
+  });
+
+  it("ningún exclusivo se comparte entre estilos ni repite ids", () => {
+    for (const c of listCombos().filter(isExclusiveCombo)) {
+      expect(c.styles).toHaveLength(1);
+    }
+    expect(new Set(listCombos().map((c) => c.id)).size).toBe(listCombos().length);
+  });
+
+  it("los exclusivos usan golpes del catálogo y sus distancias valen para todos", () => {
+    // reuse of the generic check: every exclusive's distances are reachable
+    for (const c of listCombos().filter(isExclusiveCombo)) {
+      for (const d of c.validDistances) {
+        expect(isComboValidAtDistance(c, d), `${c.id}@${d}`).toBe(true);
+      }
+    }
+  });
+
+  it("expresan la identidad del estilo", () => {
+    const punches = (style: string) =>
+      new Set(exclusivesOf(style).flatMap((c) => c.punches));
+    expect(punches("estilista").has("long_guard_play")).toBe(true);
+    expect(
+      exclusivesOf("estilista").every((c) => !c.validDistances.includes("close")),
+    ).toBe(true);
+    expect(
+      exclusivesOf("fajador").every((c) => c.validDistances.includes("close")),
+    ).toBe(true);
+    expect(punches("fajador").has("hook_body")).toBe(true);
+    expect(exclusivesOf("contragolpeador").every((c) => c.window)).toBe(true);
+    const windows = exclusivesOf("contragolpeador").map((c) => c.window);
+    expect(windows).toContain("afterEvade");
+    expect(windows).toContain("rivalGuarding");
+    expect(punches("presionador").has("peek_pressure")).toBe(true);
+  });
+});
+
+describe("combos exclusivos: disponibilidad y aprendizaje", () => {
+  const allSkills = Object.fromEntries(
+    listCombos().flatMap((c) => c.punches).map((p) => [p, 80]),
+  );
+  const source = (style: string, learned: string[]) => ({
+    skills: allSkills,
+    combosSkill: 80,
+    style,
+    learnedCombos: learned,
+  });
+  const allIds = listCombos().map((c) => c.id);
+
+  it("un exclusivo solo está disponible para su estilo, aunque esté aprendido", () => {
+    for (const style of STYLE_IDS) {
+      const avail = availableCombos(source(style, allIds));
+      for (const c of listCombos()) {
+        const expected = !isExclusiveCombo(c) || c.styles.includes(style);
+        expect(avail.includes(c), `${style}:${c.id}`).toBe(expected);
+        expect(isComboAllowedForStyle(c, style)).toBe(expected);
+      }
+    }
+    // style-less source only gets commons
+    const none = availableCombos({ skills: allSkills, combosSkill: 80, learnedCombos: allIds });
+    expect(none.every((c) => !isExclusiveCombo(c))).toBe(true);
+  });
+
+  it("learnableCombos solo propone exclusivos del estilo del boxeador", () => {
+    const ids = learnableCombos(source("fajador", [])).map((c) => c.id);
+    for (const c of exclusivesOf("fajador")) expect(ids).toContain(c.id);
+    for (const c of exclusivesOf("estilista")) expect(ids).not.toContain(c.id);
+    for (const c of exclusivesOf("contragolpeador")) expect(ids).not.toContain(c.id);
+  });
+
+  it("learnCombo rechaza un exclusivo de otro estilo y acepta el propio", () => {
+    const profile = createFighterProfile({
+      style: "estilista",
+      skills: allSkills,
+      combosSkill: 80,
+      learnedCombos: [],
+    });
+    const other = learnCombo(profile, exclusivesOf("fajador")[0]!.id);
+    expect(other.ok).toBe(false);
+    expect(other.ok ? "" : other.reason).toContain("exclusivo");
+    const own = learnCombo(profile, exclusivesOf("estilista")[0]!.id);
+    expect(own.ok).toBe(true);
+  });
+
+  it("starterCombos no concede exclusivos aunque se cumplan los requisitos", () => {
+    const profile = createFighterProfile({
+      style: "fajador",
+      skills: { liver_shot: 40, hook: 40 },
+    });
+    expect(profile.learnedCombos).toContain("fajador_higado_gancho");
+    const wrong = createFighterProfile({
+      style: "estilista",
+      skills: { liver_shot: 40, hook: 40 },
+    });
+    expect(wrong.learnedCombos).not.toContain("fajador_higado_gancho");
+  });
+});
+
+describe("combos exclusivos en la IA", () => {
+  function engineFor(style: string) {
+    const me = initFighterState(BASE, style, "orthodox", "media", "me");
+    const rival = initFighterState(BASE, "estilista", "orthodox", "media", "rival");
+    const p: RoundPlan = { ...plan };
+    return { me, rival, engine: new DecisionEngine(me, p, createRng(1)) };
+  }
+  const ctx = (rival: FighterState, over: Record<string, unknown> = {}) => ({
+    opponent: rival,
+    tick: 100,
+    ticksPerRound: 300,
+    distance: "mid" as const,
+    ...over,
+  });
+
+  it("nunca elige un exclusivo de otro estilo", () => {
+    for (const style of STYLE_IDS) {
+      for (const distance of ["close", "mid", "long"] as const) {
+        const { me, rival, engine } = engineFor(style);
+        me.ritmo = 12;
+        rival.inRecovery = true;
+        rival.guarding = true;
+        me.lastEvadeTick = 90;
+        const pick = engine.chooseCombo(ctx(rival, { distance }));
+        if (pick && isExclusiveCombo(pick)) expect(pick.styles).toContain(style);
+      }
+    }
+  });
+
+  it("el fajador abre su exclusivo (cuerpo y corta distancia)", () => {
+    const { me, rival, engine } = engineFor("fajador");
+    me.ritmo = 3;
+    const pick = engine.chooseCombo(ctx(rival, { distance: "close" }));
+    expect(pick?.styles).toEqual(["fajador"]);
+  });
+
+  it("las ventanas del contragolpeador gobiernan sus exclusivos", () => {
+    const { me, rival, engine } = engineFor("contragolpeador");
+    me.ritmo = 3;
+    // nothing to answer: no exclusive opens
+    expect(engine.chooseCombo(ctx(rival))).toBeNull();
+    // evaded recently
+    me.lastEvadeTick = 80;
+    expect(engine.chooseCombo(ctx(rival))?.window).toBe("afterEvade");
+    // too long ago
+    me.lastEvadeTick = 10;
+    expect(engine.chooseCombo(ctx(rival))).toBeNull();
+    // rival covering up
+    me.ritmo = 4;
+    rival.guarding = true;
+    expect(engine.chooseCombo(ctx(rival))?.window).toBe("rivalGuarding");
+  });
+});
+
+describe("combos exclusivos en la simulación", () => {
+  it("el evento combo marca el exclusivo y solo lo lanza su estilo", () => {
+    const styles = ["estilista", "fajador", "contragolpeador"] as const;
+    const seen = new Set<string>();
+    for (const s1 of styles) {
+      for (const s2 of styles) {
+        for (const seed of [3, 4, 5]) {
+          const r = simulateMatch(cfg, plans, seed, { style1: s1, style2: s2 });
+          for (const e of comboEvents(r.eventLog)) {
+            const def = getCombo(String(e.data.comboId))!;
+            expect(e.data.exclusive).toBe(isExclusiveCombo(def));
+            if (isExclusiveCombo(def)) {
+              const style = e.target === "fighter1" ? s1 : s2;
+              expect(def.styles).toContain(style);
+              seen.add(def.id);
+            }
+          }
+        }
+      }
+    }
+    expect(seen.size).toBeGreaterThan(3);
   });
 });

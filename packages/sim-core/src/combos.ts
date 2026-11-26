@@ -15,6 +15,8 @@ export type ComboSkillSource = {
   skills: Record<string, number>;
   combosSkill: number;
   learnedCombos?: readonly string[];
+  /** Fighting style id; exclusive combos need a matching one. */
+  style?: string;
 };
 
 export type ComboModifiers = {
@@ -41,12 +43,28 @@ export function comboPunchIds(): string[] {
   return [...new Set(listCombos().flatMap((c) => c.punches))];
 }
 
+/** Combo restricted to some styles (empty `styles` = common). */
+export function isExclusiveCombo(combo: ComboDef): boolean {
+  return combo.styles.length > 0;
+}
+
+/** Common combos are open to every style; exclusives only to their listed styles. */
+export function isComboAllowedForStyle(
+  combo: ComboDef,
+  style: string | undefined,
+): boolean {
+  return !isExclusiveCombo(combo) || (!!style && combo.styles.includes(style));
+}
+
 /** Human-readable unmet requirements (empty = requirements met). */
 export function comboRequirementGaps(
   combo: ComboDef,
   source: ComboSkillSource,
 ): string[] {
   const gaps: string[] = [];
+  if (!isComboAllowedForStyle(combo, source.style)) {
+    gaps.push(`Combo exclusivo de ${combo.styles.join("/")}`);
+  }
   for (const [punch, min] of Object.entries(combo.requirements.punchSkill)) {
     if ((source.skills[punch] ?? 0) < min) {
       gaps.push(`Requiere ${punch} a ${min}`);
@@ -65,7 +83,7 @@ export function meetsComboRequirements(
   return comboRequirementGaps(combo, source).length === 0;
 }
 
-/** Learned and requirements met. */
+/** Learned, style allowed and requirements met. */
 export function isComboAvailable(
   comboId: string,
   source: ComboSkillSource,
@@ -117,13 +135,18 @@ export function learnCombo(
 export function starterCombos(
   skills: Record<string, number>,
   combosSkill = ritmoCombosConfig.combos.starterCombosSkill,
+  style?: string,
 ): string[] {
   const moves = new Set(Object.keys(skills));
   return listCombos()
     .filter(
       (c) =>
         c.punches.every((p) => moves.has(p)) &&
-        meetsComboRequirements(c, { skills, combosSkill }),
+        meetsComboRequirements(c, {
+          skills,
+          combosSkill,
+          ...(style !== undefined ? { style } : {}),
+        }),
     )
     .map((c) => c.id);
 }

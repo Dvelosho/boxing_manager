@@ -154,6 +154,8 @@ export const FighterStateSchema = z.object({
   ritmo: z.number().min(0).default(0),
   /** Consecutive successes (landed / evaded / guard hit) since last punch received. */
   ritmoStreak: z.number().int().nonnegative().default(0),
+  /** Tick of the last punch this fighter evaded (-1 = none this round). */
+  lastEvadeTick: z.number().int().default(-1),
   /** Skill per action id (combo requirements). Missing → combos.defaultSimSkill. */
   skills: z.record(z.string(), z.number()).default({}),
   /** "combos" skill 0–100 (same pivot-20 curve as the other skills). */

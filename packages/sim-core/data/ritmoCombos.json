@@ -20,6 +20,8 @@
     "defaultSimSkill": 50,
     "ai": {
       "minEnergyFraction": 0.35,
+      "afterEvadeTicks": 40,
+      "exclusiveScoreBonus": 1000,
       "styles": {
         "estilista": {
           "preferredPunches": ["jab", "cross", "jab_body"],
@@ -130,6 +132,119 @@
         "validDistances": ["mid"],
         "requirements": { "punchSkill": { "jab_body": 40, "cross": 40, "hook": 40 }, "combosSkill": 35 },
         "bonus": { "accuracy": 0.03, "damage": 0.06, "staminaDiscount": 0.18 }
+      },
+      {
+        "id": "estilista_cortina_jabs",
+        "name": "Cortina de jabs",
+        "styles": ["estilista"],
+        "punches": ["jab", "jab", "jab"],
+        "ritmoCost": 5,
+        "validDistances": ["mid", "long"],
+        "requirements": {"punchSkill": {"jab": 30}, "combosSkill": 15},
+        "bonus": {"accuracy": 0.03, "damage": 0.03, "staminaDiscount": 0.18}
+      },
+      {
+        "id": "estilista_guardia_larga",
+        "name": "Guardia larga y recto",
+        "styles": ["estilista"],
+        "punches": ["long_guard_play", "cross"],
+        "ritmoCost": 4,
+        "validDistances": ["mid", "long"],
+        "requirements": {"punchSkill": {"long_guard_play": 30, "cross": 30}, "combosSkill": 10},
+        "bonus": {"accuracy": 0.03, "damage": 0.04, "staminaDiscount": 0.15}
+      },
+      {
+        "id": "estilista_jab_cuerpo_directo",
+        "name": "Jab al cuerpo y directo",
+        "styles": ["estilista"],
+        "punches": ["jab_body", "jab", "cross"],
+        "ritmoCost": 5,
+        "validDistances": ["mid", "long"],
+        "requirements": {"punchSkill": {"jab_body": 30, "jab": 30, "cross": 30}, "combosSkill": 20},
+        "bonus": {"accuracy": 0.03, "damage": 0.04, "staminaDiscount": 0.18}
+      },
+      {
+        "id": "fajador_higado_gancho",
+        "name": "Hígado y gancho",
+        "styles": ["fajador"],
+        "punches": ["liver_shot", "hook"],
+        "ritmoCost": 1,
+        "validDistances": ["close"],
+        "requirements": {"punchSkill": {"liver_shot": 30, "hook": 30}, "combosSkill": 5},
+        "bonus": {"accuracy": 0, "damage": 0.03, "staminaDiscount": 0.05}
+      },
+      {
+        "id": "fajador_doble_cuerpo",
+        "name": "Doble gancho al cuerpo",
+        "styles": ["fajador"],
+        "punches": ["hook_body", "hook_body", "hook"],
+        "ritmoCost": 2,
+        "validDistances": ["close", "mid"],
+        "requirements": {"punchSkill": {"hook_body": 30, "hook": 30}, "combosSkill": 15},
+        "bonus": {"accuracy": 0, "damage": 0.03, "staminaDiscount": 0.05}
+      },
+      {
+        "id": "fajador_demolicion",
+        "name": "Demolición",
+        "styles": ["fajador"],
+        "punches": ["hook_body", "hook", "uppercut"],
+        "ritmoCost": 3,
+        "validDistances": ["close", "mid"],
+        "requirements": {"punchSkill": {"hook_body": 35, "hook": 35, "uppercut": 35}, "combosSkill": 25},
+        "bonus": {"accuracy": 0, "damage": 0.04, "staminaDiscount": 0.05}
+      },
+      {
+        "id": "contragolpeador_contra_esquiva",
+        "name": "Contra tras esquiva",
+        "styles": ["contragolpeador"],
+        "window": "afterEvade",
+        "punches": ["check_hook", "cross"],
+        "ritmoCost": 2,
+        "validDistances": ["mid"],
+        "requirements": {"punchSkill": {"check_hook": 30, "cross": 30}, "combosSkill": 10},
+        "bonus": {"accuracy": 0.03, "damage": 0.05, "staminaDiscount": 0.15}
+      },
+      {
+        "id": "contragolpeador_hueco",
+        "name": "Respuesta al hueco",
+        "styles": ["contragolpeador"],
+        "window": "rivalInRecovery",
+        "punches": ["cross", "jab_body"],
+        "ritmoCost": 2,
+        "validDistances": ["mid", "long"],
+        "requirements": {"punchSkill": {"cross": 30, "jab_body": 30}, "combosSkill": 15},
+        "bonus": {"accuracy": 0.03, "damage": 0.05, "staminaDiscount": 0.15}
+      },
+      {
+        "id": "contragolpeador_rompeguardia",
+        "name": "Rompeguardia",
+        "styles": ["contragolpeador"],
+        "window": "rivalGuarding",
+        "punches": ["jab_body", "hook_body"],
+        "ritmoCost": 3,
+        "validDistances": ["mid"],
+        "requirements": {"punchSkill": {"jab_body": 30, "hook_body": 30}, "combosSkill": 15},
+        "bonus": {"accuracy": 0.03, "damage": 0.05, "staminaDiscount": 0.15}
+      },
+      {
+        "id": "presionador_entrada",
+        "name": "Presión de entrada",
+        "styles": ["presionador"],
+        "punches": ["peek_pressure", "hook"],
+        "ritmoCost": 4,
+        "validDistances": ["close", "mid"],
+        "requirements": {"punchSkill": {"peek_pressure": 30, "hook": 30}, "combosSkill": 10},
+        "bonus": {"accuracy": 0.03, "damage": 0.05, "staminaDiscount": 0.15}
+      },
+      {
+        "id": "presionador_avance_cuerpo",
+        "name": "Avance al cuerpo",
+        "styles": ["presionador"],
+        "punches": ["peek_pressure", "hook_body", "hook"],
+        "ritmoCost": 5,
+        "validDistances": ["close", "mid"],
+        "requirements": {"punchSkill": {"peek_pressure": 35, "hook_body": 35, "hook": 35}, "combosSkill": 20},
+        "bonus": {"accuracy": 0.02, "damage": 0.07, "staminaDiscount": 0.18}
       }
     ]
   }

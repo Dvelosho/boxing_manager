@@ -191,6 +191,7 @@ export function initFighterState(
     getupPenalty: 0,
     ritmo: 0,
     ritmoStreak: 0,
+    lastEvadeTick: -1,
     ...progression,
   };
 }

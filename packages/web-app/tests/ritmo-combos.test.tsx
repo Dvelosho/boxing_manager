@@ -119,3 +119,30 @@ describe("MatchPlayer con ritmo y combos", () => {
     expect(screen.getByTestId("narrator")).toHaveTextContent("¡Combinación! Uno-dos");
   });
 });
+
+describe("combos exclusivos en la narración", () => {
+  const comboEvent = (exclusive: boolean): GameEvent => ({
+    type: "combo",
+    tick: 5,
+    target: "fighter2",
+    highlight: "major",
+    category: "combat",
+    data: { comboId: "fajador_demolicion", name: "Demolición", exclusive },
+  });
+
+  it("muestra el nombre del combo exclusivo", () => {
+    useMatchStore.getState().reset();
+    render(<MatchPlayer eventLog={[comboEvent(true)]} />);
+    act(() => useMatchStore.getState().setSeekIndex(0));
+    expect(screen.getByTestId("narrator")).toHaveTextContent(
+      "¡Combinación de estilo! Demolición",
+    );
+  });
+
+  it("un combo común no lleva la marca de estilo", () => {
+    useMatchStore.getState().reset();
+    render(<MatchPlayer eventLog={[comboEvent(false)]} />);
+    act(() => useMatchStore.getState().setSeekIndex(0));
+    expect(screen.getByTestId("narrator")).toHaveTextContent("¡Combinación! Demolición");
+  });
+});

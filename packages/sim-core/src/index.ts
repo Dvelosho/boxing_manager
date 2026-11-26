@@ -115,6 +115,8 @@ export {
   type RitmoSuccess,
   type RitmoReceived,
   type ComboTrigger,
+  ComboWindowSchema,
+  type ComboWindow,
 } from "./ritmo.js";
 
 export {
@@ -129,6 +131,8 @@ export {
   learnCombo,
   starterCombos,
   isComboValidAtDistance,
+  isExclusiveCombo,
+  isComboAllowedForStyle,
   comboModifiers,
   type ComboDef,
   type ComboSkillSource,

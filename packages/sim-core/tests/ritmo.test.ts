@@ -139,13 +139,15 @@ describe("ritmo losses", () => {
     expect(f.ritmo).toBe(0);
   });
 
-  it("resetRitmo zeroes ritmo and streak", () => {
+  it("resetRitmo zeroes ritmo, streak and the last evade", () => {
     const f = fighter();
+    f.lastEvadeTick = 50;
     f.ritmo = 7;
     f.ritmoStreak = 2;
     resetRitmo(f);
     expect(f.ritmo).toBe(0);
     expect(f.ritmoStreak).toBe(0);
+    expect(f.lastEvadeTick).toBe(-1);
   });
 });
 
@@ -184,8 +186,9 @@ describe("ritmo from resolveHit", () => {
     const a = fighter("a");
     const d = fighter("d");
     d.evasion = 0.2;
-    const evaded = resolveHit(a, d, JAB, fixedRng(0.99));
+    const evaded = resolveHit(a, d, JAB, fixedRng(0.99), { tick: 77 });
     expect(evaded.evaded).toBe(true);
+    expect(d.lastEvadeTick).toBe(77);
     expect(d.ritmo).toBe(1);
     expect(a.ritmo).toBe(0);
 

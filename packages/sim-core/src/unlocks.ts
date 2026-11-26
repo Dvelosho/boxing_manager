@@ -187,7 +187,7 @@ export function createFighterProfile(
     style,
     combosSkill,
     learnedCombos:
-      partial.learnedCombos ?? starterCombos(partial.skills ?? {}, combosSkill),
+      partial.learnedCombos ?? starterCombos(partial.skills ?? {}, combosSkill, style),
     availableStyles:
       availableStyles.includes(style) || !style
         ? availableStyles

@@ -497,6 +497,7 @@ function comboEvent(
       comboId: def.id,
       name: def.name,
       punches: [...def.punches],
+      exclusive: def.styles.length > 0,
       ritmoCost: def.ritmoCost,
       attackerId: actor.state.id,
       defenderId: opponent.state.id,
