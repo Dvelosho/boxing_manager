@@ -1,0 +1,36 @@
+/**
+ * Fight playback pacing (UI only — never touches sim-core results).
+ * All durations are real milliseconds at playback speed ×1; faster speeds
+ * (×2, ×4) divide them proportionally.
+ */
+
+/** Time each event stays on screen before the next one (was 100 ms). */
+export const EVENT_INTERVAL_MS = 900;
+
+/** Extra hold multiplier for dramatic events so they can be read. */
+export const EVENT_HOLD_MULTIPLIER = {
+  default: 1,
+  major: 1.4,
+  critical: 1.6,
+  epic: 1.8,
+  knockdown: 2,
+  phase: 1.2,
+} as const;
+
+/** Pause between rounds: end banner, rest and countdown to the next bell. */
+export const ROUND_BREAK_MS = 4000;
+
+/** How long a narrator line stays visible. */
+export const NARRATOR_FADE_MS = 3200;
+
+/** Max narrator lines stacked on screen. */
+export const NARRATOR_MAX_QUEUE = 3;
+
+/** React state refresh rate for playback / countdown (Hz). */
+export const PLAYBACK_STATE_HZ = 10;
+
+export const PLAYBACK_SPEEDS = [1, 2, 4] as const;
+export const DEFAULT_PLAYBACK_SPEED = 1;
+
+/** Demo log pacing: events per round in the placeholder fight. */
+export const DEMO_TICKS_PER_ROUND = 300;
