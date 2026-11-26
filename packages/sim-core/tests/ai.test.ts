@@ -6,6 +6,13 @@ import type { RoundPlan } from "../src/types.js";
 
 const BASE = { fuerza: 60, agilidad: 55, vitalidad: 55 } as const;
 
+/** Distance each style fights at once it has reached its preferred range. */
+const PREFERRED_DISTANCE = {
+  estilista: "long",
+  fajador: "close",
+  contragolpeador: "mid",
+} as const;
+
 function plan(
   slot1: string | null,
   slot2: string | null,
@@ -115,6 +122,7 @@ describe("DecisionEngine style profiles", () => {
         const action = engine.chooseAction(
           ctx(style, {
             tick: 100,
+            distance: PREFERRED_DISTANCE[style],
             opponent: {
               ...initFighterState(BASE, "", "orthodox", "media", "opp"),
               inRecovery: style === "contragolpeador" ? false : false,

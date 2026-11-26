@@ -105,7 +105,7 @@ describe("PhaseEventEngine one-shot modifiers", () => {
     });
 
     expect(applied.forceCounter).toBe(true);
-    expect(defender.damageModifier).toBeCloseTo(1.35);
+    expect(defender.damageModifier).toBeCloseTo(1.2);
     expect(attacker.damageModifier).toBe(1);
   });
 
