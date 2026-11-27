@@ -1,5 +1,6 @@
 {
   "version": "1.0",
+  "batchSize": 3,
   "maxStored": 12,
   "styles": [
     "estilista",

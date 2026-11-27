@@ -26,6 +26,7 @@ import {
 import { formatMoney } from "../../data/economyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { EconomyStrip } from "../economy/EconomyStrip";
+import { bodyLine, weightClassLabel } from "../../data/bodyLabels";
 import { Button } from "../common/Button";
 import { BonusCard } from "./BonusCard";
 import { SessionPicker } from "./SessionPicker";
@@ -78,7 +79,11 @@ export function TrainingPage() {
   );
   const maxDays = fight ? daysBetween(gameDate, fight.date) : null;
   const fightToday = events.find(
-    (e) => e.boxerId === activeId && e.status !== "done" && e.date === gameDate,
+    (e) =>
+      e.boxerId === activeId &&
+      e.status !== "done" &&
+      e.status !== "withdrawn" &&
+      e.date === gameDate,
   );
 
   const defaultDays = maxDays !== null ? Math.min(maxDays, 14) : 7;
@@ -324,7 +329,10 @@ export function TrainingPage() {
           <div>
             <p className="font-display text-lg leading-tight">{boxer.name}</p>
             <p className="text-xs text-[var(--color-muted)]">
-              {boxer.age} años · {boxer.weightClass}
+              {boxer.age} años · {weightClassLabel(boxer.weightClass)}
+            </p>
+            <p className="text-xs text-[var(--color-muted)]" data-testid="train-body">
+              {bodyLine(boxer)}
             </p>
           </div>
           <p className="text-right text-xs" data-testid="train-stats">

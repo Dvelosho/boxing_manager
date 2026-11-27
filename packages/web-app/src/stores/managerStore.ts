@@ -7,6 +7,16 @@ import {
   roundsForEventType,
   type MatchEventType,
 } from "@boxing-manager/sim-core/types";
+import { baseWeight, clampReach, weightOnDay } from "@boxing-manager/sim-core/body";
+import {
+  resolveWeighIn,
+  weightLimitFor,
+} from "@boxing-manager/sim-core/weighIn";
+import {
+  generateRivalBatch,
+  rivalsConfig,
+  type GeneratedRival,
+} from "@boxing-manager/sim-core/rivals";
 import {
   clampPopularity,
   fighterRating,
@@ -18,6 +28,7 @@ import {
   advanceGym,
   buyExtraSlot,
   canAddBoxer,
+  chargeFine,
   gymAlerts,
   initialGymState,
   migrateGymState,
@@ -45,6 +56,7 @@ import {
   emptyMailbox,
   markRead,
   openOffers,
+  releaseBoxer,
   reportMail,
   seedOffers,
   syncAlerts,
@@ -85,6 +97,7 @@ import {
 } from "../data/boxerTraining";
 import { rivalDefaultPopularity, seedRivals } from "../data/rivals";
 import type {
+  BoxerBodyFields,
   BoxerEconomyFields,
   BoxerTrainingFields,
   LegacyBoxer,
@@ -92,6 +105,7 @@ import type {
   ManagerEvent,
   ManagerGym,
   ManagerSnapshot,
+  StoredWeighIn,
 } from "../data/types";
 
 /** Backfill unlocks, training and economy fields for snapshots saved by older versions. */
@@ -216,8 +230,61 @@ function migrateOffice(
   return ctx.roster.length > 0 ? seedOffers(office, gameDate, ctx) : office;
 }
 
+/** A generated rival as a stored opponent (not part of the roster). */
+function rivalToBoxer(r: GeneratedRival, gameDate: string, createdAt: string): ManagerBoxer {
+  return withTrainingDefaults(
+    {
+      id: r.id,
+      name: r.name,
+      nickname: r.nickname,
+      weightClass: r.weightClass,
+      heightCm: r.heightCm,
+      reachCm: r.reachCm,
+      weightKg: r.weightKg,
+      complexion: r.complexion,
+      age: r.age,
+      fuerza: r.fuerza,
+      agilidad: r.agilidad,
+      vitalidad: r.vitalidad,
+      style: r.style,
+      learnedGuards: r.learnedGuards,
+      skills: r.skills,
+      combosSkill: r.combosSkill,
+      learnedCombos: r.learnedCombos,
+      popularity: r.popularity,
+      wins: r.wins,
+      losses: r.losses,
+      draws: r.draws,
+      isRival: true,
+      difficulty: r.difficulty,
+      createdAt,
+    },
+    gameDate,
+  );
+}
+
 function rekeyGym<T extends { gymId: string }>(items: readonly T[], from: string, to: string): T[] {
   return items.map((x) => (x.gymId === from ? { ...x, gymId: to } : x));
+}
+
+/** Contracts and offers of the boxers who left end with a notice in the mail. */
+function releaseAll(
+  office: Office,
+  boxers: readonly ManagerBoxer[],
+  ids: readonly string[],
+  reason: "despedido" | "salida",
+  date: string,
+  gymId: string,
+): Office {
+  return ids.reduce((o, id) => {
+    const boxer = boxers.find((b) => b.id === id);
+    return boxer ? releaseBoxer(o, { id, name: boxer.name }, reason, date, gymId) : o;
+  }, office);
+}
+
+/** Pending fights of a boxer are over when he leaves. */
+function isOpenEvent(e: ManagerEvent): boolean {
+  return e.status !== "done" && e.status !== "withdrawn";
 }
 
 /** Boxers that left the gym go away with their pending fights. */
@@ -230,7 +297,7 @@ function withoutDeparted(
   const gone = new Set(departed);
   return {
     boxers: boxers.filter((b) => !gone.has(b.id)),
-    events: events.filter((e) => e.status === "done" || !gone.has(e.boxerId)),
+    events: events.filter((e) => !isOpenEvent(e) || !gone.has(e.boxerId)),
   };
 }
 
@@ -332,7 +399,7 @@ type ManagerState = {
     country: string;
     logoUrl?: string | null;
   }) => ManagerGym | null;
-  addBoxer: (input: Omit<ManagerBoxer, "id" | "createdAt" | "isRival" | "wins" | "losses" | "draws" | keyof BoxerTrainingFields | keyof BoxerEconomyFields> & Partial<BoxerTrainingFields> & {
+  addBoxer: (input: Omit<ManagerBoxer, "id" | "createdAt" | "isRival" | "wins" | "losses" | "draws" | "difficulty" | keyof BoxerTrainingFields | keyof BoxerEconomyFields | keyof BoxerBodyFields> & Partial<BoxerTrainingFields> & Partial<BoxerBodyFields> & {
     wins?: number;
     losses?: number;
     draws?: number;
@@ -344,7 +411,9 @@ type ManagerState = {
         ManagerBoxer,
         | "name"
         | "nickname"
-        | "weightClass"
+        | "heightCm"
+        | "reachCm"
+        | "complexion"
         | "fuerza"
         | "agilidad"
         | "vitalidad"
@@ -354,7 +423,17 @@ type ManagerState = {
       >
     >,
   ) => void;
+  /** Fire a boxer: his contracts end without penalty and his offers are deleted. */
   deleteBoxer: (id: string) => void;
+  /** Random rivals of a weight class and difficulty, added to the opponents. */
+  generateRivals: (input: {
+    weightClass: string;
+    difficulty: string;
+  }) => ManagerBoxer[];
+  /** Weigh-in of an event with a weight limit (once per event). */
+  weighInEvent: (
+    id: string,
+  ) => { ok: true; result: StoredWeighIn } | { ok: false; reason: string };
   /** True when every boxer slot of the gym is taken. */
   rosterFull: () => boolean;
   buyGymSlot: () => { ok: true } | { ok: false; reason: string };
@@ -375,6 +454,8 @@ type ManagerState = {
     boxerId: string;
     rivalId: string;
     specialEventId?: string;
+    /** Weight class limit of a normal fight; tournaments bring their own. */
+    weightClass?: string;
   }) => ManagerEvent;
   updateEvent: (id: string, patch: Partial<ManagerEvent>) => void;
   finishEvent: (
@@ -558,6 +639,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         name: input.name.trim(),
         nickname: input.nickname.trim(),
         weightClass: input.weightClass,
+        ...(input.heightCm !== undefined ? { heightCm: input.heightCm } : {}),
+        ...(input.reachCm !== undefined ? { reachCm: input.reachCm } : {}),
+        ...(input.complexion !== undefined ? { complexion: input.complexion } : {}),
+        ...(input.weightKg !== undefined ? { weightKg: input.weightKg } : {}),
         fuerza: input.fuerza,
         agilidad: input.agilidad,
         vitalidad: input.vitalidad,
@@ -581,7 +666,16 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   updateBoxer: (id, patch) => {
     const boxers = get().boxers.map((b) => {
       if (b.id !== id || b.isRival) return b;
-      return { ...b, ...patch };
+      const next = { ...b, ...patch };
+      const bodyChanged =
+        patch.heightCm !== undefined || patch.complexion !== undefined;
+      return bodyChanged
+        ? {
+            ...next,
+            reachCm: clampReach(next.heightCm, next.reachCm),
+            weightKg: baseWeight(next.heightCm, next.complexion, next.weightClass),
+          }
+        : next;
     });
     commit(set, get, { boxers });
   },
@@ -589,9 +683,85 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   deleteBoxer: (id) => {
     const target = get().boxers.find((b) => b.id === id);
     if (!target || target.isRival) return;
+    const gymId = gymIdOf(get().gym);
+    const office = releaseBoxer(
+      { sponsorship: get().sponsorship, mailbox: get().mailbox },
+      { id, name: target.name },
+      "despedido",
+      get().gameDate,
+      gymId,
+    );
+    const { boxers, events } = withoutDeparted(get().boxers, get().events, [id]);
     commit(set, get, {
-      boxers: get().boxers.filter((b) => b.id !== id),
+      boxers,
+      events,
+      sponsorship: office.sponsorship,
+      mailbox: office.mailbox,
     });
+  },
+
+  generateRivals: (input) => {
+    const { boxers, gameDate, events } = get();
+    const gymId = gymIdOf(get().gym);
+    const batch = generateRivalBatch({
+      key: `${get().uid ?? ""}:${gymId}`,
+      weightClass: input.weightClass,
+      difficulty: input.difficulty,
+      takenIds: new Set(boxers.map((b) => b.id)),
+    });
+    const now = new Date().toISOString();
+    const added = batch.map((r) => rivalToBoxer(r, gameDate, now));
+    const used = new Set(events.filter(isOpenEvent).map((e) => e.rivalId));
+    const generated = [...boxers, ...added].filter((b) => b.difficulty !== undefined);
+    const surplus = generated.length - rivalsConfig.maxStored;
+    const drop = new Set(
+      generated
+        .filter((b) => !used.has(b.id) && !added.some((a) => a.id === b.id))
+        .slice(0, Math.max(0, surplus))
+        .map((b) => b.id),
+    );
+    commit(set, get, {
+      boxers: [...boxers, ...added].filter((b) => !drop.has(b.id)),
+    });
+    return added;
+  },
+
+  weighInEvent: (id) => {
+    const event = get().events.find((e) => e.id === id);
+    if (!event) return { ok: false, reason: "Evento no encontrado" };
+    if (!event.weightLimit) return { ok: false, reason: "El evento no tiene límite de peso" };
+    if (event.weighIn) return { ok: true, result: event.weighIn };
+    if (!isOpenEvent(event)) return { ok: false, reason: "El evento ya terminó" };
+    const boxer = get().boxers.find((b) => b.id === event.boxerId);
+    if (!boxer) return { ok: false, reason: "Boxeador no encontrado" };
+    const gameDate = get().gameDate;
+    const result: StoredWeighIn = {
+      ...resolveWeighIn(event.weightLimit, weightOnDay(boxer, event.date)),
+      date: gameDate,
+    };
+    const gymState =
+      result.fine > 0
+        ? chargeFine(get().gymState, {
+            kind: "multa",
+            label: `Multa de pesaje de ${boxer.name}`,
+            amount: result.fine,
+            date: gameDate,
+            boxerId: boxer.id,
+          })
+        : get().gymState;
+    const events = get().events.map((e) =>
+      e.id === id
+        ? {
+            ...e,
+            weighIn: result,
+            ...(result.outcome === "withdrawn" ? { status: "withdrawn" as const } : {}),
+          }
+        : e,
+    );
+    if (!commit(set, get, { events, gymState })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true, result };
   },
 
   rosterFull: () =>
@@ -658,6 +828,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const eventType = special?.eventType ?? input.eventType;
     const rounds =
       input.rounds ?? special?.rounds ?? roundsForEventType(eventType);
+    const weightLimit = weightLimitFor({
+      eventType,
+      ...(special ? { specialEventId: special.id } : {}),
+      ...(input.weightClass ? { weightClass: input.weightClass } : {}),
+    });
     const event: ManagerEvent = {
       id: newId("event"),
       date: input.date,
@@ -666,6 +841,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       boxerId: input.boxerId,
       rivalId: input.rivalId,
       ...(special ? { specialEventId: special.id } : {}),
+      ...(weightLimit ? { weightLimit } : {}),
       status: "scheduled",
       createdAt: new Date().toISOString(),
     };
@@ -682,7 +858,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
 
   finishEvent: (id, result) => {
     const event = get().events.find((e) => e.id === id);
-    if (!event || event.status === "done") return;
+    if (!event || !isOpenEvent(event)) return;
     // The fight takes place on its date: the calendar catches up first.
     const fromDate = get().gameDate;
     const elapsed = Math.max(0, daysBetween(fromDate, event.date));
@@ -697,13 +873,20 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const gymId = gymIdOf(get().gym);
     const gone = new Set(week.departures);
     let office = advanceOffice(
-      {
-        sponsorship: get().sponsorship,
-        mailbox: addMail(
-          get().mailbox,
-          week.reports.map((r) => reportMail(r, gymId)),
-        ),
-      },
+      releaseAll(
+        {
+          sponsorship: get().sponsorship,
+          mailbox: addMail(
+            get().mailbox,
+            week.reports.map((r) => reportMail(r, gymId)),
+          ),
+        },
+        advanced,
+        week.departures,
+        "salida",
+        fightDate,
+        gymId,
+      ),
       fromDate,
       fightDate,
       officeContext(
@@ -799,7 +982,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return events
       .filter(
         (e) =>
-          e.boxerId === boxerId && e.status !== "done" && e.date > gameDate,
+          e.boxerId === boxerId && isOpenEvent(e) && e.date > gameDate,
       )
       .map((e) => e.date)
       .sort();
@@ -810,7 +993,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return events
       .filter(
         (e) =>
-          e.boxerId === boxerId && e.status !== "done" && e.date > gameDate,
+          e.boxerId === boxerId && isOpenEvent(e) && e.date > gameDate,
       )
       .sort((a, b) => a.date.localeCompare(b.date))[0];
   },
@@ -902,13 +1085,20 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       week.departures,
     );
     const office = advanceOffice(
-      {
-        sponsorship: get().sponsorship,
-        mailbox: addMail(
-          get().mailbox,
-          week.reports.map((r) => reportMail(r, gymId)),
-        ),
-      },
+      releaseAll(
+        {
+          sponsorship: get().sponsorship,
+          mailbox: addMail(
+            get().mailbox,
+            week.reports.map((r) => reportMail(r, gymId)),
+          ),
+        },
+        trained,
+        week.departures,
+        "salida",
+        toDate,
+        gymId,
+      ),
       fromDate,
       toDate,
       officeContext(gymId, boxers, week.state),

@@ -33,26 +33,6 @@ export const NOVICE_MOVE_SKILL = 30;
 /** Default internal style (UI picker removed for novices). */
 export const DEFAULT_BOXER_STYLE = "estilista";
 
-export const WEIGHT_CLASS_RANGES: Record<
-  string,
-  { minKg: number; maxKg: number }
-> = {
-  Mosca: { minKg: 48, maxKg: 51 },
-  Gallo: { minKg: 52, maxKg: 55 },
-  Pluma: { minKg: 56, maxKg: 59 },
-  Ligero: { minKg: 60, maxKg: 63 },
-  Welter: { minKg: 67, maxKg: 69 },
-  Medio: { minKg: 70, maxKg: 75 },
-  Semipesado: { minKg: 76, maxKg: 81 },
-  Pesado: { minKg: 91, maxKg: 110 },
-};
-
-export function weightClassRangeLabel(weightClass: string): string | null {
-  const range = WEIGHT_CLASS_RANGES[weightClass];
-  if (!range) return null;
-  return `${range.minKg}–${range.maxKg} kg`;
-}
-
 /** Masculine first+last name pool for Random. */
 export const RANDOM_MALE_NAMES = [
   "Tomás Ríos",

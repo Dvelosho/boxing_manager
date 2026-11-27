@@ -36,6 +36,8 @@ const DifficultySchema = z.object({
 
 const RivalsConfigSchema = z.object({
   version: z.string(),
+  /** Rivals offered each time the manager asks for new ones. */
+  batchSize: z.number().int().positive(),
   /** Generated rivals kept in a save before the oldest unused ones are dropped. */
   maxStored: z.number().int().positive(),
   styles: z.array(z.string()).min(1),
@@ -184,4 +186,31 @@ export function generateRival(input: {
     losses: fights - wins,
     draws: 0,
   };
+}
+
+/**
+ * The next `batchSize` rivals for `key` that are not in `takenIds` yet: asking
+ * again gives new rivals, and the same save and request gives the same ones.
+ */
+export function generateRivalBatch(input: {
+  key: string;
+  weightClass: string;
+  difficulty: DifficultyId;
+  takenIds: ReadonlySet<string>;
+  count?: number;
+}): GeneratedRival[] {
+  const count = input.count ?? rivalsConfig.batchSize;
+  const taken = new Set(input.takenIds);
+  const out: GeneratedRival[] = [];
+  for (let index = 0; out.length < count; index++) {
+    const rival = generateRival({
+      seed: rivalSeed(`${input.key}:${input.weightClass}:${input.difficulty}`, index),
+      weightClass: input.weightClass,
+      difficulty: input.difficulty,
+    });
+    if (taken.has(rival.id)) continue;
+    taken.add(rival.id);
+    out.push(rival);
+  }
+  return out;
 }

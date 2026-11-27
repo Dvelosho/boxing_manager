@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
+import { bodyLine, complexionLabel, difficultyLabel, weightClassLabel } from "../../data/bodyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 
@@ -8,6 +10,18 @@ export function BoxersPage() {
   const rivals = useManagerStore((s) => s.rivals());
   const deleteBoxer = useManagerStore((s) => s.deleteBoxer);
   const slots = useManagerStore((s) => boxerSlots(s.gymState));
+  const [fired, setFired] = useState<string | null>(null);
+
+  function fire(id: string, name: string) {
+    if (
+      !confirm(
+        `¿Despedir a ${name}? Sus contratos de patrocinio terminan sin multa, se borran sus ofertas pendientes y se cancelan sus peleas.`,
+      )
+    )
+      return;
+    deleteBoxer(id);
+    setFired(name);
+  }
 
   return (
     <section className="flex flex-col gap-6">
@@ -32,6 +46,20 @@ export function BoxersPage() {
         </Link>
       </div>
 
+      {fired && (
+        <p
+          className="rounded-md border border-amber-400/40 bg-amber-400/10 p-3 text-sm"
+          role="status"
+          data-testid="fired-notice"
+        >
+          Despediste a {fired}. Sus contratos terminaron sin multa y sus ofertas
+          pendientes se borraron.{" "}
+          <Link to="/correo" className="text-brand-light underline">
+            Ver el aviso en el Correo
+          </Link>
+        </p>
+      )}
+
       <div className="flex flex-col gap-3" data-testid="roster-list">
         {roster.length === 0 && (
           <p className="text-sm text-[var(--color-muted)]">
@@ -52,7 +80,10 @@ export function BoxersPage() {
                   </p>
                 )}
                 <p className="mt-1 text-xs text-[var(--color-muted)]">
-                  {b.age} años · {b.weightClass} · {b.style} · {b.wins}-{b.losses}-{b.draws}
+                  {b.age} años · {weightClassLabel(b.weightClass)} · {b.style} · {b.wins}-{b.losses}-{b.draws}
+                </p>
+                <p className="mt-1 text-xs" data-testid="boxer-body">
+                  {bodyLine(b)} · {complexionLabel(b.complexion)}
                 </p>
                 <p className="mt-1 text-xs">
                   FUE {Math.floor(b.fuerza)} · AGI {Math.floor(b.agilidad)} · VIT{" "}
@@ -70,10 +101,10 @@ export function BoxersPage() {
                   variant="ghost"
                   className="min-h-0 px-0 py-1 text-xs text-red-300"
                   onClick={() => {
-                    if (confirm(`¿Eliminar a ${b.name}?`)) deleteBoxer(b.id);
+                    fire(b.id, b.name);
                   }}
                 >
-                  Borrar
+                  Despedir
                 </Button>
               </div>
             </div>
@@ -90,8 +121,10 @@ export function BoxersPage() {
               className="rounded-md border border-dashed border-white/15 px-3 py-2 text-sm"
             >
               <span className="font-semibold">{r.name}</span>
-              {r.nickname ? ` «${r.nickname}»` : ""} · {r.weightClass} ·{" "}
+              {r.nickname ? ` «${r.nickname}»` : ""} · {weightClassLabel(r.weightClass)} ·{" "}
+              {r.difficulty ? `${difficultyLabel(r.difficulty)} · ` : ""}
               {r.style}
+              <span className="block text-xs text-[var(--color-muted)]">{bodyLine(r)}</span>
             </li>
           ))}
         </ul>

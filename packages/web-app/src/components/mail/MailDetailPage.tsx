@@ -201,6 +201,27 @@ export function MailDetailPage() {
             </>
           )}
 
+          {mail.kind === "baja" && (
+            <>
+              <p className="text-sm leading-relaxed" data-testid="mail-body">
+                {mail.departure.reason === "despedido"
+                  ? `Despediste a ${mail.departure.boxerName}: sale del gym con sus peleas pendientes.`
+                  : `${mail.departure.boxerName} dejó el gym y sus peleas pendientes se cancelaron.`}{" "}
+                {mail.departure.endedContracts.length > 0
+                  ? `Los contratos con ${mail.departure.endedContracts
+                      .map((c) => c.brandName)
+                      .join(", ")} terminaron sin multa ni penalización.`
+                  : "No tenía contratos de patrocinio activos."}{" "}
+                {mail.departure.deletedOffers > 0
+                  ? `Las ${mail.departure.deletedOffers} ofertas de patrocinio que esperaban respuesta por él se borraron.`
+                  : "No tenía ofertas pendientes."}
+              </p>
+              <Link to="/patrocinadores" className={LINK}>
+                Ver patrocinadores del gym
+              </Link>
+            </>
+          )}
+
           {mail.kind === "contrato" && (
             <>
               <p className="text-sm leading-relaxed" data-testid="mail-body">

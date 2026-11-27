@@ -4,6 +4,7 @@ import { fighterRating, rivalLevel } from "../src/career.js";
 import { simulateBout, type BoutFighter } from "../src/bout.js";
 import {
   generateRival,
+  generateRivalBatch,
   getDifficulty,
   listDifficulties,
   rivalSeed,
@@ -114,6 +115,21 @@ describe("random rivals", () => {
         expect(rivalsConfig.styles).toContain(r.style);
         expect(r.name.length).toBeGreaterThan(3);
       }
+    }
+  });
+
+  it("a batch has the configured size, distinct rivals, and asking again gives new ones", () => {
+    const ask = (takenIds: ReadonlySet<string>) =>
+      generateRivalBatch({ key: "gym", weightClass: "pluma", difficulty: "dificil", takenIds });
+    const first = ask(new Set());
+    expect(first).toHaveLength(rivalsConfig.batchSize);
+    expect(new Set(first.map((r) => r.id)).size).toBe(first.length);
+    expect(ask(new Set())).toEqual(first);
+    const second = ask(new Set(first.map((r) => r.id)));
+    expect(second.some((r) => first.some((f) => f.id === r.id))).toBe(false);
+    for (const r of [...first, ...second]) {
+      expect(r.weightClass).toBe("pluma");
+      expect(r.difficulty).toBe("dificil");
     }
   });
 

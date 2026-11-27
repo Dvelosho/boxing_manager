@@ -24,7 +24,15 @@ export function EventFightPage() {
     return { names, ...buildFightPlayback(result, { names }) };
     // Re-simulate only when the bout's inputs change, not on unrelated commits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [event?.id, event?.date, event?.rounds, event?.preparation, player, rival]);
+  }, [
+    event?.id,
+    event?.date,
+    event?.rounds,
+    event?.preparation,
+    event?.weighIn,
+    player,
+    rival,
+  ]);
 
   const onComplete = useCallback(() => {
     if (!event || !fight) return;
@@ -41,6 +49,9 @@ export function EventFightPage() {
 
   if (event.status === "done") {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
+  }
+  if (event.weightLimit && (!event.weighIn || event.status === "withdrawn")) {
+    return <Navigate to={`/evento/${event.id}/pesaje`} replace />;
   }
 
   return (
