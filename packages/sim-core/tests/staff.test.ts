@@ -104,7 +104,7 @@ describe("catalog data", () => {
 
   it("keeps kinesiología as a clearly marked reserved facility with no effect", () => {
     const kine = getFacility("kinesiologia")!;
-    expect(kine.comingSoon).toMatch(/Próximamente/);
+    expect(kine.comingSoon).toMatch(/fatiga/);
     expect(kine.levels.every((l) => l.rules.length === 0 && !l.press && l.upkeep === 0)).toBe(
       true,
     );

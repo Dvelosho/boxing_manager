@@ -268,6 +268,7 @@ export {
   SESSION_TYPE_IDS,
   listSessionTypes,
   getSessionDef,
+  sessionBonusChannels,
   slotsPerDay,
   sessionCost,
   planCost,

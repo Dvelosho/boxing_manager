@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   canAffordSession,
   listSessionTypes,
+  sessionBonusChannels,
   sessionCost,
   sessionTargetOptions,
   type SessionTypeId,
@@ -59,10 +60,11 @@ function optionBonus(o: TargetOption, bonus: SessionBonus): string | null {
   return null;
 }
 
-/** Best headline of a session type: highest gain or learning bonus. */
-function sessionBonusText(bonus: SessionBonus): string | null {
-  const gain = Math.max(0, ...Object.values(bonus.gain).map((g) => g ?? 0));
-  const learn = Math.max(0, ...Object.values(bonus.learn).map((g) => g ?? 0));
+/** Best bonus a session type gets on the channels it actually trains. */
+function sessionBonusText(type: string, bonus: SessionBonus): string | null {
+  const channels = sessionBonusChannels(type);
+  const gain = Math.max(0, ...channels.gain.map((c) => bonus.gain[c] ?? 0));
+  const learn = Math.max(0, ...channels.learn.map((c) => bonus.learn[c] ?? 0));
   if (gain <= 0 && learn <= 0) return null;
   const parts: string[] = [];
   if (gain > 0) parts.push(`+${percent(gain)} de ganancia`);
@@ -169,7 +171,7 @@ export function SessionPicker({
           {types.map(({ id, def: d }) => {
             const cost = sessionCost({ type: id });
             const blocked = !canAffordSession(available, 0, { type: id });
-            const bonusText = sessionBonusText(resolveSessionBonus(bonuses, id));
+            const bonusText = sessionBonusText(id, resolveSessionBonus(bonuses, id));
             return (
               <button
                 key={id}

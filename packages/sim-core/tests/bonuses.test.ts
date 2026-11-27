@@ -13,6 +13,7 @@ import {
   applySession,
   ensureTrainingFields,
   runTrainingPlan,
+  sessionBonusChannels,
   skillGainAmount,
   type TrainingSession,
 } from "../src/training.js";
@@ -207,5 +208,19 @@ describe("bonus in training", () => {
     expect(a.report.bonus.extraPoints).toBeGreaterThan(0);
     expect(base.report.bonus.extraPoints).toBe(0);
     expect(a.profile.skills.jab!).toBeGreaterThan(base.profile.skills.jab!);
+  });
+});
+
+describe("sessionBonusChannels", () => {
+  it("lists only the channels a session moves and what it can teach", () => {
+    expect(sessionBonusChannels("pesas")).toEqual({ gain: ["stat"], learn: [] });
+    expect(sessionBonusChannels("saco")).toEqual({
+      gain: ["move", "combo"],
+      learn: ["move", "combo"],
+    });
+    expect(sessionBonusChannels("sombra").learn).toEqual(["stance"]);
+    expect(sessionBonusChannels("defensivo").gain).toEqual(["defense", "guard"]);
+    expect(sessionBonusChannels("descanso")).toEqual({ gain: [], learn: [] });
+    expect(sessionBonusChannels("no-existe")).toEqual({ gain: [], learn: [] });
   });
 });

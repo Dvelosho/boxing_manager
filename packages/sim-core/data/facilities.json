@@ -302,7 +302,7 @@
       "id": "kinesiologia",
       "label": "Kinesiología",
       "description": "Sala de recuperación.",
-      "comingSoon": "Próximamente: reducirá la fatiga y acelerará la recuperación de lesiones. Hoy no tiene ningún efecto ni costo de mantención.",
+      "comingSoon": "Reducirá la fatiga y acelerará la recuperación de lesiones. Hoy no tiene ningún efecto ni costo de mantención.",
       "levels": [
         {
           "level": 1,

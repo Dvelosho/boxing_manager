@@ -175,6 +175,33 @@ export function listSessionTypes(): { id: SessionTypeId; def: SessionDef }[] {
   }));
 }
 
+/**
+ * Bonus channels a session type can actually move: where its gains land and
+ * what it can teach. Lets a UI show only the bonuses that matter.
+ */
+export function sessionBonusChannels(type: string): {
+  gain: BonusChannel[];
+  learn: BonusChannel[];
+} {
+  const def = getSessionDef(type);
+  const gain = new Set<BonusChannel>();
+  if (!def) return { gain: [], learn: [] };
+  if (def.stats) gain.add("stat");
+  if (def.aptitudes) gain.add("defense");
+  if (def.guards) gain.add("guard");
+  for (const kind of def.targetKinds) gain.add(kind);
+  if (def.spread) {
+    if (def.spread.moves > 0) gain.add("move");
+    if (def.spread.combos > 0) gain.add("combo");
+    if (def.spread.stances > 0) gain.add("stance");
+    if (def.spread.guards > 0) gain.add("guard");
+  }
+  return {
+    gain: [...gain],
+    learn: def.learnProgress > 0 ? [...def.targetKinds] : [],
+  };
+}
+
 export function getSessionDef(type: string): SessionDef | undefined {
   return trainingConfig.sessions[type];
 }

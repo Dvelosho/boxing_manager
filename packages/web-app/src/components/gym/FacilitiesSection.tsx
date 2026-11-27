@@ -66,8 +66,11 @@ function FacilityCard({
 
       {current && !def.comingSoon && (
         <p className="mt-2 text-xs text-green-300" data-testid={`facility-effect-${def.id}`}>
-          {facilityEffectText(current)}{" "}
-          <span className="text-[var(--color-muted)]">· {upkeepText(current.upkeep)}</span>
+          {facilityEffectText(current)}
+          <span className="text-[var(--color-muted)]">
+            {current.rules.length > 0 || current.press ? " · " : ""}
+            {upkeepText(current.upkeep)}
+          </span>
         </p>
       )}
 
