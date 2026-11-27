@@ -1,4 +1,5 @@
 import type { FightEconomyReport } from "@boxing-manager/sim-core/career";
+import type { GymFightReport } from "@boxing-manager/sim-core/gym";
 import {
   formatDelta,
   formatMoney,
@@ -21,8 +22,11 @@ function prizeDetail(report: FightEconomyReport): string {
 /** Prize, sponsor pay and popularity change after a fight. */
 export function FightEconomySummary({
   report,
+  gym,
 }: {
   report: FightEconomyReport;
+  /** Missing for fights saved before the manager's cash existed. */
+  gym?: GymFightReport | undefined;
 }) {
   const rising = report.popularityDelta >= 0;
   return (
@@ -72,15 +76,30 @@ export function FightEconomySummary({
       )}
 
       <div className="flex items-center justify-between border-t border-white/10 pt-3 text-sm">
-        <span className="font-semibold">Total cobrado</span>
+        <span className="font-semibold">Total para la caja</span>
         <span className="font-display text-lg" data-testid="fight-income">
           {formatMoney(report.totalIncome)}
         </span>
       </div>
-      <p className="-mt-2 text-xs text-[var(--color-muted)]">
-        Saldo {formatMoney(report.moneyBefore)} →{" "}
-        <span className="text-white">{formatMoney(report.moneyAfter)}</span>
-      </p>
+      {gym && (
+        <>
+          <p className="-mt-2 text-xs text-[var(--color-muted)]" data-testid="fight-cash">
+            Caja del manager {formatMoney(gym.cashBefore)} →{" "}
+            <span className="text-white">{formatMoney(gym.cashAfter)}</span>
+          </p>
+          <div className="flex items-center justify-between text-sm">
+            <span>
+              Sueldo del boxeador
+              <span className="block text-xs text-[var(--color-muted)]">
+                Se cobra en el cierre semanal
+              </span>
+            </span>
+            <span className="tabular-nums text-red-300" data-testid="fight-salary">
+              −{formatMoney(gym.salary)}
+            </span>
+          </div>
+        </>
+      )}
 
       <div className="flex items-center justify-between border-t border-white/10 pt-3 text-sm">
         <span className="font-semibold">Popularidad</span>
@@ -94,6 +113,15 @@ export function FightEconomySummary({
           </span>
         </span>
       </div>
+      {gym && (
+        <div className="-mt-1 flex items-center justify-between text-sm">
+          <span className="text-[var(--color-muted)]">Popularidad del gym</span>
+          <span data-testid="fight-gym-popularity">
+            {formatPopularity(gym.gymPopularityBefore)} →{" "}
+            <span className="text-white">{formatPopularity(gym.gymPopularityAfter)}</span>
+          </span>
+        </div>
+      )}
     </div>
   );
 }

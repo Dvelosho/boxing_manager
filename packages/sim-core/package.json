@@ -26,6 +26,10 @@
       "types": "./dist/sponsors.d.ts",
       "import": "./dist/sponsors.js"
     },
+    "./gym": {
+      "types": "./dist/gym.d.ts",
+      "import": "./dist/gym.js"
+    },
     "./combos": {
       "types": "./dist/combos.d.ts",
       "import": "./dist/combos.js"

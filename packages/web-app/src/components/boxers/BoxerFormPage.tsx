@@ -32,6 +32,7 @@ export function BoxerFormPage() {
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const addBoxer = useManagerStore((s) => s.addBoxer);
   const updateBoxer = useManagerStore((s) => s.updateBoxer);
+  const rosterFull = useManagerStore((s) => s.rosterFull());
   const navigate = useNavigate();
 
   const existing = useMemo(
@@ -71,6 +72,27 @@ export function BoxerFormPage() {
 
   if (!isNew && (!existing || existing.isRival)) {
     return <Navigate to="/boxeadores" replace />;
+  }
+
+  if (isNew && rosterFull) {
+    return (
+      <section className="flex flex-col gap-4" data-testid="roster-full">
+        <Link to="/boxeadores" className="text-sm text-brand-light underline">
+          ← Boxeadores
+        </Link>
+        <h1 className="font-display text-2xl">Sin cupos en el gym</h1>
+        <p className="text-sm text-[var(--color-muted)]">
+          Todos los cupos de boxeador están ocupados. Compra un cupo o sube el
+          nivel del gym en la tienda para sumar otro boxeador.
+        </p>
+        <Link
+          to="/gym"
+          className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+        >
+          Ir a la tienda del gym
+        </Link>
+      </section>
+    );
   }
 
   const spent = fuerza + agilidad + vitalidad - PRIMARY_BASE * 3;

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   advanceEconomy,
   clampPopularity,
-  creditMoney,
   economyConfig,
   fightPrize,
   fighterRating,
@@ -13,7 +12,6 @@ import {
   resolveFightEconomy,
   rivalLevel,
   specialEventBlock,
-  spendMoney,
   type EconomyState,
 } from "../src/career.js";
 import { acceptOffer, sponsorOffers } from "../src/sponsors.js";
@@ -81,16 +79,6 @@ describe("training costs", () => {
     }));
     const res = runTrainingPlan(profile, days, { budget: 0 });
     expect(res.ok && res.report.cost).toBe(0);
-  });
-});
-
-describe("money", () => {
-  it("never goes negative and rejects overspending", () => {
-    expect(spendMoney(10, 11).ok).toBe(false);
-    const ok = spendMoney(10, 10);
-    expect(ok.ok && ok.balance).toBe(0);
-    expect(creditMoney(-5, 0)).toBe(0);
-    expect(creditMoney(10, -50)).toBe(10);
   });
 });
 
@@ -247,14 +235,14 @@ describe("resolveFightEconomy", () => {
     rivalRating: 50,
   };
 
-  it("credits the prize, updates popularity and last fight date", () => {
+  it("reports the income, updates popularity and last fight date", () => {
     const s0 = initialEconomy("2026-02-01");
     const { state, report } = resolveFightEconomy(s0, { ...fight, outcome: "win" });
     expect(report.prize.amount).toBeGreaterThan(0);
-    expect(state.money).toBe(s0.money + report.totalIncome);
+    expect(report.totalIncome).toBe(report.prize.amount + report.sponsorTotal);
+    expect(state).not.toHaveProperty("money");
     expect(state.popularity).toBeGreaterThan(s0.popularity);
     expect(state.lastFightDate).toBe("2026-03-01");
-    expect(report.moneyAfter - report.moneyBefore).toBe(report.totalIncome);
   });
 
   it("the loser still earns a fraction and popularity cannot go below zero", () => {
@@ -262,7 +250,6 @@ describe("resolveFightEconomy", () => {
     const { state, report } = resolveFightEconomy(s0, { ...fight, outcome: "loss" });
     expect(report.prize.amount).toBeGreaterThan(0);
     expect(state.popularity).toBe(0);
-    expect(state.money).toBeGreaterThanOrEqual(s0.money);
   });
 
   it("is deterministic", () => {

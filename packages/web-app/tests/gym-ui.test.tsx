@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { gymConfig, type GymState } from "@boxing-manager/sim-core/gym";
+import { GymPage } from "../src/components/gym/GymPage";
+import { BoxerFormPage } from "../src/components/boxers/BoxerFormPage";
+import { TrainingPage } from "../src/components/training/TrainingPage";
+import { useManagerStore } from "../src/stores/managerStore";
+import { formatMoney } from "../src/data/economyLabels";
+
+const START = "2026-03-02";
+
+function seed(gym: Partial<GymState> = {}) {
+  localStorage.clear();
+  useManagerStore.getState().clear();
+  useManagerStore.getState().loadForUid("uid-gym-ui");
+  const g = useManagerStore.getState().gymState;
+  useManagerStore.setState({
+    gameDate: START,
+    gymState: {
+      ...g,
+      asOf: START,
+      weekStart: START,
+      lastActivityDate: START,
+      ...gym,
+    },
+  });
+  return useManagerStore.getState().addBoxer({
+    name: "Sofía Vega",
+    nickname: "La Flecha",
+    weightClass: "Ligero",
+    fuerza: 50,
+    agilidad: 50,
+    vitalidad: 50,
+    style: "estilista",
+    learnedGuards: ["alta", "baja"],
+    skills: { jab: 20, cross: 30 },
+    age: 22,
+  });
+}
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/gym" element={<GymPage />} />
+        <Route path="/boxeadores/nuevo" element={<BoxerFormPage />} />
+        <Route path="/entrenamiento" element={<TrainingPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("Pantalla Gym", () => {
+  it("muestra caja, nivel, cupos, popularidad, instalaciones y el próximo cierre", () => {
+    seed();
+    renderAt("/gym");
+    expect(screen.getByTestId("cash")).toHaveTextContent("$1.000");
+    expect(screen.getByTestId("gym-level")).toHaveTextContent("1");
+    expect(screen.getByTestId("gym-slots")).toHaveTextContent("1 / 2");
+    expect(screen.getByTestId("gym-popularity")).toHaveTextContent(
+      String(gymConfig.popularity.initial),
+    );
+    const facilities = screen.getByTestId("gym-facilities");
+    for (const f of ["Sacos de boxeo", "Ring pequeño", "Cuerdas para saltar"]) {
+      expect(within(facilities).getByText(f)).toBeInTheDocument();
+    }
+    expect(screen.getByTestId("next-close")).toHaveTextContent(
+      `$${gymConfig.levels[0]!.upkeep}`,
+    );
+    expect(screen.getByTestId("no-reports")).toBeInTheDocument();
+  });
+
+  it("compra un cupo y sube de nivel desde la tienda", async () => {
+    const user = userEvent.setup();
+    seed({ cash: 10000, weekBalanceStart: 10000 });
+    renderAt("/gym");
+    await user.click(screen.getByTestId("buy-slot"));
+    expect(screen.getByTestId("gym-slots")).toHaveTextContent("1 / 3");
+    await user.click(screen.getByTestId("upgrade-gym"));
+    expect(screen.getByTestId("gym-level")).toHaveTextContent("2");
+    expect(screen.getByTestId("gym-slots")).toHaveTextContent("1 / 5");
+    expect(useManagerStore.getState().gymState.cash).toBe(
+      10000 - gymConfig.shop.extraSlot.price - gymConfig.levels[1]!.upgradePrice,
+    );
+  });
+
+  it("sin dinero deshabilita la mejora y dice cuánto falta", () => {
+    seed({ cash: 100, weekBalanceStart: 100 });
+    renderAt("/gym");
+    expect(screen.getByTestId("upgrade-gym")).toBeDisabled();
+    expect(screen.getByTestId("upgrade-block")).toHaveTextContent(
+      `Te faltan ${formatMoney(gymConfig.levels[1]!.upgradePrice - 100)}`,
+    );
+  });
+
+  it("con penalizaciones bloquea la tienda y lo avisa", () => {
+    seed({ cash: 50000, debtWeeks: gymConfig.debt.graceWeeks + 1 });
+    renderAt("/gym");
+    expect(screen.getByTestId("alert-penalizacion")).toBeInTheDocument();
+    expect(screen.getByTestId("buy-slot")).toBeDisabled();
+    expect(screen.getByTestId("slot-block")).toHaveTextContent(/deuda/);
+  });
+
+  it("muestra el informe semanal después de un cierre", () => {
+    const b = seed();
+    useManagerStore.getState().trainBoxer(
+      b.id,
+      Array.from({ length: 7 }, () => ({ sessions: [] })),
+    );
+    renderAt("/gym");
+    const report = screen.getByTestId("weekly-report");
+    expect(within(report).getByTestId("report-expenses")).toHaveTextContent(
+      `$${gymConfig.levels[0]!.upkeep}`,
+    );
+    expect(within(report).getByTestId("report-balance")).toHaveTextContent(
+      `$${gymConfig.cash.initial - gymConfig.levels[0]!.upkeep}`,
+    );
+  });
+
+  it("avisa cuando un boxeador quiere irse", () => {
+    const b = seed({ departureRisk: {} });
+    useManagerStore.setState({
+      boxers: useManagerStore
+        .getState()
+        .boxers.map((x) => (x.id === b.id ? { ...x, popularity: 90 } : x)),
+      gymState: { ...useManagerStore.getState().gymState, departureRisk: { [b.id]: 1 } },
+    });
+    renderAt("/gym");
+    expect(screen.getByTestId("alert-salida")).toHaveTextContent(/Sofía Vega quiere irse/);
+  });
+});
+
+describe("Cupos al crear boxeador", () => {
+  it("sin cupos muestra el aviso y lleva a la tienda", () => {
+    seed();
+    useManagerStore.getState().addBoxer({
+      name: "Dos",
+      nickname: "",
+      weightClass: "Ligero",
+      fuerza: 45,
+      agilidad: 45,
+      vitalidad: 45,
+      style: "estilista",
+      learnedGuards: ["alta", "baja"],
+      skills: { jab: 20, cross: 20 },
+    });
+    renderAt("/boxeadores/nuevo");
+    expect(screen.getByTestId("roster-full")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /tienda del gym/ })).toHaveAttribute("href", "/gym");
+  });
+});
+
+describe("Entrenamiento con deuda", () => {
+  it("muestra la caja en negativo y deja entrenar gratis", async () => {
+    const user = userEvent.setup();
+    const b = seed({ cash: -300, weekBalanceStart: -300, debtWeeks: 1 });
+    renderAt(`/entrenamiento?boxeador=${b.id}`);
+    expect(within(screen.getByTestId("train-economy")).getByTestId("cash")).toHaveTextContent(
+      "-$300",
+    );
+    expect(screen.getByTestId("train-alerts")).toBeInTheDocument();
+    await user.click(screen.getByTestId("day-1-slot-1"));
+    expect(screen.getByTestId("session-sparring")).toBeDisabled();
+    await user.click(screen.getByTestId("session-cuerda"));
+    await user.click(screen.getByTestId("confirm-training"));
+    expect(await screen.findByTestId("training-summary")).toBeInTheDocument();
+  });
+});

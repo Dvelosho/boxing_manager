@@ -1,27 +1,36 @@
+import { Link } from "react-router-dom";
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
 
 type Props = {
-  money: number;
+  /** Manager's cash (negative = debt). */
+  cash: number;
+  /** Popularity of the selected boxer. */
   popularity: number;
   testId?: string;
   className?: string;
 };
 
-/** Balance and popularity of a boxer, compact enough for a phone header. */
-export function EconomyStrip({ money, popularity, testId, className }: Props) {
+/** Manager's cash and a boxer's popularity, compact enough for a phone header. */
+export function EconomyStrip({ cash, popularity, testId, className }: Props) {
   return (
     <div
       className={`grid grid-cols-2 gap-2 ${className ?? ""}`}
       data-testid={testId}
     >
-      <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2">
+      <Link
+        to="/gym"
+        className="rounded-md border border-white/10 bg-white/5 px-3 py-2"
+      >
         <p className="text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
-          Saldo
+          Caja del manager
         </p>
-        <p className="font-display text-xl leading-tight" data-testid="money">
-          {formatMoney(money)}
+        <p
+          className={`font-display text-xl leading-tight ${cash < 0 ? "text-red-300" : ""}`}
+          data-testid="cash"
+        >
+          {formatMoney(cash)}
         </p>
-      </div>
+      </Link>
       <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2">
         <p className="text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
           Popularidad

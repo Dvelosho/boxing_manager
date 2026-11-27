@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { TrainingRunReport } from "@boxing-manager/sim-core/training";
+import type { WeeklyReport } from "@boxing-manager/sim-core/gym";
 import {
   aptitudeLabel,
   formatGameDate,
@@ -8,11 +9,15 @@ import {
 } from "../../data/trainingLabels";
 import { formatMoney } from "../../data/economyLabels";
 import { Button } from "../common/Button";
+import { WeeklyReportCard } from "../gym/WeeklyReportCard";
 
 type Props = {
   report: TrainingRunReport;
   toDate: string;
   boxerName: string;
+  /** Weekly closes that happened during these days. */
+  weeklyReports: WeeklyReport[];
+  departed: string[];
   fightEventId: string | null;
   onAgain: () => void;
 };
@@ -64,6 +69,8 @@ export function TrainingSummary({
   report,
   toDate,
   boxerName,
+  weeklyReports,
+  departed,
   fightEventId,
   onAgain,
 }: Props) {
@@ -94,10 +101,36 @@ export function TrainingSummary({
             className="mt-1 text-sm text-[var(--color-muted)]"
             data-testid="training-spent"
           >
-            Gastado en entrenamiento: {formatMoney(report.cost)}
+            Gastado en entrenamiento (caja del manager): {formatMoney(report.cost)}
           </p>
         )}
       </header>
+
+      {departed.length > 0 && (
+        <p
+          className="rounded-md border border-red-400/60 bg-red-500/15 p-3 text-sm font-semibold"
+          role="alert"
+          data-testid="training-departed"
+        >
+          {departed.join(", ")} {departed.length === 1 ? "dejó" : "dejaron"} el gym.
+        </p>
+      )}
+
+      {weeklyReports.length > 0 && (
+        <div className="flex flex-col gap-2" data-testid="training-weekly">
+          <h2 className="font-display text-base">
+            {weeklyReports.length === 1
+              ? "Cierre semanal"
+              : `${weeklyReports.length} cierres semanales`}
+          </h2>
+          {weeklyReports.map((r) => (
+            <WeeklyReportCard key={r.weekEnd} report={r} detailed={false} />
+          ))}
+          <Link to="/gym" className="text-sm text-brand-light underline">
+            Ver finanzas del gym
+          </Link>
+        </div>
+      )}
 
       {report.learned.length > 0 && (
         <Section title="Aprendió">

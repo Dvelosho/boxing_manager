@@ -1,0 +1,79 @@
+{
+  "version": "1.0",
+  "cash": {
+    "initial": 1000
+  },
+  "migration": {
+    "legacyBoxerInitialBalance": 400
+  },
+  "week": {
+    "days": 7,
+    "reportHistory": 8
+  },
+  "slots": {
+    "base": 2,
+    "perLevel": 2
+  },
+  "levels": [
+    { "level": 1, "upgradePrice": 0, "upkeep": 100, "boxerPopularityCap": 35 },
+    { "level": 2, "upgradePrice": 2500, "upkeep": 180, "boxerPopularityCap": 50 },
+    { "level": 3, "upgradePrice": 5000, "upkeep": 280, "boxerPopularityCap": 65 },
+    { "level": 4, "upgradePrice": 9000, "upkeep": 400, "boxerPopularityCap": 80 },
+    { "level": 5, "upgradePrice": 15000, "upkeep": 550, "boxerPopularityCap": 100 }
+  ],
+  "upkeepPerExtraSlot": 20,
+  "startingFacilities": [
+    {
+      "id": "sacos",
+      "label": "Sacos de boxeo",
+      "description": "Para golpes y combos."
+    },
+    {
+      "id": "ring_pequeno",
+      "label": "Ring pequeño",
+      "description": "Sparring y trabajo de distancia."
+    },
+    {
+      "id": "cuerdas",
+      "label": "Cuerdas para saltar",
+      "description": "Juego de piernas y resistencia."
+    }
+  ],
+  "salary": {
+    "base": 50,
+    "perPopularity": 3,
+    "step": 5
+  },
+  "popularity": {
+    "initial": 5,
+    "min": 0,
+    "max": 100,
+    "win": 2,
+    "koBonus": 1,
+    "draw": 0.5,
+    "loss": -0.5,
+    "decay": {
+      "graceDays": 14,
+      "perDay": 0.1
+    }
+  },
+  "debt": {
+    "graceWeeks": 1,
+    "penalties": {
+      "blockPurchases": true,
+      "gymPopularityPerWeek": 3
+    }
+  },
+  "departure": {
+    "warningWeeks": 2,
+    "whenOverPopularityCap": true,
+    "whenUnpaid": true
+  },
+  "shop": {
+    "extraSlot": {
+      "price": 800,
+      "priceStep": 400,
+      "max": 6
+    }
+  }
+}

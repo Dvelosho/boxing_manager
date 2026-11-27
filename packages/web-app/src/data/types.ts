@@ -1,5 +1,6 @@
 import type { MatchEventType } from "@boxing-manager/sim-core/types";
 import type { FightEconomyReport } from "@boxing-manager/sim-core/career";
+import type { GymFightReport, GymState } from "@boxing-manager/sim-core/gym";
 import type { SponsorshipState } from "@boxing-manager/sim-core/sponsors";
 
 export type ManagerGym = {
@@ -24,11 +25,12 @@ export type BoxerTrainingFields = {
   learningProgress: Record<string, number>;
 };
 
-/** Money and fame per boxer; backfilled on load for boxers saved before them. */
+/**
+ * Fame per boxer; backfilled on load for boxers saved before it. The money
+ * belongs to the manager (`ManagerSnapshot.gymState.cash`).
+ */
 export type BoxerEconomyFields = {
-  /** Balance in $ (never negative). */
-  money: number;
-  /** 0–100; drives prizes and sponsor offers. */
+  /** 0–100; drives prizes, sponsor offers and the fight salary. */
   popularity: number;
   /** Game date of the last fight (or of creation); popularity decays from it. */
   lastFightDate: string;
@@ -67,7 +69,10 @@ export type LegacyBoxer = Omit<
   keyof BoxerTrainingFields | keyof BoxerEconomyFields
 > &
   Partial<BoxerTrainingFields> &
-  Partial<BoxerEconomyFields>;
+  Partial<BoxerEconomyFields> & {
+    /** Per-boxer balance of phase 2; moved to the manager's cash on load. */
+    money?: number;
+  };
 
 export type EventStatus = "scheduled" | "prep" | "fight" | "done";
 
@@ -89,6 +94,8 @@ export type ManagerEvent = {
     finishedAt: string;
     /** Prize, sponsors and popularity of the fight (set by finishEvent). */
     economy?: FightEconomyReport;
+    /** Manager's cash, boxer salary and gym popularity of the fight. */
+    gym?: GymFightReport;
   };
   createdAt: string;
 };
@@ -101,6 +108,12 @@ export type ManagerSnapshot = {
   events: ManagerEvent[];
   /** In-game calendar date (YYYY-MM-DD); defaults to today when missing. */
   gameDate?: string;
+  /**
+   * Manager's cash, gym level, slots, popularity and weekly finances. `gym`
+   * holds the gym's identity (name, city). Missing in saves made before it:
+   * built from the boxers' old balances on load.
+   */
+  gymState?: GymState;
   updatedAt: string;
 };
 
