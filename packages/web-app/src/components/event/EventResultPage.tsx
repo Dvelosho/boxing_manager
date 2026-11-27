@@ -45,7 +45,9 @@ export function EventResultPage() {
         )}
       </div>
 
-      {result?.economy && <FightEconomySummary report={result.economy} />}
+      {result?.economy && (
+        <FightEconomySummary report={result.economy} gym={result.gym} />
+      )}
 
       <div className="flex flex-col gap-2">
         <Link

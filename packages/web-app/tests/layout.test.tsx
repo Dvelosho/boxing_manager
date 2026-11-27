@@ -79,6 +79,7 @@ describe("App layout mobile-first", () => {
     expect(nav).toHaveTextContent("Boxeadores");
     expect(nav).toHaveTextContent("Entrenar");
     expect(nav).toHaveTextContent("Pelea");
+    expect(nav).toHaveTextContent("Gym");
   });
 
   it("botón confirmar prep tiene touch target ≥44px", () => {

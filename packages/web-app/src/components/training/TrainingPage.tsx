@@ -11,6 +11,7 @@ import {
   type TrainingRunReport,
   type TrainingSession,
 } from "@boxing-manager/sim-core/training";
+import type { WeeklyReport } from "@boxing-manager/sim-core/gym";
 import { toProfile } from "../../data/boxerTraining";
 import {
   formatGameDate,
@@ -21,6 +22,7 @@ import {
 import { formatMoney } from "../../data/economyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { EconomyStrip } from "../economy/EconomyStrip";
+import { GymAlerts } from "../gym/GymAlerts";
 import { Button } from "../common/Button";
 import { SessionPicker } from "./SessionPicker";
 import { TrainingSummary } from "./TrainingSummary";
@@ -49,6 +51,8 @@ export function TrainingPage() {
   const nextEvent = useManagerStore((s) => s.nextEvent);
   const upcomingFightDates = useManagerStore((s) => s.upcomingFightDates);
   const trainBoxer = useManagerStore((s) => s.trainBoxer);
+  const cash = useManagerStore((s) => s.gymState.cash);
+  const alerts = useManagerStore((s) => s.alerts());
 
   const [boxerId, setBoxerId] = useState<string>(
     params.get("boxeador") ?? roster[0]?.id ?? "",
@@ -79,6 +83,8 @@ export function TrainingPage() {
     report: TrainingRunReport;
     toDate: string;
     boxerName: string;
+    weeklyReports: WeeklyReport[];
+    departed: string[];
   } | null>(null);
 
   const effectiveHorizon =
@@ -113,6 +119,8 @@ export function TrainingPage() {
         report={report.report}
         toDate={report.toDate}
         boxerName={report.boxerName}
+        weeklyReports={report.weeklyReports}
+        departed={report.departed}
         fightEventId={fightToday?.id ?? null}
         onAgain={() => {
           setReport(null);
@@ -177,10 +185,11 @@ export function TrainingPage() {
       : d.filter((s): s is TrainingSession => s !== null),
   }));
   const totalCost = planCost(planDays);
-  const overBudget = totalCost > boxer.money;
+  const budget = Math.max(0, cash);
+  const overBudget = totalCost > budget;
   const pickedSlot = picker ? plan[picker.day]?.[picker.slot] : null;
   const availableForPicker =
-    boxer.money - totalCost + (pickedSlot ? sessionCost(pickedSlot) : 0);
+    budget - totalCost + (pickedSlot ? sessionCost(pickedSlot) : 0);
 
   function confirm() {
     if (!boxer || effectiveHorizon <= 0) return;
@@ -194,6 +203,8 @@ export function TrainingPage() {
       report: res.report,
       toDate: res.toDate,
       boxerName: boxer.name,
+      weeklyReports: res.weeklyReports,
+      departed: res.departed,
     });
   }
 
@@ -289,11 +300,13 @@ export function TrainingPage() {
           </p>
         </div>
         <EconomyStrip
-          money={boxer.money}
+          cash={cash}
           popularity={boxer.popularity}
           testId="train-economy"
         />
       </div>
+
+      <GymAlerts alerts={alerts} testId="train-alerts" />
 
       {maxDays === 0 ? null : (
         <div className="flex flex-col gap-2" data-testid="horizon-picker">
@@ -404,7 +417,7 @@ export function TrainingPage() {
             data-testid="plan-cost"
           >
             {totalCost > 0
-              ? `Costo: ${formatMoney(totalCost)} · te quedan ${formatMoney(boxer.money - totalCost)}`
+              ? `Costo: ${formatMoney(totalCost)} · en caja quedan ${formatMoney(cash - totalCost)}`
               : "Costo: gratis"}
           </p>
           <Button

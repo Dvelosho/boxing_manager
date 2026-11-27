@@ -58,6 +58,7 @@ pnpm --filter @boxing-manager/web-app build
 4. Boxers CRUD (local) + seeded circuit rivals
 5. Free event: date + type/rounds + rival → prep → fight → result
 6. Training: Home ("Entrenar"), the fight prep screen or the bottom nav tab open `/entrenamiento` (career calendar, 2-session daily agenda, summary)
+7. Gym: the "Gym" nav tab opens `/gym` (manager's cash, gym level, boxer slots, gym popularity, weekly finance report, shop). Numbers live in `packages/sim-core/data/gym.json`.
 
 ## Leftovers / placeholders
 

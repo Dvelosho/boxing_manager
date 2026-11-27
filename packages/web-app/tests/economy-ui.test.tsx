@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { sessionCost } from "@boxing-manager/sim-core/training";
+import { fightSalary } from "@boxing-manager/sim-core/gym";
 import { HomePage } from "../src/components/home/HomePage";
 import { SponsorsPage } from "../src/components/sponsors/SponsorsPage";
 import { TrainingPage } from "../src/components/training/TrainingPage";
@@ -10,7 +11,7 @@ import { EventResultPage } from "../src/components/event/EventResultPage";
 import { NewEventPage } from "../src/components/event/NewEventPage";
 import { useManagerStore } from "../src/stores/managerStore";
 
-function seed(money?: number) {
+function seed(cash?: number) {
   localStorage.clear();
   useManagerStore.getState().clear();
   useManagerStore.getState().loadForUid("uid-eco-ui");
@@ -27,12 +28,9 @@ function seed(money?: number) {
     skills: { jab: 20, cross: 30 },
     age: 22,
   });
-  if (money !== undefined) {
-    useManagerStore.setState({
-      boxers: useManagerStore
-        .getState()
-        .boxers.map((b) => (b.id === boxer.id ? { ...b, money } : b)),
-    });
+  if (cash !== undefined) {
+    const g = useManagerStore.getState().gymState;
+    useManagerStore.setState({ gymState: { ...g, cash, weekBalanceStart: cash } });
   }
   return boxer;
 }
@@ -53,12 +51,24 @@ function renderAt(path: string) {
 }
 
 describe("Home", () => {
-  it("muestra saldo y popularidad del boxeador", () => {
+  it("muestra la caja del manager y la popularidad y sueldo de cada boxeador", () => {
     const b = seed(250);
     renderAt("/");
+    expect(screen.getByTestId("home-cash")).toHaveTextContent("$250");
     const row = screen.getByTestId(`home-economy-${b.id}`);
-    expect(within(row).getByTestId("home-money")).toHaveTextContent("$250");
     expect(within(row).getByTestId("home-popularity")).toHaveTextContent("5");
+    expect(within(row).getByTestId("home-salary")).toHaveTextContent(
+      `$${fightSalary(b.popularity)}`,
+    );
+  });
+
+  it("avisa de la deuda", () => {
+    seed(-120);
+    const g = useManagerStore.getState().gymState;
+    useManagerStore.setState({ gymState: { ...g, debtWeeks: 1 } });
+    renderAt("/");
+    expect(screen.getByTestId("home-cash")).toHaveTextContent("-$120");
+    expect(screen.getByTestId("alert-deuda")).toHaveTextContent(/Debes \$120/);
   });
 });
 
@@ -67,7 +77,9 @@ describe("Entrenamiento con costo", () => {
     const user = userEvent.setup();
     const b = seed(1000);
     renderAt(`/entrenamiento?boxeador=${b.id}`);
-    expect(screen.getByTestId("train-economy")).toHaveTextContent("$1.000");
+    expect(within(screen.getByTestId("train-economy")).getByTestId("cash")).toHaveTextContent(
+      "$1.000",
+    );
     await user.click(screen.getByTestId("day-1-slot-1"));
     expect(screen.getByTestId("session-saco-cost")).toHaveTextContent("Gratis");
     expect(screen.getByTestId("session-sparring-cost")).toHaveTextContent(
@@ -89,7 +101,7 @@ describe("Entrenamiento con costo", () => {
     await user.click(screen.getByTestId("session-cuerda"));
     await user.click(screen.getByTestId("confirm-training"));
     expect(await screen.findByTestId("training-summary")).toBeInTheDocument();
-    expect(useManagerStore.getState().getBoxer(b.id)!.money).toBe(0);
+    expect(useManagerStore.getState().gymState.cash).toBe(0);
   });
 
   it("el saldo ya comprometido en la agenda bloquea la siguiente sesión de pago", async () => {
@@ -116,7 +128,7 @@ describe("Entrenamiento con costo", () => {
     expect(await screen.findByTestId("training-spent")).toHaveTextContent(
       `$${sessionCost({ type: "cardio" })}`,
     );
-    expect(useManagerStore.getState().getBoxer(b.id)!.money).toBe(
+    expect(useManagerStore.getState().gymState.cash).toBe(
       1000 - sessionCost({ type: "cardio" }),
     );
   });
@@ -168,6 +180,9 @@ describe("Resultado de la pelea", () => {
     expect(within(box).getByTestId("fight-prize")).toHaveTextContent("$");
     expect(within(box).getByTestId("sponsor-payouts")).toBeInTheDocument();
     expect(within(box).getByTestId("fight-popularity")).toHaveTextContent(/\+/);
+    expect(within(box).getByTestId("fight-cash")).toHaveTextContent("Caja del manager");
+    expect(within(box).getByTestId("fight-salary")).toHaveTextContent("$");
+    expect(within(box).getByTestId("fight-gym-popularity")).toBeInTheDocument();
   });
 });
 

@@ -11,9 +11,24 @@ import {
   fighterRating,
   getSpecialEvent,
   resolveFightEconomy,
-  spendMoney,
   type FightEconomyReport,
 } from "@boxing-manager/sim-core/career";
+import {
+  advanceGym,
+  buyExtraSlot,
+  canAddBoxer,
+  gymAlerts,
+  initialGymState,
+  migrateGymState,
+  resolveGymFight,
+  spendCash,
+  upgradeGym,
+  type GymAlert,
+  type GymFightReport,
+  type GymState,
+  type RosterEntry,
+  type WeeklyReport,
+} from "@boxing-manager/sim-core/gym";
 import {
   acceptOffer,
   declineOffer,
@@ -86,8 +101,33 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     boxers: seedRivals(gameDate, now),
     events: [],
     gameDate,
+    gymState: initialGymState(gameDate),
     updatedAt: now,
   };
+}
+
+function rosterEntries(boxers: readonly ManagerBoxer[]): RosterEntry[] {
+  return boxers
+    .filter((b) => !b.isRival)
+    .map((b) => ({ id: b.id, name: b.name, popularity: b.popularity }));
+}
+
+/** Boxers that left the gym go away with their pending fights. */
+function withoutDeparted(
+  boxers: ManagerBoxer[],
+  events: ManagerEvent[],
+  departed: readonly string[],
+): { boxers: ManagerBoxer[]; events: ManagerEvent[] } {
+  if (departed.length === 0) return { boxers, events };
+  const gone = new Set(departed);
+  return {
+    boxers: boxers.filter((b) => !gone.has(b.id)),
+    events: events.filter((e) => e.status === "done" || !gone.has(e.boxerId)),
+  };
+}
+
+function departedNames(reports: readonly WeeklyReport[]): string[] {
+  return reports.flatMap((r) => r.departures.map((d) => d.boxerName));
 }
 
 function loadSnapshot(uid: string): ManagerSnapshot {
@@ -109,9 +149,13 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       seen.add(b.id);
       return true;
     });
+    // Saves from before the manager: the boxers' balances become its cash.
+    const gymState =
+      parsed.gymState ?? migrateGymState(gameDate, deduped as LegacyBoxer[]);
     return {
       ...parsed,
       gameDate,
+      gymState,
       boxers: deduped.map((b) => normalizeBoxer(b as LegacyBoxer, gameDate)),
     };
   } catch {
@@ -144,6 +188,8 @@ type ManagerState = {
   events: ManagerEvent[];
   /** In-game calendar date (YYYY-MM-DD). */
   gameDate: string;
+  /** Manager's cash, gym level, slots, popularity and weekly finances. */
+  gymState: GymState;
   hydrated: boolean;
   loadForUid: (uid: string) => void;
   clear: () => void;
@@ -176,6 +222,12 @@ type ManagerState = {
     >,
   ) => void;
   deleteBoxer: (id: string) => void;
+  /** True when every boxer slot of the gym is taken. */
+  rosterFull: () => boolean;
+  /** Debt, penalties and boxers about to leave. */
+  alerts: () => GymAlert[];
+  buyGymSlot: () => { ok: true } | { ok: false; reason: string };
+  upgradeGymLevel: () => { ok: true } | { ok: false; reason: string };
   createEvent: (input: {
     date: string;
     eventType: MatchEventType;
@@ -210,6 +262,10 @@ type ManagerState = {
         report: TrainingRunReport;
         fromDate: string;
         toDate: string;
+        /** Weekly closes that happened while training. */
+        weeklyReports: WeeklyReport[];
+        /** Names of boxers that left the gym at those closes. */
+        departed: string[];
       }
     | { ok: false; reason: string };
   getBoxer: (id: string) => ManagerBoxer | undefined;
@@ -221,9 +277,11 @@ type ManagerState = {
 function commit(
   set: (partial: Partial<ManagerState>) => void,
   get: () => ManagerState,
-  patch: Partial<Pick<ManagerSnapshot, "gym" | "boxers" | "events" | "gameDate">>,
+  patch: Partial<
+    Pick<ManagerSnapshot, "gym" | "boxers" | "events" | "gameDate" | "gymState">
+  >,
 ): boolean {
-  const { uid, gym, boxers, events, gameDate } = get();
+  const { uid, gym, boxers, events, gameDate, gymState } = get();
   // Without a uid, persist would write under a null key and leave React
   // state unchanged — callers (e.g. CreateGymPage) would look like a no-op.
   if (!uid) return false;
@@ -234,6 +292,7 @@ function commit(
     boxers: patch.boxers ?? boxers,
     events: patch.events ?? events,
     gameDate: patch.gameDate ?? gameDate,
+    gymState: patch.gymState ?? gymState,
     updatedAt: new Date().toISOString(),
   };
   // Always update memory when uid is present. Persist is best-effort so a
@@ -244,6 +303,7 @@ function commit(
     boxers: next.boxers,
     events: next.events,
     gameDate: next.gameDate ?? gameDate,
+    gymState: next.gymState ?? gymState,
   });
   return true;
 }
@@ -254,16 +314,19 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   boxers: [],
   events: [],
   gameDate: todayIso(),
+  gymState: initialGymState(todayIso()),
   hydrated: false,
 
   loadForUid: (uid) => {
     const snap = loadSnapshot(uid);
+    const gameDate = snap.gameDate ?? todayIso();
     set({
       uid,
       gym: snap.gym,
       boxers: snap.boxers,
       events: snap.events,
-      gameDate: snap.gameDate ?? todayIso(),
+      gameDate,
+      gymState: snap.gymState ?? initialGymState(gameDate),
       hydrated: true,
     });
     persist(snap);
@@ -276,6 +339,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       boxers: [],
       events: [],
       gameDate: todayIso(),
+      gymState: initialGymState(todayIso()),
       hydrated: false,
     });
   },
@@ -294,6 +358,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   },
 
   addBoxer: (input) => {
+    if (get().rosterFull()) {
+      throw new Error("No quedan cupos en el gym: compra un cupo o sube de nivel");
+    }
     const boxer: ManagerBoxer = normalizeBoxer(
       {
         id: newId("boxer"),
@@ -336,6 +403,29 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     });
   },
 
+  rosterFull: () =>
+    !canAddBoxer(get().gymState, get().boxers.filter((b) => !b.isRival).length),
+
+  alerts: () => gymAlerts(get().gymState, rosterEntries(get().boxers)),
+
+  buyGymSlot: () => {
+    const res = buyExtraSlot(get().gymState, get().gameDate);
+    if (!res.ok) return res;
+    if (!commit(set, get, { gymState: res.state })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true };
+  },
+
+  upgradeGymLevel: () => {
+    const res = upgradeGym(get().gymState, get().gameDate);
+    if (!res.ok) return res;
+    if (!commit(set, get, { gymState: res.state })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true };
+  },
+
   createEvent: (input) => {
     const special = input.specialEventId
       ? getSpecialEvent(input.specialEventId)
@@ -373,11 +463,16 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const elapsed = Math.max(0, daysBetween(fromDate, event.date));
     const fightDate = addDays(fromDate, elapsed);
     const rival = get().boxers.find((b) => b.id === event.rivalId);
+    const advanced = get().boxers.map((b) =>
+      advanceBoxerCalendar(b, fromDate, elapsed),
+    );
+    const week = advanceGym(get().gymState, fightDate, rosterEntries(advanced));
+    let gymState = week.state;
     let economy: FightEconomyReport | undefined;
-    const boxers = get().boxers.map((b0) => {
-      const b = advanceBoxerCalendar(b0, fromDate, elapsed);
+    let gymReport: GymFightReport | undefined;
+    const fought = advanced.map((b) => {
       if (b.id !== event.boxerId || b.isRival) return b;
-      const fought =
+      const tallied =
         result.outcome === "win"
           ? { ...b, wins: b.wins + 1 }
           : result.outcome === "loss"
@@ -404,20 +499,38 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           : 0,
       });
       economy = resolved.report;
-      return withEconomy(fought, resolved.state);
+      const paid = resolveGymFight(gymState, {
+        date: fightDate,
+        boxerId: b.id,
+        boxerName: b.name,
+        boxerPopularity: b.popularity,
+        outcome: result.outcome,
+        method: result.method ?? "decision",
+        prize: resolved.report.prize.amount,
+        sponsorTotal: resolved.report.sponsorTotal,
+      });
+      gymState = paid.state;
+      gymReport = paid.report;
+      return withEconomy(tallied, resolved.state);
     });
-    const events = get().events.map((e) =>
+    const closed = get().events.map((e) =>
       e.id === id
         ? {
             ...e,
             status: "done" as const,
-            result: { ...result, ...(economy ? { economy } : {}) },
+            result: {
+              ...result,
+              ...(economy ? { economy } : {}),
+              ...(gymReport ? { gym: gymReport } : {}),
+            },
           }
         : e,
     );
+    const { boxers, events } = withoutDeparted(fought, closed, week.departures);
     commit(set, get, {
       events,
       boxers,
+      gymState,
       ...(elapsed > 0 ? { gameDate: fightDate } : {}),
     });
   },
@@ -449,7 +562,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return sponsorOffers({
       seedKey: boxer.id,
       date: get().gameDate,
-      popularity: boxer.popularity,
+      popularity: Math.max(boxer.popularity, get().gymState.popularity),
       contracts: boxer.sponsorship.contracts,
       declined: boxer.sponsorship.declined,
     });
@@ -464,7 +577,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       {
         seedKey: boxer.id,
         date: get().gameDate,
-        popularity: boxer.popularity,
+        popularity: Math.max(boxer.popularity, get().gymState.popularity),
         contracts: boxer.sponsorship.contracts,
         declined: boxer.sponsorship.declined,
       },
@@ -513,25 +626,42 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const res = runTrainingPlan(toProfile(boxer), days, {
       startDate: fromDate,
       fightDates: get().upcomingFightDates(boxerId),
-      budget: boxer.money,
+      budget: Math.max(0, get().gymState.cash),
     });
     if (!res.ok) return res;
-    const paid = spendMoney(boxer.money, res.report.cost);
+    const paid = spendCash(get().gymState, {
+      kind: "entrenamiento",
+      label: `Entrenamiento de ${boxer.name}`,
+      amount: res.report.cost,
+      date: fromDate,
+      boxerId,
+    });
     if (!paid.ok) return paid;
     const toDate = addDays(fromDate, days.length);
-    const boxers = get().boxers.map((b) =>
+    const trained = get().boxers.map((b) =>
       b.id === boxerId
-        ? advanceBoxerEconomy(
-            { ...fromProfile(b, res.profile), money: paid.balance },
-            fromDate,
-            toDate,
-          )
+        ? advanceBoxerEconomy(fromProfile(b, res.profile), fromDate, toDate)
         : advanceBoxerCalendar(b, fromDate, days.length),
     );
-    if (!commit(set, get, { boxers, gameDate: toDate })) {
+    const week = advanceGym(paid.state, toDate, rosterEntries(trained));
+    const { boxers, events } = withoutDeparted(
+      trained,
+      get().events,
+      week.departures,
+    );
+    if (
+      !commit(set, get, { boxers, events, gameDate: toDate, gymState: week.state })
+    ) {
       return { ok: false, reason: "Sin sesión activa" };
     }
-    return { ok: true, report: res.report, fromDate, toDate };
+    return {
+      ok: true,
+      report: res.report,
+      fromDate,
+      toDate,
+      weeklyReports: week.reports,
+      departed: departedNames(week.reports),
+    };
   },
 
   getBoxer: (id) => get().boxers.find((b) => b.id === id),

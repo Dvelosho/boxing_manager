@@ -5,7 +5,6 @@
 import { starterCombos } from "@boxing-manager/sim-core/combos";
 import {
   advanceEconomy,
-  initialBalance,
   initialPopularity,
   type EconomyState,
 } from "@boxing-manager/sim-core/career";
@@ -33,11 +32,13 @@ export const DEFAULT_BOXER_AGE = trainingConfig.calendar.defaultAge;
 /**
  * Fill missing fields so any saved boxer works with the training and economy
  * systems. `gameDate` anchors popularity decay for boxers without a fight date.
+ * A legacy per-boxer `money` is dropped: read it before (see migrateGymState).
  */
 export function withTrainingDefaults(
-  b: LegacyBoxer,
+  legacy: LegacyBoxer,
   gameDate: string,
 ): ManagerBoxer {
+  const { money: _money, ...b } = legacy;
   const learnedGuards =
     Array.isArray(b.learnedGuards) && b.learnedGuards.length > 0
       ? b.learnedGuards
@@ -67,7 +68,6 @@ export function withTrainingDefaults(
     careerDays: b.careerDays ?? 0,
     aptitudes: b.aptitudes ?? {},
     learningProgress: b.learningProgress ?? {},
-    money: b.isRival ? 0 : Math.max(0, Math.floor(b.money ?? initialBalance())),
     popularity: b.popularity ?? initialPopularity(),
     lastFightDate: b.lastFightDate ?? gameDate,
     sponsorship: b.sponsorship ?? emptySponsorship(),
@@ -125,7 +125,6 @@ export function fromProfile(b: ManagerBoxer, p: FighterProfile): ManagerBoxer {
 
 export function economyOf(b: ManagerBoxer): EconomyState {
   return {
-    money: b.money,
     popularity: b.popularity,
     lastFightDate: b.lastFightDate,
     sponsorship: b.sponsorship,
@@ -135,7 +134,6 @@ export function economyOf(b: ManagerBoxer): EconomyState {
 export function withEconomy(b: ManagerBoxer, e: EconomyState): ManagerBoxer {
   return {
     ...b,
-    money: e.money,
     popularity: e.popularity,
     lastFightDate: e.lastFightDate,
     sponsorship: e.sponsorship,

@@ -129,6 +129,8 @@ export function SponsorsPage() {
   const sponsorOffersFor = useManagerStore((s) => s.sponsorOffersFor);
   const acceptSponsorOffer = useManagerStore((s) => s.acceptSponsorOffer);
   const declineSponsorOffer = useManagerStore((s) => s.declineSponsorOffer);
+  const cash = useManagerStore((s) => s.gymState.cash);
+  const gymPopularity = useManagerStore((s) => s.gymState.popularity);
   const [boxerId, setBoxerId] = useState(roster[0]?.id ?? "");
   const [message, setMessage] = useState<string | null>(null);
 
@@ -155,7 +157,7 @@ export function SponsorsPage() {
   const offers = sponsorOffersFor(boxer.id);
   const full = contracts.length >= sponsorsConfig.maxActiveContracts;
   const nextTier = sponsorsConfig.tiers.find(
-    (t) => !isTierUnlocked(t.id, boxer.popularity),
+    (t) => !isTierUnlocked(t.id, Math.max(boxer.popularity, gymPopularity)),
   );
 
   return (
@@ -163,8 +165,9 @@ export function SponsorsPage() {
       <header>
         <h1 className="font-display text-2xl">Patrocinadores</h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          Contratos con pago por pelea. Las marcas aparecen según tu
-          popularidad y las ofertas cambian cada{" "}
+          Contratos con el gym: pagan a la caja del manager por cada pelea
+          del boxeador. Las marcas aparecen según la popularidad del boxeador o
+          del gym (la mayor) y las ofertas cambian cada{" "}
           {sponsorsConfig.offerWindowDays} días.
         </p>
       </header>
@@ -191,7 +194,7 @@ export function SponsorsPage() {
       )}
 
       <EconomyStrip
-        money={boxer.money}
+        cash={cash}
         popularity={boxer.popularity}
         testId="sponsors-economy"
       />
@@ -255,7 +258,7 @@ export function SponsorsPage() {
         {nextTier && (
           <p className="text-xs text-[var(--color-muted)]" data-testid="next-tier">
             Marcas {nextTier.label}: se desbloquean con popularidad{" "}
-            {nextTier.minPopularity}.
+            {nextTier.minPopularity} (del boxeador o del gym).
           </p>
         )}
       </div>

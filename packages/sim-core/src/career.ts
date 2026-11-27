@@ -1,5 +1,6 @@
 /**
- * Career economy: money, fight prizes, popularity and its decay.
+ * Career economy of a boxer: fight prizes, popularity and its decay. The
+ * money itself belongs to the manager (see gym.ts).
  *
  * Pure and deterministic (no rng here, no clock): time only enters through
  * the game dates passed in. Every number lives in data/economy.json.
@@ -22,7 +23,6 @@ import type { FighterProfile, MatchEventType } from "./types.js";
 
 const EconomyConfigSchema = z.object({
   version: z.string(),
-  money: z.object({ initialBalance: z.number().int().nonnegative() }),
   popularity: z.object({
     initial: z.number().nonnegative(),
     min: z.number(),
@@ -102,34 +102,8 @@ function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n));
 }
 
-/* --------------------------------- money ------------------------------ */
-
-export function initialBalance(): number {
-  return economyConfig.money.initialBalance;
-}
-
 export function initialPopularity(): number {
   return economyConfig.popularity.initial;
-}
-
-/** Add money; the balance never drops below zero. */
-export function creditMoney(balance: number, amount: number): number {
-  return Math.max(0, Math.floor(balance + Math.max(0, amount)));
-}
-
-export type SpendResult =
-  | { ok: true; balance: number }
-  | { ok: false; reason: string };
-
-export function spendMoney(balance: number, cost: number): SpendResult {
-  if (cost < 0) return { ok: false, reason: "Costo inválido" };
-  if (cost > balance) {
-    return {
-      ok: false,
-      reason: `Dinero insuficiente: cuesta ${cost} y tienes ${Math.max(0, Math.floor(balance))}`,
-    };
-  }
-  return { ok: true, balance: balance - cost };
 }
 
 /* ------------------------------ special events ------------------------ */
@@ -327,7 +301,6 @@ export function fightPrize(input: PrizeInput): PrizeBreakdown {
 /* ----------------------------- boxer economy -------------------------- */
 
 export type EconomyState = {
-  money: number;
   popularity: number;
   /** Game date of the last fight (or when the boxer was created). */
   lastFightDate: string;
@@ -336,7 +309,6 @@ export type EconomyState = {
 
 export function initialEconomy(gameDate: string): EconomyState {
   return {
-    money: initialBalance(),
     popularity: initialPopularity(),
     lastFightDate: gameDate,
     sponsorship: emptySponsorship(),
@@ -391,13 +363,11 @@ export type FightEconomyReport = {
   prize: PrizeBreakdown;
   sponsorPayouts: SponsorPayout[];
   sponsorTotal: number;
-  /** Prize plus sponsors. */
+  /** Prize plus sponsors (paid to the manager's cash). */
   totalIncome: number;
   popularityBefore: number;
   popularityAfter: number;
   popularityDelta: number;
-  moneyBefore: number;
-  moneyAfter: number;
 };
 
 /** Apply a finished fight: purse, sponsor pay and popularity. */
@@ -431,11 +401,8 @@ export function resolveFightEconomy(
         eventBonus: special?.popularityBonus ?? 0,
       }),
   );
-  const totalIncome = prize.amount + settled.total;
-  const money = creditMoney(state.money, totalIncome);
   return {
     state: {
-      money,
       popularity: popularityAfter,
       lastFightDate: fight.date,
       sponsorship: { ...state.sponsorship, contracts: settled.contracts },
@@ -446,12 +413,10 @@ export function resolveFightEconomy(
       prize,
       sponsorPayouts: settled.payouts,
       sponsorTotal: settled.total,
-      totalIncome,
+      totalIncome: prize.amount + settled.total,
       popularityBefore: state.popularity,
       popularityAfter,
       popularityDelta: round2(popularityAfter - state.popularity),
-      moneyBefore: state.money,
-      moneyAfter: money,
     },
   };
 }

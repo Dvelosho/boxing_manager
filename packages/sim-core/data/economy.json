@@ -1,8 +1,5 @@
 {
   "version": "1.0",
-  "money": {
-    "initialBalance": 400
-  },
   "popularity": {
     "initial": 5,
     "min": 0,

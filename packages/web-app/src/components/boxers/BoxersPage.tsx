@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 
@@ -6,6 +7,7 @@ export function BoxersPage() {
   const roster = useManagerStore((s) => s.roster());
   const rivals = useManagerStore((s) => s.rivals());
   const deleteBoxer = useManagerStore((s) => s.deleteBoxer);
+  const slots = useManagerStore((s) => boxerSlots(s.gymState));
 
   return (
     <section className="flex flex-col gap-6">
@@ -14,6 +16,12 @@ export function BoxersPage() {
           <h1 className="font-display text-2xl">Boxeadores</h1>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
             CRUD local ligado a tu cuenta. Rivales del circuito incluidos.
+          </p>
+          <p className="mt-1 text-xs" data-testid="roster-slots">
+            Cupos {roster.length}/{slots} ·{" "}
+            <Link to="/gym" className="text-brand-light underline">
+              comprar más
+            </Link>
           </p>
         </div>
         <Link

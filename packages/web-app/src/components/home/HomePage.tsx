@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import { formatGameDate } from "../../data/trainingLabels";
+import { boxerSlots, fightSalary } from "@boxing-manager/sim-core/gym";
 import { useManagerStore } from "../../stores/managerStore";
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
+import { GymAlerts } from "../gym/GymAlerts";
 
 const NEWS_PLACEHOLDER =
   "Noticias del circuito: pronto verás aquí titulares reales. Por ahora este espacio es un placeholder fijo de la home v1.";
@@ -12,6 +14,9 @@ export function HomePage() {
   const roster = useManagerStore((s) => s.roster());
   const events = useManagerStore((s) => s.events);
   const gameDate = useManagerStore((s) => s.gameDate);
+  const gymState = useManagerStore((s) => s.gymState);
+  const alerts = useManagerStore((s) => s.alerts());
+  const lastReport = gymState.reports[0];
   const nextFight = events
     .filter((e) => e.status !== "done" && e.date >= gameDate)
     .sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -27,6 +32,50 @@ export function HomePage() {
             : "Sin gimnasio"}
         </p>
       </div>
+
+      <GymAlerts alerts={alerts} testId="home-alerts" />
+
+      <Link
+        to="/gym"
+        className="block rounded-md border border-white/10 bg-gradient-to-br from-brand/25 to-transparent p-4"
+        data-testid="home-gym"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+              Caja del manager
+            </p>
+            <p
+              className={`font-display text-3xl leading-tight ${gymState.cash < 0 ? "text-red-300" : ""}`}
+              data-testid="home-cash"
+            >
+              {formatMoney(gymState.cash)}
+            </p>
+          </div>
+          <div className="text-right text-xs text-[var(--color-muted)]">
+            <p>
+              Gym nivel <span className="text-white">{gymState.level}</span>
+            </p>
+            <p>
+              Cupos{" "}
+              <span className="text-white">
+                {roster.length}/{boxerSlots(gymState)}
+              </span>
+            </p>
+            <p>
+              Popularidad{" "}
+              <span className="text-white">{formatPopularity(gymState.popularity)}</span>
+            </p>
+          </div>
+        </div>
+        {lastReport && (
+          <p className="mt-2 text-xs text-[var(--color-muted)]" data-testid="home-last-report">
+            Última semana: +{formatMoney(lastReport.income)} / −
+            {formatMoney(lastReport.expenses)}
+          </p>
+        )}
+        <p className="mt-2 text-sm font-semibold text-brand-light">Ver gym y finanzas →</p>
+      </Link>
 
       <article
         className="rounded-md border border-white/10 bg-gradient-to-br from-white/10 to-transparent p-4"
@@ -53,7 +102,7 @@ export function HomePage() {
           data-testid="home-economy"
         >
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg">Dinero y fama</h2>
+            <h2 className="font-display text-lg">Fama y sueldos</h2>
             <Link
               to="/patrocinadores"
               className="min-h-touch inline-flex items-center text-sm font-semibold text-brand-light underline"
@@ -71,10 +120,13 @@ export function HomePage() {
               >
                 <span className="min-w-0 truncate font-semibold">{b.name}</span>
                 <span className="shrink-0 tabular-nums">
-                  <span data-testid="home-money">{formatMoney(b.money)}</span>
-                  <span className="text-[var(--color-muted)]"> · Pop. </span>
+                  <span className="text-[var(--color-muted)]">Pop. </span>
                   <span data-testid="home-popularity">
                     {formatPopularity(b.popularity)}
+                  </span>
+                  <span className="text-[var(--color-muted)]"> · sueldo </span>
+                  <span data-testid="home-salary">
+                    {formatMoney(fightSalary(b.popularity))}
                   </span>
                 </span>
               </li>
