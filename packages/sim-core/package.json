@@ -26,6 +26,10 @@
       "types": "./dist/sponsors.d.ts",
       "import": "./dist/sponsors.js"
     },
+    "./mail": {
+      "types": "./dist/mail.d.ts",
+      "import": "./dist/mail.js"
+    },
     "./gym": {
       "types": "./dist/gym.d.ts",
       "import": "./dist/gym.js"

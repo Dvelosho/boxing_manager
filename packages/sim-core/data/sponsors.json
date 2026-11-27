@@ -1,10 +1,21 @@
 {
-  "version": "1.0",
+  "version": "2.0",
   "maxActiveContracts": 2,
-  "offersPerWindow": 3,
-  "offerWindowDays": 7,
   "payStep": 5,
-  "endedHistory": 5,
+  "historyLimit": 20,
+  "offers": {
+    "everyDays": 3,
+    "chance": 0.8,
+    "maxPending": 3,
+    "expiryDays": 3
+  },
+  "renewal": { "noticeDays": 3 },
+  "staffRoles": {
+    "kinesiologo": {
+      "label": "Kinesiólogo",
+      "comingSoon": "Reducirá la fatiga y acelerará la recuperación de lesiones cuando existan."
+    }
+  },
   "tiers": [
     { "id": "local", "label": "Local", "minPopularity": 0 },
     { "id": "regional", "label": "Regional", "minPopularity": 20 },
@@ -13,92 +24,250 @@
   ],
   "brands": [
     {
+      "id": "energetica_real",
+      "name": "Energética Real",
+      "tier": "local",
+      "pay": [60, 100],
+      "durationDays": 7,
+      "conditions": [],
+      "benefits": { "trainingDiscount": 0.5 },
+      "reasons": [
+        {
+          "when": { "type": "stat", "stat": "agilidad", "min": 55 },
+          "text": "por ser energético",
+          "body": "La agilidad de {boxer} ({value}) es pura energía. Queremos que el gym entrene con nuestra bebida."
+        },
+        {
+          "when": { "type": "stat", "stat": "vitalidad", "min": 60 },
+          "text": "por su aguante",
+          "body": "{boxer} aguanta como pocos (vitalidad {value}). Esa es la energía que buscamos."
+        }
+      ]
+    },
+    {
       "id": "guantes_el_puno",
       "name": "Guantes El Puño",
       "tier": "local",
       "pay": [80, 120],
-      "durationDays": 60,
-      "conditions": [{ "type": "fightEvery", "days": 45 }]
+      "durationDays": 14,
+      "conditions": [{ "type": "fightEvery", "days": 10 }],
+      "reasons": [
+        {
+          "when": { "type": "stat", "stat": "fuerza", "min": 55 },
+          "text": "por su pegada",
+          "body": "La pegada de {boxer} (fuerza {value}) se nota en cada saco. Queremos que golpee con nuestros guantes."
+        },
+        {
+          "when": { "type": "style", "style": "fajador" },
+          "text": "por su estilo fajador",
+          "body": "A {boxer} le gusta el intercambio corto: nuestros guantes están hechos para eso."
+        }
+      ]
     },
     {
       "id": "kiosco_don_lalo",
       "name": "Kiosco Don Lalo",
       "tier": "local",
       "pay": [100, 150],
-      "durationDays": 45,
-      "conditions": [{ "type": "win" }]
+      "durationDays": 7,
+      "conditions": [{ "type": "win" }],
+      "reasons": [
+        {
+          "when": { "type": "any" },
+          "text": "por ser del barrio",
+          "body": "{boxer} es el orgullo del barrio. Si gana, el kiosco invita."
+        }
+      ]
+    },
+    {
+      "id": "clinica_movimiento",
+      "name": "Clínica Movimiento",
+      "tier": "local",
+      "pay": [40, 70],
+      "durationDays": 14,
+      "conditions": [],
+      "benefits": { "staff": "kinesiologo" },
+      "reasons": [
+        {
+          "when": { "type": "stat", "stat": "vitalidad", "min": 55 },
+          "text": "para cuidar su físico",
+          "body": "Un cuerpo como el de {boxer} (vitalidad {value}) merece cuidado profesional. Te prestamos un kinesiólogo."
+        },
+        {
+          "when": { "type": "wins", "min": 2 },
+          "text": "por su racha",
+          "body": "{boxer} ya suma {value} victorias. Queremos que siga sano para sumar más."
+        }
+      ]
     },
     {
       "id": "taller_mecanico_sur",
       "name": "Taller Mecánico Sur",
       "tier": "local",
       "pay": [90, 140],
-      "durationDays": 60,
-      "conditions": [{ "type": "fightEvery", "days": 30 }]
+      "durationDays": 14,
+      "conditions": [{ "type": "fightEvery", "days": 10 }],
+      "reasons": [
+        {
+          "when": { "type": "stat", "stat": "vitalidad", "min": 50 },
+          "text": "por ser duro como un motor",
+          "body": "{boxer} no se detiene (vitalidad {value}). Como nuestros motores."
+        },
+        {
+          "when": { "type": "wins", "min": 1 },
+          "text": "por su primera victoria",
+          "body": "Vimos ganar a {boxer} y queremos nuestro logo en su bata."
+        }
+      ]
     },
     {
       "id": "energizante_rayo",
       "name": "Energizante Rayo",
       "tier": "regional",
-      "pay": [300, 450],
-      "durationDays": 90,
-      "conditions": [{ "type": "win" }, { "type": "fightEvery", "days": 40 }]
+      "pay": [250, 400],
+      "durationDays": 14,
+      "conditions": [{ "type": "win" }],
+      "benefits": { "trainingDiscount": 0.75 },
+      "reasons": [
+        {
+          "when": { "type": "stat", "stat": "agilidad", "min": 65 },
+          "text": "por su velocidad de rayo",
+          "body": "{boxer} se mueve como un rayo (agilidad {value}). Cubrimos gran parte del entrenamiento de pago."
+        },
+        {
+          "when": { "type": "style", "style": "estilista" },
+          "text": "por su estilo",
+          "body": "El estilo de {boxer} vende. Queremos que el gym entrene con Rayo."
+        }
+      ]
     },
     {
-      "id": "gimnasio_titan",
-      "name": "Gimnasio Titán",
+      "id": "suplementos_titan",
+      "name": "Suplementos Titán",
       "tier": "regional",
       "pay": [350, 500],
-      "durationDays": 90,
-      "conditions": [{ "type": "ko" }]
+      "durationDays": 14,
+      "conditions": [{ "type": "ko" }],
+      "reasons": [
+        {
+          "when": { "type": "stat", "stat": "fuerza", "min": 65 },
+          "text": "por su pegada demoledora",
+          "body": "La fuerza de {boxer} ({value}) tumba a cualquiera. Pagamos cada KO."
+        }
+      ]
     },
     {
       "id": "radio_ring",
       "name": "Radio Ring FM",
       "tier": "regional",
       "pay": [250, 400],
-      "durationDays": 75,
-      "conditions": [{ "type": "minPopularity", "value": 20 }]
+      "durationDays": 14,
+      "conditions": [{ "type": "minPopularity", "value": 20 }],
+      "reasons": [
+        {
+          "when": { "type": "popularity", "min": 20 },
+          "text": "porque suena en la radio",
+          "body": "Los oyentes piden a {boxer} (popularidad {value}). Queremos su nombre al aire."
+        },
+        {
+          "when": { "type": "style", "style": "contragolpeador" },
+          "text": "por su contragolpe",
+          "body": "Los contragolpes de {boxer} son lo más comentado del programa."
+        }
+      ]
     },
     {
       "id": "calzado_veloz",
       "name": "Calzado Veloz",
       "tier": "nacional",
-      "pay": [800, 1200],
-      "durationDays": 120,
-      "conditions": [{ "type": "win" }, { "type": "minPopularity", "value": 45 }]
+      "pay": [700, 1100],
+      "durationDays": 21,
+      "conditions": [{ "type": "win" }, { "type": "minPopularity", "value": 45 }],
+      "benefits": { "trainingDiscount": 1 },
+      "reasons": [
+        {
+          "when": { "type": "stat", "stat": "agilidad", "min": 75 },
+          "text": "por sus pies rápidos",
+          "body": "Los pies de {boxer} (agilidad {value}) merecen las mejores zapatillas. Pagamos todo el entrenamiento de pago."
+        },
+        {
+          "when": { "type": "popularity", "min": 45 },
+          "text": "por ser una figura nacional",
+          "body": "Todo el país conoce a {boxer}. Queremos que entrene gratis con nosotros."
+        }
+      ]
     },
     {
       "id": "banco_del_ring",
       "name": "Banco del Ring",
       "tier": "nacional",
       "pay": [900, 1400],
-      "durationDays": 120,
-      "conditions": [{ "type": "ko" }, { "type": "fightEvery", "days": 60 }]
+      "durationDays": 21,
+      "conditions": [{ "type": "ko" }, { "type": "fightEvery", "days": 14 }],
+      "reasons": [
+        {
+          "when": { "type": "stat", "stat": "fuerza", "min": 75 },
+          "text": "por su poder",
+          "body": "La fuerza de {boxer} ({value}) es una inversión segura."
+        },
+        {
+          "when": { "type": "wins", "min": 5 },
+          "text": "por su récord",
+          "body": "{value} victorias de {boxer}: el banco apuesta por un ganador."
+        }
+      ]
     },
     {
-      "id": "cervecera_corona_roja",
-      "name": "Cervecería Corona Roja",
+      "id": "clinica_deportiva_nacional",
+      "name": "Clínica Deportiva Nacional",
       "tier": "nacional",
-      "pay": [700, 1000],
-      "durationDays": 100,
-      "conditions": [{ "type": "minPopularity", "value": 45 }, { "type": "fightEvery", "days": 45 }]
+      "pay": [500, 800],
+      "durationDays": 21,
+      "conditions": [{ "type": "minPopularity", "value": 45 }],
+      "benefits": { "staff": "kinesiologo" },
+      "reasons": [
+        {
+          "when": { "type": "popularity", "min": 45 },
+          "text": "para cuidar a una estrella",
+          "body": "{boxer} es una estrella (popularidad {value}). Ponemos un kinesiólogo en tu gym."
+        }
+      ]
     },
     {
       "id": "apex_global",
       "name": "Apex Sportswear",
       "tier": "global",
       "pay": [2500, 3500],
-      "durationDays": 150,
-      "conditions": [{ "type": "win" }, { "type": "minPopularity", "value": 70 }]
+      "durationDays": 28,
+      "conditions": [{ "type": "win" }, { "type": "minPopularity", "value": 70 }],
+      "benefits": { "trainingDiscount": 1 },
+      "reasons": [
+        {
+          "when": { "type": "popularity", "min": 70 },
+          "text": "por ser una leyenda",
+          "body": "El mundo mira a {boxer} (popularidad {value}). Apex viste a las leyendas."
+        }
+      ]
     },
     {
       "id": "omega_media",
       "name": "Omega Media Group",
       "tier": "global",
       "pay": [2000, 3000],
-      "durationDays": 150,
-      "conditions": [{ "type": "ko" }, { "type": "fightEvery", "days": 75 }]
+      "durationDays": 28,
+      "conditions": [{ "type": "ko" }, { "type": "fightEvery", "days": 21 }],
+      "reasons": [
+        {
+          "when": { "type": "wins", "min": 10 },
+          "text": "por su récord de campeón",
+          "body": "{value} victorias de {boxer} son puro espectáculo. Queremos transmitir cada pelea."
+        },
+        {
+          "when": { "type": "popularity", "min": 70 },
+          "text": "por su audiencia",
+          "body": "Cada pelea de {boxer} es rating asegurado (popularidad {value})."
+        }
+      ]
     }
   ]
 }

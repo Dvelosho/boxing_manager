@@ -1,7 +1,11 @@
 import type { MatchEventType, RoundPlan } from "@boxing-manager/sim-core/types";
 import type { FightEconomyReport } from "@boxing-manager/sim-core/career";
 import type { GymFightReport, GymState } from "@boxing-manager/sim-core/gym";
-import type { SponsorshipState } from "@boxing-manager/sim-core/sponsors";
+import type { Mailbox } from "@boxing-manager/sim-core/mail";
+import type {
+  LegacyBoxerSponsorship,
+  SponsorshipState,
+} from "@boxing-manager/sim-core/sponsors";
 
 export type ManagerGym = {
   id: string;
@@ -27,14 +31,14 @@ export type BoxerTrainingFields = {
 
 /**
  * Fame per boxer; backfilled on load for boxers saved before it. The money
- * belongs to the manager (`ManagerSnapshot.gymState.cash`).
+ * belongs to the manager (`ManagerSnapshot.gymState.cash`) and the sponsor
+ * contracts to the gym (`ManagerSnapshot.sponsorship`).
  */
 export type BoxerEconomyFields = {
   /** 0–100; drives prizes, sponsor offers and the fight salary. */
   popularity: number;
   /** Game date of the last fight (or of creation); popularity decays from it. */
   lastFightDate: string;
-  sponsorship: SponsorshipState;
 };
 
 export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & {
@@ -72,6 +76,8 @@ export type LegacyBoxer = Omit<
   Partial<BoxerEconomyFields> & {
     /** Per-boxer balance of phase 2; moved to the manager's cash on load. */
     money?: number;
+    /** Per-boxer contracts of phase 2; moved to the gym's sponsorship on load. */
+    sponsorship?: LegacyBoxerSponsorship["sponsorship"];
   };
 
 export type EventStatus = "scheduled" | "prep" | "fight" | "done";
@@ -137,6 +143,13 @@ export type ManagerSnapshot = {
    * built from the boxers' old balances on load.
    */
   gymState?: GymState;
+  /**
+   * Sponsor contracts and history of the manager's gyms (each item has its
+   * gymId). Missing in saves made while contracts belonged to the boxers.
+   */
+  sponsorship?: SponsorshipState;
+  /** Mail: sponsor offers, weekly reports and warnings. */
+  mailbox?: Mailbox;
   updatedAt: string;
 };
 

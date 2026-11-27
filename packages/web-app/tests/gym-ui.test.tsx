@@ -6,6 +6,7 @@ import { gymConfig, type GymState } from "@boxing-manager/sim-core/gym";
 import { GymPage } from "../src/components/gym/GymPage";
 import { BoxerFormPage } from "../src/components/boxers/BoxerFormPage";
 import { TrainingPage } from "../src/components/training/TrainingPage";
+import { MailPage } from "../src/components/mail/MailPage";
 import { useManagerStore } from "../src/stores/managerStore";
 import { formatMoney } from "../src/data/economyLabels";
 
@@ -47,6 +48,7 @@ function renderAt(path: string) {
         <Route path="/gym" element={<GymPage />} />
         <Route path="/boxeadores/nuevo" element={<BoxerFormPage />} />
         <Route path="/entrenamiento" element={<TrainingPage />} />
+        <Route path="/correo" element={<MailPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -97,12 +99,15 @@ describe("Pantalla Gym", () => {
     );
   });
 
-  it("con penalizaciones bloquea la tienda y lo avisa", () => {
+  it("con penalizaciones bloquea la tienda y lo avisa por correo", () => {
     seed({ cash: 50000, debtWeeks: gymConfig.debt.graceWeeks + 1 });
-    renderAt("/gym");
-    expect(screen.getByTestId("alert-penalizacion")).toBeInTheDocument();
+    const { unmount } = renderAt("/gym");
     expect(screen.getByTestId("buy-slot")).toBeDisabled();
     expect(screen.getByTestId("slot-block")).toHaveTextContent(/deuda/);
+    unmount();
+    renderAt("/correo");
+    const avisos = screen.getAllByTestId("mail-item-aviso").map((el) => el.textContent);
+    expect(avisos.some((t) => /Penalizaciones por deuda/.test(t ?? ""))).toBe(true);
   });
 
   it("muestra el informe semanal después de un cierre", () => {
@@ -129,8 +134,9 @@ describe("Pantalla Gym", () => {
         .boxers.map((x) => (x.id === b.id ? { ...x, popularity: 90 } : x)),
       gymState: { ...useManagerStore.getState().gymState, departureRisk: { [b.id]: 1 } },
     });
-    renderAt("/gym");
-    expect(screen.getByTestId("alert-salida")).toHaveTextContent(/Sofía Vega quiere irse/);
+    useManagerStore.getState().trainBoxer(b.id, [{ sessions: [] }]);
+    renderAt("/correo");
+    expect(screen.getByTestId("mail-item-aviso")).toHaveTextContent(/Sofía Vega quiere irse/);
   });
 });
 
@@ -162,11 +168,12 @@ describe("Entrenamiento con deuda", () => {
     expect(within(screen.getByTestId("train-economy")).getByTestId("cash")).toHaveTextContent(
       "-$300",
     );
-    expect(screen.getByTestId("train-alerts")).toBeInTheDocument();
     await user.click(screen.getByTestId("day-1-slot-1"));
     expect(screen.getByTestId("session-sparring")).toBeDisabled();
     await user.click(screen.getByTestId("session-cuerda"));
     await user.click(screen.getByTestId("confirm-training"));
+    expect(screen.getByTestId("confirm-total")).toHaveTextContent("Gratis");
+    await user.click(screen.getByTestId("confirm-training-accept"));
     expect(await screen.findByTestId("training-summary")).toBeInTheDocument();
   });
 });

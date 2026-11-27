@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { economyConfig } from "@boxing-manager/sim-core/career";
-import { fightSalary, gymConfig } from "@boxing-manager/sim-core/gym";
-import { sessionCost } from "@boxing-manager/sim-core/training";
+import { fightSalary, gymConfig, initialGymState } from "@boxing-manager/sim-core/gym";
+import { sponsorsConfig } from "@boxing-manager/sim-core/sponsors";
+import { discountAmount, sessionCost } from "@boxing-manager/sim-core/training";
 import { useManagerStore } from "../src/stores/managerStore";
+import { mailOffer } from "./helpers/sponsors";
 
 const START = "2026-03-02";
 
@@ -61,6 +63,13 @@ function boxerNow(id: string) {
   return useManagerStore.getState().getBoxer(id)!;
 }
 
+/** Warnings that reached the mailbox. */
+function avisos() {
+  return useManagerStore
+    .getState()
+    .mailbox.items.flatMap((m) => (m.kind === "aviso" ? [m.alert] : []));
+}
+
 describe("caja del manager", () => {
   it("una partida nueva parte con la caja inicial; el boxeador no tiene dinero propio", () => {
     const b = setup();
@@ -68,7 +77,8 @@ describe("caja del manager", () => {
     expect(b).not.toHaveProperty("money");
     expect(b.popularity).toBe(economyConfig.popularity.initial);
     expect(b.lastFightDate).toBe(START);
-    expect(b.sponsorship.contracts).toEqual([]);
+    expect(b).not.toHaveProperty("sponsorship");
+    expect(useManagerStore.getState().sponsorship).toEqual({ contracts: [], history: [] });
   });
 
   it("la caja se persiste por uid", () => {
@@ -290,6 +300,8 @@ describe("cierre semanal", () => {
     expect(report.expenses).toBe(gymConfig.levels[0]!.upkeep + salary);
     expect(cash()).toBe(afterFight - report.expenses);
     expect(useManagerStore.getState().gymState.reports[0]).toEqual(report);
+    const mail = useManagerStore.getState().mailbox.items.find((m) => m.kind === "informe");
+    expect(mail).toMatchObject({ report, read: false });
   });
 
   it("con caja negativa avisa, da una semana de gracia y luego penaliza", () => {
@@ -297,9 +309,12 @@ describe("cierre semanal", () => {
     setCash(20);
     useManagerStore.getState().trainBoxer(b.id, rest(7));
     expect(cash()).toBeLessThan(0);
-    expect(useManagerStore.getState().alerts()[0]!.kind).toBe("deuda");
+    expect(avisos().map((a) => a.kind)).toContain("deuda");
     useManagerStore.getState().trainBoxer(b.id, rest(7));
-    expect(useManagerStore.getState().alerts()[0]!.kind).toBe("penalizacion");
+    expect(avisos().map((a) => a.kind)).toContain("penalizacion");
+    const again = avisos().length;
+    useManagerStore.getState().readMail(useManagerStore.getState().mailbox.items[0]!.id);
+    expect(avisos()).toHaveLength(again);
     setCash(1e6);
     expect(useManagerStore.getState().upgradeGymLevel().ok).toBe(false);
     expect(useManagerStore.getState().buyGymSlot().ok).toBe(false);
@@ -315,15 +330,14 @@ describe("cierre semanal", () => {
         .boxers.map((x) => (x.id === b.id ? { ...x, popularity: cap + 20 } : x)),
     });
     const pending = fight(b.id, "2026-06-01");
-    expect(useManagerStore.getState().alerts().some((a) => a.kind === "salida")).toBe(true);
+    expect(avisos().some((a) => a.kind === "salida")).toBe(true);
     const week = () => useManagerStore.getState().trainBoxer(b.id, rest(7));
     const w1 = week();
     expect(w1.ok && w1.departed).toEqual([]);
     expect(w1.ok && w1.weeklyReports[0]!.warnings).toHaveLength(1);
     const w2 = week();
     expect(w2.ok && w2.departed).toEqual([]);
-    const last = useManagerStore.getState().alerts().find((a) => a.kind === "salida");
-    expect(last).toMatchObject({ weeksLeft: 1 });
+    expect(avisos().some((a) => a.kind === "salida" && a.weeksLeft === 1)).toBe(true);
     const w3 = week();
     expect(w3.ok && w3.departed).toEqual(["Leo Díaz"]);
     expect(useManagerStore.getState().getBoxer(b.id)).toBeUndefined();
@@ -377,60 +391,241 @@ describe("cupos y tienda", () => {
   });
 });
 
-describe("patrocinadores", () => {
-  it("ofrece contratos, permite aceptar y rechazar, y respeta el límite", () => {
+describe("patrocinadores del gym", () => {
+  const rest = (n: number) => Array.from({ length: n }, () => ({ sessions: [] }));
+  const store = () => useManagerStore.getState();
+
+  it("la oferta llega al correo y al aceptarla el contrato es del gym", () => {
     const b = setup();
-    const store = () => useManagerStore.getState();
-    const offers = store().sponsorOffersFor(b.id);
-    expect(offers.length).toBeGreaterThan(0);
-
-    store().declineSponsorOffer(b.id, offers[0]!.id);
-    expect(store().sponsorOffersFor(b.id).some((o) => o.id === offers[0]!.id)).toBe(false);
-
-    const accepted: string[] = [];
-    for (let i = 0; i < 4; i++) {
-      const next = store().sponsorOffersFor(b.id)[0];
-      if (!next) break;
-      const res = store().acceptSponsorOffer(b.id, next.id);
-      if (res.ok) accepted.push(next.brandId);
-    }
-    expect(accepted.length).toBeLessThanOrEqual(2);
-    expect(boxerNow(b.id).sponsorship.contracts).toHaveLength(accepted.length);
+    const mail = mailOffer("kiosco_don_lalo", b);
+    expect(store().unreadMail()).toBe(1);
+    const res = store().answerOffer(mail.id, true);
+    expect(res.ok).toBe(true);
+    const [contract] = store().sponsorship.contracts;
+    expect(contract).toMatchObject({
+      gymId: store().gymId(),
+      brandId: "kiosco_don_lalo",
+      boxerId: b.id,
+      boxerName: "Leo Díaz",
+      signedOn: START,
+    });
+    expect(store().mailbox.items.find((m) => m.id === mail.id)).toMatchObject({
+      status: "aceptada",
+      read: true,
+    });
+    expect(store().answerOffer(mail.id, true).ok).toBe(false);
   });
 
-  it("el pago del contrato va a la caja del manager y el contrato vence con los días", () => {
+  it("rechazar archiva la oferta en el historial", () => {
     const b = setup();
-    const store = () => useManagerStore.getState();
-    const offer = store().sponsorOffersFor(b.id)[0]!;
-    expect(store().acceptSponsorOffer(b.id, offer.id).ok).toBe(true);
+    const mail = mailOffer("kiosco_don_lalo", b);
+    expect(store().answerOffer(mail.id, false).ok).toBe(true);
+    expect(store().sponsorship.contracts).toEqual([]);
+    expect(store().sponsorship.history[0]).toMatchObject({
+      brandId: "kiosco_don_lalo",
+      outcome: "rechazada",
+    });
+  });
+
+  it("respeta el máximo de contratos activos del gym", () => {
+    const b = setup();
+    useManagerStore.setState({
+      boxers: store().boxers.map((x) =>
+        x.id === b.id ? { ...x, fuerza: 70, agilidad: 70, vitalidad: 70 } : x,
+      ),
+    });
+    const strong = boxerNow(b.id);
+    const mails = ["kiosco_don_lalo", "energetica_real", "guantes_el_puno"].map((id) =>
+      mailOffer(id, strong),
+    );
+    const results = mails.map((m) => store().answerOffer(m.id, true).ok);
+    expect(results).toEqual([true, true, false]);
+    expect(store().sponsorship.contracts).toHaveLength(sponsorsConfig.maxActiveContracts);
+  });
+
+  it("el pago va a la caja del manager y el contrato termina al cumplir su duración", () => {
+    const b = setup();
+    const mail = mailOffer("kiosco_don_lalo", b);
+    store().answerOffer(mail.id, true);
     const before = cash();
     const ev = fight(b.id, "2026-03-05");
-    store().finishEvent(ev.id, { outcome: "win", method: "ko", summary: "", finishedAt: "x" });
+    store().finishEvent(ev.id, { outcome: "win", summary: "", finishedAt: "x" });
     const eco = store().getEvent(ev.id)!.result!.economy!;
-    expect(eco.sponsorPayouts[0]!.paid).toBe(true);
-    expect(eco.totalIncome).toBe(eco.prize.amount + offer.payPerFight);
+    expect(eco.sponsorPayouts[0]).toMatchObject({ brandName: "Kiosco Don Lalo", paid: true });
+    expect(eco.totalIncome).toBe(eco.prize.amount + mail.offer.payPerFight);
     expect(cash()).toBe(before + eco.totalIncome);
 
     setCash(1e6);
-    const long = Array.from({ length: 30 }, () => ({ sessions: [] }));
-    for (let i = 0; i < 6; i++) store().trainBoxer(b.id, long);
-    expect(boxerNow(b.id).sponsorship.contracts).toHaveLength(0);
-    expect(boxerNow(b.id).sponsorship.ended).toHaveLength(1);
+    store().trainBoxer(b.id, rest(7));
+    expect(store().sponsorship.contracts).toHaveLength(0);
+    expect(store().sponsorship.history[0]).toMatchObject({
+      brandId: "kiosco_don_lalo",
+      outcome: "finalizado",
+      totalEarned: mail.offer.payPerFight,
+    });
+    expect(store().mailbox.items.some((m) => m.kind === "contrato")).toBe(true);
   });
 
-  it("la popularidad del gym también desbloquea marcas mayores", () => {
+  it("antes de terminar llega la renovación al correo y Renovar extiende el contrato", () => {
     const b = setup();
-    const tiers = () =>
-      new Set(useManagerStore.getState().sponsorOffersFor(b.id).map((o) => o.tier));
-    expect(tiers().has("nacional")).toBe(false);
-    const g = useManagerStore.getState().gymState;
-    useManagerStore.setState({ gymState: { ...g, popularity: 90 } });
-    const all = new Set<string>();
-    for (const d of ["2026-03-02", "2026-03-09", "2026-03-16", "2026-03-23"]) {
-      useManagerStore.setState({ gameDate: d });
-      for (const t of tiers()) all.add(t);
+    store().answerOffer(mailOffer("kiosco_don_lalo", b).id, true);
+    const contract = store().sponsorship.contracts[0]!;
+    expect(store().renewContract(contract.id).ok).toBe(false);
+    store().trainBoxer(b.id, rest(4));
+    const renewal = store().mailbox.items.find(
+      (m) => m.kind === "oferta" && m.offer.kind === "renovacion",
+    );
+    expect(renewal).toBeDefined();
+    expect(store().renewContract(contract.id).ok).toBe(true);
+    expect(store().sponsorship.contracts[0]).toMatchObject({
+      id: contract.id,
+      renewals: 1,
+      expiresOn: "2026-03-15",
+    });
+  });
+
+  it("un sponsor de entrenamiento paga su parte de las sesiones de pago", () => {
+    const b = setup();
+    useManagerStore.setState({
+      boxers: store().boxers.map((x) => (x.id === b.id ? { ...x, agilidad: 70 } : x)),
+    });
+    store().answerOffer(mailOffer("energetica_real", boxerNow(b.id)).id, true);
+    const price = sessionCost({ type: "sparring" });
+    const before = cash();
+    const res = store().trainBoxer(b.id, [{ sessions: [{ type: "sparring" }] }]);
+    if (!res.ok) throw new Error(res.reason);
+    expect(res.report.costBreakdown.discount).toMatchObject({
+      label: "Energética Real",
+      pct: 0.5,
+    });
+    expect(cash()).toBe(before - (price - discountAmount(price, 0.5)));
+    expect(store().gymState.ledger.at(-1)!.label).toMatch(/Energética Real cubre 50%/);
+  });
+
+  it("una oferta sin responder se borra a los 3 días; si la leíste queda en el historial", () => {
+    const b = setup();
+    const unread = mailOffer("kiosco_don_lalo", b);
+    const seen = mailOffer("taller_mecanico_sur", { ...b, vitalidad: 60 });
+    store().readMail(seen.id);
+    store().trainBoxer(b.id, rest(2));
+    expect(store().mailbox.items.some((m) => m.id === unread.id)).toBe(true);
+    store().trainBoxer(b.id, rest(1));
+    expect(store().mailbox.items.some((m) => m.id === unread.id)).toBe(false);
+    expect(store().mailbox.items.some((m) => m.id === seen.id)).toBe(false);
+    expect(store().sponsorship.history.map((h) => [h.brandId, h.outcome])).toEqual([
+      ["taller_mecanico_sur", "expirada"],
+    ]);
+  });
+
+  it("las marcas escriben solas cada pocos días y nunca queda una oferta vencida", () => {
+    const b = setup();
+    setCash(1e6);
+    let seen = 0;
+    for (let i = 0; i < 6; i++) {
+      store().trainBoxer(b.id, rest(3));
+      const open = store().mailbox.items.filter(
+        (m) => m.kind === "oferta" && m.status === "pendiente",
+      );
+      seen += open.length;
+      for (const m of open) {
+        if (m.kind === "oferta") expect(m.offer.expiresOn >= store().gameDate).toBe(true);
+      }
     }
-    expect([...all].some((t) => t === "nacional" || t === "global")).toBe(true);
+    expect(seen).toBeGreaterThan(0);
+  });
+});
+
+describe("migración de patrocinios y avisos", () => {
+  it("los contratos por boxeador pasan al gym y se siembran ofertas y avisos en el correo", () => {
+    localStorage.clear();
+    useManagerStore.getState().clear();
+    const contract = {
+      id: "kiosco_don_lalo:2026-05-28",
+      brandId: "kiosco_don_lalo",
+      brandName: "Kiosco Don Lalo",
+      tier: "local",
+      payPerFight: 120,
+      conditions: [{ type: "win" }],
+      signedOn: "2026-05-28",
+      expiresOn: "2026-06-10",
+      fightsPaid: 1,
+      fightsUnpaid: 0,
+      totalEarned: 120,
+    };
+    localStorage.setItem(
+      "bm-manager-v1:uid-spons",
+      JSON.stringify({
+        version: 1,
+        uid: "uid-spons",
+        gym: { id: "gym-1", name: "Club Sur", city: "Valparaíso", country: "Chile" },
+        gameDate: "2026-06-01",
+        boxers: [
+          {
+            id: "a",
+            name: "Ana Paz",
+            nickname: "",
+            weightClass: "Ligero",
+            fuerza: 40,
+            agilidad: 70,
+            vitalidad: 40,
+            style: "estilista",
+            wins: 1,
+            losses: 0,
+            draws: 0,
+            isRival: false,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            popularity: 12,
+            lastFightDate: "2026-05-30",
+            sponsorship: {
+              contracts: [contract],
+              ended: [
+                {
+                  brandId: "taller_mecanico_sur",
+                  brandName: "Taller Mecánico Sur",
+                  tier: "local",
+                  reason: "vencido",
+                  date: "2026-05-20",
+                  totalEarned: 90,
+                },
+              ],
+            },
+          },
+        ],
+        events: [],
+        gymState: {
+          ...initialGymState("2026-05-25"),
+          cash: -50,
+          debtWeeks: 1,
+        },
+        updatedAt: "2026-06-01T00:00:00.000Z",
+      }),
+    );
+    useManagerStore.getState().loadForUid("uid-spons");
+    const s = useManagerStore.getState();
+    expect(s.getBoxer("a")).not.toHaveProperty("sponsorship");
+    expect(s.sponsorship.contracts).toEqual([
+      expect.objectContaining({
+        gymId: "gym-1",
+        boxerId: "a",
+        brandId: "kiosco_don_lalo",
+        expiresOn: "2026-06-10",
+        totalEarned: 120,
+      }),
+    ]);
+    expect(s.sponsorship.history[0]).toMatchObject({
+      brandId: "taller_mecanico_sur",
+      outcome: "finalizado",
+    });
+    const kinds = s.mailbox.items.map((m) => m.kind);
+    expect(kinds).toContain("oferta");
+    expect(kinds).toContain("aviso");
+    expect(s.mailbox.items.every((m) => m.gymId === "gym-1")).toBe(true);
+
+    const before = s.mailbox.items.length;
+    useManagerStore.getState().clear();
+    useManagerStore.getState().loadForUid("uid-spons");
+    expect(useManagerStore.getState().mailbox.items).toHaveLength(before);
+    expect(useManagerStore.getState().sponsorship.contracts).toHaveLength(1);
   });
 });
 

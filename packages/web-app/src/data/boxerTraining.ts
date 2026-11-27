@@ -8,7 +8,6 @@ import {
   initialPopularity,
   type EconomyState,
 } from "@boxing-manager/sim-core/career";
-import { emptySponsorship } from "@boxing-manager/sim-core/sponsors";
 import {
   addDays,
   advanceCareerDays,
@@ -32,13 +31,14 @@ export const DEFAULT_BOXER_AGE = trainingConfig.calendar.defaultAge;
 /**
  * Fill missing fields so any saved boxer works with the training and economy
  * systems. `gameDate` anchors popularity decay for boxers without a fight date.
- * A legacy per-boxer `money` is dropped: read it before (see migrateGymState).
+ * A legacy per-boxer `money` and `sponsorship` are dropped: read them before
+ * (see migrateGymState and migrateSponsorship).
  */
 export function withTrainingDefaults(
   legacy: LegacyBoxer,
   gameDate: string,
 ): ManagerBoxer {
-  const { money: _money, ...b } = legacy;
+  const { money: _money, sponsorship: _sponsorship, ...b } = legacy;
   const learnedGuards =
     Array.isArray(b.learnedGuards) && b.learnedGuards.length > 0
       ? b.learnedGuards
@@ -70,7 +70,6 @@ export function withTrainingDefaults(
     learningProgress: b.learningProgress ?? {},
     popularity: b.popularity ?? initialPopularity(),
     lastFightDate: b.lastFightDate ?? gameDate,
-    sponsorship: b.sponsorship ?? emptySponsorship(),
   };
   const profile = ensureTrainingFields(toProfile(base));
   return { ...base, aptitudes: profile.aptitudes };
@@ -127,7 +126,6 @@ export function economyOf(b: ManagerBoxer): EconomyState {
   return {
     popularity: b.popularity,
     lastFightDate: b.lastFightDate,
-    sponsorship: b.sponsorship,
   };
 }
 
@@ -136,11 +134,10 @@ export function withEconomy(b: ManagerBoxer, e: EconomyState): ManagerBoxer {
     ...b,
     popularity: e.popularity,
     lastFightDate: e.lastFightDate,
-    sponsorship: e.sponsorship,
   };
 }
 
-/** Popularity decay and contract expiry between two game dates. */
+/** Popularity decay between two game dates. */
 export function advanceBoxerEconomy(
   b: ManagerBoxer,
   fromDate: string,
@@ -150,7 +147,7 @@ export function advanceBoxerEconomy(
   return withEconomy(b, advanceEconomy(economyOf(b), fromDate, toDate));
 }
 
-/** Days pass for a boxer that is not training (aging, popularity, contracts). */
+/** Days pass for a boxer that is not training (aging, popularity). */
 export function advanceBoxerCalendar(
   b: ManagerBoxer,
   fromDate: string,

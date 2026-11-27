@@ -3,8 +3,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   addDays,
   daysBetween,
+  discountAmount,
   isPreFightDay,
-  planCost,
+  planCostBreakdown,
   sessionCost,
   slotsPerDay,
   trainingConfig,
@@ -13,6 +14,8 @@ import {
 } from "@boxing-manager/sim-core/training";
 import type { WeeklyReport } from "@boxing-manager/sim-core/gym";
 import { trainingBonusSources } from "@boxing-manager/sim-core/gymStaff";
+import { openOffers } from "@boxing-manager/sim-core/mail";
+import { trainingSponsor } from "@boxing-manager/sim-core/sponsors";
 import { toProfile } from "../../data/boxerTraining";
 import {
   formatGameDate,
@@ -23,10 +26,10 @@ import {
 import { formatMoney } from "../../data/economyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { EconomyStrip } from "../economy/EconomyStrip";
-import { GymAlerts } from "../gym/GymAlerts";
 import { Button } from "../common/Button";
 import { BonusCard } from "./BonusCard";
 import { SessionPicker } from "./SessionPicker";
+import { TrainingConfirm } from "./TrainingConfirm";
 import { TrainingSummary } from "./TrainingSummary";
 
 type Slot = TrainingSession | null;
@@ -54,7 +57,9 @@ export function TrainingPage() {
   const upcomingFightDates = useManagerStore((s) => s.upcomingFightDates);
   const trainBoxer = useManagerStore((s) => s.trainBoxer);
   const cash = useManagerStore((s) => s.gymState.cash);
-  const alerts = useManagerStore((s) => s.alerts());
+  const sponsorship = useManagerStore((s) => s.sponsorship);
+  const mailbox = useManagerStore((s) => s.mailbox);
+  const gymId = useManagerStore((s) => s.gymId());
   const gymState = useManagerStore((s) => s.gymState);
   const bonusSources = useMemo(() => trainingBonusSources(gymState), [gymState]);
 
@@ -83,6 +88,7 @@ export function TrainingPage() {
     null,
   );
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [report, setReport] = useState<{
     report: TrainingRunReport;
     toDate: string;
@@ -188,14 +194,33 @@ export function TrainingPage() {
       ? [{ type: "descanso" as const }]
       : d.filter((s): s is TrainingSession => s !== null),
   }));
-  const totalCost = planCost(planDays);
+  const sponsor = trainingSponsor(sponsorship, gymId, gameDate);
+  const discount = sponsor
+    ? { pct: sponsor.pct, label: sponsor.brandName }
+    : null;
+  const breakdown = planCostBreakdown(planDays, discount);
+  const totalCost = breakdown.net;
   const budget = Math.max(0, cash);
   const overBudget = totalCost > budget;
   const pickedSlot = picker ? plan[picker.day]?.[picker.slot] : null;
+  const pickedCost = pickedSlot ? sessionCost(pickedSlot) : 0;
   const availableForPicker =
-    budget - totalCost + (pickedSlot ? sessionCost(pickedSlot) : 0);
+    budget -
+    totalCost +
+    pickedCost -
+    (discount ? discountAmount(pickedCost, discount.pct) : 0);
+  const planEnd = addDays(gameDate, effectiveHorizon);
+  const expiringOffers = openOffers(mailbox, gymId).filter(
+    (m) => m.offer.expiresOn < planEnd,
+  );
+  const expiring = {
+    offers: expiringOffers.filter((m) => m.offer.kind === "nueva").length,
+    renewals: expiringOffers.filter((m) => m.offer.kind === "renovacion")
+      .length,
+  };
 
   function confirm() {
+    setConfirming(false);
     if (!boxer || effectiveHorizon <= 0) return;
     const res = trainBoxer(boxer.id, planDays);
     if (!res.ok) {
@@ -255,6 +280,13 @@ export function TrainingPage() {
         </div>
       </div>
 
+      <EconomyStrip
+        cash={cash}
+        popularity={boxer.popularity}
+        popularityLabel={`Popularidad de ${boxer.name}`}
+        testId="train-economy"
+      />
+
       {fightToday && (
         <div
           className="rounded-md border border-brand/50 bg-brand/10 p-3 text-sm"
@@ -303,14 +335,7 @@ export function TrainingPage() {
             ))}
           </p>
         </div>
-        <EconomyStrip
-          cash={cash}
-          popularity={boxer.popularity}
-          testId="train-economy"
-        />
       </div>
-
-      <GymAlerts alerts={alerts} testId="train-alerts" />
 
       <BonusCard sources={bonusSources} />
 
@@ -425,14 +450,17 @@ export function TrainingPage() {
             {totalCost > 0
               ? `Costo: ${formatMoney(totalCost)} · en caja quedan ${formatMoney(cash - totalCost)}`
               : "Costo: gratis"}
+            {breakdown.discount
+              ? ` · ${breakdown.discount.label} paga ${formatMoney(breakdown.discount.amount)}`
+              : ""}
           </p>
           <Button
             className="h-14 w-full !min-h-[56px] text-base"
-            onClick={confirm}
+            onClick={() => setConfirming(true)}
             disabled={overBudget}
             data-testid="confirm-training"
           >
-            Confirmar y avanzar {effectiveHorizon}{" "}
+            Guardar entrenamiento · {effectiveHorizon}{" "}
             {effectiveHorizon === 1 ? "día" : "días"}
           </Button>
         </div>
@@ -449,11 +477,24 @@ export function TrainingPage() {
         }
         current={picker ? (plan[picker.day]?.[picker.slot] ?? null) : null}
         available={availableForPicker}
+        discount={discount}
         onClose={() => setPicker(null)}
         onPick={(session) => {
           if (picker) setSlot(picker.day, picker.slot, session);
           setPicker(null);
         }}
+      />
+
+      <TrainingConfirm
+        open={confirming}
+        boxerName={boxer.name}
+        days={effectiveHorizon}
+        sessions={sessionsPlanned}
+        breakdown={breakdown}
+        cash={cash}
+        expiring={expiring}
+        onConfirm={confirm}
+        onCancel={() => setConfirming(false)}
       />
     </section>
   );

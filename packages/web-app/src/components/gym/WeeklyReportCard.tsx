@@ -16,9 +16,12 @@ function Amount({ n }: { n: number }) {
 export function WeeklyReportCard({
   report,
   detailed = true,
+  showWarnings = true,
 }: {
   report: WeeklyReport;
   detailed?: boolean;
+  /** Off in the mailbox, where debt and departure warnings arrive as their own mails. */
+  showWarnings?: boolean;
 }) {
   return (
     <article
@@ -75,19 +78,20 @@ export function WeeklyReportCard({
           .
         </p>
       )}
-      {(report.penaltiesActive || report.debtWeeks > 0) && (
+      {showWarnings && (report.penaltiesActive || report.debtWeeks > 0) && (
         <p className="mt-2 text-xs text-red-300">
           {report.penaltiesActive
             ? `Penalización: popularidad del gym −${report.gymPopularityPenalty}.`
             : "Cerraste en negativo: semana de gracia."}
         </p>
       )}
-      {report.warnings.map((w) => (
-        <p key={w.boxerId} className="mt-1 text-xs text-amber-300">
-          Aviso: {w.boxerName} se irá en {w.weeksLeft}{" "}
-          {w.weeksLeft === 1 ? "cierre" : "cierres"} si no cambia.
-        </p>
-      ))}
+      {showWarnings &&
+        report.warnings.map((w) => (
+          <p key={w.boxerId} className="mt-1 text-xs text-amber-300">
+            Aviso: {w.boxerName} se irá en {w.weeksLeft}{" "}
+            {w.weeksLeft === 1 ? "cierre" : "cierres"} si no cambia.
+          </p>
+        ))}
       {report.departures.map((d) => (
         <p key={d.boxerId} className="mt-1 text-xs font-semibold text-red-300">
           {d.boxerName} dejó el gym.

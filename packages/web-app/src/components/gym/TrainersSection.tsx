@@ -15,6 +15,7 @@ import {
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
 import { shopBlockText } from "../../data/gymLabels";
 import { rulesText } from "../../data/staffLabels";
+import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 
@@ -65,6 +66,7 @@ export function TrainersSection() {
   const replaceTrainer = useManagerStore((s) => s.replaceTrainer);
   const [message, setMessage] = useState<Message | null>(null);
   const [confirmFire, setConfirmFire] = useState<string | null>(null);
+  const sponsorStaff = useManagerStore((s) => s.sponsorStaffToday());
 
   const entries = trainerEntries(gymState);
   const hired = entries.filter((e) => e.status === "hired");
@@ -122,6 +124,35 @@ export function TrainersSection() {
         >
           {message.text}
         </p>
+      )}
+
+      {sponsorStaff.length > 0 && (
+        <section data-testid="sponsor-staff">
+          <h2 className="font-display text-lg">Personal de patrocinadores</h2>
+          <ul className="mt-2 flex flex-col gap-2">
+            {sponsorStaff.map((m) => (
+              <li
+                key={m.contractId}
+                className="rounded-md border border-white/10 bg-white/5 p-3"
+                data-testid={`sponsor-staff-${m.role}`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="font-semibold">{m.label}</p>
+                  <p className="text-xs text-[var(--color-muted)]">Sin sueldo</p>
+                </div>
+                <p className="text-xs text-[var(--color-muted)]">
+                  Prestado por {m.brandName} hasta el {formatGameDate(m.until)}.
+                </p>
+                {m.comingSoon && (
+                  <p className="mt-2 rounded-md border border-amber-400/40 bg-amber-400/10 p-2 text-xs text-amber-200">
+                    <span className="font-semibold uppercase">Próximamente · </span>
+                    {m.comingSoon}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section data-testid="trainers-hired">

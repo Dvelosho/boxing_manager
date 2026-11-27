@@ -25,7 +25,6 @@ import {
   resolveGymFight,
   spendCash,
   upgradeGym,
-  type GymAlert,
   type GymFightReport,
   type GymState,
   type RosterEntry,
@@ -40,12 +39,32 @@ import {
   upgradeFacility as upgradeFacilityIn,
 } from "@boxing-manager/sim-core/gymStaff";
 import {
-  acceptOffer,
-  declineOffer,
-  sponsorOffers,
+  addMail,
+  advanceOffice,
+  answerOffer as answerOfferIn,
+  emptyMailbox,
+  markRead,
+  openOffers,
+  reportMail,
+  seedOffers,
+  syncAlerts,
+  unreadCount,
+  type Mailbox,
+  type Office,
+  type OfficeContext,
+} from "@boxing-manager/sim-core/mail";
+import {
+  emptySponsorship,
+  migrateSponsorship,
+  settleContracts,
+  sponsorStaff,
+  trainingSponsor,
   type FightMethod,
+  type SponsorCandidate,
   type SponsorContract,
-  type SponsorOffer,
+  type SponsorshipState,
+  type SponsorStaffMember,
+  type TrainingSponsor,
 } from "@boxing-manager/sim-core/sponsors";
 import {
   addDays,
@@ -98,6 +117,13 @@ function todayIso(): string {
 
 const STORAGE_PREFIX = "bm-manager-v1:";
 
+/** Gym id used before the manager names a gym; re-keyed by setGym. */
+const DEFAULT_GYM_ID = "gym";
+
+function gymIdOf(gym: ManagerGym | null): string {
+  return gym?.id ?? DEFAULT_GYM_ID;
+}
+
 function storageKey(uid: string): string {
   return `${STORAGE_PREFIX}${uid}`;
 }
@@ -113,6 +139,8 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     events: [],
     gameDate,
     gymState: initialGymState(gameDate),
+    sponsorship: emptySponsorship(),
+    mailbox: emptyMailbox(),
     updatedAt: now,
   };
 }
@@ -121,6 +149,75 @@ function rosterEntries(boxers: readonly ManagerBoxer[]): RosterEntry[] {
   return boxers
     .filter((b) => !b.isRival)
     .map((b) => ({ id: b.id, name: b.name, popularity: b.popularity }));
+}
+
+/** What sponsors look at in each boxer of the gym. */
+function sponsorRoster(boxers: readonly ManagerBoxer[]): SponsorCandidate[] {
+  return boxers
+    .filter((b) => !b.isRival)
+    .map((b) => ({
+      id: b.id,
+      name: b.name,
+      popularity: b.popularity,
+      stats: { fuerza: b.fuerza, agilidad: b.agilidad, vitalidad: b.vitalidad },
+      style: b.style,
+      wins: b.wins,
+      lastFightDate: b.lastFightDate,
+    }));
+}
+
+function officeContext(
+  gymId: string,
+  boxers: readonly ManagerBoxer[],
+  gymState: GymState,
+): OfficeContext {
+  return {
+    gymId,
+    seedKey: gymId,
+    roster: sponsorRoster(boxers),
+    gymPopularity: gymState.popularity,
+  };
+}
+
+/** Mail the current debt and departure warnings (once per week each). */
+function withAlertMail(
+  mailbox: Mailbox,
+  gymId: string,
+  gymState: GymState,
+  boxers: readonly ManagerBoxer[],
+  gameDate: string,
+): Mailbox {
+  return syncAlerts(mailbox, gymAlerts(gymState, rosterEntries(boxers)), {
+    gymId,
+    date: gameDate,
+    weekStart: gymState.weekStart,
+  });
+}
+
+/**
+ * Sponsorship and mail for a save made before them: the boxers' contracts
+ * become the gym's, past weekly reports arrive as read mail and the gym gets
+ * its first offer.
+ */
+function migrateOffice(
+  gymId: string,
+  legacy: readonly LegacyBoxer[],
+  boxers: readonly ManagerBoxer[],
+  gymState: GymState,
+  gameDate: string,
+): Office {
+  const reports = gymState.reports.map((r) => ({ ...reportMail(r, gymId), read: true }));
+  const ctx = officeContext(gymId, boxers, gymState);
+  let office: Office = {
+    sponsorship: migrateSponsorship(legacy, gymId),
+    mailbox: addMail(emptyMailbox(), reports),
+  };
+  office = advanceOffice(office, gameDate, gameDate, ctx);
+  return ctx.roster.length > 0 ? seedOffers(office, gameDate, ctx) : office;
+}
+
+function rekeyGym<T extends { gymId: string }>(items: readonly T[], from: string, to: string): T[] {
+  return items.map((x) => (x.gymId === from ? { ...x, gymId: to } : x));
 }
 
 /** Boxers that left the gym go away with their pending fights. */
@@ -172,15 +269,24 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       return true;
     });
     // Saves from before the manager: the boxers' balances become its cash.
+    const legacy = deduped as LegacyBoxer[];
     const gymState = normalizeGymState(
       (parsed.gymState as LegacyGymState | undefined) ??
-        migrateGymState(gameDate, deduped as LegacyBoxer[]),
+        migrateGymState(gameDate, legacy),
     );
+    const normalized = legacy.map((b) => normalizeBoxer(b, gameDate));
+    const gymId = gymIdOf(parsed.gym);
+    const office: Office =
+      parsed.sponsorship && parsed.mailbox
+        ? { sponsorship: parsed.sponsorship, mailbox: parsed.mailbox }
+        : migrateOffice(gymId, legacy, normalized, gymState, gameDate);
     return {
       ...parsed,
       gameDate,
       gymState,
-      boxers: deduped.map((b) => normalizeBoxer(b as LegacyBoxer, gameDate)),
+      boxers: normalized,
+      sponsorship: office.sponsorship,
+      mailbox: withAlertMail(office.mailbox, gymId, gymState, normalized, gameDate),
     };
   } catch {
     return emptySnapshot(uid);
@@ -214,6 +320,9 @@ type ManagerState = {
   gameDate: string;
   /** Manager's cash, gym level, slots, popularity and weekly finances. */
   gymState: GymState;
+  /** Sponsor contracts and history of the gym. */
+  sponsorship: SponsorshipState;
+  mailbox: Mailbox;
   hydrated: boolean;
   loadForUid: (uid: string) => void;
   clear: () => void;
@@ -248,8 +357,6 @@ type ManagerState = {
   deleteBoxer: (id: string) => void;
   /** True when every boxer slot of the gym is taken. */
   rosterFull: () => boolean;
-  /** Debt, penalties and boxers about to leave. */
-  alerts: () => GymAlert[];
   buyGymSlot: () => { ok: true } | { ok: false; reason: string };
   upgradeGymLevel: () => { ok: true } | { ok: false; reason: string };
   hireTrainer: (id: string) => { ok: true } | { ok: false; reason: string };
@@ -278,13 +385,23 @@ type ManagerState = {
   upcomingFightDates: (boxerId: string) => string[];
   /** Nearest upcoming scheduled event of a boxer (strictly after gameDate). */
   nextEvent: (boxerId: string) => ManagerEvent | undefined;
-  /** Offers the boxer can sign today (rotate weekly, depend on popularity). */
-  sponsorOffersFor: (boxerId: string) => SponsorOffer[];
-  acceptSponsorOffer: (
-    boxerId: string,
-    offerId: string,
-  ) => { ok: true; contract: SponsorContract } | { ok: false; reason: string };
-  declineSponsorOffer: (boxerId: string, offerId: string) => void;
+  /** Id of the current gym (contracts and mail are keyed by it). */
+  gymId: () => string;
+  unreadMail: () => number;
+  readMail: (id: string) => void;
+  /** Accept or decline a sponsor offer (or renewal) received by mail. */
+  answerOffer: (
+    mailId: string,
+    accept: boolean,
+  ) => { ok: true; contract?: SponsorContract } | { ok: false; reason: string };
+  /** Accept the open renewal offer of a contract. */
+  renewContract: (
+    contractId: string,
+  ) => { ok: true; contract?: SponsorContract } | { ok: false; reason: string };
+  /** Sponsor paying part of today's paid training sessions, if any. */
+  trainingSponsorToday: () => TrainingSponsor | null;
+  /** Staff lent to the gym by its sponsors today. */
+  sponsorStaffToday: () => SponsorStaffMember[];
   /** Apply a training agenda starting today and advance the calendar. */
   trainBoxer: (
     boxerId: string,
@@ -311,23 +428,38 @@ function commit(
   set: (partial: Partial<ManagerState>) => void,
   get: () => ManagerState,
   patch: Partial<
-    Pick<ManagerSnapshot, "gym" | "boxers" | "events" | "gameDate" | "gymState">
+    Pick<
+      ManagerState,
+      "gym" | "boxers" | "events" | "gameDate" | "gymState" | "sponsorship" | "mailbox"
+    >
   >,
 ): boolean {
-  const { uid, gym, boxers, events, gameDate, gymState } = get();
+  const { uid, gym, boxers, events, gameDate, gymState, sponsorship, mailbox } = get();
   // Without a uid, persist would write under a null key and leave React
   // state unchanged — callers (e.g. CreateGymPage) would look like a no-op.
   if (!uid) return false;
-  const next: ManagerSnapshot = {
-    version: 1,
+  const nextGym = patch.gym !== undefined ? patch.gym : gym;
+  const nextBoxers = patch.boxers ?? boxers;
+  const nextDate = patch.gameDate ?? gameDate;
+  const nextGymState = patch.gymState ?? gymState;
+  const next = {
+    version: 1 as const,
     uid,
-    gym: patch.gym !== undefined ? patch.gym : gym,
-    boxers: patch.boxers ?? boxers,
+    gym: nextGym,
+    boxers: nextBoxers,
     events: patch.events ?? events,
-    gameDate: patch.gameDate ?? gameDate,
-    gymState: patch.gymState ?? gymState,
+    gameDate: nextDate,
+    gymState: nextGymState,
+    sponsorship: patch.sponsorship ?? sponsorship,
+    mailbox: withAlertMail(
+      patch.mailbox ?? mailbox,
+      gymIdOf(nextGym),
+      nextGymState,
+      nextBoxers,
+      nextDate,
+    ),
     updatedAt: new Date().toISOString(),
-  };
+  } satisfies ManagerSnapshot;
   // Always update memory when uid is present. Persist is best-effort so a
   // blocked localStorage cannot throw out of setGym / AuthProvider hydrate.
   persist(next);
@@ -335,8 +467,10 @@ function commit(
     gym: next.gym,
     boxers: next.boxers,
     events: next.events,
-    gameDate: next.gameDate ?? gameDate,
-    gymState: next.gymState ?? gymState,
+    gameDate: next.gameDate,
+    gymState: next.gymState,
+    sponsorship: next.sponsorship,
+    mailbox: next.mailbox,
   });
   return true;
 }
@@ -348,6 +482,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   events: [],
   gameDate: todayIso(),
   gymState: initialGymState(todayIso()),
+  sponsorship: emptySponsorship(),
+  mailbox: emptyMailbox(),
   hydrated: false,
 
   loadForUid: (uid) => {
@@ -360,6 +496,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       events: snap.events,
       gameDate,
       gymState: snap.gymState ?? initialGymState(gameDate),
+      sponsorship: snap.sponsorship ?? emptySponsorship(),
+      mailbox: snap.mailbox ?? emptyMailbox(),
       hydrated: true,
     });
     persist(snap);
@@ -373,11 +511,14 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       events: [],
       gameDate: todayIso(),
       gymState: initialGymState(todayIso()),
+      sponsorship: emptySponsorship(),
+      mailbox: emptyMailbox(),
       hydrated: false,
     });
   },
 
   setGym: (input) => {
+    const previousId = gymIdOf(get().gym);
     const gym: ManagerGym = {
       id: get().gym?.id ?? newId("gym"),
       name: input.name.trim(),
@@ -386,7 +527,24 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       logoUrl: input.logoUrl?.trim() || null,
       createdAt: get().gym?.createdAt ?? new Date().toISOString(),
     };
-    if (!commit(set, get, { gym })) return null;
+    const { sponsorship, mailbox } = get();
+    const rekeyed =
+      gym.id === previousId
+        ? {}
+        : {
+            sponsorship: {
+              contracts: rekeyGym(sponsorship.contracts, previousId, gym.id),
+              history: rekeyGym(sponsorship.history, previousId, gym.id),
+            },
+            mailbox: {
+              items: rekeyGym(mailbox.items, previousId, gym.id).map((m) =>
+                m.kind === "oferta" && m.offer.gymId === previousId
+                  ? { ...m, offer: { ...m.offer, gymId: gym.id } }
+                  : m,
+              ),
+            },
+          };
+    if (!commit(set, get, { gym, ...rekeyed })) return null;
     return gym;
   },
 
@@ -438,8 +596,6 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
 
   rosterFull: () =>
     !canAddBoxer(get().gymState, get().boxers.filter((b) => !b.isRival).length),
-
-  alerts: () => gymAlerts(get().gymState, rosterEntries(get().boxers)),
 
   buyGymSlot: () => {
     const res = buyExtraSlot(get().gymState, get().gameDate);
@@ -538,6 +694,24 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const week = advanceGym(get().gymState, fightDate, rosterEntries(aged));
     const advanced = withPressPopularity(aged, week.boxerPopularity);
     let gymState = week.state;
+    const gymId = gymIdOf(get().gym);
+    const gone = new Set(week.departures);
+    let office = advanceOffice(
+      {
+        sponsorship: get().sponsorship,
+        mailbox: addMail(
+          get().mailbox,
+          week.reports.map((r) => reportMail(r, gymId)),
+        ),
+      },
+      fromDate,
+      fightDate,
+      officeContext(
+        gymId,
+        advanced.filter((b) => !gone.has(b.id)),
+        gymState,
+      ),
+    );
     const economyMethod: FightMethod =
       result.method === "ko" || result.method === "tko" ? "ko" : "decision";
     let economy: FightEconomyReport | undefined;
@@ -550,8 +724,19 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           : result.outcome === "loss"
             ? { ...b, losses: b.losses + 1 }
             : { ...b, draws: b.draws + 1 };
+      const settled = settleContracts(office.sponsorship.contracts, {
+        boxerId: b.id,
+        outcome: result.outcome,
+        method: economyMethod,
+        popularity: b.popularity,
+      });
+      office = {
+        ...office,
+        sponsorship: { ...office.sponsorship, contracts: settled.contracts },
+      };
       const resolved = resolveFightEconomy(economyOf(b), {
         date: fightDate,
+        sponsorPayouts: settled.payouts,
         outcome: result.outcome,
         method: economyMethod,
         eventType: event.eventType,
@@ -603,6 +788,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       events,
       boxers,
       gymState,
+      sponsorship: office.sponsorship,
+      mailbox: office.mailbox,
       ...(elapsed > 0 ? { gameDate: fightDate } : {}),
     });
   },
@@ -628,63 +815,49 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       .sort((a, b) => a.date.localeCompare(b.date))[0];
   },
 
-  sponsorOffersFor: (boxerId) => {
-    const boxer = get().boxers.find((b) => b.id === boxerId);
-    if (!boxer || boxer.isRival) return [];
-    return sponsorOffers({
-      seedKey: boxer.id,
-      date: get().gameDate,
-      popularity: Math.max(boxer.popularity, get().gymState.popularity),
-      contracts: boxer.sponsorship.contracts,
-      declined: boxer.sponsorship.declined,
-    });
+  gymId: () => gymIdOf(get().gym),
+
+  unreadMail: () => unreadCount(get().mailbox, gymIdOf(get().gym)),
+
+  readMail: (id) => {
+    const mailbox = markRead(get().mailbox, id);
+    if (mailbox !== get().mailbox) commit(set, get, { mailbox });
   },
 
-  acceptSponsorOffer: (boxerId, offerId) => {
-    const boxer = get().boxers.find((b) => b.id === boxerId);
-    if (!boxer || boxer.isRival) {
-      return { ok: false, reason: "Boxeador no encontrado" };
-    }
-    const res = acceptOffer(
-      {
-        seedKey: boxer.id,
-        date: get().gameDate,
-        popularity: Math.max(boxer.popularity, get().gymState.popularity),
-        contracts: boxer.sponsorship.contracts,
-        declined: boxer.sponsorship.declined,
-      },
-      offerId,
+  answerOffer: (mailId, accept) => {
+    const rosterIds = get().roster().map((b) => b.id);
+    const res = answerOfferIn(
+      { sponsorship: get().sponsorship, mailbox: get().mailbox },
+      mailId,
+      accept,
+      get().gameDate,
+      rosterIds,
     );
     if (!res.ok) return res;
-    const boxers = get().boxers.map((b) =>
-      b.id === boxerId
-        ? { ...b, sponsorship: { ...b.sponsorship, contracts: res.contracts } }
-        : b,
-    );
-    if (!commit(set, get, { boxers })) {
+    if (
+      !commit(set, get, {
+        sponsorship: res.office.sponsorship,
+        mailbox: res.office.mailbox,
+      })
+    ) {
       return { ok: false, reason: "Sin sesión activa" };
     }
-    return { ok: true, contract: res.contract };
+    return { ok: true, ...(res.contract ? { contract: res.contract } : {}) };
   },
 
-  declineSponsorOffer: (boxerId, offerId) => {
-    const boxers = get().boxers.map((b) =>
-      b.id === boxerId && !b.isRival
-        ? {
-            ...b,
-            sponsorship: {
-              ...b.sponsorship,
-              declined: declineOffer(
-                b.sponsorship.declined,
-                offerId,
-                get().gameDate,
-              ),
-            },
-          }
-        : b,
+  renewContract: (contractId) => {
+    const mail = openOffers(get().mailbox, gymIdOf(get().gym)).find(
+      (m) => m.offer.contractId === contractId,
     );
-    commit(set, get, { boxers });
+    if (!mail) return { ok: false, reason: "La renovación aún no está disponible" };
+    return get().answerOffer(mail.id, true);
   },
+
+  trainingSponsorToday: () =>
+    trainingSponsor(get().sponsorship, gymIdOf(get().gym), get().gameDate),
+
+  sponsorStaffToday: () =>
+    sponsorStaff(get().sponsorship, gymIdOf(get().gym), get().gameDate),
 
   trainBoxer: (boxerId, days) => {
     const boxer = get().boxers.find((b) => b.id === boxerId);
@@ -695,16 +868,22 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       return { ok: false, reason: "Agenda vacía" };
     }
     const fromDate = get().gameDate;
+    const gymId = gymIdOf(get().gym);
+    const sponsor = get().trainingSponsorToday();
     const res = runTrainingPlan(toProfile(boxer), days, {
       startDate: fromDate,
       fightDates: get().upcomingFightDates(boxerId),
       budget: Math.max(0, get().gymState.cash),
       bonuses: trainingBonusSources(get().gymState),
+      discount: sponsor ? { pct: sponsor.pct, label: sponsor.brandName } : null,
     });
     if (!res.ok) return res;
+    const covered = res.report.costBreakdown.discount;
     const paid = spendCash(get().gymState, {
       kind: "entrenamiento",
-      label: `Entrenamiento de ${boxer.name}`,
+      label: covered
+        ? `Entrenamiento de ${boxer.name} (${covered.label} cubre ${Math.round(covered.pct * 100)}%)`
+        : `Entrenamiento de ${boxer.name}`,
       amount: res.report.cost,
       date: fromDate,
       boxerId,
@@ -722,8 +901,27 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       get().events,
       week.departures,
     );
+    const office = advanceOffice(
+      {
+        sponsorship: get().sponsorship,
+        mailbox: addMail(
+          get().mailbox,
+          week.reports.map((r) => reportMail(r, gymId)),
+        ),
+      },
+      fromDate,
+      toDate,
+      officeContext(gymId, boxers, week.state),
+    );
     if (
-      !commit(set, get, { boxers, events, gameDate: toDate, gymState: week.state })
+      !commit(set, get, {
+        boxers,
+        events,
+        gameDate: toDate,
+        gymState: week.state,
+        sponsorship: office.sponsorship,
+        mailbox: office.mailbox,
+      })
     ) {
       return { ok: false, reason: "Sin sesión activa" };
     }
