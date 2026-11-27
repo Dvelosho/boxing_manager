@@ -1,5 +1,6 @@
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useManagerStore } from "../../stores/managerStore";
+import { FightEconomySummary } from "../economy/FightEconomySummary";
 
 export function EventResultPage() {
   const { id } = useParams<{ id: string }>();
@@ -43,6 +44,8 @@ export function EventResultPage() {
           </p>
         )}
       </div>
+
+      {result?.economy && <FightEconomySummary report={result.economy} />}
 
       <div className="flex flex-col gap-2">
         <Link

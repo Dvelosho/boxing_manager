@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  canAffordSession,
   listSessionTypes,
+  sessionCost,
   sessionTargetOptions,
   type SessionTypeId,
   type TargetOption,
@@ -12,6 +14,7 @@ import {
   KIND_LABELS,
   targetLabel,
 } from "../../data/trainingLabels";
+import { formatMoney } from "../../data/economyLabels";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 
@@ -20,6 +23,8 @@ type Props = {
   title: string;
   profile: FighterProfile;
   current: TrainingSession | null;
+  /** Money left for this slot after the rest of the plan. */
+  available: number;
   onClose: () => void;
   onPick: (session: TrainingSession | null) => void;
 };
@@ -72,6 +77,7 @@ export function SessionPicker({
   title,
   profile,
   current,
+  available,
   onClose,
   onPick,
 }: Props) {
@@ -108,24 +114,56 @@ export function SessionPicker({
     >
       {!type && (
         <div className="flex flex-col gap-2" data-testid="session-types">
-          {types.map(({ id, def: d }) => (
-            <button
-              key={id}
-              type="button"
-              data-testid={`session-${id}`}
-              onClick={() => chooseType(id, d.target)}
-              className={`flex min-h-[56px] flex-col items-start justify-center rounded-md border px-3 py-2 text-left ${
-                current?.type === id
-                  ? "border-brand bg-brand/20"
-                  : "border-white/15 bg-white/5 active:bg-white/10"
-              }`}
-            >
-              <span className="text-sm font-semibold">{d.label}</span>
-              <span className="text-xs text-[var(--color-muted)]">
-                {d.description}
-              </span>
-            </button>
-          ))}
+          <p className="text-xs text-[var(--color-muted)]" data-testid="picker-balance">
+            Saldo disponible: {formatMoney(Math.max(0, available))}
+          </p>
+          {types.map(({ id, def: d }) => {
+            const cost = sessionCost({ type: id });
+            const blocked = !canAffordSession(available, 0, { type: id });
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={blocked}
+                data-testid={`session-${id}`}
+                onClick={() => chooseType(id, d.target)}
+                className={`flex min-h-[56px] flex-col items-start justify-center rounded-md border px-3 py-2 text-left ${
+                  blocked
+                    ? "border-white/10 bg-black/20 opacity-60"
+                    : current?.type === id
+                      ? "border-brand bg-brand/20"
+                      : "border-white/15 bg-white/5 active:bg-white/10"
+                }`}
+              >
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="text-sm font-semibold">{d.label}</span>
+                  <span
+                    className="shrink-0 text-xs font-semibold"
+                    data-testid={`session-${id}-cost`}
+                  >
+                    {cost > 0 ? formatMoney(cost) : "Gratis"}
+                  </span>
+                </span>
+                <span className="text-xs text-[var(--color-muted)]">
+                  {d.description}
+                </span>
+                {cost > 0 && d.costLabel && (
+                  <span className="text-xs text-[var(--color-muted)]">
+                    {d.costLabel}
+                  </span>
+                )}
+                {blocked && (
+                  <span
+                    className="mt-1 text-xs text-brand-light"
+                    data-testid={`session-${id}-blocked`}
+                  >
+                    Sin dinero: te faltan {formatMoney(cost - Math.max(0, available))}. Las
+                    sesiones gratis siempre están disponibles.
+                  </span>
+                )}
+              </button>
+            );
+          })}
           {current && (
             <Button
               variant="ghost"

@@ -1,4 +1,6 @@
 import type { MatchEventType } from "@boxing-manager/sim-core/types";
+import type { FightEconomyReport } from "@boxing-manager/sim-core/career";
+import type { SponsorshipState } from "@boxing-manager/sim-core/sponsors";
 
 export type ManagerGym = {
   id: string;
@@ -22,7 +24,18 @@ export type BoxerTrainingFields = {
   learningProgress: Record<string, number>;
 };
 
-export type ManagerBoxer = BoxerTrainingFields & {
+/** Money and fame per boxer; backfilled on load for boxers saved before them. */
+export type BoxerEconomyFields = {
+  /** Balance in $ (never negative). */
+  money: number;
+  /** 0–100; drives prizes and sponsor offers. */
+  popularity: number;
+  /** Game date of the last fight (or of creation); popularity decays from it. */
+  lastFightDate: string;
+  sponsorship: SponsorshipState;
+};
+
+export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & {
   id: string;
   name: string;
   nickname: string;
@@ -48,9 +61,13 @@ export type ManagerBoxer = BoxerTrainingFields & {
   createdAt: string;
 };
 
-/** Boxer as stored by older versions: training fields may be missing. */
-export type LegacyBoxer = Omit<ManagerBoxer, keyof BoxerTrainingFields> &
-  Partial<BoxerTrainingFields>;
+/** Boxer as stored by older versions: training/economy fields may be missing. */
+export type LegacyBoxer = Omit<
+  ManagerBoxer,
+  keyof BoxerTrainingFields | keyof BoxerEconomyFields
+> &
+  Partial<BoxerTrainingFields> &
+  Partial<BoxerEconomyFields>;
 
 export type EventStatus = "scheduled" | "prep" | "fight" | "done";
 
@@ -61,11 +78,17 @@ export type ManagerEvent = {
   rounds: number;
   boxerId: string;
   rivalId: string;
+  /** Special event id from sim-core data/economy.json (fixed prize). */
+  specialEventId?: string;
   status: EventStatus;
   result?: {
     outcome: "win" | "loss" | "draw";
+    /** Defaults to a decision when missing. */
+    method?: "ko" | "decision";
     summary: string;
     finishedAt: string;
+    /** Prize, sponsors and popularity of the fight (set by finishEvent). */
+    economy?: FightEconomyReport;
   };
   createdAt: string;
 };

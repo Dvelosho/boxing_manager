@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
+import { formatMoney, formatPopularity } from "../../data/economyLabels";
 
 const NEWS_PLACEHOLDER =
   "Noticias del circuito: pronto verás aquí titulares reales. Por ahora este espacio es un placeholder fijo de la home v1.";
@@ -45,6 +46,42 @@ export function HomePage() {
           <p className="font-display text-2xl">{events.length}</p>
         </div>
       </div>
+
+      {roster.length > 0 && (
+        <article
+          className="rounded-md border border-white/10 p-3"
+          data-testid="home-economy"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg">Dinero y fama</h2>
+            <Link
+              to="/patrocinadores"
+              className="min-h-touch inline-flex items-center text-sm font-semibold text-brand-light underline"
+              data-testid="home-sponsors"
+            >
+              Patrocinadores
+            </Link>
+          </div>
+          <ul className="mt-2 flex flex-col divide-y divide-white/10">
+            {roster.map((b) => (
+              <li
+                key={b.id}
+                className="flex items-center justify-between gap-3 py-2 text-sm"
+                data-testid={`home-economy-${b.id}`}
+              >
+                <span className="min-w-0 truncate font-semibold">{b.name}</span>
+                <span className="shrink-0 tabular-nums">
+                  <span data-testid="home-money">{formatMoney(b.money)}</span>
+                  <span className="text-[var(--color-muted)]"> · Pop. </span>
+                  <span data-testid="home-popularity">
+                    {formatPopularity(b.popularity)}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </article>
+      )}
 
       <article
         className="rounded-md border border-white/10 p-3"

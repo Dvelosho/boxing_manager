@@ -26,6 +26,7 @@ export const DEFAULT_RIVALS: Omit<LegacyBoxer, "createdAt">[] = [
     wins: 8,
     losses: 2,
     draws: 0,
+    popularity: 30,
     isRival: true,
   },
   {
@@ -47,12 +48,21 @@ export const DEFAULT_RIVALS: Omit<LegacyBoxer, "createdAt">[] = [
     wins: 7,
     losses: 3,
     draws: 1,
+    popularity: 22,
     isRival: true,
   },
 ];
 
-export function seedRivals(now = new Date().toISOString()): ManagerBoxer[] {
+/** Popularity of a seeded rival (used to backfill rivals saved before it). */
+export function rivalDefaultPopularity(id: string): number | undefined {
+  return DEFAULT_RIVALS.find((r) => r.id === id)?.popularity;
+}
+
+export function seedRivals(
+  gameDate: string,
+  now = new Date().toISOString(),
+): ManagerBoxer[] {
   return DEFAULT_RIVALS.map((r) =>
-    withTrainingDefaults({ ...r, createdAt: now }),
+    withTrainingDefaults({ ...r, createdAt: now }, gameDate),
   );
 }

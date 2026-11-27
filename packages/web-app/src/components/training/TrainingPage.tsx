@@ -4,6 +4,8 @@ import {
   addDays,
   daysBetween,
   isPreFightDay,
+  planCost,
+  sessionCost,
   slotsPerDay,
   trainingConfig,
   type TrainingRunReport,
@@ -16,7 +18,9 @@ import {
   STAT_LABELS,
   targetLabel,
 } from "../../data/trainingLabels";
+import { formatMoney } from "../../data/economyLabels";
 import { useManagerStore } from "../../stores/managerStore";
+import { EconomyStrip } from "../economy/EconomyStrip";
 import { Button } from "../common/Button";
 import { SessionPicker } from "./SessionPicker";
 import { TrainingSummary } from "./TrainingSummary";
@@ -167,14 +171,20 @@ export function TrainingPage() {
       0,
     );
 
+  const planDays = plan.slice(0, effectiveHorizon).map((d, i) => ({
+    sessions: preFlags[i]
+      ? [{ type: "descanso" as const }]
+      : d.filter((s): s is TrainingSession => s !== null),
+  }));
+  const totalCost = planCost(planDays);
+  const overBudget = totalCost > boxer.money;
+  const pickedSlot = picker ? plan[picker.day]?.[picker.slot] : null;
+  const availableForPicker =
+    boxer.money - totalCost + (pickedSlot ? sessionCost(pickedSlot) : 0);
+
   function confirm() {
     if (!boxer || effectiveHorizon <= 0) return;
-    const days = plan.slice(0, effectiveHorizon).map((d, i) => ({
-      sessions: preFlags[i]
-        ? [{ type: "descanso" as const }]
-        : d.filter((s): s is TrainingSession => s !== null),
-    }));
-    const res = trainBoxer(boxer.id, days);
+    const res = trainBoxer(boxer.id, planDays);
     if (!res.ok) {
       setError(res.reason);
       return;
@@ -278,6 +288,11 @@ export function TrainingPage() {
             ))}
           </p>
         </div>
+        <EconomyStrip
+          money={boxer.money}
+          popularity={boxer.popularity}
+          testId="train-economy"
+        />
       </div>
 
       {maxDays === 0 ? null : (
@@ -384,9 +399,18 @@ export function TrainingPage() {
             {sessionsPlanned} sesiones planificadas · los días vacíos cuentan
             como descanso
           </p>
+          <p
+            className={`mb-2 text-center text-xs ${overBudget ? "text-brand-light" : "text-[var(--color-muted)]"}`}
+            data-testid="plan-cost"
+          >
+            {totalCost > 0
+              ? `Costo: ${formatMoney(totalCost)} · te quedan ${formatMoney(boxer.money - totalCost)}`
+              : "Costo: gratis"}
+          </p>
           <Button
             className="h-14 w-full !min-h-[56px] text-base"
             onClick={confirm}
+            disabled={overBudget}
             data-testid="confirm-training"
           >
             Confirmar y avanzar {effectiveHorizon}{" "}
@@ -404,6 +428,7 @@ export function TrainingPage() {
             : "Sesión"
         }
         current={picker ? (plan[picker.day]?.[picker.slot] ?? null) : null}
+        available={availableForPicker}
         onClose={() => setPicker(null)}
         onPick={(session) => {
           if (picker) setSlot(picker.day, picker.slot, session);

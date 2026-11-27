@@ -6,6 +6,7 @@ import {
   STAT_LABELS,
   targetLabel,
 } from "../../data/trainingLabels";
+import { formatMoney } from "../../data/economyLabels";
 import { Button } from "../common/Button";
 
 type Props = {
@@ -88,6 +89,14 @@ export function TrainingSummary({
           {report.days.length === 1 ? "día" : "días"} · {report.sessionsDone}{" "}
           sesiones. Hoy es {formatGameDate(toDate)}.
         </p>
+        {report.cost > 0 && (
+          <p
+            className="mt-1 text-sm text-[var(--color-muted)]"
+            data-testid="training-spent"
+          >
+            Gastado en entrenamiento: {formatMoney(report.cost)}
+          </p>
+        )}
       </header>
 
       {report.learned.length > 0 && (
