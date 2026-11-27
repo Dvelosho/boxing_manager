@@ -7,6 +7,7 @@ const NAV: { to: string; label: string; mark: string; end?: boolean }[] = [
   { to: "/", label: "Inicio", mark: "I", end: true },
   { to: "/boxeadores", label: "Boxeadores", mark: "B" },
   { to: "/entrenamiento", label: "Entrenar", mark: "E" },
+  { to: "/patrocinadores", label: "Patrocinio", mark: "$" },
   { to: "/evento/nuevo", label: "Pelea", mark: "P" },
 ];
 

@@ -8,6 +8,20 @@ import {
   type MatchEventType,
 } from "@boxing-manager/sim-core/types";
 import {
+  fighterRating,
+  getSpecialEvent,
+  resolveFightEconomy,
+  spendMoney,
+  type FightEconomyReport,
+} from "@boxing-manager/sim-core/career";
+import {
+  acceptOffer,
+  declineOffer,
+  sponsorOffers,
+  type SponsorContract,
+  type SponsorOffer,
+} from "@boxing-manager/sim-core/sponsors";
+import {
   addDays,
   daysBetween,
   runTrainingPlan,
@@ -17,12 +31,16 @@ import {
 import { DEFAULT_BOXER_STYLE } from "../data/boxerCreate";
 import {
   advanceBoxerCalendar,
+  advanceBoxerEconomy,
+  economyOf,
   fromProfile,
+  withEconomy,
   toProfile,
   withTrainingDefaults,
 } from "../data/boxerTraining";
-import { seedRivals } from "../data/rivals";
+import { rivalDefaultPopularity, seedRivals } from "../data/rivals";
 import type {
+  BoxerEconomyFields,
   BoxerTrainingFields,
   LegacyBoxer,
   ManagerBoxer,
@@ -31,9 +49,17 @@ import type {
   ManagerSnapshot,
 } from "../data/types";
 
-/** Backfill unlocks and training fields for snapshots saved by older versions. */
-function normalizeBoxer(b: LegacyBoxer | ManagerBoxer): ManagerBoxer {
-  return withTrainingDefaults(b);
+/** Backfill unlocks, training and economy fields for snapshots saved by older versions. */
+function normalizeBoxer(
+  b: LegacyBoxer | ManagerBoxer,
+  gameDate: string,
+): ManagerBoxer {
+  const popularity =
+    b.popularity ?? (b.isRival ? rivalDefaultPopularity(b.id) : undefined);
+  return withTrainingDefaults(
+    { ...b, ...(popularity !== undefined ? { popularity } : {}) },
+    gameDate,
+  );
 }
 
 /** Local calendar date (YYYY-MM-DD) used to seed a new game clock. */
@@ -52,13 +78,14 @@ function storageKey(uid: string): string {
 
 function emptySnapshot(uid: string): ManagerSnapshot {
   const now = new Date().toISOString();
+  const gameDate = todayIso();
   return {
     version: 1,
     uid,
     gym: null,
-    boxers: seedRivals(now),
+    boxers: seedRivals(gameDate, now),
     events: [],
-    gameDate: todayIso(),
+    gameDate,
     updatedAt: now,
   };
 }
@@ -69,10 +96,10 @@ function loadSnapshot(uid: string): ManagerSnapshot {
     if (!raw) return emptySnapshot(uid);
     const parsed = JSON.parse(raw) as ManagerSnapshot;
     if (parsed.version !== 1 || parsed.uid !== uid) return emptySnapshot(uid);
+    const gameDate = parsed.gameDate ?? todayIso();
     // Ensure rivals always present (idempotent).
-    const rivalIds = new Set(seedRivals().map((r) => r.id));
     const existingIds = new Set(parsed.boxers.map((b) => b.id));
-    const missing = seedRivals().filter((r) => !existingIds.has(r.id));
+    const missing = seedRivals(gameDate).filter((r) => !existingIds.has(r.id));
     const boxers =
       missing.length > 0 ? [...parsed.boxers, ...missing] : parsed.boxers;
     // Drop duplicate rival seeds if somehow duplicated.
@@ -82,11 +109,10 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       seen.add(b.id);
       return true;
     });
-    void rivalIds;
     return {
       ...parsed,
-      gameDate: parsed.gameDate ?? todayIso(),
-      boxers: deduped.map((b) => normalizeBoxer(b as LegacyBoxer)),
+      gameDate,
+      boxers: deduped.map((b) => normalizeBoxer(b as LegacyBoxer, gameDate)),
     };
   } catch {
     return emptySnapshot(uid);
@@ -127,7 +153,7 @@ type ManagerState = {
     country: string;
     logoUrl?: string | null;
   }) => ManagerGym | null;
-  addBoxer: (input: Omit<ManagerBoxer, "id" | "createdAt" | "isRival" | "wins" | "losses" | "draws" | keyof BoxerTrainingFields> & Partial<BoxerTrainingFields> & {
+  addBoxer: (input: Omit<ManagerBoxer, "id" | "createdAt" | "isRival" | "wins" | "losses" | "draws" | keyof BoxerTrainingFields | keyof BoxerEconomyFields> & Partial<BoxerTrainingFields> & {
     wins?: number;
     losses?: number;
     draws?: number;
@@ -156,6 +182,7 @@ type ManagerState = {
     rounds?: number;
     boxerId: string;
     rivalId: string;
+    specialEventId?: string;
   }) => ManagerEvent;
   updateEvent: (id: string, patch: Partial<ManagerEvent>) => void;
   finishEvent: (
@@ -166,6 +193,13 @@ type ManagerState = {
   upcomingFightDates: (boxerId: string) => string[];
   /** Nearest upcoming scheduled event of a boxer (strictly after gameDate). */
   nextEvent: (boxerId: string) => ManagerEvent | undefined;
+  /** Offers the boxer can sign today (rotate weekly, depend on popularity). */
+  sponsorOffersFor: (boxerId: string) => SponsorOffer[];
+  acceptSponsorOffer: (
+    boxerId: string,
+    offerId: string,
+  ) => { ok: true; contract: SponsorContract } | { ok: false; reason: string };
+  declineSponsorOffer: (boxerId: string, offerId: string) => void;
   /** Apply a training agenda starting today and advance the calendar. */
   trainBoxer: (
     boxerId: string,
@@ -260,25 +294,28 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   },
 
   addBoxer: (input) => {
-    const boxer: ManagerBoxer = normalizeBoxer({
-      id: newId("boxer"),
-      name: input.name.trim(),
-      nickname: input.nickname.trim(),
-      weightClass: input.weightClass,
-      fuerza: input.fuerza,
-      agilidad: input.agilidad,
-      vitalidad: input.vitalidad,
-      style: input.style || DEFAULT_BOXER_STYLE,
-      learnedGuards: input.learnedGuards ?? [],
-      skills: input.skills ?? {},
-      ...(input.age !== undefined ? { age: input.age } : {}),
-      ...(input.learnedStances ? { learnedStances: input.learnedStances } : {}),
-      wins: input.wins ?? 0,
-      losses: input.losses ?? 0,
-      draws: input.draws ?? 0,
-      isRival: false,
-      createdAt: new Date().toISOString(),
-    });
+    const boxer: ManagerBoxer = normalizeBoxer(
+      {
+        id: newId("boxer"),
+        name: input.name.trim(),
+        nickname: input.nickname.trim(),
+        weightClass: input.weightClass,
+        fuerza: input.fuerza,
+        agilidad: input.agilidad,
+        vitalidad: input.vitalidad,
+        style: input.style || DEFAULT_BOXER_STYLE,
+        learnedGuards: input.learnedGuards ?? [],
+        skills: input.skills ?? {},
+        ...(input.age !== undefined ? { age: input.age } : {}),
+        ...(input.learnedStances ? { learnedStances: input.learnedStances } : {}),
+        wins: input.wins ?? 0,
+        losses: input.losses ?? 0,
+        draws: input.draws ?? 0,
+        isRival: false,
+        createdAt: new Date().toISOString(),
+      },
+      get().gameDate,
+    );
     commit(set, get, { boxers: [...get().boxers, boxer] });
     return boxer;
   },
@@ -300,14 +337,20 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   },
 
   createEvent: (input) => {
-    const rounds = input.rounds ?? roundsForEventType(input.eventType);
+    const special = input.specialEventId
+      ? getSpecialEvent(input.specialEventId)
+      : undefined;
+    const eventType = special?.eventType ?? input.eventType;
+    const rounds =
+      input.rounds ?? special?.rounds ?? roundsForEventType(eventType);
     const event: ManagerEvent = {
       id: newId("event"),
       date: input.date,
-      eventType: input.eventType,
+      eventType,
       rounds,
       boxerId: input.boxerId,
       rivalId: input.rivalId,
+      ...(special ? { specialEventId: special.id } : {}),
       status: "scheduled",
       createdAt: new Date().toISOString(),
     };
@@ -324,23 +367,58 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
 
   finishEvent: (id, result) => {
     const event = get().events.find((e) => e.id === id);
-    if (!event) return;
-    const events = get().events.map((e) =>
-      e.id === id ? { ...e, status: "done" as const, result } : e,
-    );
-    // The fight takes place on its date: the calendar catches up (aging only).
-    const elapsed = Math.max(0, daysBetween(get().gameDate, event.date));
+    if (!event || event.status === "done") return;
+    // The fight takes place on its date: the calendar catches up first.
+    const fromDate = get().gameDate;
+    const elapsed = Math.max(0, daysBetween(fromDate, event.date));
+    const fightDate = addDays(fromDate, elapsed);
+    const rival = get().boxers.find((b) => b.id === event.rivalId);
+    let economy: FightEconomyReport | undefined;
     const boxers = get().boxers.map((b0) => {
-      const b = advanceBoxerCalendar(b0, elapsed);
+      const b = advanceBoxerCalendar(b0, fromDate, elapsed);
       if (b.id !== event.boxerId || b.isRival) return b;
-      if (result.outcome === "win") return { ...b, wins: b.wins + 1 };
-      if (result.outcome === "loss") return { ...b, losses: b.losses + 1 };
-      return { ...b, draws: b.draws + 1 };
+      const fought =
+        result.outcome === "win"
+          ? { ...b, wins: b.wins + 1 }
+          : result.outcome === "loss"
+            ? { ...b, losses: b.losses + 1 }
+            : { ...b, draws: b.draws + 1 };
+      const resolved = resolveFightEconomy(economyOf(b), {
+        date: fightDate,
+        outcome: result.outcome,
+        method: result.method ?? "decision",
+        eventType: event.eventType,
+        ...(event.specialEventId
+          ? { specialEventId: event.specialEventId }
+          : {}),
+        rivalPopularity: rival?.popularity ?? 0,
+        rivalRating: rival
+          ? fighterRating({
+              baseStats: {
+                fuerza: rival.fuerza,
+                agilidad: rival.agilidad,
+                vitalidad: rival.vitalidad,
+              },
+              skills: rival.skills,
+            })
+          : 0,
+      });
+      economy = resolved.report;
+      return withEconomy(fought, resolved.state);
     });
+    const events = get().events.map((e) =>
+      e.id === id
+        ? {
+            ...e,
+            status: "done" as const,
+            result: { ...result, ...(economy ? { economy } : {}) },
+          }
+        : e,
+    );
     commit(set, get, {
       events,
       boxers,
-      ...(elapsed > 0 ? { gameDate: addDays(get().gameDate, elapsed) } : {}),
+      ...(elapsed > 0 ? { gameDate: fightDate } : {}),
     });
   },
 
@@ -365,6 +443,64 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       .sort((a, b) => a.date.localeCompare(b.date))[0];
   },
 
+  sponsorOffersFor: (boxerId) => {
+    const boxer = get().boxers.find((b) => b.id === boxerId);
+    if (!boxer || boxer.isRival) return [];
+    return sponsorOffers({
+      seedKey: boxer.id,
+      date: get().gameDate,
+      popularity: boxer.popularity,
+      contracts: boxer.sponsorship.contracts,
+      declined: boxer.sponsorship.declined,
+    });
+  },
+
+  acceptSponsorOffer: (boxerId, offerId) => {
+    const boxer = get().boxers.find((b) => b.id === boxerId);
+    if (!boxer || boxer.isRival) {
+      return { ok: false, reason: "Boxeador no encontrado" };
+    }
+    const res = acceptOffer(
+      {
+        seedKey: boxer.id,
+        date: get().gameDate,
+        popularity: boxer.popularity,
+        contracts: boxer.sponsorship.contracts,
+        declined: boxer.sponsorship.declined,
+      },
+      offerId,
+    );
+    if (!res.ok) return res;
+    const boxers = get().boxers.map((b) =>
+      b.id === boxerId
+        ? { ...b, sponsorship: { ...b.sponsorship, contracts: res.contracts } }
+        : b,
+    );
+    if (!commit(set, get, { boxers })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true, contract: res.contract };
+  },
+
+  declineSponsorOffer: (boxerId, offerId) => {
+    const boxers = get().boxers.map((b) =>
+      b.id === boxerId && !b.isRival
+        ? {
+            ...b,
+            sponsorship: {
+              ...b.sponsorship,
+              declined: declineOffer(
+                b.sponsorship.declined,
+                offerId,
+                get().gameDate,
+              ),
+            },
+          }
+        : b,
+    );
+    commit(set, get, { boxers });
+  },
+
   trainBoxer: (boxerId, days) => {
     const boxer = get().boxers.find((b) => b.id === boxerId);
     if (!boxer || boxer.isRival) {
@@ -377,14 +513,21 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const res = runTrainingPlan(toProfile(boxer), days, {
       startDate: fromDate,
       fightDates: get().upcomingFightDates(boxerId),
+      budget: boxer.money,
     });
     if (!res.ok) return res;
+    const paid = spendMoney(boxer.money, res.report.cost);
+    if (!paid.ok) return paid;
+    const toDate = addDays(fromDate, days.length);
     const boxers = get().boxers.map((b) =>
       b.id === boxerId
-        ? fromProfile(b, res.profile)
-        : advanceBoxerCalendar(b, days.length),
+        ? advanceBoxerEconomy(
+            { ...fromProfile(b, res.profile), money: paid.balance },
+            fromDate,
+            toDate,
+          )
+        : advanceBoxerCalendar(b, fromDate, days.length),
     );
-    const toDate = addDays(fromDate, days.length);
     if (!commit(set, get, { boxers, gameDate: toDate })) {
       return { ok: false, reason: "Sin sesión activa" };
     }

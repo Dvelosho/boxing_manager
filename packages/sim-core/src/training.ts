@@ -42,6 +42,9 @@ const AgeBracketSchema = z.object({
 const SessionDefSchema = z.object({
   label: z.string(),
   description: z.string(),
+  /** Money per session (0 = free); tune in data/training.json. */
+  cost: z.number().int().nonnegative().default(0),
+  costLabel: z.string().optional(),
   target: z.enum(["none", "optional", "required"]),
   targetKinds: z.array(z.enum(["move", "combo", "stance", "guard"])).default([]),
   learnProgress: z.number().nonnegative().default(0),
@@ -169,6 +172,29 @@ export function getSessionDef(type: string): SessionDef | undefined {
 
 export function slotsPerDay(): number {
   return trainingConfig.schedule.slotsPerDay;
+}
+
+/** Money charged for one session (0 for free ones and unknown types). */
+export function sessionCost(session: Pick<TrainingSession, "type">): number {
+  return trainingConfig.sessions[session.type]?.cost ?? 0;
+}
+
+/** Total cost of the sessions of a plan (rest days included, they are free). */
+export function planCost(days: readonly TrainingDay[]): number {
+  let total = 0;
+  for (const day of days) {
+    for (const session of day.sessions) total += sessionCost(session);
+  }
+  return total;
+}
+
+/** Whether `balance` covers `spent` plus one more session. */
+export function canAffordSession(
+  balance: number,
+  spent: number,
+  session: Pick<TrainingSession, "type">,
+): boolean {
+  return spent + sessionCost(session) <= balance;
 }
 
 /* ------------------------------ calendar ------------------------------ */
@@ -789,6 +815,8 @@ export type TrainingRunReport = {
   birthdays: { day: number; age: number }[];
   ageBefore: number;
   ageAfter: number;
+  /** Money spent on paid sessions. */
+  cost: number;
 };
 
 export type RunPlanOptions = {
@@ -796,6 +824,8 @@ export type RunPlanOptions = {
   startDate?: string;
   /** Dates of the boxer's scheduled fights. */
   fightDates?: readonly string[];
+  /** Money available; paid sessions beyond it reject the plan. Omit = no limit. */
+  budget?: number;
 };
 
 export type RunPlanResult =
@@ -832,6 +862,14 @@ export function runTrainingPlan(
     if (horizon !== null && days.length > horizon) {
       return { ok: false, reason: "La agenda pasa de la fecha de la pelea" };
     }
+  }
+
+  const cost = planCost(days);
+  if (opts.budget !== undefined && cost > opts.budget) {
+    return {
+      ok: false,
+      reason: `Dinero insuficiente: la agenda cuesta ${cost} y tienes ${Math.max(0, Math.floor(opts.budget))}`,
+    };
   }
 
   const preFlags = days.map((_, i) =>
@@ -898,6 +936,7 @@ export function runTrainingPlan(
     birthdays,
     ageBefore: before.age,
     ageAfter: profile.age,
+    cost,
   };
   return { ok: true, profile, report };
 }

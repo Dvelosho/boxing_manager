@@ -1,0 +1,79 @@
+{
+  "version": "1.0",
+  "money": {
+    "initialBalance": 400
+  },
+  "popularity": {
+    "initial": 5,
+    "min": 0,
+    "max": 100,
+    "win": {
+      "base": 4,
+      "koBonus": 3,
+      "rivalDiffFactor": 0.1,
+      "rivalDiffMin": -2,
+      "rivalDiffMax": 4
+    },
+    "loss": {
+      "base": 3,
+      "rivalDiffFactor": 0.08,
+      "rivalDiffMin": -2,
+      "rivalDiffMax": 3,
+      "minLoss": 1
+    },
+    "draw": {
+      "base": 1
+    },
+    "decay": {
+      "graceDays": 10,
+      "perDay": 0.2
+    }
+  },
+  "rating": {
+    "statsWeight": 0.5,
+    "skillsWeight": 0.5
+  },
+  "rivalLevels": [
+    { "id": "novato", "label": "Novato", "minRating": 0, "basePrize": 300 },
+    { "id": "amateur", "label": "Amateur", "minRating": 45, "basePrize": 600 },
+    { "id": "profesional", "label": "Profesional", "minRating": 60, "basePrize": 1400 },
+    { "id": "elite", "label": "Élite", "minRating": 75, "basePrize": 3000 }
+  ],
+  "prize": {
+    "eventTypeMult": {
+      "friendly": 0.6,
+      "ranking": 1
+    },
+    "popularityMult": {
+      "perPoint": 0.006,
+      "max": 1.6
+    },
+    "loserFraction": 0.25,
+    "drawFraction": 0.5,
+    "koBonusMult": 1.15
+  },
+  "specialEvents": [
+    {
+      "id": "torneo_novatos",
+      "label": "Torneo de novatos",
+      "description": "Premio fijo para boxeadores que empiezan; suma popularidad.",
+      "eventType": "friendly",
+      "rounds": 3,
+      "maxPopularity": 25,
+      "fixedPrize": 500,
+      "loserPrize": 150,
+      "popularityBonus": 4
+    },
+    {
+      "id": "gala_regional",
+      "label": "Gala regional",
+      "description": "Velada con premio fijo alto para boxeadores con nombre; suma mucha popularidad.",
+      "eventType": "ranking",
+      "rounds": 5,
+      "minPopularity": 30,
+      "fixedPrize": 2500,
+      "loserPrize": 700,
+      "popularityBonus": 8
+    }
+  ]
+}

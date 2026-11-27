@@ -18,6 +18,14 @@
       "types": "./dist/training.d.ts",
       "import": "./dist/training.js"
     },
+    "./career": {
+      "types": "./dist/career.d.ts",
+      "import": "./dist/career.js"
+    },
+    "./sponsors": {
+      "types": "./dist/sponsors.d.ts",
+      "import": "./dist/sponsors.js"
+    },
     "./combos": {
       "types": "./dist/combos.d.ts",
       "import": "./dist/combos.js"

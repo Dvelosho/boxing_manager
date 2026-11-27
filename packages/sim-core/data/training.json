@@ -109,6 +109,8 @@
       "comboPunchMult": 0.25
     },
     "sparring": {
+      "cost": 60,
+      "costLabel": "Sparring con rival externo",
       "label": "Sparring",
       "description": "Sube varios skills y postura/guardia; opcionalmente aprende algo nuevo.",
       "target": "optional",
@@ -129,6 +131,8 @@
       "stats": { "agilidad": 1 }
     },
     "defensivo": {
+      "cost": 40,
+      "costLabel": "Drills con sparring partner",
       "label": "Drills defensivos",
       "description": "Sube esquiva, bloqueo, juego de pies y guardia.",
       "target": "none",
@@ -140,12 +144,16 @@
       "guards": 0.4
     },
     "cardio": {
+      "cost": 25,
+      "costLabel": "Cardio avanzado",
       "label": "Cardio / Resistencia",
       "description": "Sube la vitalidad y la resistencia.",
       "target": "none",
       "stats": { "vitalidad": 1 }
     },
     "pesas": {
+      "cost": 25,
+      "costLabel": "Pesas avanzadas",
       "label": "Pesas / Fuerza",
       "description": "Sube la fuerza.",
       "target": "none",

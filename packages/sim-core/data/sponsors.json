@@ -1,0 +1,104 @@
+{
+  "version": "1.0",
+  "maxActiveContracts": 2,
+  "offersPerWindow": 3,
+  "offerWindowDays": 7,
+  "payStep": 5,
+  "endedHistory": 5,
+  "tiers": [
+    { "id": "local", "label": "Local", "minPopularity": 0 },
+    { "id": "regional", "label": "Regional", "minPopularity": 20 },
+    { "id": "nacional", "label": "Nacional", "minPopularity": 45 },
+    { "id": "global", "label": "Global", "minPopularity": 70 }
+  ],
+  "brands": [
+    {
+      "id": "guantes_el_puno",
+      "name": "Guantes El Puño",
+      "tier": "local",
+      "pay": [80, 120],
+      "durationDays": 60,
+      "conditions": [{ "type": "fightEvery", "days": 45 }]
+    },
+    {
+      "id": "kiosco_don_lalo",
+      "name": "Kiosco Don Lalo",
+      "tier": "local",
+      "pay": [100, 150],
+      "durationDays": 45,
+      "conditions": [{ "type": "win" }]
+    },
+    {
+      "id": "taller_mecanico_sur",
+      "name": "Taller Mecánico Sur",
+      "tier": "local",
+      "pay": [90, 140],
+      "durationDays": 60,
+      "conditions": [{ "type": "fightEvery", "days": 30 }]
+    },
+    {
+      "id": "energizante_rayo",
+      "name": "Energizante Rayo",
+      "tier": "regional",
+      "pay": [300, 450],
+      "durationDays": 90,
+      "conditions": [{ "type": "win" }, { "type": "fightEvery", "days": 40 }]
+    },
+    {
+      "id": "gimnasio_titan",
+      "name": "Gimnasio Titán",
+      "tier": "regional",
+      "pay": [350, 500],
+      "durationDays": 90,
+      "conditions": [{ "type": "ko" }]
+    },
+    {
+      "id": "radio_ring",
+      "name": "Radio Ring FM",
+      "tier": "regional",
+      "pay": [250, 400],
+      "durationDays": 75,
+      "conditions": [{ "type": "minPopularity", "value": 20 }]
+    },
+    {
+      "id": "calzado_veloz",
+      "name": "Calzado Veloz",
+      "tier": "nacional",
+      "pay": [800, 1200],
+      "durationDays": 120,
+      "conditions": [{ "type": "win" }, { "type": "minPopularity", "value": 45 }]
+    },
+    {
+      "id": "banco_del_ring",
+      "name": "Banco del Ring",
+      "tier": "nacional",
+      "pay": [900, 1400],
+      "durationDays": 120,
+      "conditions": [{ "type": "ko" }, { "type": "fightEvery", "days": 60 }]
+    },
+    {
+      "id": "cervecera_corona_roja",
+      "name": "Cervecería Corona Roja",
+      "tier": "nacional",
+      "pay": [700, 1000],
+      "durationDays": 100,
+      "conditions": [{ "type": "minPopularity", "value": 45 }, { "type": "fightEvery", "days": 45 }]
+    },
+    {
+      "id": "apex_global",
+      "name": "Apex Sportswear",
+      "tier": "global",
+      "pay": [2500, 3500],
+      "durationDays": 150,
+      "conditions": [{ "type": "win" }, { "type": "minPopularity", "value": 70 }]
+    },
+    {
+      "id": "omega_media",
+      "name": "Omega Media Group",
+      "tier": "global",
+      "pay": [2000, 3000],
+      "durationDays": 150,
+      "conditions": [{ "type": "ko" }, { "type": "fightEvery", "days": 75 }]
+    }
+  ]
+}
