@@ -11,6 +11,8 @@ import { haptic } from "../../utils/haptic";
 import { PLAYBACK_SPEEDS } from "../../config/fightTiming";
 import { roundAt } from "../../utils/playbackTiming";
 import { ritmoAt } from "../../utils/ritmo";
+import { detectHitStreak } from "../../utils/hitStreak";
+import { StreakZoom } from "./StreakZoom";
 
 type MatchResult = {
   events: number;
@@ -99,6 +101,11 @@ export function MatchPlayer({
         fighterB: { ...baseHud.fighterB, ritmo: ritmo.b, ritmoMax: ritmo.max },
       };
 
+  const streak = useMemo(
+    () => detectHitStreak(eventLog, seekIndex),
+    [eventLog, seekIndex],
+  );
+
   const major = useMemo(
     () =>
       currentEvent &&
@@ -112,12 +119,18 @@ export function MatchPlayer({
   return (
     <section className="flex w-full flex-col gap-3" data-testid="match-player">
       <div className={`relative ${major ? "ring-2 ring-amber-400" : ""}`}>
-        <PixiRenderer
+        <StreakZoom streak={streak} eventKey={seekIndex} speed={speed}>
+          <PixiRenderer
+            event={currentEvent}
+            fighterAName={fighterAName}
+            fighterBName={fighterBName}
+          />
+        </StreakZoom>
+        <Narrator
           event={currentEvent}
           fighterAName={fighterAName}
           fighterBName={fighterBName}
         />
-        <Narrator event={currentEvent} />
         {rest ? (
           <RoundRestOverlay
             rest={rest}

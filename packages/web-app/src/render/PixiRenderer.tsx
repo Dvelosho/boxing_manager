@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Application, Graphics, Container, Text } from "pixi.js";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 import { createAnimState, tickAnim, type AnimState } from "./animations";
+import { CORNER_PALETTE, FIGHTER_CORNER } from "../config/corners";
 
 type FighterVisual = {
   name: string;
@@ -130,12 +131,12 @@ export function PixiRenderer({
     const nameA = new Text(fighterAName, {
       fontFamily: "Oswald, sans-serif",
       fontSize: 14,
-      fill: 0xffffff,
+      fill: CORNER_PALETTE[FIGHTER_CORNER.a].pixi,
     });
     const nameB = new Text(fighterBName, {
       fontFamily: "Oswald, sans-serif",
       fontSize: 14,
-      fill: 0xffffff,
+      fill: CORNER_PALETTE[FIGHTER_CORNER.b].pixi,
     });
     labels.addChild(nameA, nameB);
 

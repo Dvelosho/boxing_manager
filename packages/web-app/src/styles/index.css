@@ -120,5 +120,15 @@
 }
 
 .narrator-epic {
-  @apply text-amber-300 text-lg font-display;
+  @apply text-lg font-display;
+}
+
+.narrator-epic[data-corner="neutral"] {
+  @apply text-amber-300;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .narrator-line {
+    animation: none;
+  }
 }
