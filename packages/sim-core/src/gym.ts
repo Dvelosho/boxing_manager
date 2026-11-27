@@ -10,6 +10,16 @@
 import { z } from "zod";
 import gymJson from "../data/gym.json" with { type: "json" };
 import type { FightMethod, FightOutcome } from "./sponsors.js";
+import {
+  accruedWage,
+  facilitiesUpkeep,
+  getTrainer,
+  getFacility,
+  pressEffect,
+  startingFacilityLevels,
+  type FacilityLevels,
+  type HiredTrainer,
+} from "./staff.js";
 import { addDays, daysBetween } from "./training.js";
 
 const GymConfigSchema = z
@@ -38,9 +48,6 @@ const GymConfigSchema = z
       )
       .min(1),
     upkeepPerExtraSlot: z.number().int().nonnegative(),
-    startingFacilities: z.array(
-      z.object({ id: z.string(), label: z.string(), description: z.string() }),
-    ),
     salary: z.object({
       base: z.number().nonnegative(),
       perPopularity: z.number().nonnegative(),
@@ -92,7 +99,6 @@ const GymConfigSchema = z
 
 export type GymConfig = z.infer<typeof GymConfigSchema>;
 export type GymLevelDef = GymConfig["levels"][number];
-export type FacilityDef = GymConfig["startingFacilities"][number];
 
 export const gymConfig: GymConfig = GymConfigSchema.parse(gymJson);
 
@@ -124,9 +130,14 @@ export type LedgerLine = {
   boxerId?: string;
 };
 
-/** Fight salary earned by a boxer, charged at the next weekly close. */
+/**
+ * Wage owed and charged at the next weekly close: a boxer's fight salary, or
+ * the days worked by a trainer that was fired (`trainerId`).
+ */
 export type OwedWage = {
-  boxerId: string;
+  boxerId?: string;
+  trainerId?: string;
+  /** Name of the boxer or trainer paid. */
   boxerName: string;
   amount: number;
   date: string;
@@ -156,6 +167,13 @@ export type WeeklyReport = {
   gymPopularityPenalty: number;
   warnings: DepartureNotice[];
   departures: DepartureNotice[];
+  /** Popularity added by the press department at this close. */
+  press?: PressReport;
+};
+
+export type PressReport = {
+  gym: number;
+  boxers: { boxerId: string; boxerName: string; amount: number }[];
 };
 
 export type GymState = {
@@ -167,7 +185,9 @@ export type GymState = {
   popularity: number;
   /** Last fight of any gym boxer (or the gym's start); popularity decays from it. */
   lastActivityDate: string;
-  facilities: string[];
+  /** Level of every owned facility (a missing id is not owned). */
+  facilities: FacilityLevels;
+  trainers: HiredTrainer[];
   /** Last game date processed by `advanceGym`. */
   asOf: string;
   weekStart: string;
@@ -195,7 +215,8 @@ export function initialGymState(
     extraSlots: 0,
     popularity: gymConfig.popularity.initial,
     lastActivityDate: date,
-    facilities: gymConfig.startingFacilities.map((f) => f.id),
+    facilities: startingFacilityLevels(),
+    trainers: [],
     asOf: date,
     weekStart: date,
     weekBalanceStart: cash,
@@ -277,10 +298,32 @@ export function boxerPopularityCap(level: number): number {
   return levelDef(level).boxerPopularityCap;
 }
 
-export function facilityDefs(state: Pick<GymState, "facilities">): FacilityDef[] {
-  return gymConfig.startingFacilities.filter((f) =>
-    state.facilities.includes(f.id),
-  );
+/** Gym state as saved before trainers and facility levels existed. */
+export type LegacyGymState = Omit<GymState, "facilities" | "trainers"> & {
+  facilities?: readonly string[] | FacilityLevels;
+  trainers?: readonly HiredTrainer[];
+};
+
+/**
+ * Bring a saved gym state up to date (idempotent): facilities saved as a
+ * list of ids become level 1, unknown ids are dropped and trainers default
+ * to none.
+ */
+export function normalizeGymState(state: LegacyGymState): GymState {
+  const facilities: FacilityLevels = {};
+  const saved = state.facilities ?? startingFacilityLevels();
+  const entries: [string, number][] = Array.isArray(saved)
+    ? saved.map((id): [string, number] => [id, 1])
+    : Object.entries(saved as FacilityLevels);
+  for (const [id, level] of entries) {
+    const def = getFacility(id);
+    if (!def) continue;
+    facilities[id] = clamp(Math.floor(level), 1, def.levels.length);
+  }
+  const trainers = (state.trainers ?? [])
+    .filter((t) => getTrainer(t.id) !== undefined)
+    .map((t) => ({ ...t }));
+  return { ...state, facilities, trainers };
 }
 
 /* ------------------------------ money & salary ------------------------ */
@@ -449,8 +492,14 @@ export function nextWeekClose(state: Pick<GymState, "weekStart">): string {
 
 export type WeekProjection = {
   closesOn: string;
+  /** Gym level and extra slots. */
   upkeep: number;
+  /** Upkeep of the facilities. */
+  facilityUpkeep: number;
+  /** Boxer salaries and wages owed to fired trainers. */
   wages: number;
+  /** Wage of the hired trainers up to the close. */
+  trainerWages: number;
   total: number;
   cashAfter: number;
 };
@@ -458,13 +507,22 @@ export type WeekProjection = {
 /** What the next weekly close will charge with what is known today. */
 export function projectWeek(state: GymState): WeekProjection {
   const upkeep = weeklyUpkeep(state);
+  const facilityUpkeep = facilitiesUpkeep(state.facilities);
   const wages = state.owedWages.reduce((s, w) => s + w.amount, 0);
+  const closesOn = nextWeekClose(state);
+  const trainerWages = state.trainers.reduce(
+    (s, t) => s + accruedWage(t, closesOn, gymConfig.week.days),
+    0,
+  );
+  const total = upkeep + facilityUpkeep + wages + trainerWages;
   return {
-    closesOn: nextWeekClose(state),
+    closesOn,
     upkeep,
+    facilityUpkeep,
     wages,
-    total: upkeep + wages,
-    cashAfter: state.cash - upkeep - wages,
+    trainerWages,
+    total,
+    cashAfter: state.cash - total,
   };
 }
 
@@ -487,6 +545,27 @@ export function departureReasons(
   return reasons;
 }
 
+/** Popularity the press department adds this week; never past its ceilings or the gym's boxer cap. */
+function pressWeek(
+  state: GymState,
+  roster: readonly RosterEntry[],
+  popPenalty: number,
+): PressReport | null {
+  const press = pressEffect(state.facilities);
+  if (!press) return null;
+  const gymBase = clampGymPopularity(state.popularity - popPenalty);
+  const gym = round2(Math.max(0, Math.min(press.gymPerWeek, press.gymCeiling - gymBase)));
+  const ceiling = Math.min(press.boxerCeiling, boxerPopularityCap(state.level));
+  const boxers = roster
+    .map((b) => ({
+      boxerId: b.id,
+      boxerName: b.name,
+      amount: round2(Math.max(0, Math.min(press.boxerPerWeek, ceiling - b.popularity))),
+    }))
+    .filter((b) => b.amount > 0);
+  return gym > 0 || boxers.length > 0 ? { gym, boxers } : null;
+}
+
 function settleWeek(
   state: GymState,
   roster: readonly RosterEntry[],
@@ -494,15 +573,33 @@ function settleWeek(
 ): GymState {
   const close = nextWeekClose(state);
   const upkeep = weeklyUpkeep(state);
+  const facilityUpkeep = facilitiesUpkeep(state.facilities);
+  const trainerLines: LedgerLine[] = state.trainers.flatMap((t) => {
+    const amount = accruedWage(t, close, gymConfig.week.days);
+    return amount > 0
+      ? [
+          {
+            kind: "sueldo" as const,
+            label: `Sueldo de ${getTrainer(t.id)!.name} (entrenador)`,
+            amount: -amount,
+            date: close,
+          },
+        ]
+      : [];
+  });
   const charges: LedgerLine[] = [
     { kind: "mantencion", label: `Mantención gym nivel ${state.level}`, amount: -upkeep, date: close },
+    ...(facilityUpkeep > 0
+      ? [{ kind: "mantencion" as const, label: "Mantención de instalaciones", amount: -facilityUpkeep, date: close }]
+      : []),
+    ...trainerLines,
     ...state.owedWages.map(
       (w): LedgerLine => ({
         kind: "sueldo",
-        label: `Sueldo de ${w.boxerName}`,
+        label: `Sueldo de ${w.boxerName}${w.trainerId ? " (entrenador)" : ""}`,
         amount: -w.amount,
         date: close,
-        boxerId: w.boxerId,
+        ...(w.boxerId ? { boxerId: w.boxerId } : {}),
       }),
     ),
   ];
@@ -510,11 +607,13 @@ function settleWeek(
   const debtWeeks = cash < 0 ? state.debtWeeks + 1 : 0;
   const penalized = penaltiesActive({ debtWeeks });
   const popPenalty = penalized ? gymConfig.debt.penalties.gymPopularityPerWeek : 0;
+  const press = pressWeek(state, roster, popPenalty);
   const after: GymState = {
     ...state,
     cash,
     debtWeeks,
-    popularity: clampGymPopularity(state.popularity - popPenalty),
+    popularity: clampGymPopularity(state.popularity - popPenalty + (press?.gym ?? 0)),
+    trainers: state.trainers.map((t) => ({ ...t, paidUntil: close })),
   };
 
   const { warningWeeks } = gymConfig.departure;
@@ -559,6 +658,7 @@ function settleWeek(
     gymPopularityPenalty: popPenalty,
     warnings,
     departures,
+    ...(press ? { press } : {}),
   };
   return {
     ...after,
@@ -577,6 +677,8 @@ export type AdvanceGymResult = {
   reports: WeeklyReport[];
   /** Ids of boxers that left the gym. */
   departures: string[];
+  /** Boxer popularity added by the press department, by boxer id. */
+  boxerPopularity: Record<string, number>;
 };
 
 /**
@@ -603,17 +705,24 @@ export function advanceGym(
   let active = [...roster];
   const reports: WeeklyReport[] = [];
   const departures: string[] = [];
+  const boxerPopularity: Record<string, number> = {};
   while (nextWeekClose(current) <= toDate) {
     current = settleWeek(decayTo(current, nextWeekClose(current)), active, allowed);
     const report = current.reports[0]!;
     reports.push(report);
+    for (const p of report.press?.boxers ?? []) {
+      boxerPopularity[p.boxerId] = round2((boxerPopularity[p.boxerId] ?? 0) + p.amount);
+      active = active.map((b) =>
+        b.id === p.boxerId ? { ...b, popularity: b.popularity + p.amount } : b,
+      );
+    }
     for (const d of report.departures) {
       departures.push(d.boxerId);
       allowed.delete(d.boxerId);
     }
     active = active.filter((b) => !departures.includes(b.id));
   }
-  return { state: decayTo(current, toDate), reports, departures };
+  return { state: decayTo(current, toDate), reports, departures, boxerPopularity };
 }
 
 /* ---------------------------------- alerts ---------------------------- */
@@ -689,7 +798,12 @@ export function nextLevelPrice(state: Pick<GymState, "level">): number | null {
 export type ShopBlock =
   | { kind: "deuda" }
   | { kind: "dinero"; missing: number }
-  | { kind: "maximo"; item: "cupo" | "nivel" };
+  | { kind: "maximo"; item: "cupo" | "nivel" | "instalacion" }
+  | { kind: "nivel-gym"; needed: number }
+  | { kind: "popularidad"; needed: number; have: number }
+  | { kind: "cupo-entrenador"; trainer: "general" | "specific" }
+  | { kind: "contratado" }
+  | { kind: "especialidad" };
 
 export function shopBlockReason(block: ShopBlock): string {
   switch (block.kind) {
@@ -698,13 +812,28 @@ export function shopBlockReason(block: ShopBlock): string {
     case "dinero":
       return `Dinero insuficiente: faltan ${block.missing}`;
     case "maximo":
-      return block.item === "cupo"
-        ? `Máximo ${gymConfig.shop.extraSlot.max} cupos comprados: sube el nivel del gym`
-        : "El gym ya está en el nivel máximo";
+      if (block.item === "cupo") {
+        return `Máximo ${gymConfig.shop.extraSlot.max} cupos comprados: sube el nivel del gym`;
+      }
+      return block.item === "nivel"
+        ? "El gym ya está en el nivel máximo"
+        : "La instalación ya está en el nivel máximo";
+    case "nivel-gym":
+      return `Requiere gym nivel ${block.needed}`;
+    case "popularidad":
+      return `Requiere popularidad del gym ${block.needed} (tienes ${Math.floor(block.have)})`;
+    case "cupo-entrenador":
+      return block.trainer === "general"
+        ? "Ya tienes un entrenador general: despídelo o reemplázalo"
+        : "No quedan cupos de entrenador específico: sube el nivel del gym o despide a uno";
+    case "contratado":
+      return "Ya está contratado";
+    case "especialidad":
+      return "Ya tienes un entrenador de esa especialidad: reemplázalo o despídelo";
   }
 }
 
-function purchaseBlock(state: GymState, price: number): ShopBlock | null {
+export function purchaseBlock(state: GymState, price: number): ShopBlock | null {
   if (gymConfig.debt.penalties.blockPurchases && penaltiesActive(state)) {
     return { kind: "deuda" };
   }

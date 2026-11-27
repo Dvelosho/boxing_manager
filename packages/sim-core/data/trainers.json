@@ -1,0 +1,319 @@
+{
+  "version": "1.0",
+  "slots": {
+    "general": 1,
+    "specificFromLevel": 2,
+    "specificPerLevel": 1
+  },
+  "specialties": {
+    "golpeo": {
+      "label": "Técnico de golpeo",
+      "focus": "Golpes y combos"
+    },
+    "defensa": {
+      "label": "Maestro de defensa",
+      "focus": "Guardias y defensa"
+    },
+    "posturas": {
+      "label": "Especialista en posturas",
+      "focus": "Posturas"
+    },
+    "fisico": {
+      "label": "Preparador físico",
+      "focus": "Fuerza, agilidad y vitalidad"
+    }
+  },
+  "trainers": [
+    {
+      "id": "general_1",
+      "kind": "general",
+      "name": "Don Raúl",
+      "title": "Entrenador general (aprendiz)",
+      "description": "Entrenador de barrio, buen ojo para todo.",
+      "tier": 1,
+      "minGymPopularity": 0,
+      "weeklyWage": 60,
+      "rules": [
+        {
+          "gain": 0.04,
+          "learn": 0.04
+        }
+      ]
+    },
+    {
+      "id": "general_2",
+      "kind": "general",
+      "name": "Marcela Soto",
+      "title": "Entrenador general (experto)",
+      "description": "Ex campeona nacional, método ordenado.",
+      "tier": 2,
+      "minGymPopularity": 15,
+      "weeklyWage": 120,
+      "rules": [
+        {
+          "gain": 0.07,
+          "learn": 0.07
+        }
+      ]
+    },
+    {
+      "id": "general_3",
+      "kind": "general",
+      "name": "El Profe Villalobos",
+      "title": "Entrenador general (leyenda)",
+      "description": "Leyenda del gimnasio: lo sabe todo.",
+      "tier": 3,
+      "minGymPopularity": 35,
+      "weeklyWage": 220,
+      "rules": [
+        {
+          "gain": 0.1,
+          "learn": 0.1
+        }
+      ]
+    },
+    {
+      "id": "golpeo_1",
+      "kind": "specific",
+      "specialty": "golpeo",
+      "name": "Beto Maldonado",
+      "title": "Técnico de golpeo (aprendiz)",
+      "description": "Golpes y combos",
+      "tier": 1,
+      "minGymPopularity": 0,
+      "weeklyWage": 80,
+      "rules": [
+        {
+          "channels": [
+            "move",
+            "combo"
+          ],
+          "gain": 0.08,
+          "learn": 0.08
+        }
+      ]
+    },
+    {
+      "id": "golpeo_2",
+      "kind": "specific",
+      "specialty": "golpeo",
+      "name": "Camila Ríos",
+      "title": "Técnico de golpeo (experto)",
+      "description": "Golpes y combos",
+      "tier": 2,
+      "minGymPopularity": 15,
+      "weeklyWage": 150,
+      "rules": [
+        {
+          "channels": [
+            "move",
+            "combo"
+          ],
+          "gain": 0.14,
+          "learn": 0.14
+        }
+      ]
+    },
+    {
+      "id": "golpeo_3",
+      "kind": "specific",
+      "specialty": "golpeo",
+      "name": "Maestro Ortega",
+      "title": "Técnico de golpeo (leyenda)",
+      "description": "Golpes y combos",
+      "tier": 3,
+      "minGymPopularity": 35,
+      "weeklyWage": 280,
+      "rules": [
+        {
+          "channels": [
+            "move",
+            "combo"
+          ],
+          "gain": 0.2,
+          "learn": 0.2
+        }
+      ]
+    },
+    {
+      "id": "defensa_1",
+      "kind": "specific",
+      "specialty": "defensa",
+      "name": "Nacho Pinto",
+      "title": "Maestro de defensa (aprendiz)",
+      "description": "Guardias y defensa",
+      "tier": 1,
+      "minGymPopularity": 0,
+      "weeklyWage": 80,
+      "rules": [
+        {
+          "channels": [
+            "guard",
+            "defense"
+          ],
+          "gain": 0.08,
+          "learn": 0.08
+        }
+      ]
+    },
+    {
+      "id": "defensa_2",
+      "kind": "specific",
+      "specialty": "defensa",
+      "name": "Javiera Lagos",
+      "title": "Maestro de defensa (experto)",
+      "description": "Guardias y defensa",
+      "tier": 2,
+      "minGymPopularity": 15,
+      "weeklyWage": 150,
+      "rules": [
+        {
+          "channels": [
+            "guard",
+            "defense"
+          ],
+          "gain": 0.14,
+          "learn": 0.14
+        }
+      ]
+    },
+    {
+      "id": "defensa_3",
+      "kind": "specific",
+      "specialty": "defensa",
+      "name": "Don Arturo",
+      "title": "Maestro de defensa (leyenda)",
+      "description": "Guardias y defensa",
+      "tier": 3,
+      "minGymPopularity": 35,
+      "weeklyWage": 280,
+      "rules": [
+        {
+          "channels": [
+            "guard",
+            "defense"
+          ],
+          "gain": 0.2,
+          "learn": 0.2
+        }
+      ]
+    },
+    {
+      "id": "posturas_1",
+      "kind": "specific",
+      "specialty": "posturas",
+      "name": "Tito Araya",
+      "title": "Especialista en posturas (aprendiz)",
+      "description": "Posturas",
+      "tier": 1,
+      "minGymPopularity": 0,
+      "weeklyWage": 80,
+      "rules": [
+        {
+          "channels": [
+            "stance"
+          ],
+          "gain": 0.08,
+          "learn": 0.08
+        }
+      ]
+    },
+    {
+      "id": "posturas_2",
+      "kind": "specific",
+      "specialty": "posturas",
+      "name": "Paula Neira",
+      "title": "Especialista en posturas (experto)",
+      "description": "Posturas",
+      "tier": 2,
+      "minGymPopularity": 15,
+      "weeklyWage": 150,
+      "rules": [
+        {
+          "channels": [
+            "stance"
+          ],
+          "gain": 0.14,
+          "learn": 0.14
+        }
+      ]
+    },
+    {
+      "id": "posturas_3",
+      "kind": "specific",
+      "specialty": "posturas",
+      "name": "Sensei Molina",
+      "title": "Especialista en posturas (leyenda)",
+      "description": "Posturas",
+      "tier": 3,
+      "minGymPopularity": 35,
+      "weeklyWage": 280,
+      "rules": [
+        {
+          "channels": [
+            "stance"
+          ],
+          "gain": 0.2,
+          "learn": 0.2
+        }
+      ]
+    },
+    {
+      "id": "fisico_1",
+      "kind": "specific",
+      "specialty": "fisico",
+      "name": "Rodrigo Cea",
+      "title": "Preparador físico (aprendiz)",
+      "description": "Fuerza, agilidad y vitalidad",
+      "tier": 1,
+      "minGymPopularity": 0,
+      "weeklyWage": 80,
+      "rules": [
+        {
+          "channels": [
+            "stat"
+          ],
+          "gain": 0.08
+        }
+      ]
+    },
+    {
+      "id": "fisico_2",
+      "kind": "specific",
+      "specialty": "fisico",
+      "name": "Daniela Mena",
+      "title": "Preparador físico (experto)",
+      "description": "Fuerza, agilidad y vitalidad",
+      "tier": 2,
+      "minGymPopularity": 15,
+      "weeklyWage": 150,
+      "rules": [
+        {
+          "channels": [
+            "stat"
+          ],
+          "gain": 0.14
+        }
+      ]
+    },
+    {
+      "id": "fisico_3",
+      "kind": "specific",
+      "specialty": "fisico",
+      "name": "Coach Bravo",
+      "title": "Preparador físico (leyenda)",
+      "description": "Fuerza, agilidad y vitalidad",
+      "tier": 3,
+      "minGymPopularity": 35,
+      "weeklyWage": 280,
+      "rules": [
+        {
+          "channels": [
+            "stat"
+          ],
+          "gain": 0.2
+        }
+      ]
+    }
+  ]
+}

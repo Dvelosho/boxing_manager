@@ -55,7 +55,7 @@ describe("gym level, slots and facilities", () => {
     expect(s.level).toBe(1);
     expect(boxerSlots(s)).toBe(2);
     expect(s.cash).toBe(initial);
-    expect(s.facilities).toEqual(["sacos", "ring_pequeno", "cuerdas"]);
+    expect(s.facilities).toEqual({ sacos: 1, ring_pequeno: 1, cuerdas: 1 });
     expect(canAddBoxer(s, 1)).toBe(true);
     expect(canAddBoxer(s, 2)).toBe(false);
   });

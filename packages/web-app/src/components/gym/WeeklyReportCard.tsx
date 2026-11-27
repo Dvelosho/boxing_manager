@@ -64,6 +64,17 @@ export function WeeklyReportCard({
           ))}
         </ul>
       )}
+      {report.press && (report.press.gym > 0 || report.press.boxers.length > 0) && (
+        <p className="mt-2 text-xs text-green-300" data-testid="report-press">
+          Prensa: +{report.press.gym} popularidad del gym
+          {report.press.boxers.length > 0
+            ? `; ${report.press.boxers
+                .map((b) => `${b.boxerName} +${b.amount}`)
+                .join(", ")}`
+            : ""}
+          .
+        </p>
+      )}
       {(report.penaltiesActive || report.debtWeeks > 0) && (
         <p className="mt-2 text-xs text-red-300">
           {report.penaltiesActive

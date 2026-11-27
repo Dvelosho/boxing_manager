@@ -132,6 +132,29 @@ export function TrainingSummary({
         </div>
       )}
 
+      {report.bonus.sessions > 0 && (
+        <div
+          className="rounded-md border border-green-400/40 bg-green-500/10 p-3"
+          data-testid="training-bonus"
+        >
+          <h2 className="font-display text-base">Bonos aplicados</h2>
+          <p className="mt-1 text-sm">
+            {report.bonus.sessions}{" "}
+            {report.bonus.sessions === 1 ? "sesión con bono" : "sesiones con bono"}
+            {report.bonus.extraPoints > 0
+              ? `: +${report.bonus.extraPoints.toFixed(2)} puntos de skill y stats extra`
+              : ""}
+            {report.bonus.extraLearn > 0
+              ? `${report.bonus.extraPoints > 0 ? " y" : ":"} +${report.bonus.extraLearn.toFixed(2)} sesiones de aprendizaje`
+              : ""}
+            .
+          </p>
+          <p className="mt-1 text-xs text-[var(--color-muted)]">
+            {report.bonus.sources.join(" · ")}
+          </p>
+        </div>
+      )}
+
       {report.learned.length > 0 && (
         <Section title="Aprendió">
           {report.learned.map((t) => (

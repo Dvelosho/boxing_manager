@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "curve": [
+    { "skill": 0, "weight": 0.6 },
+    { "skill": 40, "weight": 0.6 },
+    { "skill": 60, "weight": 1 },
+    { "skill": 100, "weight": 1.7 }
+  ],
+  "caps": {
+    "gain": 0.5,
+    "learn": 0.5
+  }
+}

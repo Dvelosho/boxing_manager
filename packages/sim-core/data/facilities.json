@@ -1,0 +1,326 @@
+{
+  "version": "1.0",
+  "facilities": [
+    {
+      "id": "sacos",
+      "label": "Sacos de boxeo",
+      "description": "Para golpes y combos.",
+      "starter": true,
+      "levels": [
+        {
+          "level": 1,
+          "label": "Sacos de boxeo",
+          "price": 0,
+          "upkeep": 0,
+          "minGymLevel": 1,
+          "rules": []
+        },
+        {
+          "level": 2,
+          "label": "Sacos profesionales",
+          "price": 600,
+          "upkeep": 15,
+          "minGymLevel": 2,
+          "rules": [
+            {
+              "sessions": [
+                "saco"
+              ],
+              "gain": 0.1,
+              "learn": 0.1
+            }
+          ]
+        },
+        {
+          "level": 3,
+          "label": "Sacos de élite",
+          "price": 1800,
+          "upkeep": 40,
+          "minGymLevel": 3,
+          "rules": [
+            {
+              "sessions": [
+                "saco"
+              ],
+              "gain": 0.2,
+              "learn": 0.2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ring_pequeno",
+      "label": "Ring",
+      "description": "Sparring y trabajo de postura.",
+      "starter": true,
+      "levels": [
+        {
+          "level": 1,
+          "label": "Ring pequeño",
+          "price": 0,
+          "upkeep": 0,
+          "minGymLevel": 1,
+          "rules": []
+        },
+        {
+          "level": 2,
+          "label": "Ring reglamentario",
+          "price": 900,
+          "upkeep": 20,
+          "minGymLevel": 2,
+          "rules": [
+            {
+              "sessions": [
+                "sparring",
+                "sombra"
+              ],
+              "gain": 0.1,
+              "learn": 0.1
+            }
+          ]
+        },
+        {
+          "level": 3,
+          "label": "Ring de competencia",
+          "price": 2400,
+          "upkeep": 55,
+          "minGymLevel": 3,
+          "rules": [
+            {
+              "sessions": [
+                "sparring",
+                "sombra"
+              ],
+              "gain": 0.2,
+              "learn": 0.2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cuerdas",
+      "label": "Cuerdas para saltar",
+      "description": "Juego de piernas y agilidad.",
+      "starter": true,
+      "levels": [
+        {
+          "level": 1,
+          "label": "Cuerdas para saltar",
+          "price": 0,
+          "upkeep": 0,
+          "minGymLevel": 1,
+          "rules": []
+        },
+        {
+          "level": 2,
+          "label": "Cuerdas y escalera de agilidad",
+          "price": 450,
+          "upkeep": 10,
+          "minGymLevel": 2,
+          "rules": [
+            {
+              "sessions": [
+                "cuerda"
+              ],
+              "gain": 0.12
+            }
+          ]
+        },
+        {
+          "level": 3,
+          "label": "Zona de agilidad",
+          "price": 1400,
+          "upkeep": 30,
+          "minGymLevel": 3,
+          "rules": [
+            {
+              "sessions": [
+                "cuerda"
+              ],
+              "gain": 0.25
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pesas",
+      "label": "Pesas",
+      "description": "Sube más rápido la fuerza.",
+      "levels": [
+        {
+          "level": 1,
+          "label": "Rincón de pesas",
+          "price": 900,
+          "upkeep": 20,
+          "minGymLevel": 1,
+          "rules": [
+            {
+              "sessions": [
+                "pesas"
+              ],
+              "gain": 0.1
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "label": "Sala de pesas",
+          "price": 1800,
+          "upkeep": 40,
+          "minGymLevel": 2,
+          "rules": [
+            {
+              "sessions": [
+                "pesas"
+              ],
+              "gain": 0.2
+            }
+          ]
+        },
+        {
+          "level": 3,
+          "label": "Sala de fuerza completa",
+          "price": 3600,
+          "upkeep": 70,
+          "minGymLevel": 3,
+          "rules": [
+            {
+              "sessions": [
+                "pesas"
+              ],
+              "gain": 0.3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cardio",
+      "label": "Zona de cardio",
+      "description": "Sube más rápido la vitalidad.",
+      "levels": [
+        {
+          "level": 1,
+          "label": "Bicicletas y cinta",
+          "price": 700,
+          "upkeep": 15,
+          "minGymLevel": 1,
+          "rules": [
+            {
+              "sessions": [
+                "cardio"
+              ],
+              "gain": 0.1
+            }
+          ]
+        },
+        {
+          "level": 2,
+          "label": "Zona de cardio",
+          "price": 1400,
+          "upkeep": 30,
+          "minGymLevel": 2,
+          "rules": [
+            {
+              "sessions": [
+                "cardio"
+              ],
+              "gain": 0.2
+            }
+          ]
+        },
+        {
+          "level": 3,
+          "label": "Centro de resistencia",
+          "price": 2800,
+          "upkeep": 55,
+          "minGymLevel": 3,
+          "rules": [
+            {
+              "sessions": [
+                "cardio"
+              ],
+              "gain": 0.3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prensa",
+      "label": "Departamento de prensa",
+      "description": "Sube cada semana la popularidad del gym y de tus boxeadores, hasta un tope.",
+      "levels": [
+        {
+          "level": 1,
+          "label": "Encargado de prensa",
+          "price": 1500,
+          "upkeep": 40,
+          "minGymLevel": 2,
+          "rules": [],
+          "press": {
+            "gymPerWeek": 0.3,
+            "boxerPerWeek": 0.3,
+            "gymCeiling": 40,
+            "boxerCeiling": 30
+          }
+        },
+        {
+          "level": 2,
+          "label": "Oficina de prensa",
+          "price": 3200,
+          "upkeep": 90,
+          "minGymLevel": 3,
+          "rules": [],
+          "press": {
+            "gymPerWeek": 0.6,
+            "boxerPerWeek": 0.5,
+            "gymCeiling": 55,
+            "boxerCeiling": 45
+          }
+        },
+        {
+          "level": 3,
+          "label": "Agencia de comunicaciones",
+          "price": 6500,
+          "upkeep": 160,
+          "minGymLevel": 4,
+          "rules": [],
+          "press": {
+            "gymPerWeek": 1,
+            "boxerPerWeek": 0.8,
+            "gymCeiling": 70,
+            "boxerCeiling": 60
+          }
+        }
+      ]
+    },
+    {
+      "id": "kinesiologia",
+      "label": "Kinesiología",
+      "description": "Sala de recuperación.",
+      "comingSoon": "Reducirá la fatiga y acelerará la recuperación de lesiones. Hoy no tiene ningún efecto ni costo de mantención.",
+      "levels": [
+        {
+          "level": 1,
+          "label": "Sala de masajes",
+          "price": 1200,
+          "upkeep": 0,
+          "minGymLevel": 2,
+          "rules": []
+        },
+        {
+          "level": 2,
+          "label": "Centro de kinesiología",
+          "price": 2600,
+          "upkeep": 0,
+          "minGymLevel": 3,
+          "rules": []
+        }
+      ]
+    }
+  ]
+}

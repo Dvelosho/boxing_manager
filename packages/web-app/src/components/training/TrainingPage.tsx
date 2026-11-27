@@ -12,6 +12,7 @@ import {
   type TrainingSession,
 } from "@boxing-manager/sim-core/training";
 import type { WeeklyReport } from "@boxing-manager/sim-core/gym";
+import { trainingBonusSources } from "@boxing-manager/sim-core/gymStaff";
 import { toProfile } from "../../data/boxerTraining";
 import {
   formatGameDate,
@@ -24,6 +25,7 @@ import { useManagerStore } from "../../stores/managerStore";
 import { EconomyStrip } from "../economy/EconomyStrip";
 import { GymAlerts } from "../gym/GymAlerts";
 import { Button } from "../common/Button";
+import { BonusCard } from "./BonusCard";
 import { SessionPicker } from "./SessionPicker";
 import { TrainingSummary } from "./TrainingSummary";
 
@@ -53,6 +55,8 @@ export function TrainingPage() {
   const trainBoxer = useManagerStore((s) => s.trainBoxer);
   const cash = useManagerStore((s) => s.gymState.cash);
   const alerts = useManagerStore((s) => s.alerts());
+  const gymState = useManagerStore((s) => s.gymState);
+  const bonusSources = useMemo(() => trainingBonusSources(gymState), [gymState]);
 
   const [boxerId, setBoxerId] = useState<string>(
     params.get("boxeador") ?? roster[0]?.id ?? "",
@@ -308,6 +312,8 @@ export function TrainingPage() {
 
       <GymAlerts alerts={alerts} testId="train-alerts" />
 
+      <BonusCard sources={bonusSources} />
+
       {maxDays === 0 ? null : (
         <div className="flex flex-col gap-2" data-testid="horizon-picker">
           <p className="text-sm font-semibold">Días a planificar</p>
@@ -435,6 +441,7 @@ export function TrainingPage() {
       <SessionPicker
         open={picker !== null}
         profile={profile}
+        bonuses={bonusSources}
         title={
           picker && pickerDay !== null
             ? `Día ${picker.day + 1} · sesión ${picker.slot + 1}`

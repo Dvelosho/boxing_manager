@@ -23,6 +23,15 @@ import {
   DEFAULT_SKILL_CONFIG,
   isActionUnlocked,
 } from "./unlocks.js";
+import {
+  bonusGainMult,
+  bonusLearnMult,
+  NO_BONUS,
+  resolveSessionBonus,
+  type BonusChannel,
+  type BonusSource,
+  type SessionBonus,
+} from "./bonuses.js";
 import type { FighterProfile } from "./types.js";
 
 const AgeBracketSchema = z.object({
@@ -164,6 +173,33 @@ export function listSessionTypes(): { id: SessionTypeId; def: SessionDef }[] {
     id,
     def: trainingConfig.sessions[id]!,
   }));
+}
+
+/**
+ * Bonus channels a session type can actually move: where its gains land and
+ * what it can teach. Lets a UI show only the bonuses that matter.
+ */
+export function sessionBonusChannels(type: string): {
+  gain: BonusChannel[];
+  learn: BonusChannel[];
+} {
+  const def = getSessionDef(type);
+  const gain = new Set<BonusChannel>();
+  if (!def) return { gain: [], learn: [] };
+  if (def.stats) gain.add("stat");
+  if (def.aptitudes) gain.add("defense");
+  if (def.guards) gain.add("guard");
+  for (const kind of def.targetKinds) gain.add(kind);
+  if (def.spread) {
+    if (def.spread.moves > 0) gain.add("move");
+    if (def.spread.combos > 0) gain.add("combo");
+    if (def.spread.stances > 0) gain.add("stance");
+    if (def.spread.guards > 0) gain.add("guard");
+  }
+  return {
+    gain: [...gain],
+    learn: def.learnProgress > 0 ? [...def.targetKinds] : [],
+  };
 }
 
 export function getSessionDef(type: string): SessionDef | undefined {
@@ -592,6 +628,10 @@ export type SessionReport = {
   comboSkillGain: number;
   learnProgress?: { key: string; value: number; required: number };
   learned?: TrainingTarget;
+  /** Skill/stat points gained thanks to trainer and facility bonuses. */
+  bonusExtra: number;
+  /** Learning progress (in sessions) gained thanks to the bonuses. */
+  bonusLearn: number;
 };
 
 export type SessionResult =
@@ -610,17 +650,28 @@ function emptyReport(
     statGains: {},
     aptitudeGains: {},
     comboSkillGain: 0,
+    bonusExtra: 0,
+    bonusLearn: 0,
   };
+}
+
+function aptitudeChannel(key: string): BonusChannel {
+  if (trainingConfig.defenseAptitudes.includes(key)) return "defense";
+  return key.startsWith("guard_") ? "guard" : "stance";
 }
 
 function addTo(map: Record<string, number>, key: string, amount: number) {
   map[key] = round4((map[key] ?? 0) + amount);
 }
 
-/** Apply one session to a boxer. Pure: the input is never mutated. */
+/**
+ * Apply one session to a boxer. Pure: the input is never mutated. `bonus`
+ * (see `resolveSessionBonus`) boosts the gains and the learning progress.
+ */
 export function applySession(
   input: FighterProfile,
   session: TrainingSession,
+  bonus: SessionBonus = NO_BONUS,
 ): SessionResult {
   const reason = validateSession(input, session);
   if (reason) return { ok: false, profile: input, reason };
@@ -643,22 +694,32 @@ export function applySession(
   let combosSkill = profile.combosSkill;
   const learningProgress = { ...profile.learningProgress };
 
+  const boosted = (
+    gain: (current: number, mult: number) => number,
+    channel: BonusChannel,
+    cur: number,
+    mult: number,
+  ): number => {
+    const amount = gain(cur, mult * bonusGainMult(bonus, channel, cur));
+    report.bonusExtra = round4(report.bonusExtra + amount - gain(cur, mult));
+    return amount;
+  };
   const gainMove = (id: string, weight: number, mult = skillMult) => {
     const cur = skills[id] ?? 0;
-    const amount = skillGainAmount(cur, weight * mult);
+    const amount = boosted(skillGainAmount, "move", cur, weight * mult);
     if (amount <= 0) return;
     skills[id] = round4(cur + amount);
     addTo(report.skillGains, id, amount);
   };
   const gainAptitude = (key: string, weight: number) => {
     const cur = aptitudes[key] ?? 0;
-    const amount = skillGainAmount(cur, weight * skillMult);
+    const amount = boosted(skillGainAmount, aptitudeChannel(key), cur, weight * skillMult);
     if (amount <= 0) return;
     aptitudes[key] = round4(cur + amount);
     addTo(report.aptitudeGains, key, amount);
   };
   const gainCombos = (weight: number) => {
-    const amount = skillGainAmount(combosSkill, weight * skillMult);
+    const amount = boosted(skillGainAmount, "combo", combosSkill, weight * skillMult);
     if (amount <= 0) return;
     combosSkill = round4(combosSkill + amount);
     report.comboSkillGain = round4(report.comboSkillGain + amount);
@@ -667,7 +728,7 @@ export function applySession(
   for (const [stat, weight] of Object.entries(def.stats ?? {})) {
     const key = stat as StatKey;
     const cur = baseStats[key];
-    const amount = statGainAmount(cur, weight * statMult);
+    const amount = boosted(statGainAmount, "stat", cur, weight * statMult);
     if (amount <= 0) continue;
     baseStats[key] = round4(cur + amount);
     addTo(report.statGains, key, amount);
@@ -722,9 +783,10 @@ export function applySession(
       report.mode = "learn";
       const key = learningKey(target);
       const required = sessionsToLearn(target);
-      const value = round4(
-        (learningProgress[key] ?? 0) + def.learnProgress * bracket.learnMult,
-      );
+      const plain = def.learnProgress * bracket.learnMult;
+      const boostedProgress = plain * bonusLearnMult(bonus, target.kind);
+      report.bonusLearn = round4(boostedProgress - plain);
+      const value = round4((learningProgress[key] ?? 0) + boostedProgress);
       if (value >= required) {
         delete learningProgress[key];
         learned = target;
@@ -817,6 +879,19 @@ export type TrainingRunReport = {
   ageAfter: number;
   /** Money spent on paid sessions. */
   cost: number;
+  bonus: RunBonusReport;
+};
+
+/** What trainer and facility bonuses added to a plan. */
+export type RunBonusReport = {
+  /** Sessions that had at least one bonus. */
+  sessions: number;
+  /** Skill/stat points gained thanks to the bonuses. */
+  extraPoints: number;
+  /** Learning progress (in sessions) gained thanks to the bonuses. */
+  extraLearn: number;
+  /** Labels of the trainers and facilities that contributed. */
+  sources: string[];
 };
 
 export type RunPlanOptions = {
@@ -826,6 +901,8 @@ export type RunPlanOptions = {
   fightDates?: readonly string[];
   /** Money available; paid sessions beyond it reject the plan. Omit = no limit. */
   budget?: number;
+  /** Trainers and facilities that boost the sessions (see `trainingBonusSources`). */
+  bonuses?: readonly BonusSource[];
 };
 
 export type RunPlanResult =
@@ -883,6 +960,22 @@ export function runTrainingPlan(
   const learned: TrainingTarget[] = [];
   const birthdays: { day: number; age: number }[] = [];
   let sessionsDone = 0;
+  const bonusSources = opts.bonuses ?? [];
+  const bonusByType = new Map<string, SessionBonus>();
+  const bonusFor = (type: string): SessionBonus => {
+    let b = bonusByType.get(type);
+    if (!b) {
+      b = resolveSessionBonus(bonusSources, type);
+      bonusByType.set(type, b);
+    }
+    return b;
+  };
+  const bonusReport: RunBonusReport = {
+    sessions: 0,
+    extraPoints: 0,
+    extraLearn: 0,
+    sources: [],
+  };
 
   for (let i = 0; i < days.length; i++) {
     const day = days[i]!;
@@ -890,9 +983,20 @@ export function runTrainingPlan(
     if (dayError) return { ok: false, reason: `Día ${i + 1}: ${dayError}` };
     const reports: SessionReport[] = [];
     for (const session of day.sessions) {
-      const res = applySession(profile, session);
+      const sessionBonus = bonusFor(session.type);
+      const res = applySession(profile, session, sessionBonus);
       if (!res.ok) return { ok: false, reason: `Día ${i + 1}: ${res.reason}` };
       profile = res.profile;
+      if (sessionBonus.sources.length > 0 && session.type !== "descanso") {
+        bonusReport.sessions += 1;
+        bonusReport.extraPoints += res.report.bonusExtra;
+        bonusReport.extraLearn += res.report.bonusLearn;
+        for (const src of sessionBonus.sources) {
+          if (!bonusReport.sources.includes(src.label)) {
+            bonusReport.sources.push(src.label);
+          }
+        }
+      }
       reports.push(res.report);
       if (session.type !== "descanso") sessionsDone += 1;
       if (res.report.learned) learned.push(res.report.learned);
@@ -937,6 +1041,11 @@ export function runTrainingPlan(
     ageBefore: before.age,
     ageAfter: profile.age,
     cost,
+    bonus: {
+      ...bonusReport,
+      extraPoints: round4(bonusReport.extraPoints),
+      extraLearn: round4(bonusReport.extraLearn),
+    },
   };
   return { ok: true, profile, report };
 }
