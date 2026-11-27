@@ -205,7 +205,7 @@ export function MailDetailPage() {
             <>
               <p className="text-sm leading-relaxed" data-testid="mail-body">
                 {mail.departure.reason === "despedido"
-                  ? `Despediste a ${mail.departure.boxerName}: sale del gym con sus peleas pendientes.`
+                  ? `Despediste a ${mail.departure.boxerName}: se cancelaron sus peleas pendientes.`
                   : `${mail.departure.boxerName} dejó el gym y sus peleas pendientes se cancelaron.`}{" "}
                 {mail.departure.endedContracts.length > 0
                   ? `Los contratos con ${mail.departure.endedContracts
