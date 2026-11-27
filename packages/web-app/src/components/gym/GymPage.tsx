@@ -20,7 +20,6 @@ import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { FacilitiesSection } from "./FacilitiesSection";
-import { GymAlerts } from "./GymAlerts";
 import { TrainersSection } from "./TrainersSection";
 import { WeeklyReportCard } from "./WeeklyReportCard";
 
@@ -56,7 +55,6 @@ export function GymPage() {
   const gym = useManagerStore((s) => s.gym);
   const gymState = useManagerStore((s) => s.gymState);
   const roster = useManagerStore((s) => s.roster());
-  const alerts = useManagerStore((s) => s.alerts());
   const buyGymSlot = useManagerStore((s) => s.buyGymSlot);
   const upgradeGymLevel = useManagerStore((s) => s.upgradeGymLevel);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
@@ -83,8 +81,6 @@ export function GymPage() {
           cada {gymConfig.week.days} días de juego
         </p>
       </header>
-
-      <GymAlerts alerts={alerts} />
 
       <div
         className="rounded-md border border-white/10 bg-gradient-to-br from-white/10 to-transparent p-4"

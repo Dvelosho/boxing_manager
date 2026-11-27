@@ -4,7 +4,8 @@ import { formatGameDate } from "../../data/trainingLabels";
 import { boxerSlots, fightSalary } from "@boxing-manager/sim-core/gym";
 import { useManagerStore } from "../../stores/managerStore";
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
-import { GymAlerts } from "../gym/GymAlerts";
+import { openOffers } from "@boxing-manager/sim-core/mail";
+import { mailPath, mailSubject } from "../../data/mailLabels";
 
 const NEWS_PLACEHOLDER =
   "Noticias del circuito: pronto verás aquí titulares reales. Por ahora este espacio es un placeholder fijo de la home v1.";
@@ -15,7 +16,10 @@ export function HomePage() {
   const events = useManagerStore((s) => s.events);
   const gameDate = useManagerStore((s) => s.gameDate);
   const gymState = useManagerStore((s) => s.gymState);
-  const alerts = useManagerStore((s) => s.alerts());
+  const mailbox = useManagerStore((s) => s.mailbox);
+  const gymId = useManagerStore((s) => s.gymId());
+  const unreadMail = mailbox.items.filter((m) => m.gymId === gymId && !m.read);
+  const pendingOffers = openOffers(mailbox, gymId).length;
   const lastReport = gymState.reports[0];
   const nextFight = events
     .filter((e) => e.status !== "done" && e.date >= gameDate)
@@ -33,7 +37,25 @@ export function HomePage() {
         </p>
       </div>
 
-      <GymAlerts alerts={alerts} testId="home-alerts" />
+      {(unreadMail.length > 0 || pendingOffers > 0) && (
+        <Link
+          to={unreadMail.length === 1 ? mailPath(unreadMail[0]!.id) : "/correo"}
+          className="block rounded-md border border-brand/50 bg-brand/10 p-3"
+          data-testid="home-mail"
+        >
+          <p className="font-semibold">
+            Correo{unreadMail.length > 0 ? `: ${unreadMail.length} sin leer` : ""}
+            {pendingOffers > 0
+              ? ` · ${pendingOffers} ${pendingOffers === 1 ? "oferta" : "ofertas"} por responder`
+              : ""}
+          </p>
+          {unreadMail.slice(0, 2).map((m) => (
+            <p key={m.id} className="mt-0.5 truncate text-xs text-white/80">
+              {mailSubject(m)}
+            </p>
+          ))}
+        </Link>
+      )}
 
       <Link
         to="/gym"

@@ -11,6 +11,42 @@ const NAV: { to: string; label: string; mark: string; end?: boolean }[] = [
   { to: "/evento/nuevo", label: "Pelea", mark: "P" },
 ];
 
+function MailLink() {
+  const unread = useManagerStore((s) => s.unreadMail());
+  return (
+    <NavLink
+      to="/correo"
+      className={({ isActive }) =>
+        `touch-target relative flex items-center justify-center rounded-md px-2 ${
+          isActive ? "bg-white/15 text-white" : "text-white/80 hover:bg-white/10"
+        }`
+      }
+      aria-label={unread > 0 ? `Correo (${unread} sin leer)` : "Correo"}
+      data-testid="mail-link"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        aria-hidden
+      >
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="m3.5 6.5 8.5 6.5 8.5-6.5" />
+      </svg>
+      {unread > 0 && (
+        <span
+          className="absolute right-0 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold leading-none text-white"
+          data-testid="mail-unread"
+        >
+          {unread > 9 ? "9+" : unread}
+        </span>
+      )}
+    </NavLink>
+  );
+}
+
 export function AppShell() {
   const { user, logout } = useAuth();
   const gym = useManagerStore((s) => s.gym);
@@ -29,6 +65,7 @@ export function AppShell() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <MailLink />
           <span className="hidden max-w-[9rem] truncate text-xs text-[var(--color-muted)] xs:inline">
             {user?.displayName || user?.email}
           </span>

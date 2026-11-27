@@ -138,6 +138,7 @@ describe("Indicadores de bono en entrenamiento", () => {
     await user.click(screen.getByTestId("day-1-slot-1"));
     await user.click(screen.getByTestId("session-pesas"));
     await user.click(screen.getByTestId("confirm-training"));
+    await user.click(screen.getByTestId("confirm-training-accept"));
     expect(await screen.findByTestId("training-bonus")).toHaveTextContent(/1 sesión con bono/);
   });
 });

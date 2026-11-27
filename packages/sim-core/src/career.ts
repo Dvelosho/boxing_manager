@@ -8,16 +8,7 @@
 
 import { z } from "zod";
 import economyJson from "../data/economy.json" with { type: "json" };
-import {
-  emptySponsorship,
-  expireContracts,
-  pushEnded,
-  settleContracts,
-  type FightMethod,
-  type FightOutcome,
-  type SponsorPayout,
-  type SponsorshipState,
-} from "./sponsors.js";
+import type { FightMethod, FightOutcome, SponsorPayout } from "./sponsors.js";
 import { daysBetween } from "./training.js";
 import type { FighterProfile, MatchEventType } from "./types.js";
 
@@ -304,21 +295,19 @@ export type EconomyState = {
   popularity: number;
   /** Game date of the last fight (or when the boxer was created). */
   lastFightDate: string;
-  sponsorship: SponsorshipState;
 };
 
 export function initialEconomy(gameDate: string): EconomyState {
   return {
     popularity: initialPopularity(),
     lastFightDate: gameDate,
-    sponsorship: emptySponsorship(),
   };
 }
 
 /**
  * Let game days pass: popularity decays after the grace period without
- * fights and contracts expire. Advancing is split-invariant (two partial
- * advances equal one long one).
+ * fights. Advancing is split-invariant (two partial advances equal one long
+ * one).
  */
 export function advanceEconomy(
   state: EconomyState,
@@ -331,19 +320,9 @@ export function advanceEconomy(
     daysBetween(state.lastFightDate, fromDate),
     days,
   );
-  const expired = expireContracts(
-    state.sponsorship.contracts,
-    toDate,
-    state.lastFightDate,
-  );
   return {
     ...state,
     popularity: clampPopularity(state.popularity - decay),
-    sponsorship: {
-      ...state.sponsorship,
-      contracts: expired.contracts,
-      ended: pushEnded(state.sponsorship.ended, expired.ended),
-    },
   };
 }
 
@@ -355,6 +334,8 @@ export type FightEconomyInput = {
   specialEventId?: string;
   rivalPopularity: number;
   rivalRating: number;
+  /** Gym contracts settled with this fight (see `settleContracts`). */
+  sponsorPayouts?: SponsorPayout[];
 };
 
 export type FightEconomyReport = {
@@ -370,7 +351,7 @@ export type FightEconomyReport = {
   popularityDelta: number;
 };
 
-/** Apply a finished fight: purse, sponsor pay and popularity. */
+/** Apply a finished fight: purse, popularity and the sponsor pay it earned. */
 export function resolveFightEconomy(
   state: EconomyState,
   fight: FightEconomyInput,
@@ -386,11 +367,8 @@ export function resolveFightEconomy(
     popularity: state.popularity,
     rivalRating: fight.rivalRating,
   });
-  const settled = settleContracts(state.sponsorship.contracts, {
-    outcome: fight.outcome,
-    method: fight.method,
-    popularity: state.popularity,
-  });
+  const sponsorPayouts = fight.sponsorPayouts ?? [];
+  const sponsorTotal = sponsorPayouts.reduce((s, p) => s + p.amount, 0);
   const popularityAfter = clampPopularity(
     state.popularity +
       popularityChange({
@@ -405,15 +383,14 @@ export function resolveFightEconomy(
     state: {
       popularity: popularityAfter,
       lastFightDate: fight.date,
-      sponsorship: { ...state.sponsorship, contracts: settled.contracts },
     },
     report: {
       outcome: fight.outcome,
       method: fight.method,
       prize,
-      sponsorPayouts: settled.payouts,
-      sponsorTotal: settled.total,
-      totalIncome: prize.amount + settled.total,
+      sponsorPayouts,
+      sponsorTotal,
+      totalIncome: prize.amount + sponsorTotal,
       popularityBefore: state.popularity,
       popularityAfter,
       popularityDelta: round2(popularityAfter - state.popularity),

@@ -73,6 +73,7 @@ describe("TrainingPage", () => {
     expect(screen.getByTestId("day-1-slot-1")).toHaveTextContent(/saco/i);
 
     await user.click(screen.getByTestId("confirm-training"));
+    await user.click(screen.getByTestId("confirm-training-accept"));
 
     const summary = await screen.findByTestId("training-summary");
     expect(within(summary).getByText(/Golpes/)).toBeInTheDocument();

@@ -104,6 +104,13 @@ export function TrainingSummary({
             Gastado en entrenamiento (caja del manager): {formatMoney(report.cost)}
           </p>
         )}
+        {report.costBreakdown.discount && (
+          <p className="mt-1 text-sm text-green-300" data-testid="training-sponsor">
+            {report.costBreakdown.discount.label} pagó{" "}
+            {formatMoney(report.costBreakdown.discount.amount)} de las sesiones (
+            {Math.round(report.costBreakdown.discount.pct * 100)}%).
+          </p>
+        )}
       </header>
 
       {departed.length > 0 && (

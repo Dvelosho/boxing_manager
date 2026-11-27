@@ -215,22 +215,62 @@ export function sessionCost(session: Pick<TrainingSession, "type">): number {
   return trainingConfig.sessions[session.type]?.cost ?? 0;
 }
 
-/** Total cost of the sessions of a plan (rest days included, they are free). */
-export function planCost(days: readonly TrainingDay[]): number {
-  let total = 0;
-  for (const day of days) {
-    for (const session of day.sessions) total += sessionCost(session);
-  }
-  return total;
+/** Share of the paid sessions someone else pays (a sponsor), 0–1. */
+export type CostDiscount = { pct: number; label: string };
+
+export type PlanCostLine = {
+  type: string;
+  count: number;
+  unitCost: number;
+  subtotal: number;
+};
+
+export type PlanCostBreakdown = {
+  /** Paid session types of the plan, in catalog order. */
+  lines: PlanCostLine[];
+  gross: number;
+  discount: (CostDiscount & { amount: number }) | null;
+  /** What the gym pays. */
+  net: number;
+};
+
+/** Money the discount covers of `gross` (rounded, never more than `gross`). */
+export function discountAmount(gross: number, pct: number): number {
+  return Math.min(gross, Math.max(0, Math.round(gross * pct)));
 }
 
-/** Whether `balance` covers `spent` plus one more session. */
-export function canAffordSession(
-  balance: number,
-  spent: number,
-  session: Pick<TrainingSession, "type">,
-): boolean {
-  return spent + sessionCost(session) <= balance;
+/** Paid sessions of a plan grouped by type, with the sponsor's share taken off. */
+export function planCostBreakdown(
+  days: readonly TrainingDay[],
+  discount: CostDiscount | null = null,
+): PlanCostBreakdown {
+  const counts = new Map<SessionTypeId, number>();
+  for (const day of days) {
+    for (const session of day.sessions) {
+      if (sessionCost(session) > 0) {
+        counts.set(session.type, (counts.get(session.type) ?? 0) + 1);
+      }
+    }
+  }
+  const lines = [...counts.keys()]
+    .sort(
+      (a, b) =>
+        Object.keys(trainingConfig.sessions).indexOf(a) -
+        Object.keys(trainingConfig.sessions).indexOf(b),
+    )
+    .map((type) => {
+      const count = counts.get(type)!;
+      const unitCost = sessionCost({ type });
+      return { type, count, unitCost, subtotal: unitCost * count };
+    });
+  const gross = lines.reduce((s, l) => s + l.subtotal, 0);
+  const amount = discount ? discountAmount(gross, discount.pct) : 0;
+  return {
+    lines,
+    gross,
+    discount: discount && amount > 0 ? { ...discount, amount } : null,
+    net: gross - amount,
+  };
 }
 
 /* ------------------------------ calendar ------------------------------ */
@@ -877,8 +917,9 @@ export type TrainingRunReport = {
   birthdays: { day: number; age: number }[];
   ageBefore: number;
   ageAfter: number;
-  /** Money spent on paid sessions. */
+  /** Money the gym paid for the sessions (after any sponsor discount). */
   cost: number;
+  costBreakdown: PlanCostBreakdown;
   bonus: RunBonusReport;
 };
 
@@ -901,6 +942,8 @@ export type RunPlanOptions = {
   fightDates?: readonly string[];
   /** Money available; paid sessions beyond it reject the plan. Omit = no limit. */
   budget?: number;
+  /** Share of the paid sessions a sponsor covers. */
+  discount?: CostDiscount | null;
   /** Trainers and facilities that boost the sessions (see `trainingBonusSources`). */
   bonuses?: readonly BonusSource[];
 };
@@ -941,7 +984,8 @@ export function runTrainingPlan(
     }
   }
 
-  const cost = planCost(days);
+  const costBreakdown = planCostBreakdown(days, opts.discount ?? null);
+  const cost = costBreakdown.net;
   if (opts.budget !== undefined && cost > opts.budget) {
     return {
       ok: false,
@@ -1041,6 +1085,7 @@ export function runTrainingPlan(
     ageBefore: before.age,
     ageAfter: profile.age,
     cost,
+    costBreakdown,
     bonus: {
       ...bonusReport,
       extraPoints: round4(bonusReport.extraPoints),

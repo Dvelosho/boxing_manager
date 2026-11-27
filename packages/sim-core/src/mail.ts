@@ -1,0 +1,290 @@
+/**
+ * The manager's mailbox: sponsor offers and renewals (answered from the
+ * mail), weekly finance reports, game warnings (debt, boxers about to leave)
+ * and ended contracts. Every mail has a deterministic id, so the same event
+ * never arrives twice.
+ *
+ * Pure and deterministic: time only enters through game dates. The limits
+ * live in data/mail.json and data/sponsors.json.
+ */
+
+import { z } from "zod";
+import mailJson from "../data/mail.json" with { type: "json" };
+import type { GymAlert, WeeklyReport } from "./gym.js";
+import {
+  acceptOffer,
+  declineOffer,
+  dropOffers,
+  historyEntry,
+  openDropDays,
+  pushHistory,
+  updateContracts,
+  type SponsorCandidate,
+  type SponsorContract,
+  type SponsorHistoryEntry,
+  type SponsorOffer,
+  type SponsorshipState,
+} from "./sponsors.js";
+
+const MailConfigSchema = z.object({
+  version: z.string(),
+  /** Oldest answered mails are dropped past this; open offers never are. */
+  maxItems: z.number().int().positive(),
+});
+
+export type MailConfig = z.infer<typeof MailConfigSchema>;
+
+export const mailConfig: MailConfig = MailConfigSchema.parse(mailJson);
+
+export type OfferStatus = "pendiente" | "aceptada" | "rechazada";
+
+type MailBase = {
+  id: string;
+  gymId: string;
+  /** Game date the mail arrived. */
+  date: string;
+  read: boolean;
+};
+
+export type OfferMail = MailBase & {
+  kind: "oferta";
+  offer: SponsorOffer;
+  status: OfferStatus;
+};
+export type ReportMail = MailBase & { kind: "informe"; report: WeeklyReport };
+export type AlertMail = MailBase & { kind: "aviso"; alert: GymAlert };
+export type ContractMail = MailBase & { kind: "contrato"; entry: SponsorHistoryEntry };
+
+export type MailItem = OfferMail | ReportMail | AlertMail | ContractMail;
+
+/** Newest first. */
+export type Mailbox = { items: MailItem[] };
+
+export function emptyMailbox(): Mailbox {
+  return { items: [] };
+}
+
+function isOpenOffer(m: MailItem): m is OfferMail {
+  return m.kind === "oferta" && m.status === "pendiente";
+}
+
+/** Add mails that are not there yet (same id = same event), newest first. */
+export function addMail(box: Mailbox, items: readonly MailItem[]): Mailbox {
+  const known = new Set(box.items.map((m) => m.id));
+  const fresh: MailItem[] = [];
+  for (const m of items) {
+    if (known.has(m.id)) continue;
+    known.add(m.id);
+    fresh.push(m);
+  }
+  if (fresh.length === 0) return box;
+  const all = [...fresh.reverse(), ...box.items].sort((a, b) =>
+    b.date.localeCompare(a.date),
+  );
+  let extra = all.length - mailConfig.maxItems;
+  for (let i = all.length - 1; i >= 0 && extra > 0; i--) {
+    if (isOpenOffer(all[i]!)) continue;
+    all.splice(i, 1);
+    extra--;
+  }
+  return { items: all };
+}
+
+export function markRead(box: Mailbox, id: string): Mailbox {
+  if (!box.items.some((m) => m.id === id && !m.read)) return box;
+  return { items: box.items.map((m) => (m.id === id ? { ...m, read: true } : m)) };
+}
+
+export function unreadCount(box: Mailbox, gymId: string): number {
+  return box.items.filter((m) => m.gymId === gymId && !m.read).length;
+}
+
+/** Offers and renewals of the gym still waiting for an answer. */
+export function openOffers(box: Mailbox, gymId: string): OfferMail[] {
+  return box.items.filter((m): m is OfferMail => isOpenOffer(m) && m.gymId === gymId);
+}
+
+export function offerMail(offer: SponsorOffer): OfferMail {
+  return {
+    id: offer.id,
+    gymId: offer.gymId,
+    date: offer.arrivedOn,
+    read: false,
+    kind: "oferta",
+    offer,
+    status: "pendiente",
+  };
+}
+
+export function reportMail(report: WeeklyReport, gymId: string): ReportMail {
+  return {
+    id: `informe:${gymId}:${report.weekEnd}`,
+    gymId,
+    date: report.weekEnd,
+    read: false,
+    kind: "informe",
+    report,
+  };
+}
+
+export function contractMail(entry: SponsorHistoryEntry): ContractMail {
+  return {
+    id: `contrato:${entry.id}`,
+    gymId: entry.gymId,
+    date: entry.date,
+    read: false,
+    kind: "contrato",
+    entry,
+  };
+}
+
+export type AlertContext = {
+  gymId: string;
+  date: string;
+  /** Start of the current finance week: a warning arrives once per week. */
+  weekStart: string;
+};
+
+export function alertMailId(alert: GymAlert, ctx: AlertContext): string {
+  const who = alert.kind === "salida" ? `:${alert.boxerId}` : "";
+  return `aviso:${ctx.gymId}:${alert.kind}${who}:${ctx.weekStart}`;
+}
+
+/** Mail every current warning that has not been mailed this week. */
+export function syncAlerts(
+  box: Mailbox,
+  alerts: readonly GymAlert[],
+  ctx: AlertContext,
+): Mailbox {
+  return addMail(
+    box,
+    alerts.map((alert) => ({
+      id: alertMailId(alert, ctx),
+      gymId: ctx.gymId,
+      date: ctx.date,
+      read: false,
+      kind: "aviso" as const,
+      alert,
+    })),
+  );
+}
+
+/* --------------------------- sponsors by mail ------------------------- */
+
+/** The gym's sponsorship and the manager's mailbox move together. */
+export type Office = { sponsorship: SponsorshipState; mailbox: Mailbox };
+
+export type OfficeContext = {
+  gymId: string;
+  /** Stable key of the gym for the offer rolls. */
+  seedKey: string;
+  /** Boxers of the gym as of the target date. */
+  roster: readonly SponsorCandidate[];
+  gymPopularity: number;
+};
+
+function rollOffers(
+  office: Office,
+  date: string,
+  ctx: OfficeContext,
+  force = false,
+): Office {
+  const offers = dropOffers({
+    force,
+    seedKey: ctx.seedKey,
+    gymId: ctx.gymId,
+    date,
+    roster: ctx.roster,
+    gymPopularity: ctx.gymPopularity,
+    contracts: office.sponsorship.contracts,
+    pending: openOffers(office.mailbox, ctx.gymId).map((m) => m.offer),
+  });
+  return { ...office, mailbox: addMail(office.mailbox, offers.map(offerMail)) };
+}
+
+/**
+ * Let game days pass from `fromDate` to `toDate`: contracts end or ask for
+ * renewal, open offers past their deadline (or whose boxer left) are deleted
+ * from the mail (the ones already read are kept in the sponsor history as
+ * expired) and new offers arrive on the drop days whose answer window still
+ * reaches `toDate`.
+ */
+export function advanceOffice(
+  office: Office,
+  fromDate: string,
+  toDate: string,
+  ctx: OfficeContext,
+): Office {
+  const updated = updateContracts(office.sponsorship, ctx.gymId, toDate, ctx.roster);
+  let sponsorship = updated.state;
+  const contractIds = new Set(sponsorship.contracts.map((c) => c.id));
+  const rosterIds = new Set(ctx.roster.map((b) => b.id));
+  const expired: SponsorHistoryEntry[] = [];
+  const items = office.mailbox.items.filter((m) => {
+    if (!isOpenOffer(m) || m.gymId !== ctx.gymId) return true;
+    const o = m.offer;
+    const gone =
+      toDate > o.expiresOn ||
+      !rosterIds.has(o.boxerId) ||
+      (o.kind === "renovacion" && !contractIds.has(o.contractId ?? ""));
+    if (gone && m.read && o.kind === "nueva") {
+      expired.push(
+        historyEntry(o, rosterIds.has(o.boxerId) ? "expirada" : "sin-boxeador", toDate),
+      );
+    }
+    return !gone;
+  });
+  if (expired.length > 0) {
+    sponsorship = { ...sponsorship, history: pushHistory(sponsorship.history, expired) };
+  }
+  let next: Office = {
+    sponsorship,
+    mailbox: addMail({ items }, [
+      ...updated.ended.map(contractMail),
+      ...updated.renewals.map(offerMail),
+    ]),
+  };
+  for (const day of openDropDays(fromDate, toDate)) {
+    next = rollOffers(next, day, ctx);
+  }
+  return next;
+}
+
+/** An offer on `date` regardless of the drop calendar and roll (a migrated save gets its first one). */
+export function seedOffers(office: Office, date: string, ctx: OfficeContext): Office {
+  return rollOffers(office, date, ctx, true);
+}
+
+export type AnswerResult =
+  | { ok: true; office: Office; contract?: SponsorContract }
+  | { ok: false; reason: string };
+
+/** Accept or decline an offer mail; the mail keeps the answer and is marked read. */
+export function answerOffer(
+  office: Office,
+  mailId: string,
+  accept: boolean,
+  date: string,
+  rosterIds: readonly string[],
+): AnswerResult {
+  const mail = office.mailbox.items.find((m) => m.id === mailId);
+  if (!mail || mail.kind !== "oferta") return { ok: false, reason: "Correo no encontrado" };
+  if (mail.status !== "pendiente") return { ok: false, reason: "La oferta ya fue respondida" };
+  const res = accept
+    ? acceptOffer(office.sponsorship, mail.offer, date, rosterIds)
+    : { ok: true as const, state: declineOffer(office.sponsorship, mail.offer, date) };
+  if (!res.ok) return res;
+  const status: OfferStatus = accept ? "aceptada" : "rechazada";
+  return {
+    ok: true,
+    office: {
+      sponsorship: res.state,
+      mailbox: {
+        items: office.mailbox.items.map((m) =>
+          m.id === mailId ? { ...mail, status, read: true } : m,
+        ),
+      },
+    },
+    ...("contract" in res && res.contract ? { contract: res.contract } : {}),
+  };
+}

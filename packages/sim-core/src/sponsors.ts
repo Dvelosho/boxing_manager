@@ -1,8 +1,13 @@
 /**
- * Sponsorships: tiers unlocked by popularity, rotating offers, contracts with
- * per-fight pay and conditions. Pure and deterministic: offers come from a
- * mulberry32 seeded by (seedKey, offer window), time only from game dates.
- * All numbers live in data/sponsors.json.
+ * Gym sponsorships: brands send offers attracted by one boxer of the gym
+ * (a concrete reason from their stats, style, record or popularity). The
+ * contract and its pay belong to the gym (`gymId`); the conditions are
+ * measured with the fights of the boxer that attracted the brand. Contracts
+ * last a number of game days and can be renewed near their end.
+ *
+ * Pure and deterministic: offers come from a mulberry32 seeded by
+ * (seedKey, drop day); time only enters through game dates. Every number
+ * lives in data/sponsors.json.
  */
 
 import { z } from "zod";
@@ -17,13 +22,45 @@ const ConditionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("fightEvery"), days: z.number().int().positive() }),
 ]);
 
+const StatSchema = z.enum(["fuerza", "agilidad", "vitalidad"]);
+
+const ReasonRuleSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("stat"), stat: StatSchema, min: z.number() }),
+  z.object({ type: z.literal("style"), style: z.string() }),
+  z.object({ type: z.literal("popularity"), min: z.number() }),
+  z.object({ type: z.literal("wins"), min: z.number().int().nonnegative() }),
+  z.object({ type: z.literal("any") }),
+]);
+
+const BenefitsSchema = z.object({
+  /** Share (0–1) of the paid training sessions the brand pays. */
+  trainingDiscount: z.number().min(0).max(1).optional(),
+  /** Staff role (see `staffRoles`) the brand lends to the gym, without wage. */
+  staff: z.string().optional(),
+});
+
 const SponsorsConfigSchema = z.object({
   version: z.string(),
   maxActiveContracts: z.number().int().positive(),
-  offersPerWindow: z.number().int().positive(),
-  offerWindowDays: z.number().int().positive(),
   payStep: z.number().int().positive(),
-  endedHistory: z.number().int().nonnegative(),
+  historyLimit: z.number().int().nonnegative(),
+  offers: z.object({
+    /** A drop happens every N game days (counted from a fixed epoch). */
+    everyDays: z.number().int().positive(),
+    /** Probability that a drop brings an offer. */
+    chance: z.number().min(0).max(1),
+    maxPending: z.number().int().positive(),
+    /** Game days to answer an offer, the arrival day included. */
+    expiryDays: z.number().int().positive(),
+  }),
+  renewal: z.object({
+    /** The renewal mail arrives so this many days remain, the last day included. */
+    noticeDays: z.number().int().positive(),
+  }),
+  staffRoles: z.record(
+    z.string(),
+    z.object({ label: z.string(), comingSoon: z.string().optional() }),
+  ),
   tiers: z
     .array(
       z.object({
@@ -41,14 +78,21 @@ const SponsorsConfigSchema = z.object({
       pay: z.tuple([z.number().positive(), z.number().positive()]),
       durationDays: z.number().int().positive(),
       conditions: z.array(ConditionSchema),
+      benefits: BenefitsSchema.default({}),
+      reasons: z
+        .array(z.object({ when: ReasonRuleSchema, text: z.string(), body: z.string() }))
+        .min(1),
     }),
   ),
 });
 
 export type SponsorsConfig = z.infer<typeof SponsorsConfigSchema>;
 export type SponsorCondition = z.infer<typeof ConditionSchema>;
+export type SponsorBenefits = z.infer<typeof BenefitsSchema>;
+export type ReasonRule = z.infer<typeof ReasonRuleSchema>;
 export type SponsorTier = SponsorsConfig["tiers"][number];
 export type SponsorBrand = SponsorsConfig["brands"][number];
+export type BrandReason = SponsorBrand["reasons"][number];
 
 export const sponsorsConfig: SponsorsConfig =
   SponsorsConfigSchema.parse(sponsorsJson);
@@ -57,59 +101,17 @@ for (const brand of sponsorsConfig.brands) {
   if (!sponsorsConfig.tiers.some((t) => t.id === brand.tier)) {
     throw new Error(`Marca ${brand.id}: nivel desconocido ${brand.tier}`);
   }
+  const staff = brand.benefits.staff;
+  if (staff !== undefined && !sponsorsConfig.staffRoles[staff]) {
+    throw new Error(`Marca ${brand.id}: rol de personal desconocido ${staff}`);
+  }
 }
 
 export type FightOutcome = "win" | "loss" | "draw";
 export type FightMethod = "ko" | "decision";
 
-export type SponsorOffer = {
-  /** `${brandId}:${windowIndex}`: stable while the offer window lasts. */
-  id: string;
-  brandId: string;
-  brandName: string;
-  tier: string;
-  payPerFight: number;
-  durationDays: number;
-  conditions: SponsorCondition[];
-  /** Last day (inclusive) the offer can be accepted. */
-  expiresOn: string;
-};
-
-export type SponsorContract = {
-  id: string;
-  brandId: string;
-  brandName: string;
-  tier: string;
-  payPerFight: number;
-  conditions: SponsorCondition[];
-  signedOn: string;
-  /** Last day (inclusive) the contract is valid. */
-  expiresOn: string;
-  fightsPaid: number;
-  fightsUnpaid: number;
-  totalEarned: number;
-};
-
-export type EndReason = "vencido" | "inactividad";
-
-export type EndedContract = {
-  brandId: string;
-  brandName: string;
-  tier: string;
-  reason: EndReason;
-  date: string;
-  totalEarned: number;
-};
-
-export type SponsorshipState = {
-  contracts: SponsorContract[];
-  /** Declined offer ids (only meaningful within their offer window). */
-  declined: string[];
-  ended: EndedContract[];
-};
-
-export function emptySponsorship(): SponsorshipState {
-  return { contracts: [], declined: [], ended: [] };
+export function getBrand(id: string): SponsorBrand | undefined {
+  return sponsorsConfig.brands.find((b) => b.id === id);
 }
 
 export function tierDef(tierId: string): SponsorTier | undefined {
@@ -119,6 +121,10 @@ export function tierDef(tierId: string): SponsorTier | undefined {
 export function isTierUnlocked(tierId: string, popularity: number): boolean {
   const tier = tierDef(tierId);
   return tier !== undefined && popularity >= tier.minPopularity;
+}
+
+export function staffRole(id: string): SponsorsConfig["staffRoles"][string] | undefined {
+  return sponsorsConfig.staffRoles[id];
 }
 
 export function conditionLabel(c: SponsorCondition): string {
@@ -134,9 +140,154 @@ export function conditionLabel(c: SponsorCondition): string {
   }
 }
 
+/* --------------------------------- types ------------------------------ */
+
+/** What a brand looks at in a boxer of the gym. */
+export type SponsorCandidate = {
+  id: string;
+  name: string;
+  popularity: number;
+  stats: { fuerza: number; agilidad: number; vitalidad: number };
+  style: string;
+  wins: number;
+  /** Last fight (or creation): `fightEvery` clauses count from it. */
+  lastFightDate: string;
+};
+
+/** Terms shared by an offer and the contract it becomes. */
+export type SponsorTerms = {
+  brandId: string;
+  brandName: string;
+  tier: string;
+  payPerFight: number;
+  durationDays: number;
+  conditions: SponsorCondition[];
+  benefits: SponsorBenefits;
+};
+
+/** Why the brand wants the boxer, already written for the mail. */
+export type OfferReason = { text: string; body: string };
+
+export type SponsorOffer = SponsorTerms & {
+  id: string;
+  kind: "nueva" | "renovacion";
+  gymId: string;
+  /** Boxer that attracted the brand; the conditions use their fights. */
+  boxerId: string;
+  boxerName: string;
+  reason: OfferReason;
+  arrivedOn: string;
+  /** Last day (inclusive) to answer. */
+  expiresOn: string;
+  /** Contract a renewal extends. */
+  contractId?: string;
+};
+
+export type SponsorContract = SponsorTerms & {
+  id: string;
+  gymId: string;
+  boxerId: string;
+  boxerName: string;
+  signedOn: string;
+  /** Last day (inclusive) the contract is valid. */
+  expiresOn: string;
+  renewals: number;
+  /** Renewal of the current term: offered by mail or declined. */
+  renewalStatus?: "ofrecida" | "rechazada";
+  fightsPaid: number;
+  fightsUnpaid: number;
+  totalEarned: number;
+};
+
+export type HistoryOutcome =
+  | "rechazada"
+  | "expirada"
+  | "finalizado"
+  | "inactividad"
+  | "sin-boxeador";
+
+/** A resolved offer or an ended contract, as shown in the gym's history. */
+export type SponsorHistoryEntry = {
+  id: string;
+  gymId: string;
+  brandId: string;
+  brandName: string;
+  tier: string;
+  boxerId: string;
+  boxerName: string;
+  outcome: HistoryOutcome;
+  date: string;
+  payPerFight: number;
+  totalEarned: number;
+  renewals: number;
+};
+
+/** Contracts and history of every gym of the manager (each item has its gymId). */
+export type SponsorshipState = {
+  contracts: SponsorContract[];
+  history: SponsorHistoryEntry[];
+};
+
+export function emptySponsorship(): SponsorshipState {
+  return { contracts: [], history: [] };
+}
+
+export function gymContracts(
+  state: { readonly contracts: readonly SponsorContract[] },
+  gymId: string,
+): SponsorContract[] {
+  return state.contracts.filter((c) => c.gymId === gymId);
+}
+
+export function gymHistory(
+  state: Pick<SponsorshipState, "history">,
+  gymId: string,
+): SponsorHistoryEntry[] {
+  return state.history.filter((h) => h.gymId === gymId);
+}
+
+export function pushHistory(
+  history: readonly SponsorHistoryEntry[],
+  entries: readonly SponsorHistoryEntry[],
+): SponsorHistoryEntry[] {
+  return [...entries, ...history].slice(0, sponsorsConfig.historyLimit);
+}
+
+/* -------------------------------- reasons ----------------------------- */
+
+function ruleValue(rule: ReasonRule, boxer: SponsorCandidate): number | null {
+  switch (rule.type) {
+    case "stat":
+      return boxer.stats[rule.stat] >= rule.min ? boxer.stats[rule.stat] : null;
+    case "popularity":
+      return boxer.popularity >= rule.min ? boxer.popularity : null;
+    case "wins":
+      return boxer.wins >= rule.min ? boxer.wins : null;
+    case "style":
+      return boxer.style === rule.style ? 0 : null;
+    case "any":
+      return 0;
+  }
+}
+
+/** First reason of the brand the boxer meets, written for the mail; null when none. */
+export function offerReason(
+  brand: SponsorBrand,
+  boxer: SponsorCandidate,
+): OfferReason | null {
+  for (const reason of brand.reasons) {
+    const value = ruleValue(reason.when, boxer);
+    if (value === null) continue;
+    const fill = (s: string) =>
+      s.replaceAll("{boxer}", boxer.name).replaceAll("{value}", String(Math.round(value)));
+    return { text: fill(reason.text), body: fill(reason.body) };
+  }
+  return null;
+}
+
 /* -------------------------------- offers ------------------------------ */
 
-const WINDOW_EPOCH = "2000-01-01";
+const DROP_EPOCH = "2000-01-01";
 
 function hashString(text: string): number {
   let h = 0x811c9dc5;
@@ -147,157 +298,305 @@ function hashString(text: string): number {
   return h >>> 0;
 }
 
-function windowIndex(date: string): number {
-  return Math.floor(
-    daysBetween(WINDOW_EPOCH, date) / sponsorsConfig.offerWindowDays,
-  );
+export function isDropDay(date: string): boolean {
+  return daysBetween(DROP_EPOCH, date) % sponsorsConfig.offers.everyDays === 0;
 }
 
-function windowEnd(index: number): string {
-  const { offerWindowDays } = sponsorsConfig;
-  return addDays(WINDOW_EPOCH, (index + 1) * offerWindowDays - 1);
+/** Last day (inclusive) to answer an offer that arrived on `arrivedOn`. */
+export function offerExpiry(arrivedOn: string): string {
+  return addDays(arrivedOn, sponsorsConfig.offers.expiryDays - 1);
 }
 
-export type OfferQuery = {
-  /** Stable key per boxer so each one gets its own rotation. */
+/** Days left to answer, today included (0 = already expired). */
+export function daysToAnswer(expiresOn: string, date: string): number {
+  return Math.max(0, daysBetween(date, expiresOn) + 1);
+}
+
+/**
+ * Drop days in (fromDate, toDate] whose offers would still be open on
+ * `toDate`; older drops would have arrived and expired in between.
+ */
+export function openDropDays(fromDate: string, toDate: string): string[] {
+  const days: string[] = [];
+  const total = daysBetween(fromDate, toDate);
+  for (let i = 1; i <= total; i++) {
+    const day = addDays(fromDate, i);
+    if (isDropDay(day) && offerExpiry(day) >= toDate) days.push(day);
+  }
+  return days;
+}
+
+export type OfferDropInput = {
+  /** Stable key per gym so each one gets its own offers. */
   seedKey: string;
+  gymId: string;
   date: string;
-  popularity: number;
+  roster: readonly SponsorCandidate[];
+  gymPopularity: number;
   contracts: readonly SponsorContract[];
-  declined: readonly string[];
+  /** Offers still waiting for an answer. */
+  pending: readonly SponsorOffer[];
+  /** Skip the arrival roll (a migrated save gets its first offer right away). */
+  force?: boolean;
 };
 
 /**
- * Offers available on `date`: a seeded shuffle of all brands per window,
- * filtered by unlocked tier, brands already under contract and declined ones.
- * The shuffle ignores the filters so accepting or declining one offer does
- * not reshuffle the rest.
+ * Offer arriving on `date` (none or one): a seeded roll decides if a brand
+ * writes, then picks one (brand, boxer) pair among brands of an unlocked tier
+ * (the boxer's or the gym's popularity, whichever is higher) that have no
+ * contract or pending offer with the gym and a reason to want that boxer.
  */
-export function sponsorOffers(query: OfferQuery): SponsorOffer[] {
-  const index = windowIndex(query.date);
-  const rng = createRng(hashString(`${query.seedKey}:${index}`));
-  const brands = [...sponsorsConfig.brands];
-  for (let i = brands.length - 1; i > 0; i--) {
-    const j = Math.floor(rng.next() * (i + 1));
-    [brands[i], brands[j]] = [brands[j]!, brands[i]!];
+export function dropOffers(input: OfferDropInput): SponsorOffer[] {
+  const { offers, payStep } = sponsorsConfig;
+  const pending = input.pending.filter((o) => o.gymId === input.gymId);
+  if (pending.length >= offers.maxPending) return [];
+  const rng = createRng(
+    hashString(`${input.seedKey}:${daysBetween(DROP_EPOCH, input.date)}`),
+  );
+  if (rng.next() >= offers.chance && !input.force) return [];
+  const busy = new Set([
+    ...gymContracts(input, input.gymId).map((c) => c.brandId),
+    ...pending.map((o) => o.brandId),
+  ]);
+  const candidates: { brand: SponsorBrand; boxer: SponsorCandidate; reason: OfferReason }[] = [];
+  for (const brand of sponsorsConfig.brands) {
+    if (busy.has(brand.id)) continue;
+    for (const boxer of input.roster) {
+      if (!isTierUnlocked(brand.tier, Math.max(boxer.popularity, input.gymPopularity))) {
+        continue;
+      }
+      const reason = offerReason(brand, boxer);
+      if (reason) candidates.push({ brand, boxer, reason });
+    }
   }
-  const { payStep } = sponsorsConfig;
-  const active = new Set(query.contracts.map((c) => c.brandId));
-  const declined = new Set(query.declined);
-  const expiresOn = windowEnd(index);
-  const offers: SponsorOffer[] = [];
-  for (const brand of brands) {
-    const roll = rng.next();
-    const [lo, hi] = brand.pay;
-    const raw = lo + (hi - lo) * roll;
-    const payPerFight = Math.max(payStep, Math.round(raw / payStep) * payStep);
-    const id = `${brand.id}:${index}`;
-    if (!isTierUnlocked(brand.tier, query.popularity)) continue;
-    if (active.has(brand.id) || declined.has(id)) continue;
-    offers.push({
-      id,
-      brandId: brand.id,
-      brandName: brand.name,
-      tier: brand.tier,
-      payPerFight,
-      durationDays: brand.durationDays,
-      conditions: brand.conditions,
-      expiresOn,
-    });
-  }
-  return offers.slice(0, sponsorsConfig.offersPerWindow);
+  if (candidates.length === 0) return [];
+  const pick = candidates[Math.floor(rng.next() * candidates.length)]!;
+  const [lo, hi] = pick.brand.pay;
+  const raw = lo + (hi - lo) * rng.next();
+  return [
+    {
+      id: `oferta:${input.gymId}:${pick.brand.id}:${input.date}`,
+      kind: "nueva",
+      gymId: input.gymId,
+      boxerId: pick.boxer.id,
+      boxerName: pick.boxer.name,
+      reason: pick.reason,
+      brandId: pick.brand.id,
+      brandName: pick.brand.name,
+      tier: pick.brand.tier,
+      payPerFight: Math.max(payStep, Math.round(raw / payStep) * payStep),
+      durationDays: pick.brand.durationDays,
+      conditions: pick.brand.conditions,
+      benefits: pick.brand.benefits,
+      arrivedOn: input.date,
+      expiresOn: offerExpiry(input.date),
+    },
+  ];
 }
 
-export type AcceptResult =
-  | { ok: true; contracts: SponsorContract[]; contract: SponsorContract }
+export function historyEntry(
+  item: SponsorOffer | SponsorContract,
+  outcome: HistoryOutcome,
+  date: string,
+): SponsorHistoryEntry {
+  const contract = "signedOn" in item ? item : null;
+  return {
+    id: `${item.id}@${outcome}:${date}`,
+    gymId: item.gymId,
+    brandId: item.brandId,
+    brandName: item.brandName,
+    tier: item.tier,
+    boxerId: item.boxerId,
+    boxerName: item.boxerName,
+    outcome,
+    date,
+    payPerFight: item.payPerFight,
+    totalEarned: contract?.totalEarned ?? 0,
+    renewals: contract?.renewals ?? 0,
+  };
+}
+
+export type OfferAnswer =
+  | { ok: true; state: SponsorshipState; contract?: SponsorContract }
   | { ok: false; reason: string };
 
+/** Sign a new offer or extend the contract of a renewal. */
 export function acceptOffer(
-  query: OfferQuery,
-  offerId: string,
-): AcceptResult {
-  if (query.contracts.length >= sponsorsConfig.maxActiveContracts) {
+  state: SponsorshipState,
+  offer: SponsorOffer,
+  date: string,
+  rosterIds: readonly string[],
+): OfferAnswer {
+  if (date > offer.expiresOn) return { ok: false, reason: "La oferta ya venció" };
+  if (!rosterIds.includes(offer.boxerId)) {
+    return { ok: false, reason: `${offer.boxerName} ya no está en el gym` };
+  }
+  if (offer.kind === "renovacion") {
+    const current = state.contracts.find((c) => c.id === offer.contractId);
+    if (!current) return { ok: false, reason: "El contrato ya terminó" };
+    const renewed: SponsorContract = {
+      ...current,
+      expiresOn: addDays(current.expiresOn, current.durationDays),
+      renewals: current.renewals + 1,
+    };
+    delete renewed.renewalStatus;
+    return {
+      ok: true,
+      state: {
+        ...state,
+        contracts: state.contracts.map((c) => (c.id === current.id ? renewed : c)),
+      },
+      contract: renewed,
+    };
+  }
+  const active = gymContracts(state, offer.gymId);
+  if (active.length >= sponsorsConfig.maxActiveContracts) {
     return {
       ok: false,
       reason: `Máximo ${sponsorsConfig.maxActiveContracts} contratos activos`,
     };
   }
-  const offer = sponsorOffers(query).find((o) => o.id === offerId);
-  if (!offer) return { ok: false, reason: "La oferta ya no está disponible" };
+  if (active.some((c) => c.brandId === offer.brandId)) {
+    return { ok: false, reason: `Ya tienes un contrato con ${offer.brandName}` };
+  }
   const contract: SponsorContract = {
-    id: `${offer.id}@${query.date}`,
+    id: `contrato:${offer.gymId}:${offer.brandId}:${date}`,
+    gymId: offer.gymId,
+    boxerId: offer.boxerId,
+    boxerName: offer.boxerName,
     brandId: offer.brandId,
     brandName: offer.brandName,
     tier: offer.tier,
     payPerFight: offer.payPerFight,
+    durationDays: offer.durationDays,
     conditions: offer.conditions,
-    signedOn: query.date,
-    expiresOn: addDays(query.date, offer.durationDays),
+    benefits: offer.benefits,
+    signedOn: date,
+    expiresOn: addDays(date, offer.durationDays - 1),
+    renewals: 0,
     fightsPaid: 0,
     fightsUnpaid: 0,
     totalEarned: 0,
   };
-  return { ok: true, contracts: [...query.contracts, contract], contract };
+  return {
+    ok: true,
+    state: { ...state, contracts: [...state.contracts, contract] },
+    contract,
+  };
 }
 
-/** Declined ids that still matter on `date` (those of the current window). */
+/** Turn an offer down: a new one goes to the history; a renewal lets the contract end. */
 export function declineOffer(
-  declined: readonly string[],
-  offerId: string,
+  state: SponsorshipState,
+  offer: SponsorOffer,
   date: string,
-): string[] {
-  const suffix = `:${windowIndex(date)}`;
-  return [...declined, offerId].filter(
-    (id, i, all) => id.endsWith(suffix) && all.indexOf(id) === i,
-  );
+): SponsorshipState {
+  if (offer.kind === "renovacion") {
+    return {
+      ...state,
+      contracts: state.contracts.map((c) =>
+        c.id === offer.contractId ? { ...c, renewalStatus: "rechazada" as const } : c,
+      ),
+    };
+  }
+  return {
+    ...state,
+    history: pushHistory(state.history, [historyEntry(offer, "rechazada", date)]),
+  };
 }
 
 /* ------------------------------ contract life ------------------------- */
 
-export type ExpireResult = {
-  contracts: SponsorContract[];
-  ended: EndedContract[];
+/** First day the renewal of the current term can be answered. */
+export function renewalOpensOn(contract: Pick<SponsorContract, "expiresOn">): string {
+  return addDays(contract.expiresOn, -(sponsorsConfig.renewal.noticeDays - 1));
+}
+
+function renewalOffer(c: SponsorContract): SponsorOffer {
+  const arrivedOn = renewalOpensOn(c);
+  return {
+    id: `renovacion:${c.id}:${c.expiresOn}`,
+    kind: "renovacion",
+    gymId: c.gymId,
+    boxerId: c.boxerId,
+    boxerName: c.boxerName,
+    reason: {
+      text: "quiere renovar",
+      body: `El contrato que firmamos por ${c.boxerName} está por terminar. Queremos renovarlo ${c.durationDays} días más con las mismas condiciones.`,
+    },
+    brandId: c.brandId,
+    brandName: c.brandName,
+    tier: c.tier,
+    payPerFight: c.payPerFight,
+    durationDays: c.durationDays,
+    conditions: c.conditions,
+    benefits: c.benefits,
+    arrivedOn: arrivedOn > c.signedOn ? arrivedOn : c.signedOn,
+    expiresOn: c.expiresOn,
+    contractId: c.id,
+  };
+}
+
+export type ContractsUpdate = {
+  state: SponsorshipState;
+  /** Contracts that ended, as history entries (already in `state.history`). */
+  ended: SponsorHistoryEntry[];
+  /** Renewal offers sent today. */
+  renewals: SponsorOffer[];
 };
 
 /**
- * Drop contracts whose term is over or that broke a `fightEvery` clause.
- * `lastFightDate` is the boxer's last fight; a contract signed later counts
- * from its signing day.
+ * Bring the contracts of `gymId` to `date`: end those past their term, those
+ * whose boxer broke a `fightEvery` clause or left the gym, and send the
+ * renewal offer of the ones entering their last days.
  */
-export function expireContracts(
-  contracts: readonly SponsorContract[],
+export function updateContracts(
+  state: SponsorshipState,
+  gymId: string,
   date: string,
-  lastFightDate: string,
-): ExpireResult {
-  const kept: SponsorContract[] = [];
-  const ended: EndedContract[] = [];
-  for (const c of contracts) {
-    let reason: EndReason | null = null;
-    if (date > c.expiresOn) {
-      reason = "vencido";
+  roster: readonly SponsorCandidate[],
+): ContractsUpdate {
+  const ended: SponsorHistoryEntry[] = [];
+  const renewals: SponsorOffer[] = [];
+  const contracts: SponsorContract[] = [];
+  for (const c of state.contracts) {
+    if (c.gymId !== gymId) {
+      contracts.push(c);
+      continue;
+    }
+    const boxer = roster.find((b) => b.id === c.boxerId);
+    let outcome: HistoryOutcome | null = null;
+    if (!boxer) {
+      outcome = "sin-boxeador";
+    } else if (date > c.expiresOn) {
+      outcome = "finalizado";
     } else {
-      const since = lastFightDate > c.signedOn ? lastFightDate : c.signedOn;
+      const since = boxer.lastFightDate > c.signedOn ? boxer.lastFightDate : c.signedOn;
       for (const cond of c.conditions) {
         if (cond.type === "fightEvery" && daysBetween(since, date) > cond.days) {
-          reason = "inactividad";
+          outcome = "inactividad";
         }
       }
     }
-    if (reason) {
-      ended.push({
-        brandId: c.brandId,
-        brandName: c.brandName,
-        tier: c.tier,
-        reason,
-        date,
-        totalEarned: c.totalEarned,
-      });
+    if (outcome) {
+      ended.push(historyEntry(c, outcome, outcome === "finalizado" ? c.expiresOn : date));
+      continue;
+    }
+    if (c.renewalStatus === undefined && date >= renewalOpensOn(c)) {
+      renewals.push(renewalOffer(c));
+      contracts.push({ ...c, renewalStatus: "ofrecida" });
     } else {
-      kept.push(c);
+      contracts.push(c);
     }
   }
-  return { contracts: kept, ended };
+  return {
+    state: { contracts, history: pushHistory(state.history, ended) },
+    ended,
+    renewals,
+  };
 }
+
+/* --------------------------------- payouts ---------------------------- */
 
 export type SponsorPayout = {
   contractId: string;
@@ -309,12 +608,14 @@ export type SponsorPayout = {
 };
 
 export type SettleInput = {
+  boxerId: string;
   outcome: FightOutcome;
   method: FightMethod;
   /** Boxer popularity before the fight result is applied. */
   popularity: number;
 };
 
+/** Pay the contracts a boxer's fight is measured for (the money goes to their gym). */
 export function settleContracts(
   contracts: readonly SponsorContract[],
   fight: SettleInput,
@@ -322,6 +623,7 @@ export function settleContracts(
   const payouts: SponsorPayout[] = [];
   let total = 0;
   const next = contracts.map((c) => {
+    if (c.boxerId !== fight.boxerId) return c;
     const unmet: string[] = [];
     for (const cond of c.conditions) {
       if (cond.type === "win" && fight.outcome !== "win") unmet.push(conditionLabel(cond));
@@ -335,13 +637,7 @@ export function settleContracts(
     const paid = unmet.length === 0;
     const amount = paid ? c.payPerFight : 0;
     total += amount;
-    payouts.push({
-      contractId: c.id,
-      brandName: c.brandName,
-      paid,
-      amount,
-      unmet,
-    });
+    payouts.push({ contractId: c.id, brandName: c.brandName, paid, amount, unmet });
     return {
       ...c,
       fightsPaid: c.fightsPaid + (paid ? 1 : 0),
@@ -352,10 +648,149 @@ export function settleContracts(
   return { contracts: next, payouts, total };
 }
 
-export function pushEnded(
-  history: readonly EndedContract[],
-  ended: readonly EndedContract[],
-): EndedContract[] {
-  const limit = sponsorsConfig.endedHistory;
-  return [...ended, ...history].slice(0, limit);
+/* -------------------------------- benefits ---------------------------- */
+
+export type TrainingSponsor = { pct: number; brandName: string; contractId: string };
+
+function activeOn(c: SponsorContract, gymId: string, date: string): boolean {
+  return c.gymId === gymId && c.signedOn <= date && date <= c.expiresOn;
+}
+
+/** Best training discount of the gym's active contracts on `date` (they do not add up). */
+export function trainingSponsor(
+  state: Pick<SponsorshipState, "contracts">,
+  gymId: string,
+  date: string,
+): TrainingSponsor | null {
+  let best: TrainingSponsor | null = null;
+  for (const c of state.contracts) {
+    const pct = c.benefits.trainingDiscount ?? 0;
+    if (pct <= 0 || !activeOn(c, gymId, date)) continue;
+    if (!best || pct > best.pct) best = { pct, brandName: c.brandName, contractId: c.id };
+  }
+  return best;
+}
+
+export type SponsorStaffMember = {
+  role: string;
+  label: string;
+  comingSoon?: string;
+  brandName: string;
+  contractId: string;
+  /** Last day (inclusive) the gym has them. */
+  until: string;
+};
+
+/** Staff lent by the gym's active contracts; no wage while the contract lasts. */
+export function sponsorStaff(
+  state: Pick<SponsorshipState, "contracts">,
+  gymId: string,
+  date: string,
+): SponsorStaffMember[] {
+  return state.contracts.flatMap((c) => {
+    const role = c.benefits.staff;
+    const def = role ? staffRole(role) : undefined;
+    if (!role || !def || !activeOn(c, gymId, date)) return [];
+    return [
+      {
+        role,
+        label: def.label,
+        ...(def.comingSoon ? { comingSoon: def.comingSoon } : {}),
+        brandName: c.brandName,
+        contractId: c.id,
+        until: c.expiresOn,
+      },
+    ];
+  });
+}
+
+/* -------------------------------- migration --------------------------- */
+
+/** Contract as saved per boxer before sponsorships moved to the gym. */
+export type LegacyContract = {
+  id: string;
+  brandId: string;
+  brandName: string;
+  tier: string;
+  payPerFight: number;
+  conditions: SponsorCondition[];
+  signedOn: string;
+  expiresOn: string;
+  fightsPaid: number;
+  fightsUnpaid: number;
+  totalEarned: number;
+};
+
+export type LegacyEnded = {
+  brandId: string;
+  brandName: string;
+  tier: string;
+  reason: "vencido" | "inactividad";
+  date: string;
+  totalEarned: number;
+};
+
+export type LegacyBoxerSponsorship = {
+  id: string;
+  name: string;
+  isRival?: boolean;
+  sponsorship?: {
+    contracts?: readonly LegacyContract[];
+    ended?: readonly LegacyEnded[];
+  };
+};
+
+/**
+ * Gym sponsorship built from the per-boxer contracts of older saves: every
+ * contract keeps its terms, dates and earnings and becomes the gym's, still
+ * measured with the same boxer. Ended contracts go to the history.
+ */
+export function migrateSponsorship(
+  boxers: readonly LegacyBoxerSponsorship[],
+  gymId: string,
+): SponsorshipState {
+  const contracts: SponsorContract[] = [];
+  const history: SponsorHistoryEntry[] = [];
+  for (const b of boxers) {
+    if (b.isRival) continue;
+    for (const c of b.sponsorship?.contracts ?? []) {
+      contracts.push({
+        id: `contrato:${gymId}:${c.id}`,
+        gymId,
+        boxerId: b.id,
+        boxerName: b.name,
+        brandId: c.brandId,
+        brandName: c.brandName,
+        tier: c.tier,
+        payPerFight: c.payPerFight,
+        durationDays: Math.max(1, daysBetween(c.signedOn, c.expiresOn) + 1),
+        conditions: c.conditions,
+        benefits: {},
+        signedOn: c.signedOn,
+        expiresOn: c.expiresOn,
+        renewals: 0,
+        fightsPaid: c.fightsPaid,
+        fightsUnpaid: c.fightsUnpaid,
+        totalEarned: c.totalEarned,
+      });
+    }
+    for (const e of b.sponsorship?.ended ?? []) {
+      history.push({
+        id: `legacy:${b.id}:${e.brandId}:${e.date}`,
+        gymId,
+        brandId: e.brandId,
+        brandName: e.brandName,
+        tier: e.tier,
+        boxerId: b.id,
+        boxerName: b.name,
+        outcome: e.reason === "vencido" ? "finalizado" : "inactividad",
+        date: e.date,
+        payPerFight: 0,
+        totalEarned: e.totalEarned,
+        renewals: 0,
+      });
+    }
+  }
+  history.sort((a, b) => b.date.localeCompare(a.date));
+  return { contracts, history: history.slice(0, sponsorsConfig.historyLimit) };
 }

@@ -4,14 +4,21 @@ import { formatMoney, formatPopularity } from "../../data/economyLabels";
 type Props = {
   /** Manager's cash (negative = debt). */
   cash: number;
-  /** Popularity of the selected boxer. */
+  /** Popularity of the selected boxer (or of the gym, see `popularityLabel`). */
   popularity: number;
+  popularityLabel?: string;
   testId?: string;
   className?: string;
 };
 
 /** Manager's cash and a boxer's popularity, compact enough for a phone header. */
-export function EconomyStrip({ cash, popularity, testId, className }: Props) {
+export function EconomyStrip({
+  cash,
+  popularity,
+  popularityLabel = "Popularidad",
+  testId,
+  className,
+}: Props) {
   return (
     <div
       className={`grid grid-cols-2 gap-2 ${className ?? ""}`}
@@ -33,7 +40,7 @@ export function EconomyStrip({ cash, popularity, testId, className }: Props) {
       </Link>
       <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2">
         <p className="text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
-          Popularidad
+          {popularityLabel}
         </p>
         <p className="font-display text-xl leading-tight">
           <span data-testid="popularity">{formatPopularity(popularity)}</span>

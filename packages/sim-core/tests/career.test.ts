@@ -14,11 +14,9 @@ import {
   specialEventBlock,
   type EconomyState,
 } from "../src/career.js";
-import { acceptOffer, sponsorOffers } from "../src/sponsors.js";
 import {
-  canAffordSession,
   ensureTrainingFields,
-  planCost,
+  planCostBreakdown,
   runTrainingPlan,
   sessionCost,
   trainingConfig,
@@ -42,18 +40,11 @@ describe("training costs", () => {
       { sessions: [{ type: "sparring" as const }, { type: "cuerda" as const }] },
       { sessions: [{ type: "pesas" as const }, { type: "cardio" as const }] },
     ];
-    expect(planCost(days)).toBe(
+    expect(planCostBreakdown(days).gross).toBe(
       sessionCost({ type: "sparring" }) +
         sessionCost({ type: "pesas" }) +
         sessionCost({ type: "cardio" }),
     );
-  });
-
-  it("canAffordSession respects what is already planned", () => {
-    const price = sessionCost({ type: "sparring" });
-    expect(canAffordSession(price, 0, { type: "sparring" })).toBe(true);
-    expect(canAffordSession(price, 1, { type: "sparring" })).toBe(false);
-    expect(canAffordSession(0, 0, { type: "saco" })).toBe(true);
   });
 
   const profile = ensureTrainingFields(
@@ -71,6 +62,43 @@ describe("training costs", () => {
     expect(poor.ok).toBe(false);
     const ok = runTrainingPlan(profile, days, { budget: price });
     expect(ok.ok && ok.report.cost).toBe(price);
+  });
+
+  it("a sponsor discount lowers what the plan costs and what the budget must cover", () => {
+    const days = [{ sessions: [{ type: "sparring" as const }, { type: "sparring" as const }] }];
+    const price = sessionCost({ type: "sparring" });
+    const half = { pct: 0.5, label: "Energética Real" };
+    expect(runTrainingPlan(profile, days, { budget: price - 1 }).ok).toBe(false);
+    const res = runTrainingPlan(profile, days, { budget: price, discount: half });
+    if (!res.ok) throw new Error(res.reason);
+    expect(res.report.cost).toBe(price);
+    expect(res.report.costBreakdown).toMatchObject({
+      gross: price * 2,
+      net: price,
+      discount: { pct: 0.5, label: "Energética Real", amount: price },
+    });
+  });
+
+  it("the cost breakdown groups paid sessions and says when it is free", () => {
+    const days = [
+      { sessions: [{ type: "pesas" as const }, { type: "sparring" as const }] },
+      { sessions: [{ type: "sparring" as const }, { type: "saco" as const }] },
+    ];
+    const b = planCostBreakdown(days);
+    expect(b.lines.map((l) => [l.type, l.count])).toEqual([
+      ["sparring", 2],
+      ["pesas", 1],
+    ]);
+    expect(b.gross).toBe(
+      2 * sessionCost({ type: "sparring" }) + sessionCost({ type: "pesas" }),
+    );
+    expect(b.net).toBe(b.gross);
+    expect(b.discount).toBeNull();
+    const full = planCostBreakdown(days, { pct: 1, label: "Apex" });
+    expect(full.net).toBe(0);
+    expect(full.discount?.amount).toBe(b.gross);
+    const free = planCostBreakdown([{ sessions: [{ type: "saco" as const }] }], { pct: 0.5, label: "x" });
+    expect(free).toEqual({ lines: [], gross: 0, discount: null, net: 0 });
   });
 
   it("a boxer without money can always train for free", () => {
@@ -205,25 +233,6 @@ describe("advanceEconomy", () => {
     expect(advanceEconomy(start, "2026-01-01", "2026-01-01")).toBe(start);
   });
 
-  it("expires contracts through the sponsor module", () => {
-    const query = {
-      seedKey: "b1",
-      date: "2026-01-01",
-      popularity: 50,
-      contracts: [],
-      declined: [],
-    };
-    const offer = sponsorOffers(query)[0]!;
-    const acc = acceptOffer(query, offer.id);
-    if (!acc.ok) throw new Error(acc.reason);
-    const withContract: EconomyState = {
-      ...start,
-      sponsorship: { contracts: acc.contracts, declined: [], ended: [] },
-    };
-    const later = advanceEconomy(withContract, "2026-01-01", "2027-01-01");
-    expect(later.sponsorship.contracts).toHaveLength(0);
-    expect(later.sponsorship.ended).toHaveLength(1);
-  });
 });
 
 describe("resolveFightEconomy", () => {
@@ -234,6 +243,22 @@ describe("resolveFightEconomy", () => {
     rivalPopularity: 22,
     rivalRating: 50,
   };
+
+  it("adds the sponsor pay the fight earned to the income", () => {
+    const s0 = initialEconomy("2026-02-01");
+    const payouts = [
+      { contractId: "c1", brandName: "A", paid: true, amount: 120, unmet: [] },
+      { contractId: "c2", brandName: "B", paid: false, amount: 0, unmet: ["Ganar por KO"] },
+    ];
+    const { report } = resolveFightEconomy(s0, {
+      ...fight,
+      outcome: "win",
+      sponsorPayouts: payouts,
+    });
+    expect(report.sponsorTotal).toBe(120);
+    expect(report.sponsorPayouts).toEqual(payouts);
+    expect(report.totalIncome).toBe(report.prize.amount + 120);
+  });
 
   it("reports the income, updates popularity and last fight date", () => {
     const s0 = initialEconomy("2026-02-01");

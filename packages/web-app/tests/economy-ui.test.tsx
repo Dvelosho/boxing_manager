@@ -5,11 +5,11 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { sessionCost } from "@boxing-manager/sim-core/training";
 import { fightSalary } from "@boxing-manager/sim-core/gym";
 import { HomePage } from "../src/components/home/HomePage";
-import { SponsorsPage } from "../src/components/sponsors/SponsorsPage";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { EventResultPage } from "../src/components/event/EventResultPage";
 import { NewEventPage } from "../src/components/event/NewEventPage";
 import { useManagerStore } from "../src/stores/managerStore";
+import { mailOffer } from "./helpers/sponsors";
 
 function seed(cash?: number) {
   localStorage.clear();
@@ -41,7 +41,6 @@ function renderAt(path: string) {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/entrenamiento" element={<TrainingPage />} />
-        <Route path="/patrocinadores" element={<SponsorsPage />} />
         <Route path="/evento/nuevo" element={<NewEventPage />} />
         <Route path="/evento/:id/prep" element={<p>Preparación</p>} />
         <Route path="/evento/:id/resultado" element={<EventResultPage />} />
@@ -62,13 +61,15 @@ describe("Home", () => {
     );
   });
 
-  it("avisa de la deuda", () => {
-    seed(-120);
+  it("avisa de la deuda con un correo sin leer", () => {
+    const b = seed(-120);
     const g = useManagerStore.getState().gymState;
     useManagerStore.setState({ gymState: { ...g, debtWeeks: 1 } });
+    useManagerStore.getState().trainBoxer(b.id, [{ sessions: [] }]);
     renderAt("/");
     expect(screen.getByTestId("home-cash")).toHaveTextContent("-$120");
-    expect(screen.getByTestId("alert-deuda")).toHaveTextContent(/Debes \$120/);
+    expect(screen.getByTestId("home-mail")).toHaveTextContent(/\d sin leer/);
+    expect(screen.getByTestId("home-mail")).toHaveTextContent(/Caja en negativo/);
   });
 });
 
@@ -100,6 +101,7 @@ describe("Entrenamiento con costo", () => {
     }
     await user.click(screen.getByTestId("session-cuerda"));
     await user.click(screen.getByTestId("confirm-training"));
+    await user.click(screen.getByTestId("confirm-training-accept"));
     expect(await screen.findByTestId("training-summary")).toBeInTheDocument();
     expect(useManagerStore.getState().gymState.cash).toBe(0);
   });
@@ -125,6 +127,7 @@ describe("Entrenamiento con costo", () => {
     await user.click(screen.getByTestId("day-1-slot-1"));
     await user.click(screen.getByTestId("session-cardio"));
     await user.click(screen.getByTestId("confirm-training"));
+    await user.click(screen.getByTestId("confirm-training-accept"));
     expect(await screen.findByTestId("training-spent")).toHaveTextContent(
       `$${sessionCost({ type: "cardio" })}`,
     );
@@ -134,39 +137,11 @@ describe("Entrenamiento con costo", () => {
   });
 });
 
-describe("Patrocinadores", () => {
-  it("acepta una oferta, la lista como contrato y rechaza otra", async () => {
-    const user = userEvent.setup();
-    const b = seed();
-    renderAt("/patrocinadores");
-    const offers = screen.getByTestId("offers");
-    const first = useManagerStore.getState().sponsorOffersFor(b.id)[0]!;
-    await user.click(within(offers).getByTestId(`accept-${first.brandId}`));
-    expect(screen.getByTestId(`contract-${first.brandId}`)).toBeInTheDocument();
-    const second = useManagerStore.getState().sponsorOffersFor(b.id)[0]!;
-    await user.click(screen.getByTestId(`decline-${second.brandId}`));
-    expect(screen.queryByTestId(`offer-${second.brandId}`)).not.toBeInTheDocument();
-  });
-
-  it("deshabilita aceptar cuando se llegó al máximo de contratos", async () => {
-    const user = userEvent.setup();
-    const b = seed();
-    renderAt("/patrocinadores");
-    for (let i = 0; i < 2; i++) {
-      const next = useManagerStore.getState().sponsorOffersFor(b.id)[0]!;
-      await user.click(screen.getByTestId(`accept-${next.brandId}`));
-    }
-    const rest = useManagerStore.getState().sponsorOffersFor(b.id)[0];
-    if (rest) expect(screen.getByTestId(`accept-${rest.brandId}`)).toBeDisabled();
-  });
-});
-
 describe("Resultado de la pelea", () => {
   it("muestra premio, patrocinio y cambio de popularidad", () => {
     const b = seed();
     const store = useManagerStore.getState();
-    const offer = store.sponsorOffersFor(b.id)[0]!;
-    store.acceptSponsorOffer(b.id, offer.id);
+    store.answerOffer(mailOffer("kiosco_don_lalo", b).id, true);
     const rival = store.rivals()[0]!;
     const ev = store.createEvent({
       date: "2026-03-05",

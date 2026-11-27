@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  canAffordSession,
+  discountAmount,
   listSessionTypes,
   sessionBonusChannels,
   sessionCost,
   sessionTargetOptions,
+  type CostDiscount,
   type SessionTypeId,
   type TargetOption,
   type TrainingSession,
@@ -21,7 +22,7 @@ import {
   KIND_LABELS,
   targetLabel,
 } from "../../data/trainingLabels";
-import { formatMoney } from "../../data/economyLabels";
+import { formatMoney, percentText } from "../../data/economyLabels";
 import { percent } from "../../data/staffLabels";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
@@ -35,6 +36,8 @@ type Props = {
   current: TrainingSession | null;
   /** Money left for this slot after the rest of the plan. */
   available: number;
+  /** Sponsor share of paid sessions, if a contract covers training. */
+  discount?: CostDiscount | null;
   onClose: () => void;
   onPick: (session: TrainingSession | null) => void;
 };
@@ -125,6 +128,7 @@ export function SessionPicker({
   bonuses,
   current,
   available,
+  discount = null,
   onClose,
   onPick,
 }: Props) {
@@ -169,8 +173,9 @@ export function SessionPicker({
             Saldo disponible: {formatMoney(Math.max(0, available))}
           </p>
           {types.map(({ id, def: d }) => {
-            const cost = sessionCost({ type: id });
-            const blocked = !canAffordSession(available, 0, { type: id });
+            const gross = sessionCost({ type: id });
+            const cost = gross - (discount ? discountAmount(gross, discount.pct) : 0);
+            const blocked = cost > available;
             const bonusText = sessionBonusText(id, resolveSessionBonus(bonuses, id));
             return (
               <button
@@ -199,6 +204,15 @@ export function SessionPicker({
                 <span className="text-xs text-[var(--color-muted)]">
                   {d.description}
                 </span>
+                {gross > 0 && discount && (
+                  <span
+                    className="text-xs font-semibold text-green-300"
+                    data-testid={`session-${id}-sponsor`}
+                  >
+                    {discount.label} paga {percentText(discount.pct)} (precio{" "}
+                    {formatMoney(gross)})
+                  </span>
+                )}
                 {cost > 0 && d.costLabel && (
                   <span className="text-xs text-[var(--color-muted)]">
                     {d.costLabel}
