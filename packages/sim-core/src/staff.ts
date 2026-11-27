@@ -121,11 +121,6 @@ export function accruedWage(
   return Math.round((def.weeklyWage * days) / weekDays);
 }
 
-/** Weekly wage of the trainers currently hired (full week). */
-export function trainersWeeklyWage(hired: readonly Pick<HiredTrainer, "id">[]): number {
-  return hired.reduce((sum, h) => sum + (getTrainer(h.id)?.weeklyWage ?? 0), 0);
-}
-
 export function trainerBonusSource(def: TrainerDef): BonusSource {
   return { id: `trainer:${def.id}`, label: def.name, rules: def.rules };
 }

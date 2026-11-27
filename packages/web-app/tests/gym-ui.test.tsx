@@ -53,7 +53,8 @@ function renderAt(path: string) {
 }
 
 describe("Pantalla Gym", () => {
-  it("muestra caja, nivel, cupos, popularidad, instalaciones y el próximo cierre", () => {
+  it("muestra caja, nivel, cupos, popularidad, instalaciones y el próximo cierre", async () => {
+    const user = userEvent.setup();
     seed();
     renderAt("/gym");
     expect(screen.getByTestId("cash")).toHaveTextContent("$1.000");
@@ -62,14 +63,15 @@ describe("Pantalla Gym", () => {
     expect(screen.getByTestId("gym-popularity")).toHaveTextContent(
       String(gymConfig.popularity.initial),
     );
-    const facilities = screen.getByTestId("gym-facilities");
-    for (const f of ["Sacos de boxeo", "Ring pequeño", "Cuerdas para saltar"]) {
-      expect(within(facilities).getByText(f)).toBeInTheDocument();
-    }
     expect(screen.getByTestId("next-close")).toHaveTextContent(
       `$${gymConfig.levels[0]!.upkeep}`,
     );
     expect(screen.getByTestId("no-reports")).toBeInTheDocument();
+    await user.click(screen.getByTestId("gym-tab-instalaciones"));
+    const facilities = screen.getByTestId("gym-facilities");
+    for (const f of ["Sacos de boxeo", "Ring pequeño", "Cuerdas para saltar"]) {
+      expect(within(facilities).getByText(f)).toBeInTheDocument();
+    }
   });
 
   it("compra un cupo y sube de nivel desde la tienda", async () => {

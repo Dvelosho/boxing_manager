@@ -8,6 +8,12 @@ import {
   type TargetOption,
   type TrainingSession,
 } from "@boxing-manager/sim-core/training";
+import {
+  bonusWeight,
+  resolveSessionBonus,
+  type BonusSource,
+  type SessionBonus,
+} from "@boxing-manager/sim-core/bonuses";
 import type { FighterProfile } from "@boxing-manager/sim-core/types";
 import {
   formatLevel,
@@ -15,6 +21,7 @@ import {
   targetLabel,
 } from "../../data/trainingLabels";
 import { formatMoney } from "../../data/economyLabels";
+import { percent } from "../../data/staffLabels";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 
@@ -22,6 +29,8 @@ type Props = {
   open: boolean;
   title: string;
   profile: FighterProfile;
+  /** Trainers and facilities that boost the plan. */
+  bonuses: readonly BonusSource[];
   current: TrainingSession | null;
   /** Money left for this slot after the rest of the plan. */
   available: number;
@@ -37,13 +46,40 @@ function optionDetail(o: TargetOption): string {
   return o.reason ?? "Bloqueado";
 }
 
+/** Bonus a target gets at its current level; null when there is none. */
+function optionBonus(o: TargetOption, bonus: SessionBonus): string | null {
+  if (o.status === "trainable") {
+    const gain = (bonus.gain[o.kind] ?? 0) * bonusWeight(o.level ?? 0);
+    return gain > 0 ? `+${percent(gain)}` : null;
+  }
+  if (o.status === "learnable") {
+    const learn = bonus.learn[o.kind] ?? 0;
+    return learn > 0 ? `+${percent(learn)} aprendizaje` : null;
+  }
+  return null;
+}
+
+/** Best headline of a session type: highest gain or learning bonus. */
+function sessionBonusText(bonus: SessionBonus): string | null {
+  const gain = Math.max(0, ...Object.values(bonus.gain).map((g) => g ?? 0));
+  const learn = Math.max(0, ...Object.values(bonus.learn).map((g) => g ?? 0));
+  if (gain <= 0 && learn <= 0) return null;
+  const parts: string[] = [];
+  if (gain > 0) parts.push(`+${percent(gain)} de ganancia`);
+  if (learn > 0) parts.push(`+${percent(learn)} de aprendizaje`);
+  return `Bono: ${parts.join(" · ")} (escala con el skill)`;
+}
+
 function OptionButton({
   option,
+  bonus,
   onPick,
 }: {
   option: TargetOption;
+  bonus: SessionBonus;
   onPick: (o: TargetOption) => void;
 }) {
+  const boost = optionBonus(option, bonus);
   const locked = option.status === "locked";
   return (
     <button
@@ -65,8 +101,16 @@ function OptionButton({
           {targetLabel(option)}
         </span>
       </span>
-      <span className="shrink-0 text-xs text-[var(--color-muted)]">
+      <span className="shrink-0 text-right text-xs text-[var(--color-muted)]">
         {optionDetail(option)}
+        {boost && (
+          <span
+            className="block font-semibold text-green-300"
+            data-testid={`target-bonus-${option.kind}-${option.id}`}
+          >
+            {boost}
+          </span>
+        )}
       </span>
     </button>
   );
@@ -76,6 +120,7 @@ export function SessionPicker({
   open,
   title,
   profile,
+  bonuses,
   current,
   available,
   onClose,
@@ -91,6 +136,10 @@ export function SessionPicker({
   const options = useMemo(
     () => (type ? sessionTargetOptions(profile, type) : []),
     [profile, type],
+  );
+  const typeBonus = useMemo(
+    () => (type ? resolveSessionBonus(bonuses, type) : null),
+    [bonuses, type],
   );
   const def = type ? types.find((t) => t.id === type)?.def : undefined;
 
@@ -120,6 +169,7 @@ export function SessionPicker({
           {types.map(({ id, def: d }) => {
             const cost = sessionCost({ type: id });
             const blocked = !canAffordSession(available, 0, { type: id });
+            const bonusText = sessionBonusText(resolveSessionBonus(bonuses, id));
             return (
               <button
                 key={id}
@@ -150,6 +200,14 @@ export function SessionPicker({
                 {cost > 0 && d.costLabel && (
                   <span className="text-xs text-[var(--color-muted)]">
                     {d.costLabel}
+                  </span>
+                )}
+                {bonusText && (
+                  <span
+                    className="text-xs font-semibold text-green-300"
+                    data-testid={`session-${id}-bonus`}
+                  >
+                    {bonusText}
                   </span>
                 )}
                 {blocked && (
@@ -205,6 +263,7 @@ export function SessionPicker({
                 <OptionButton
                   key={`${o.kind}:${o.id}`}
                   option={o}
+                  bonus={typeBonus!}
                   onPick={(x) =>
                     onPick({ type, target: { kind: x.kind, id: x.id } })
                   }
@@ -221,6 +280,7 @@ export function SessionPicker({
                 <OptionButton
                   key={`${o.kind}:${o.id}`}
                   option={o}
+                  bonus={typeBonus!}
                   onPick={(x) =>
                     onPick({ type, target: { kind: x.kind, id: x.id } })
                   }
@@ -237,6 +297,7 @@ export function SessionPicker({
                 <OptionButton
                   key={`${o.kind}:${o.id}`}
                   option={o}
+                  bonus={typeBonus!}
                   onPick={() => undefined}
                 />
               ))}
