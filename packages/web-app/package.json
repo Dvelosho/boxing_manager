@@ -4,9 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:deps": "pnpm --filter @boxing-manager/sim-core build",
+    "predev": "pnpm run build:deps",
     "dev": "vite",
+    "prebuild": "pnpm run build:deps",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "prepreview": "pnpm run build:deps",
     "preview": "vite preview",
+    "pretest": "pnpm run build:deps",
     "test": "vitest run",
     "test:watch": "vitest"
   },

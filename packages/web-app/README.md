@@ -28,12 +28,14 @@ Analytics (`measurementId` / `getAnalytics`) is **skipped in v1**. Enable Email/
 ## Run
 
 ```bash
-# from repo root
+# from repo root (works in Git Bash, PowerShell and CMD)
+git pull
 pnpm install
-pnpm --filter @boxing-manager/sim-core build
-pnpm --filter @boxing-manager/web-app dev
+pnpm --filter web-app dev
 # → http://127.0.0.1:5174/
 ```
+
+`dev`, `build`, `preview` and `test` of web-app first run `pnpm --filter @boxing-manager/sim-core build` (`predev`, `prebuild`, `prepreview`, `pretest`), so `packages/sim-core/dist` is never stale or missing. That build starts by deleting `dist/` with a Node script (`packages/sim-core/scripts/clean.mjs`, no `rm`), so no old files survive. You can also run `pnpm --filter @boxing-manager/sim-core clean` on its own.
 
 ## Test
 
