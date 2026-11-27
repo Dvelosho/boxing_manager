@@ -43,6 +43,7 @@ import {
   acceptOffer,
   declineOffer,
   sponsorOffers,
+  type FightMethod,
   type SponsorContract,
   type SponsorOffer,
 } from "@boxing-manager/sim-core/sponsors";
@@ -537,6 +538,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const week = advanceGym(get().gymState, fightDate, rosterEntries(aged));
     const advanced = withPressPopularity(aged, week.boxerPopularity);
     let gymState = week.state;
+    const economyMethod: FightMethod =
+      result.method === "ko" || result.method === "tko" ? "ko" : "decision";
     let economy: FightEconomyReport | undefined;
     let gymReport: GymFightReport | undefined;
     const fought = advanced.map((b) => {
@@ -550,7 +553,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       const resolved = resolveFightEconomy(economyOf(b), {
         date: fightDate,
         outcome: result.outcome,
-        method: result.method ?? "decision",
+        method: economyMethod,
         eventType: event.eventType,
         ...(event.specialEventId
           ? { specialEventId: event.specialEventId }
@@ -574,7 +577,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         boxerName: b.name,
         boxerPopularity: b.popularity,
         outcome: result.outcome,
-        method: result.method ?? "decision",
+        method: economyMethod,
         prize: resolved.report.prize.amount,
         sponsorTotal: resolved.report.sponsorTotal,
       });

@@ -107,7 +107,19 @@ export type SimulateMatchOptions = {
   preparation?: PreparationSession;
   /** Optional preparation session for fighter2 → overrides plan2 per round. */
   preparation2?: PreparationSession;
+  /** Stamp `data.vitals` on every event (see SimulateRoundOptions.vitals). */
+  vitals?: boolean;
 };
+
+/** HP / energy / equilibrium of one fighter right after an event. */
+export type FighterVitals = {
+  hp: number;
+  energy: number;
+  equilibrium: number;
+};
+
+/** `data.vitals` of an event: fighter id → vitals after the event. */
+export type EventVitals = Record<string, FighterVitals>;
 
 export type SimulateMatchResult = {
   winner: FighterSide | "draw";
@@ -543,7 +555,27 @@ export type SimulateRoundOptions = {
   style1?: string;
   style2?: string;
   round?: number;
+  /**
+   * When true every event carries `data.vitals` (both fighters' HP, energy
+   * and equilibrium right after it) so a player can draw the HUD from the
+   * log. Read-only: results are identical with or without it.
+   */
+  vitals?: boolean;
 };
+
+function vitalsOf(f: FighterState): FighterVitals {
+  return { hp: f.hp, energy: f.energy, equilibrium: f.equilibrium };
+}
+
+function stampVitals(
+  events: readonly GameEvent[],
+  fighters: readonly FighterState[],
+): readonly GameEvent[] {
+  const vitals: EventVitals = {};
+  for (const f of fighters) vitals[f.id] = vitalsOf(f);
+  for (const e of events) e.data = { ...e.data, vitals };
+  return events;
+}
 
 /**
  * Simulate one round (default 300 ticks). Deterministic for a given seed.
@@ -598,7 +630,10 @@ export function simulateRound(
   let distance: CombatDistance = initialCombatDistance();
 
   const log = new EventLog();
-  log.push({
+  const emit = (...events: GameEvent[]): void => {
+    log.pushMany(options.vitals ? stampVitals(events, [a.state, b.state]) : events);
+  };
+  emit({
     type: "round_start",
     tick: 0,
     target: "match",
@@ -629,7 +664,7 @@ export function simulateRound(
           actor.getup = new GetupSequence(actor.state, rng.fork(), { rules });
         }
         const gu = actor.getup.tick(tick, phase);
-        log.pushMany(gu.events);
+        emit(...gu.events);
         if (gu.finished) {
           actor.getup = null;
           if (gu.isKO) {
@@ -674,7 +709,7 @@ export function simulateRound(
       let forcedAction: Action | null = null;
       let energyCostFactor = 1;
       if (applied) {
-        log.push(applied.gameEvent);
+        emit(applied.gameEvent);
         if (applied.pauseTicks > 0) {
           pauseUntil = Math.max(pauseUntil, tick + applied.pauseTicks);
         }
@@ -705,7 +740,7 @@ export function simulateRound(
             modifiers: comboModifiers(def, actor.state.combosSkill),
           };
           actor.combosUsed += 1;
-          log.push(comboEvent(actor, opponent, def, tick, phase));
+          emit(comboEvent(actor, opponent, def, tick, phase));
           action = nextComboPunch(actor, distance, phase);
         }
       }
@@ -730,7 +765,7 @@ export function simulateRound(
         if (combo.step >= combo.def.punches.length) actor.combo = null;
       }
       distance = normalizeDistance(resolved.distance);
-      log.pushMany(resolved.events);
+      emit(...resolved.events);
     }
 
     // Terminal checks
@@ -739,7 +774,7 @@ export function simulateRound(
       [b, a],
     ] as const) {
       const ko = checkKO(self.state);
-      log.pushMany(ko.events);
+      emit(...ko.events);
       if (ko.ko || ko.tko) {
         endedEarly = true;
         method = ko.ko ? "ko" : "tko";
@@ -751,14 +786,14 @@ export function simulateRound(
     if (endedEarly) break;
   }
 
-  log.push({
+  emit({
     type: endedEarly ? "match_end" : "round_end",
     tick: duration - 1,
     target: "match",
     highlight: endedEarly ? "epic" : "none",
     category: "system",
     phase: getPhase(Math.max(0, duration - 1)),
-    data: { method, winner, duration },
+    data: { round: options.round ?? 1, method, winner, duration },
   });
 
   const scores = scoreRound(a, b);
@@ -916,6 +951,7 @@ export function simulateMatch(
       fighter1: cloneFighter(f1),
       fighter2: cloneFighter(f2),
       round: r + 1,
+      ...(options.vitals ? { vitals: true } : {}),
     });
 
     eventLog.push(...result.eventLog);
@@ -947,7 +983,7 @@ export function simulateMatch(
     else matchWinner = "draw";
   }
 
-  eventLog.push({
+  const finalEvent: GameEvent = {
     type: "match_end",
     tick: 0,
     target: "match",
@@ -959,7 +995,10 @@ export function simulateMatch(
       score1: total1,
       score2: total2,
     },
-  });
+  };
+  eventLog.push(
+    ...(options.vitals ? stampVitals([finalEvent], [f1, f2]) : [finalEvent]),
+  );
 
   return {
     winner: matchWinner,

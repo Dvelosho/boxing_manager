@@ -42,13 +42,11 @@ type MatchStore = {
   playing: boolean;
   speed: PlaybackSpeed;
   seekIndex: number;
-  hud: MatchHudSnapshot | null;
   setEventLog: (events: GameEvent[]) => void;
   setPlaying: (playing: boolean) => void;
   togglePlaying: () => void;
   setSpeed: (speed: PlaybackSpeed) => void;
   setSeekIndex: (index: number) => void;
-  setHud: (hud: MatchHudSnapshot | null) => void;
   reset: () => void;
 };
 
@@ -57,7 +55,6 @@ const initial = {
   playing: false,
   speed: 1 as PlaybackSpeed,
   seekIndex: 0,
-  hud: null as MatchHudSnapshot | null,
 };
 
 export const useMatchStore = create<MatchStore>((set) => ({
@@ -67,6 +64,5 @@ export const useMatchStore = create<MatchStore>((set) => ({
   togglePlaying: () => set((s) => ({ playing: !s.playing })),
   setSpeed: (speed) => set({ speed }),
   setSeekIndex: (seekIndex) => set({ seekIndex }),
-  setHud: (hud) => set({ hud }),
   reset: () => set({ ...initial }),
 }));

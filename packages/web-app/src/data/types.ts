@@ -1,4 +1,4 @@
-import type { MatchEventType } from "@boxing-manager/sim-core/types";
+import type { MatchEventType, RoundPlan } from "@boxing-manager/sim-core/types";
 import type { FightEconomyReport } from "@boxing-manager/sim-core/career";
 import type { GymFightReport, GymState } from "@boxing-manager/sim-core/gym";
 import type { SponsorshipState } from "@boxing-manager/sim-core/sponsors";
@@ -76,6 +76,21 @@ export type LegacyBoxer = Omit<
 
 export type EventStatus = "scheduled" | "prep" | "fight" | "done";
 
+export type FightResultMethod = "ko" | "tko" | "decision";
+
+/** Plan confirmed in prep; saved on the event so a reload replays the same fight. */
+export type EventPreparation = {
+  playerStyle: string;
+  /** 1-based round → RoundPlan. */
+  plansByRound: Record<string, RoundPlan>;
+};
+
+/** Thrown / landed punches of one boxer over the whole fight. */
+export type PunchTally = { thrown: number; landed: number };
+
+/** Player vs rival figures of a finished fight. */
+export type FightTally<T> = { player: T; rival: T };
+
 export type ManagerEvent = {
   id: string;
   date: string;
@@ -86,10 +101,18 @@ export type ManagerEvent = {
   /** Special event id from sim-core data/economy.json (fixed prize). */
   specialEventId?: string;
   status: EventStatus;
+  preparation?: EventPreparation;
   result?: {
     outcome: "win" | "loss" | "draw";
-    /** Defaults to a decision when missing. */
-    method?: "ko" | "decision";
+    /** Defaults to a decision when missing; economy pays a TKO as a KO. */
+    method?: FightResultMethod;
+    /** Round the fight ended in. */
+    round?: number;
+    punches?: FightTally<PunchTally>;
+    /** Knockdowns each boxer scored. */
+    knockdowns?: FightTally<number>;
+    /** Judges' total (10-point must) of the rounds completed. */
+    score?: FightTally<number>;
     summary: string;
     finishedAt: string;
     /** Prize, sponsors and popularity of the fight (set by finishEvent). */

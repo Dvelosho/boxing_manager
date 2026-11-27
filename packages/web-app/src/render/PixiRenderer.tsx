@@ -1,8 +1,15 @@
 import { useEffect, useRef } from "react";
 import { Application, Graphics, Container, Text } from "pixi.js";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
-import { createAnimState, tickAnim, type AnimState } from "./animations";
+import {
+  createAnimState,
+  eventCues,
+  PUNCH_ANIMS,
+  tickAnim,
+  type AnimState,
+} from "./animations";
 import { CORNER_PALETTE, FIGHTER_CORNER } from "../config/corners";
+import { ANIM_FRAME_COUNTS } from "./sprites";
 
 type FighterVisual = {
   name: string;
@@ -19,6 +26,24 @@ type Props = {
   fighterBName?: string;
   className?: string;
 };
+
+/** Procedural pose offsets (px) while sprite sheets are placeholders. */
+function poseFor(anim: AnimState): { lean: number; gloveX: number; gloveY: number } {
+  const t = 1 - anim.frame / Math.max(1, ANIM_FRAME_COUNTS[anim.anim] - 1);
+  if (PUNCH_ANIMS.has(anim.anim)) {
+    const reach = { jab: 34, cross: 40, hook: 28, uppercut: 22 }[
+      anim.anim as "jab" | "cross" | "hook" | "uppercut"
+    ];
+    const height = { jab: 72, cross: 70, hook: 76, uppercut: 60 + 24 * (1 - t) }[
+      anim.anim as "jab" | "cross" | "hook" | "uppercut"
+    ];
+    return { lean: 8 * t, gloveX: 18 + reach * t, gloveY: height };
+  }
+  if (anim.anim === "stagger") return { lean: -8 * t, gloveX: 14, gloveY: 64 };
+  if (anim.anim === "dodge") return { lean: -12 * t, gloveX: 12, gloveY: 78 };
+  if (anim.anim === "block") return { lean: 0, gloveX: 12, gloveY: 82 };
+  return { lean: 0, gloveX: 16, gloveY: 66 };
+}
 
 function batteryLow(): boolean {
   // Battery API optional; default false.
@@ -71,36 +96,33 @@ export function PixiRenderer({
   useEffect(() => {
     if (!event) return;
     const s = stateRef.current;
-    if (event.type === "punch_landed") {
-      const target = event.target;
-      if (target === "fighter2" || target.includes("b") || target.includes("2")) {
-        s.b.flash = 1;
-        s.b.anim = createAnimState("stagger", false);
-        s.a.anim = createAnimState("jab", false);
-      } else {
-        s.a.flash = 1;
-        s.a.anim = createAnimState("stagger", false);
-        s.b.anim = createAnimState("jab", false);
+    const cues = eventCues(event);
+    if (cues.reset) {
+      s.a.bleed = false;
+      s.b.bleed = false;
+    }
+    for (const side of ["a", "b"] as const) {
+      const cue = cues[side];
+      const fighter = s[side];
+      // A boxer on the canvas only leaves the knockdown pose by getting up
+      // or at the next bell.
+      const staysDown =
+        fighter.anim.anim === "kd" && cue.anim !== "getup" && cue.anim !== "idle";
+      if (cue.anim && !staysDown) {
+        fighter.anim = createAnimState(cue.anim, cue.anim === "idle");
       }
+      if (cue.flash) fighter.flash = 1;
+      if (cue.bleed) fighter.bleed = true;
+    }
+    if (cues.impact) {
+      const x = cues.impact === "a" ? 0.36 : 0.64;
       s.particles.push(
-        { x: 0.5, y: 0.45, vx: -0.002, vy: -0.004, life: 1 },
-        { x: 0.5, y: 0.45, vx: 0.002, vy: -0.003, life: 1 },
-        { x: 0.5, y: 0.45, vx: 0, vy: -0.005, life: 1 },
+        { x, y: 0.45, vx: -0.002, vy: -0.004, life: 1 },
+        { x, y: 0.45, vx: 0.002, vy: -0.003, life: 1 },
+        { x, y: 0.45, vx: 0, vy: -0.005, life: 1 },
       );
     }
-    if (event.type === "KNOCKDOWN" || event.highlight === "knockdown") {
-      s.shake = 1;
-      s.b.anim = createAnimState("kd", false);
-    }
-    if (event.highlight === "epic" || event.highlight === "critical") {
-      s.shake = Math.max(s.shake, 0.7);
-    }
-    if (event.type === "CUT" || event.data?.visual === "cut") {
-      s.a.bleed = true;
-    }
-    if (event.type === "getup") {
-      s.b.anim = createAnimState("getup", false);
-    }
+    s.shake = Math.max(s.shake, cues.shake);
   }, [event]);
 
   useEffect(() => {
@@ -145,12 +167,16 @@ export function PixiRenderer({
 
     const drawFighter = (
       g: Graphics,
-      x: number,
+      baseX: number,
       y: number,
       color: number,
       flash: number,
-      down: boolean,
+      anim: AnimState,
+      facing: 1 | -1,
     ) => {
+      const down = anim.anim === "kd";
+      const pose = poseFor(anim);
+      const x = baseX + pose.lean * facing;
       const h = down ? 28 : 70;
       const w = down ? 70 : 36;
       g.beginFill(color, 1 - flash * 0.4);
@@ -161,6 +187,9 @@ export function PixiRenderer({
       if (!down) {
         g.beginFill(0xf0d0a0);
         g.drawCircle(x, y - h - 12, 14);
+        g.endFill();
+        g.beginFill(color);
+        g.drawCircle(x + pose.gloveX * facing, y - pose.gloveY, 7);
         g.endFill();
       }
     };
@@ -211,14 +240,17 @@ export function PixiRenderer({
 
       fighters.clear();
       const groundY = h * 0.72;
-      const aDown = s.a.anim.anim === "kd";
-      const bDown = s.b.anim.anim === "kd";
-      drawFighter(fighters, w * 0.32, groundY, 0x1565c0, s.a.flash, aDown);
-      drawFighter(fighters, w * 0.68, groundY, 0xd32f2f, s.b.flash, bDown);
+      drawFighter(fighters, w * 0.32, groundY, 0x1565c0, s.a.flash, s.a.anim, 1);
+      drawFighter(fighters, w * 0.68, groundY, 0xd32f2f, s.b.flash, s.b.anim, -1);
 
-      if (s.a.bleed || s.b.bleed) {
-        fighters.beginFill(0x8b0000, 0.25);
-        fighters.drawRect(0, 0, w, h);
+      for (const [fighter, x] of [
+        [s.a, w * 0.32],
+        [s.b, w * 0.68],
+      ] as const) {
+        if (!fighter.bleed || fighter.anim.anim === "kd") continue;
+        fighters.beginFill(0xb00020);
+        fighters.drawCircle(x + 6, groundY - 84, 4);
+        fighters.drawRect(x + 4, groundY - 84, 3, 12);
         fighters.endFill();
       }
 

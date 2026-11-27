@@ -98,7 +98,17 @@ export {
   type RoundStats,
   type FighterRoundStats,
   type FighterSide,
+  type FighterVitals,
+  type EventVitals,
 } from "./match.js";
+
+export {
+  BOUT_FIGHTER_IDS,
+  fightSeed,
+  simulateBout,
+  type BoutFighter,
+  type BoutInput,
+} from "./bout.js";
 
 export {
   ritmoCombosConfig,

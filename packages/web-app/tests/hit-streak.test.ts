@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 import { detectHitStreak } from "../src/utils/hitStreak";
-import { buildDemoEvents } from "../src/data/demoFight";
+import { decisionLog } from "./helpers/fights";
+import { sideOfFighter } from "../src/utils/corners";
 import {
   EVENT_INTERVAL_MS,
   STREAK_ZOOM_MS,
@@ -123,11 +124,15 @@ describe("detectHitStreak", () => {
     expect(detectHitStreak(log, 1)).toBeNull();
   });
 
-  it("el log de demo contiene rachas del jugador y ninguna del rival", () => {
-    const log = buildDemoEvents(1);
-    const streaks = log.map((_, i) => detectHitStreak(log, i)).filter(Boolean);
+  it("en una pelea simulada cada racha es del boxeador que conecta", () => {
+    const log = decisionLog(3);
+    const streaks = log
+      .map((e, i) => ({ e, streak: detectHitStreak(log, i) }))
+      .filter((x) => x.streak !== null);
     expect(streaks.length).toBeGreaterThan(0);
-    expect(streaks.every((s) => s?.side === "a")).toBe(true);
+    for (const { e, streak } of streaks) {
+      expect(streak!.side).toBe(sideOfFighter(e.data.attackerId));
+    }
   });
 });
 

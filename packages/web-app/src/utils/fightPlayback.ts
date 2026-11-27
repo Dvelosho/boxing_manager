@@ -1,0 +1,229 @@
+/**
+ * Adapts a sim-core bout (`simulateBout`) to the match player: keeps the
+ * events worth narrating, numbers ticks across rounds, adds the knockdown
+ * count and a HUD frame (vitals, punches, clock) to every event.
+ */
+import type { SimulateMatchResult } from "@boxing-manager/sim-core/bout";
+import type { GameEvent } from "@boxing-manager/sim-core/types";
+import type { MatchHudSnapshot } from "../stores/matchStore";
+import type { PunchTally } from "../data/types";
+import { DEFAULT_FIGHTER_IDS, sideOfFighter, type FighterIds, type Side } from "./corners";
+
+export type HudFighterFrame = {
+  hp: number;
+  hpMax: number;
+  energy: number;
+  energyMax: number;
+  equilibrium: number;
+  equilibriumMax: number;
+  /** Punches landed so far in the fight. */
+  punchesLanded: number;
+};
+
+/** `data.hud` of a playback event: the HUD right after that event. */
+export type HudFrame = {
+  round: number;
+  ticksRemaining: number;
+  tickDurationMs: number;
+  a: HudFighterFrame;
+  b: HudFighterFrame;
+};
+
+export type FightSummary = {
+  winner: Side | "draw";
+  method: SimulateMatchResult["method"];
+  /** Round the fight ended in. */
+  round: number;
+  punches: Record<Side, PunchTally>;
+  /** Knockdowns each boxer scored. */
+  knockdowns: Record<Side, number>;
+  /** Judges' totals of the completed rounds. */
+  score: Record<Side, number>;
+};
+
+export type FightPlayback = {
+  events: GameEvent[];
+  summary: FightSummary;
+};
+
+export type PlaybackOptions = {
+  names: Record<Side, string>;
+  ids?: FighterIds;
+  ticksPerRound?: number;
+  tickDurationMs?: number;
+};
+
+/** Defensive moves and footwork: frequent and not worth a narrator line. */
+const DROPPED_TYPES = new Set([
+  "info",
+  "energy_spent",
+  "guard_changed",
+  "stance_changed",
+]);
+
+/** Referee count shown at the n-th get-up attempt (index 0 = first). */
+export const GETUP_COUNT = { stands: [6, 8, 9], stays: [4, 7, 9], out: 10 } as const;
+
+type Vitals = Record<string, { hp: number; energy: number; equilibrium: number }>;
+
+function maxesOf(f: SimulateMatchResult["fighter1"]) {
+  return {
+    hpMax: f.hpMax,
+    energyMax: f.energyMax,
+    equilibriumMax: f.equilibriumMax,
+  };
+}
+
+function countAt(list: readonly number[], attempt: number): number {
+  return list[Math.min(attempt, list.length - 1)] ?? list[list.length - 1]!;
+}
+
+export function summarizeBout(
+  result: SimulateMatchResult,
+  ids: FighterIds = DEFAULT_FIGHTER_IDS,
+): FightSummary {
+  const punches = { a: { thrown: 0, landed: 0 }, b: { thrown: 0, landed: 0 } };
+  const knockdowns = { a: 0, b: 0 };
+  for (const round of result.roundStats) {
+    for (const stats of [round.fighter1, round.fighter2]) {
+      const side = sideOfFighter(stats.id, ids);
+      if (!side) continue;
+      punches[side].thrown += stats.punchesThrown;
+      punches[side].landed += stats.punchesLanded;
+      knockdowns[side] += stats.knockdownsScored;
+    }
+  }
+  return {
+    winner:
+      result.winner === "draw" ? "draw" : (sideOfFighter(result.winner, ids) ?? "draw"),
+    method: result.method,
+    round: Math.max(1, result.roundStats.length),
+    punches,
+    knockdowns,
+    score: { a: result.score1, b: result.score2 },
+  };
+}
+
+export function buildFightPlayback(
+  result: SimulateMatchResult,
+  {
+    names,
+    ids = DEFAULT_FIGHTER_IDS,
+    ticksPerRound = 300,
+    tickDurationMs = 100,
+  }: PlaybackOptions,
+): FightPlayback {
+  const max = { a: maxesOf(result.fighter1), b: maxesOf(result.fighter2) };
+  let vitals: Record<Side, { hp: number; energy: number; equilibrium: number }> = {
+    a: { hp: max.a.hpMax, energy: max.a.energyMax, equilibrium: max.a.equilibriumMax },
+    b: { hp: max.b.hpMax, energy: max.b.energyMax, equilibrium: max.b.equilibriumMax },
+  };
+  const landed = { a: 0, b: 0 };
+  const getupAttempts = new Map<string, number>();
+  const nameIds = (text: string) =>
+    text.replaceAll(ids.a, names.a).replaceAll(ids.b, names.b);
+
+  const log = result.eventLog;
+  const finalIndex = log.length - 1;
+  const events: GameEvent[] = [];
+  let round = 1;
+  let roundTick = 0;
+
+  log.forEach((ev, index) => {
+    if (DROPPED_TYPES.has(ev.type)) return;
+    // A fight stopped early logs its round's match_end before the final one.
+    if (ev.type === "match_end" && index !== finalIndex) return;
+
+    const { vitals: stamped, ...rest } = ev.data as Record<string, unknown> & {
+      vitals?: Vitals;
+    };
+    const data: Record<string, unknown> = { ...rest };
+    let highlight = ev.highlight;
+    let category = ev.category;
+
+    if (ev.type === "round_start") {
+      round = typeof data.round === "number" ? data.round : round + 1;
+      getupAttempts.clear();
+    }
+    if (ev.type !== "match_end") roundTick = ev.tick;
+    if (ev.type === "round_start" || ev.type === "round_end") {
+      highlight = "phase";
+      category = "phase";
+      data.round = round;
+    }
+    if (typeof data.message === "string") data.message = nameIds(data.message);
+
+    if (ev.type === "punch_landed") {
+      const side = sideOfFighter(data.attackerId, ids);
+      if (side) landed[side] += 1;
+    }
+    if (ev.type === "KNOCKDOWN") getupAttempts.set(ev.target, 0);
+    if (ev.type === "getup") {
+      const attempt = getupAttempts.get(ev.target) ?? 0;
+      getupAttempts.set(ev.target, attempt + 1);
+      const success = data.getupType !== "FAILED";
+      data.success = success;
+      data.count = countAt(success ? GETUP_COUNT.stands : GETUP_COUNT.stays, attempt);
+    }
+    if (ev.type === "KO" && ev.category === "getup") data.count = GETUP_COUNT.out;
+    if (ev.type === "match_end") data.round = round;
+
+    if (stamped) {
+      const va = stamped[ids.a];
+      const vb = stamped[ids.b];
+      vitals = {
+        a: va ? { hp: va.hp, energy: va.energy, equilibrium: va.equilibrium } : vitals.a,
+        b: vb ? { hp: vb.hp, energy: vb.energy, equilibrium: vb.equilibrium } : vitals.b,
+      };
+    }
+    const hud: HudFrame = {
+      round,
+      ticksRemaining: Math.max(0, ticksPerRound - roundTick),
+      tickDurationMs,
+      a: { ...max.a, ...vitals.a, punchesLanded: landed.a },
+      b: { ...max.b, ...vitals.b, punchesLanded: landed.b },
+    };
+    data.hud = hud;
+
+    events.push({
+      ...ev,
+      tick: (round - 1) * ticksPerRound + roundTick,
+      highlight,
+      category,
+      data,
+    });
+  });
+
+  return { events, summary: summarizeBout(result, ids) };
+}
+
+function isHudFrame(value: unknown): value is HudFrame {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "a" in value &&
+    "b" in value &&
+    "round" in value
+  );
+}
+
+/** HUD for a log position: the latest `data.hud` frame at or before it. */
+export function hudAt(
+  log: readonly GameEvent[],
+  index: number,
+  names: Record<Side, string>,
+  ids: FighterIds = DEFAULT_FIGHTER_IDS,
+): MatchHudSnapshot | null {
+  for (let i = Math.min(index, log.length - 1); i >= 0; i--) {
+    const frame = log[i]?.data?.hud;
+    if (!isHudFrame(frame)) continue;
+    return {
+      round: frame.round,
+      ticksRemaining: frame.ticksRemaining,
+      tickDurationMs: frame.tickDurationMs,
+      fighterA: { id: ids.a, name: names.a, ...frame.a },
+      fighterB: { id: ids.b, name: names.b, ...frame.b },
+    };
+  }
+  return null;
+}
