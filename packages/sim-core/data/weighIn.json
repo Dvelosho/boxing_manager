@@ -1,0 +1,16 @@
+{
+  "version": "1.0",
+  "toleranceKg": 0,
+  "eventRules": {
+    "friendly": "fine",
+    "ranking": "fine",
+    "special": "strict"
+  },
+  "fine": {
+    "perKg": 40,
+    "step": 5,
+    "minimum": 50,
+    "energyPenaltyPerKg": 0.06,
+    "maxEnergyPenalty": 0.3
+  }
+}

@@ -1,4 +1,6 @@
 import { simulateMatch, type SimulateMatchResult } from "./match.js";
+import { fightSeed } from "./rng.js";
+export { fightSeed };
 import { initFighterState, type PrimaryStats } from "./stats.js";
 import { MatchConfigSchema, RoundPlanSchema, type RoundPlan } from "./types.js";
 
@@ -21,6 +23,10 @@ export type BoutFighter = {
   skills: Record<string, number>;
   combosSkill: number;
   learnedCombos: string[];
+  /** Reach in cm (data/body.json); favors jab and cross from afar. */
+  reachCm?: number;
+  /** Share (0–1) of his maximum energy the boxer starts with; 1 when missing. */
+  startEnergy?: number;
   /** Plan per round (index 0 = round 1); the last one repeats if short. */
   plans: RoundPlan[];
 };
@@ -31,20 +37,6 @@ export type BoutInput = {
   fighter1: BoutFighter;
   fighter2: BoutFighter;
 };
-
-/**
- * 32-bit FNV-1a seed from stable text parts (ids, dates). Same parts → same
- * seed on every device and reload; never use time or Math.random here.
- */
-export function fightSeed(...parts: readonly string[]): number {
-  const text = parts.join("|");
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
-}
 
 function planFor(fighter: BoutFighter, round0: number): RoundPlan {
   const plan =
@@ -67,12 +59,18 @@ export function simulateBout(input: BoutInput): SimulateMatchResult {
     plan1: planFor(input.fighter1, r),
     plan2: planFor(input.fighter2, r),
   }));
-  const build = (f: BoutFighter, plan: RoundPlan, id: string) =>
-    initFighterState(f.primaries, f.style, plan.postura, plan.guardia, id, {
+  const build = (f: BoutFighter, plan: RoundPlan, id: string) => {
+    const state = initFighterState(f.primaries, f.style, plan.postura, plan.guardia, id, {
       skills: f.skills,
       combosSkill: f.combosSkill,
       learnedCombos: f.learnedCombos,
     });
+    if (f.reachCm !== undefined) state.reachCm = f.reachCm;
+    if (f.startEnergy !== undefined) {
+      state.energy = state.energyMax * Math.min(1, Math.max(0, f.startEnergy));
+    }
+    return state;
+  };
   return simulateMatch(config, plans, config.seed, {
     fighter1: build(input.fighter1, plans[0]!.plan1, BOUT_FIGHTER_IDS.a),
     fighter2: build(input.fighter2, plans[0]!.plan2, BOUT_FIGHTER_IDS.b),

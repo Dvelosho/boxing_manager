@@ -1,0 +1,137 @@
+{
+  "version": "1.0",
+  "weightClasses": [
+    {
+      "id": "mosca",
+      "label": "Mosca",
+      "maxKg": 51,
+      "height": [
+        155,
+        170
+      ]
+    },
+    {
+      "id": "gallo",
+      "label": "Gallo",
+      "maxKg": 54,
+      "height": [
+        158,
+        173
+      ]
+    },
+    {
+      "id": "pluma",
+      "label": "Pluma",
+      "maxKg": 57,
+      "height": [
+        162,
+        177
+      ]
+    },
+    {
+      "id": "ligero",
+      "label": "Ligero",
+      "maxKg": 61,
+      "height": [
+        165,
+        180
+      ]
+    },
+    {
+      "id": "welter",
+      "label": "Welter",
+      "maxKg": 67,
+      "height": [
+        170,
+        185
+      ]
+    },
+    {
+      "id": "mediano",
+      "label": "Mediano",
+      "maxKg": 73,
+      "height": [
+        173,
+        188
+      ]
+    },
+    {
+      "id": "semipesado",
+      "label": "Semipesado",
+      "maxKg": 80,
+      "height": [
+        176,
+        192
+      ]
+    },
+    {
+      "id": "pesado",
+      "label": "Pesado",
+      "maxKg": null,
+      "height": [
+        180,
+        200
+      ]
+    }
+  ],
+  "legacyAliases": {
+    "medio": "mediano"
+  },
+  "floorKg": 46,
+  "openCapKg": 105,
+  "edgeMarginKg": 0.5,
+  "young": {
+    "belowAge": 20,
+    "heightPenaltyCm": 3
+  },
+  "complexions": [
+    {
+      "id": "ligera",
+      "label": "Ligera",
+      "bmi": [
+        18.0,
+        19.8
+      ],
+      "weight": 0.3
+    },
+    {
+      "id": "media",
+      "label": "Media",
+      "bmi": [
+        19.8,
+        22.0
+      ],
+      "weight": 0.5
+    },
+    {
+      "id": "robusta",
+      "label": "Robusta",
+      "bmi": [
+        22.0,
+        24.5
+      ],
+      "weight": 0.2
+    }
+  ],
+  "defaultComplexion": "media",
+  "reach": {
+    "ratio": {
+      "min": 0.98,
+      "max": 1.06,
+      "default": 1.02
+    }
+  },
+  "combat": {
+    "moves": [
+      "jab",
+      "cross",
+      "directo"
+    ],
+    "referenceDiffCm": 15,
+    "accuracyBonus": {
+      "close": 0,
+      "mid": 0.012,
+      "long": 0.035
+    }
+  }
+}

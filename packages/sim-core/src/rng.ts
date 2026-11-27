@@ -46,3 +46,17 @@ export function createRng(seed: number): RNG {
 
   return rng;
 }
+
+/**
+ * 32-bit FNV-1a seed from stable text parts (ids, dates). Same parts → same
+ * seed on every device and reload; never use time or Math.random here.
+ */
+export function fightSeed(...parts: readonly string[]): number {
+  const text = parts.join("|");
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}

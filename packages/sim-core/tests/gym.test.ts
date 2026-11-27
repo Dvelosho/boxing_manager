@@ -4,6 +4,7 @@ import {
   boxerPopularityCap,
   boxerSlots,
   buyExtraSlot,
+  chargeFine,
   canAddBoxer,
   extraSlotPrice,
   fightSalary,
@@ -315,5 +316,15 @@ describe("gym popularity decay", () => {
     const later = advanceGym(s, addDays(D0, graceDays + 20), []).state;
     expect(later.popularity).toBeLessThan(30);
     expect(later.popularity).toBeGreaterThan(25);
+  });
+});
+
+describe("chargeFine", () => {
+  it("charges the fine to the cash box and the ledger, even into debt", () => {
+    const s = withCash(30);
+    const out = chargeFine(s, { kind: "entrenamiento", label: "Multa", amount: 50, date: D0, boxerId: "b1" });
+    expect(out.cash).toBe(-20);
+    expect(out.ledger.at(-1)).toMatchObject({ kind: "multa", amount: -50, boxerId: "b1" });
+    expect(chargeFine(s, { kind: "multa", label: "x", amount: 0, date: D0 })).toBe(s);
   });
 });
