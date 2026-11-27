@@ -50,7 +50,7 @@ export function GymPage() {
   const alerts = useManagerStore((s) => s.alerts());
   const buyGymSlot = useManagerStore((s) => s.buyGymSlot);
   const upgradeGymLevel = useManagerStore((s) => s.upgradeGymLevel);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const slots = boxerSlots(gymState);
   const week = projectWeek(gymState);
@@ -201,8 +201,12 @@ export function GymPage() {
 
       <Card title="Tienda" testId="gym-shop">
         {message && (
-          <p className="mb-2 text-sm text-brand-light" role="alert">
-            {message}
+          <p
+            className={`mb-2 text-sm ${message.ok ? "text-green-400" : "text-brand-light"}`}
+            role="alert"
+            data-testid="shop-message"
+          >
+            {message.text}
           </p>
         )}
         <div className="flex flex-col gap-3">
@@ -228,7 +232,11 @@ export function GymPage() {
               data-testid="buy-slot"
               onClick={() => {
                 const res = buyGymSlot();
-                setMessage(res.ok ? "Compraste un cupo de boxeador." : res.reason);
+                setMessage(
+                  res.ok
+                    ? { ok: true, text: "Compraste un cupo de boxeador." }
+                    : { ok: false, text: res.reason },
+                );
               }}
             >
               Comprar cupo
@@ -259,7 +267,11 @@ export function GymPage() {
                   data-testid="upgrade-gym"
                   onClick={() => {
                     const res = upgradeGymLevel();
-                    setMessage(res.ok ? `El gym subió a nivel ${next.level}.` : res.reason);
+                    setMessage(
+                      res.ok
+                        ? { ok: true, text: `El gym subió a nivel ${next.level}.` }
+                        : { ok: false, text: res.reason },
+                    );
                   }}
                 >
                   Mejorar gym
