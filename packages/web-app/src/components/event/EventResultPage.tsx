@@ -1,6 +1,13 @@
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useManagerStore } from "../../stores/managerStore";
 import { FightEconomySummary } from "../economy/FightEconomySummary";
+import type { FightResultMethod } from "../../data/types";
+
+const METHOD_LABEL: Record<FightResultMethod, string> = {
+  ko: "KO",
+  tko: "KO técnico",
+  decision: "Decisión",
+};
 
 export function EventResultPage() {
   const { id } = useParams<{ id: string }>();
@@ -44,6 +51,47 @@ export function EventResultPage() {
           </p>
         )}
       </div>
+
+      {result?.punches && (
+        <dl
+          className="grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1 rounded-md border border-white/10 p-4 text-sm"
+          data-testid="fight-stats"
+        >
+          <dt className="text-[var(--color-muted)]">Método</dt>
+          <dd className="col-span-2 text-right font-semibold" data-testid="fight-method">
+            {METHOD_LABEL[result.method ?? "decision"]}
+            {result.round ? ` · asalto ${result.round}` : ""}
+          </dd>
+          <dt className="text-[var(--color-muted)]" />
+          <dd className="text-right text-xs text-[var(--color-muted)]">
+            {player?.name ?? "Tú"}
+          </dd>
+          <dd className="text-right text-xs text-[var(--color-muted)]">
+            {rival?.name ?? "Rival"}
+          </dd>
+          <dt className="text-[var(--color-muted)]">Golpes conectados</dt>
+          <dd className="text-right tabular-nums">
+            {result.punches.player.landed}/{result.punches.player.thrown}
+          </dd>
+          <dd className="text-right tabular-nums">
+            {result.punches.rival.landed}/{result.punches.rival.thrown}
+          </dd>
+          {result.knockdowns && (
+            <>
+              <dt className="text-[var(--color-muted)]">Caídas provocadas</dt>
+              <dd className="text-right tabular-nums">{result.knockdowns.player}</dd>
+              <dd className="text-right tabular-nums">{result.knockdowns.rival}</dd>
+            </>
+          )}
+          {result.score && result.method === "decision" && (
+            <>
+              <dt className="text-[var(--color-muted)]">Tarjetas</dt>
+              <dd className="text-right tabular-nums">{result.score.player}</dd>
+              <dd className="text-right tabular-nums">{result.score.rival}</dd>
+            </>
+          )}
+        </dl>
+      )}
 
       {result?.economy && (
         <FightEconomySummary report={result.economy} gym={result.gym} />

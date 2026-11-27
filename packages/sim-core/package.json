@@ -46,6 +46,10 @@
       "types": "./dist/combos.d.ts",
       "import": "./dist/combos.js"
     },
+    "./bout": {
+      "types": "./dist/bout.d.ts",
+      "import": "./dist/bout.js"
+    },
     "./types": {
       "types": "./dist/types.d.ts",
       "import": "./dist/types.js"

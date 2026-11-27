@@ -104,8 +104,14 @@ export function EventPrepPage() {
         </aside>
       )}
       <RoundPreparation
-        onConfirm={() => {
-          updateEvent(event.id, { status: "fight" });
+        onConfirm={(confirmed) => {
+          updateEvent(event.id, {
+            status: "fight",
+            preparation: {
+              playerStyle: confirmed.playerStyle,
+              plansByRound: confirmed.plansByRound,
+            },
+          });
           navigate(`/evento/${event.id}/pelea`);
         }}
       />

@@ -8,21 +8,58 @@ import {
   eventCorner,
   eventSide,
   paletteFor,
+  sideOfFighter,
   type FighterIds,
   type Side,
 } from "../../utils/corners";
+import { punchLabel } from "../../data/actionLabels";
 
-const TEMPLATES: Record<string, (e: GameEvent) => string> = {
+type Names = { a: string; b: string };
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function winnerName(e: GameEvent, names: Names, ids: FighterIds): string | null {
+  const side = sideOfFighter(e.data.winner, ids);
+  return side ? names[side] : null;
+}
+
+function matchEndLine(e: GameEvent, names: Names, ids: FighterIds): string {
+  const winner = winnerName(e, names, ids);
+  const score = `${String(e.data.score1 ?? 0)}-${String(e.data.score2 ?? 0)}`;
+  if (e.data.method === "ko" || e.data.method === "tko") {
+    const how = e.data.method === "ko" ? "KO" : "KO técnico";
+    return winner
+      ? `¡${winner} gana por ${how} en el asalto ${String(e.data.round ?? "")}!`
+      : `Fin del combate por ${how}.`;
+  }
+  if (e.data.method === "decision") {
+    return winner
+      ? `Las tarjetas dicen ${score}: ¡${winner} gana por decisión!`
+      : `Las tarjetas dicen ${score}: empate.`;
+  }
+  return "Suena la campana final.";
+}
+
+const TEMPLATES: Record<
+  string,
+  (e: GameEvent, names: Names, ids: FighterIds) => string
+> = {
   punch_landed: (e) =>
-    `¡${String(e.data.action ?? "Golpe")} conecta${e.highlight === "critical" ? " limpio" : ""}!`,
-  punch_missed: () => "Falla el intento…",
-  punch_blocked: () => "Bloqueado con la guardia.",
+    `¡${capitalize(punchLabel(e.data.actionId))} conecta${e.data.punchTarget === "body" ? " al cuerpo" : ""}!`,
+  punch_missed: (e) =>
+    e.data.evaded === true
+      ? `Lanza el ${punchLabel(e.data.actionId)}… ¡y se lo esquivan!`
+      : `Falla el ${punchLabel(e.data.actionId)}.`,
+  punch_blocked: (e) => `${capitalize(punchLabel(e.data.actionId))} contra la guardia.`,
   KNOCKDOWN: () => "¡¡CAÍDA!! El árbitro empieza la cuenta.",
   getup: (e) =>
     e.data.success === false
-      ? "No se levanta a tiempo…"
-      : "¡Se levanta! Sigue en pelea.",
-  KO: () => "¡KNOCKOUT! Fin del combate.",
+      ? `Sigue en la lona… ¡${String(e.data.count ?? "")}!`
+      : `¡Se levanta a la cuenta de ${String(e.data.count ?? 8)}! Sigue en pelea.`,
+  KO: (e) =>
+    typeof e.data.count === "number"
+      ? `…¡9 y ${e.data.count}! No se levanta. ¡KNOCKOUT!`
+      : "¡KNOCKOUT! Fin del combate.",
   TKO: () => "El árbitro detiene el combate. ¡TKO!",
   CUT: () => "Se abre un corte.",
   STAGGER: () => "Tambalea tras el impacto.",
@@ -30,15 +67,19 @@ const TEMPLATES: Record<string, (e: GameEvent) => string> = {
   combo: (e) =>
     `¡Combinación${e.data.exclusive === true ? " de estilo" : ""}! ${String(e.data.name ?? e.data.comboId ?? "")}`.trim(),
   round_start: (e) => `Comienza el asalto ${String(e.data.round ?? "")}.`,
-  round_end: () => "Fin del asalto.",
-  match_end: () => "Suena la campana final.",
+  round_end: (e) =>
+    typeof e.data.round === "number" ? `Fin del asalto ${e.data.round}.` : "Fin del asalto.",
+  match_end: matchEndLine,
   phase_event: (e) => String(e.data.message ?? "El ritmo cambia."),
   info: (e) => String(e.data.message ?? ""),
 };
 
-function lineFor(event: GameEvent): string {
+/** Lines that already name the boxers (no name prefix needed). */
+const SELF_NAMED = new Set(["phase_event"]);
+
+function lineFor(event: GameEvent, names: Names, ids: FighterIds): string {
   const fn = TEMPLATES[event.type];
-  if (fn) return fn(event);
+  if (fn) return fn(event, names, ids);
   if (event.highlight === "epic") return "¡Momento épico en el ring!";
   return "";
 }
@@ -79,11 +120,17 @@ export function Narrator({
     const key = `${event.tick}:${event.type}:${event.target}`;
     if (lastKey.current === key) return;
     lastKey.current = key;
-    const text = lineFor(event);
+    const text = lineFor(event, { a: fighterAName, b: fighterBName }, ids);
     if (!text) return;
     const id = ++seqRef.current;
     const side = eventSide(event, ids);
-    const name = side === "a" ? fighterAName : side === "b" ? fighterBName : null;
+    const name = SELF_NAMED.has(event.type)
+      ? null
+      : side === "a"
+        ? fighterAName
+        : side === "b"
+          ? fighterBName
+          : null;
     const corner = eventCorner(event, ids);
     setQueue((q) => {
       const next = [

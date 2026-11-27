@@ -1,0 +1,122 @@
+/**
+ * Builds sim-core's bout input from the stored manager data: the player's
+ * boxer with the plan confirmed in prep, the real rival and a seed that only
+ * depends on stable ids and dates, so reloading replays the same fight.
+ */
+import {
+  fightSeed,
+  type BoutFighter,
+  type BoutInput,
+} from "@boxing-manager/sim-core/bout";
+import type { RoundPlan } from "@boxing-manager/sim-core/types";
+import { emptyRoundPlan } from "../stores/preparationStore";
+import type { FightSummary } from "../utils/fightPlayback";
+import { DEFAULT_BOXER_STYLE } from "./boxerCreate";
+import type {
+  EventPreparation,
+  FightResultMethod,
+  ManagerBoxer,
+  ManagerEvent,
+} from "./types";
+
+/** Plan for every round: first learned stance and guard, slots left to the AI. */
+export function defaultPlans(boxer: ManagerBoxer, rounds: number): RoundPlan[] {
+  const plan = emptyRoundPlan(
+    boxer.learnedStances?.[0] ?? "orthodox",
+    boxer.learnedGuards?.[0] ?? "alta",
+  );
+  return Array.from({ length: rounds }, () => ({ ...plan }));
+}
+
+function preparedPlans(
+  boxer: ManagerBoxer,
+  rounds: number,
+  prep: EventPreparation | undefined,
+): RoundPlan[] {
+  const fallback = defaultPlans(boxer, rounds);
+  if (!prep) return fallback;
+  return fallback.map((plan, i) => prep.plansByRound[String(i + 1)] ?? plan);
+}
+
+export function boutFighter(
+  boxer: ManagerBoxer,
+  plans: RoundPlan[],
+  style?: string,
+): BoutFighter {
+  return {
+    primaries: {
+      fuerza: boxer.fuerza,
+      agilidad: boxer.agilidad,
+      vitalidad: boxer.vitalidad,
+    },
+    style: style || boxer.style || DEFAULT_BOXER_STYLE,
+    skills: { ...boxer.skills },
+    combosSkill: boxer.combosSkill ?? 0,
+    learnedCombos: [...(boxer.learnedCombos ?? [])],
+    plans,
+  };
+}
+
+const METHOD_TEXT: Record<FightResultMethod, string> = {
+  ko: "por KO",
+  tko: "por KO técnico",
+  decision: "por decisión",
+};
+
+type FightResultFields = Omit<
+  NonNullable<ManagerEvent["result"]>,
+  "finishedAt" | "economy" | "gym"
+>;
+
+/** Event result (player's point of view) from a simulated fight. */
+export function fightEventResult(
+  summary: FightSummary,
+  names: { a: string; b: string },
+): FightResultFields {
+  const outcome =
+    summary.winner === "a" ? "win" : summary.winner === "b" ? "loss" : "draw";
+  const score = `${summary.score.a}-${summary.score.b}`;
+  const [winner, loser] =
+    summary.winner === "b" ? [names.b, names.a] : [names.a, names.b];
+  const text =
+    summary.winner === "draw"
+      ? `${names.a} y ${names.b} empatan por decisión (${score}).`
+      : summary.method === "decision"
+        ? `${winner} derrota a ${loser} por decisión (${score}).`
+        : `${winner} derrota a ${loser} ${METHOD_TEXT[summary.method]} en el asalto ${summary.round}.`;
+  return {
+    outcome,
+    method: summary.method,
+    round: summary.round,
+    punches: { player: summary.punches.a, rival: summary.punches.b },
+    knockdowns: { player: summary.knockdowns.a, rival: summary.knockdowns.b },
+    score: { player: summary.score.a, rival: summary.score.b },
+    summary: text,
+  };
+}
+
+/** Same event, boxers and date → same seed on every reload and device. */
+export function eventFightSeed(
+  event: Pick<ManagerEvent, "id" | "boxerId" | "rivalId" | "date">,
+): number {
+  return fightSeed("pelea", event.id, event.boxerId, event.rivalId, event.date);
+}
+
+/** Player is fighter1 (blue corner, A); the rival is fighter2 (red, B). */
+export function boutInputFor(
+  event: ManagerEvent,
+  player: ManagerBoxer,
+  rival: ManagerBoxer,
+): BoutInput {
+  const prep = event.preparation;
+  return {
+    rounds: event.rounds,
+    seed: eventFightSeed(event),
+    fighter1: boutFighter(
+      player,
+      preparedPlans(player, event.rounds, prep),
+      prep?.playerStyle,
+    ),
+    fighter2: boutFighter(rival, defaultPlans(rival, event.rounds)),
+  };
+}

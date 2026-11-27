@@ -1,4 +1,4 @@
-import { useMemo, useCallback } from "react";
+import { useMemo } from "react";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 import { PixiRenderer } from "../../render/PixiRenderer";
 import { HUD } from "./HUD";
@@ -13,51 +13,41 @@ import { roundAt } from "../../utils/playbackTiming";
 import { ritmoAt } from "../../utils/ritmo";
 import { detectHitStreak } from "../../utils/hitStreak";
 import { StreakZoom } from "./StreakZoom";
-
-type MatchResult = {
-  events: number;
-  lastType?: string;
-};
+import { hudAt } from "../../utils/fightPlayback";
+import { DEFAULT_FIGHTER_IDS } from "../../utils/corners";
 
 type Props = {
   eventLog: GameEvent[];
-  onComplete?: (result: MatchResult) => void;
+  onComplete?: () => void;
   fighterAName?: string;
   fighterBName?: string;
-  hud?: MatchHudSnapshot;
   /** Rounds of the event (friendly 3, ranking 5); shown during breaks. */
   totalRounds?: number;
 };
 
 const SPEEDS: readonly PlaybackSpeed[] = PLAYBACK_SPEEDS;
 
-const DEMO_HUD: MatchHudSnapshot = {
-  round: 1,
-  ticksRemaining: 300,
-  tickDurationMs: 100,
-  fighterA: {
-    id: "a",
-    name: "Tú",
-    hp: 100,
-    hpMax: 100,
-    energy: 80,
-    energyMax: 100,
-    equilibrium: 90,
-    equilibriumMax: 100,
-    punchesLanded: 12,
-  },
-  fighterB: {
-    id: "b",
-    name: "Rival",
-    hp: 88,
-    hpMax: 100,
-    energy: 70,
-    energyMax: 100,
-    equilibrium: 75,
-    equilibriumMax: 100,
-    punchesLanded: 9,
-  },
-};
+/** HUD for logs without `data.hud` frames: full bars, no punches yet. */
+function emptyHud(names: { a: string; b: string }, round: number): MatchHudSnapshot {
+  const side = (id: string, name: string) => ({
+    id,
+    name,
+    hp: 1,
+    hpMax: 1,
+    energy: 1,
+    energyMax: 1,
+    equilibrium: 1,
+    equilibriumMax: 1,
+    punchesLanded: 0,
+  });
+  return {
+    round,
+    ticksRemaining: 0,
+    tickDurationMs: 100,
+    fighterA: side(DEFAULT_FIGHTER_IDS.a, names.a),
+    fighterB: side(DEFAULT_FIGHTER_IDS.b, names.b),
+  };
+}
 
 /** Match playback with Pixi canvas + controls (ÉPICA 8 B.3). */
 export function MatchPlayer({
@@ -65,41 +55,25 @@ export function MatchPlayer({
   onComplete,
   fighterAName = "Tú",
   fighterBName = "Rival",
-  hud: hudProp,
   totalRounds,
 }: Props) {
-  const handleComplete = useCallback(() => {
-    onComplete?.({
-      events: eventLog.length,
-      lastType: eventLog[eventLog.length - 1]?.type,
-    });
-  }, [eventLog, onComplete]);
-
   const { playing, speed, seekIndex, currentEvent, progress, rest, skipRest } =
-    useMatch(
-      eventLog,
-      handleComplete,
-    );
+    useMatch(eventLog, onComplete);
 
   const togglePlaying = useMatchStore((s) => s.togglePlaying);
   const setSpeed = useMatchStore((s) => s.setSpeed);
   const setSeekIndex = useMatchStore((s) => s.setSeekIndex);
-  const storeHud = useMatchStore((s) => s.hud);
 
-  const baseHud = hudProp ?? storeHud ?? {
-    ...DEMO_HUD,
-    fighterA: { ...DEMO_HUD.fighterA, name: fighterAName },
-    fighterB: { ...DEMO_HUD.fighterB, name: fighterBName },
-  };
+  const names = { a: fighterAName, b: fighterBName };
+  const baseHud =
+    hudAt(eventLog, seekIndex, names) ??
+    emptyHud(names, roundAt(eventLog, seekIndex));
   const ritmo = ritmoAt(eventLog, seekIndex);
-  const hud: MatchHudSnapshot = hudProp
-    ? baseHud
-    : {
-        ...baseHud,
-        round: roundAt(eventLog, seekIndex),
-        fighterA: { ...baseHud.fighterA, ritmo: ritmo.a, ritmoMax: ritmo.max },
-        fighterB: { ...baseHud.fighterB, ritmo: ritmo.b, ritmoMax: ritmo.max },
-      };
+  const hud: MatchHudSnapshot = {
+    ...baseHud,
+    fighterA: { ...baseHud.fighterA, ritmo: ritmo.a, ritmoMax: ritmo.max },
+    fighterB: { ...baseHud.fighterB, ritmo: ritmo.b, ritmoMax: ritmo.max },
+  };
 
   const streak = useMemo(
     () => detectHitStreak(eventLog, seekIndex),

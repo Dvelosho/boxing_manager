@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MatchPlayer } from "../src/components/match/MatchPlayer";
 import { useMatchStore } from "../src/stores/matchStore";
-import { buildDemoEvents } from "../src/data/demoFight";
+import { decisionLog } from "./helpers/fights";
 import {
   EVENT_INTERVAL_MS,
   ROUND_BREAK_MS,
@@ -19,7 +19,7 @@ vi.mock("../src/render/PixiRenderer", () => ({
 }));
 
 function breakCount(rounds: number): number {
-  const log = buildDemoEvents(rounds);
+  const log = decisionLog(rounds);
   return log.filter((_, i) => roundBreakAt(log, i) !== null).length;
 }
 
@@ -35,8 +35,8 @@ describe("playbackTiming", () => {
   });
 
   it("retiene más los eventos dramáticos", () => {
-    const log = buildDemoEvents(1);
-    const plain = log.find((e) => e.type === "punch_blocked");
+    const log = decisionLog(1);
+    const plain = log.find((e) => e.highlight === "none");
     const knockdown = log.find((e) => e.type === "KNOCKDOWN");
     expect(eventHoldMs(knockdown)).toBeGreaterThan(eventHoldMs(plain));
     expect(eventHoldMs(plain)).toBe(EVENT_INTERVAL_MS);
@@ -49,7 +49,7 @@ describe("playbackTiming", () => {
   });
 
   it("el último round no descansa y roundAt sigue el round actual", () => {
-    const log = buildDemoEvents(3);
+    const log = decisionLog(3);
     const lastRoundEnd = log.map((e) => e.type).lastIndexOf("round_end");
     expect(roundBreakAt(log, lastRoundEnd)).toBeNull();
     expect(roundAt(log, lastRoundEnd)).toBe(3);
@@ -84,7 +84,7 @@ describe("MatchPlayer pacing", () => {
   }
 
   it("espera EVENT_INTERVAL_MS antes de avanzar y escala con la velocidad", () => {
-    const log = buildDemoEvents(2);
+    const log = decisionLog(2);
     render(<MatchPlayer eventLog={log} totalRounds={2} />);
     act(() => useMatchStore.getState().setPlaying(true));
 
@@ -97,12 +97,12 @@ describe("MatchPlayer pacing", () => {
 
     act(() => useMatchStore.getState().setSpeed(4));
     const before = useMatchStore.getState().seekIndex;
-    advance(EVENT_INTERVAL_MS / 4 + 150);
+    advance(eventHoldMs(log[before]) / 4 + 150);
     expect(useMatchStore.getState().seekIndex).toBeGreaterThan(before);
   });
 
   it("muestra la pausa entre rounds y arranca el siguiente", () => {
-    const log = buildDemoEvents(3);
+    const log = decisionLog(3);
     const endIdx = log.findIndex((e) => e.type === "round_end");
     render(<MatchPlayer eventLog={log} totalRounds={3} />);
     act(() => {
@@ -128,7 +128,7 @@ describe("MatchPlayer pacing", () => {
   });
 
   it("la pausa también escala con la velocidad", () => {
-    const log = buildDemoEvents(2);
+    const log = decisionLog(2);
     const endIdx = log.findIndex((e) => e.type === "round_end");
     render(<MatchPlayer eventLog={log} totalRounds={2} />);
     act(() => {
@@ -141,7 +141,7 @@ describe("MatchPlayer pacing", () => {
   });
 
   it("Saltar descanso salta la pausa", () => {
-    const log = buildDemoEvents(2);
+    const log = decisionLog(2);
     const endIdx = log.findIndex((e) => e.type === "round_end");
     render(<MatchPlayer eventLog={log} totalRounds={2} />);
     act(() => {
@@ -157,7 +157,7 @@ describe("MatchPlayer pacing", () => {
   });
 
   it("no hay pausa tras el último round y completa la pelea", () => {
-    const log = buildDemoEvents(2);
+    const log = decisionLog(2);
     const onComplete = vi.fn();
     render(<MatchPlayer eventLog={log} totalRounds={2} onComplete={onComplete} />);
     const lastRoundEnd = log.map((e) => e.type).lastIndexOf("round_end");
@@ -172,7 +172,7 @@ describe("MatchPlayer pacing", () => {
   });
 
   it("los controles de pausa y velocidad siguen funcionando", async () => {
-    const log = buildDemoEvents(1);
+    const log = decisionLog(1);
     vi.useRealTimers();
     render(<MatchPlayer eventLog={log} />);
     const user = userEvent.setup();

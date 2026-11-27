@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { simulateBout } from "@boxing-manager/sim-core/bout";
 import { MatchPlayer } from "../match/MatchPlayer";
 import { useManagerStore } from "../../stores/managerStore";
-import { usePreparationStore } from "../../stores/preparationStore";
-import { buildDemoEvents } from "../../data/demoFight";
+import { boutInputFor, fightEventResult } from "../../data/fightSetup";
+import { buildFightPlayback } from "../../utils/fightPlayback";
 
 export function EventFightPage() {
   const { id } = useParams<{ id: string }>();
@@ -11,27 +12,30 @@ export function EventFightPage() {
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const finishEvent = useManagerStore((s) => s.finishEvent);
   const navigate = useNavigate();
-  const playerCard = usePreparationStore((s) => s.player);
-  const rivalCard = usePreparationStore((s) => s.rival);
 
   const event = id ? getEvent(id) : undefined;
   const player = event ? getBoxer(event.boxerId) : undefined;
   const rival = event ? getBoxer(event.rivalId) : undefined;
 
-  const names = useMemo(
-    () => ({
-      a: playerCard.name || player?.name || "Tú",
-      b: rivalCard.name || rival?.name || "Rival",
-    }),
-    [player, playerCard.name, rival, rivalCard.name],
-  );
+  const fight = useMemo(() => {
+    if (!event || !player || !rival) return null;
+    const names = { a: player.name, b: rival.name };
+    const result = simulateBout(boutInputFor(event, player, rival));
+    return { names, ...buildFightPlayback(result, { names }) };
+    // Re-simulate only when the bout's inputs change, not on unrelated commits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event?.id, event?.date, event?.rounds, event?.preparation, player, rival]);
 
-  const demoEvents = useMemo(
-    () => buildDemoEvents(event?.rounds ?? 1),
-    [event?.rounds],
-  );
+  const onComplete = useCallback(() => {
+    if (!event || !fight) return;
+    finishEvent(event.id, {
+      ...fightEventResult(fight.summary, fight.names),
+      finishedAt: new Date().toISOString(),
+    });
+    navigate(`/evento/${event.id}/resultado`);
+  }, [event, fight, finishEvent, navigate]);
 
-  if (!event || !player || !rival) {
+  if (!event || !player || !rival || !fight) {
     return <Navigate to="/evento/nuevo" replace />;
   }
 
@@ -41,19 +45,11 @@ export function EventFightPage() {
 
   return (
     <MatchPlayer
-      eventLog={demoEvents}
+      eventLog={fight.events}
       totalRounds={event.rounds}
-      fighterAName={names.a}
-      fighterBName={names.b}
-      onComplete={() => {
-        // Demo playback awards a win so the result screen has real feedback.
-        finishEvent(event.id, {
-          outcome: "win",
-          summary: `${names.a} derrota a ${names.b} por decisión (demo).`,
-          finishedAt: new Date().toISOString(),
-        });
-        navigate(`/evento/${event.id}/resultado`);
-      }}
+      fighterAName={fight.names.a}
+      fighterBName={fight.names.b}
+      onComplete={onComplete}
     />
   );
 }
