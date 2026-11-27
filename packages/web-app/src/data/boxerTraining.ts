@@ -15,6 +15,14 @@ import {
   ensureTrainingFields,
   trainingConfig,
 } from "@boxing-manager/sim-core/training";
+import {
+  baseWeight,
+  bodyForId,
+  clampReach,
+  defaultReach,
+  normalizeWeightClassId,
+  getComplexion,
+} from "@boxing-manager/sim-core/body";
 import { createFighterProfile } from "@boxing-manager/sim-core/unlocks";
 import type { FighterProfile } from "@boxing-manager/sim-core/types";
 import {
@@ -22,9 +30,12 @@ import {
   NOVICE_MOVE_SKILL,
   skillsFromMoves,
 } from "./boxerCreate";
-import type { LegacyBoxer, ManagerBoxer } from "./types";
+import type { BoxerBodyFields, LegacyBoxer, ManagerBoxer } from "./types";
 
 export const DEFAULT_LEARNED_STANCES = ["orthodox", "southpaw"] as const;
+
+/** Class given to a saved boxer whose weight class name is not recognized. */
+export const FALLBACK_WEIGHT_CLASS = "ligero";
 
 export const DEFAULT_BOXER_AGE = trainingConfig.calendar.defaultAge;
 
@@ -56,15 +67,20 @@ export function withTrainingDefaults(
     Array.isArray(b.learnedStances) && b.learnedStances.length > 0
       ? b.learnedStances
       : [...DEFAULT_LEARNED_STANCES];
+  const age = clampAge(b.age);
+  const weightClass = normalizeWeightClassId(b.weightClass) ?? FALLBACK_WEIGHT_CLASS;
+  const body = bodyWithDefaults(b, weightClass, age);
   const base: ManagerBoxer = {
     ...b,
+    weightClass,
+    ...body,
     style,
     learnedGuards,
     skills,
     combosSkill,
     learnedCombos,
     learnedStances,
-    age: clampAge(b.age),
+    age,
     careerDays: b.careerDays ?? 0,
     aptitudes: b.aptitudes ?? {},
     learningProgress: b.learningProgress ?? {},
@@ -73,6 +89,36 @@ export function withTrainingDefaults(
   };
   const profile = ensureTrainingFields(toProfile(base));
   return { ...base, aptitudes: profile.aptitudes };
+}
+
+/**
+ * Height, reach, weight and build of a boxer saved without them: stable per
+ * boxer id, inside his weight class. Fields already saved are kept.
+ */
+function bodyWithDefaults(
+  b: Pick<LegacyBoxer, "id" | "heightCm" | "reachCm" | "weightKg" | "complexion">,
+  weightClass: string,
+  age: number,
+): BoxerBodyFields {
+  const generated = bodyForId(b.id, weightClass, age);
+  const heightCm = b.heightCm ?? generated.heightCm;
+  const complexion = b.complexion
+    ? getComplexion(b.complexion).id
+    : generated.complexion;
+  const sameHeight = b.heightCm === undefined;
+  return {
+    heightCm,
+    complexion,
+    reachCm: clampReach(
+      heightCm,
+      b.reachCm ?? (sameHeight ? generated.reachCm : defaultReach(heightCm)),
+    ),
+    weightKg:
+      b.weightKg ??
+      (sameHeight && !b.complexion
+        ? generated.weightKg
+        : baseWeight(heightCm, complexion, weightClass)),
+  };
 }
 
 function clampAge(age: number | undefined): number {

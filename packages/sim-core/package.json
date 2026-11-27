@@ -54,6 +54,18 @@
       "types": "./dist/bout.d.ts",
       "import": "./dist/bout.js"
     },
+    "./body": {
+      "types": "./dist/body.d.ts",
+      "import": "./dist/body.js"
+    },
+    "./weighIn": {
+      "types": "./dist/weighIn.d.ts",
+      "import": "./dist/weighIn.js"
+    },
+    "./rivals": {
+      "types": "./dist/rivals.d.ts",
+      "import": "./dist/rivals.js"
+    },
     "./types": {
       "types": "./dist/types.d.ts",
       "import": "./dist/types.js"

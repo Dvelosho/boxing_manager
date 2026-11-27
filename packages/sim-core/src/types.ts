@@ -162,6 +162,8 @@ export const FighterStateSchema = z.object({
   combosSkill: z.number().min(0).max(100).default(0),
   /** Combo ids this fighter has learned. */
   learnedCombos: z.array(z.string()).default([]),
+  /** Reach in cm; favors jab and cross from afar (data/body.json). Unset = no effect. */
+  reachCm: z.number().positive().optional(),
 });
 export type FighterState = z.infer<typeof FighterStateSchema>;
 

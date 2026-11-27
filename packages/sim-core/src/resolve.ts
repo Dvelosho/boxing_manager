@@ -1,4 +1,5 @@
 import { getStyleActionMods, tuningCatalog } from "./catalog.js";
+import { reachAccuracyBonus } from "./body.js";
 import {
   isDistanceValidForAction,
   normalizeDistance,
@@ -164,6 +165,7 @@ export function resolveHit(
   if (styleMods.accuracy !== undefined) {
     p += styleMods.accuracy;
   }
+  p += reachAccuracyBonus(action.id, distance, attacker.reachCm, defender.reachCm);
   if (options.combo) {
     p = (p + options.combo.modifiers.accuracyBonus) *
       options.combo.modifiers.accuracyMult;

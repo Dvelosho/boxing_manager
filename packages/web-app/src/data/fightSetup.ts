@@ -42,6 +42,7 @@ export function boutFighter(
   boxer: ManagerBoxer,
   plans: RoundPlan[],
   style?: string,
+  startEnergy?: number,
 ): BoutFighter {
   return {
     primaries: {
@@ -53,6 +54,8 @@ export function boutFighter(
     skills: { ...boxer.skills },
     combosSkill: boxer.combosSkill ?? 0,
     learnedCombos: [...(boxer.learnedCombos ?? [])],
+    reachCm: boxer.reachCm,
+    ...(startEnergy !== undefined ? { startEnergy } : {}),
     plans,
   };
 }
@@ -102,6 +105,12 @@ export function eventFightSeed(
   return fightSeed("pelea", event.id, event.boxerId, event.rivalId, event.date);
 }
 
+/** Energy the player starts with: a weigh-in fine leaves him a little drained. */
+export function startEnergyOf(event: Pick<ManagerEvent, "weighIn">): number | undefined {
+  const penalty = event.weighIn?.energyPenalty ?? 0;
+  return penalty > 0 ? 1 - penalty : undefined;
+}
+
 /** Player is fighter1 (blue corner, A); the rival is fighter2 (red, B). */
 export function boutInputFor(
   event: ManagerEvent,
@@ -116,6 +125,7 @@ export function boutInputFor(
       player,
       preparedPlans(player, event.rounds, prep),
       prep?.playerStyle,
+      startEnergyOf(event),
     ),
     fighter2: boutFighter(rival, defaultPlans(rival, event.rounds)),
   };

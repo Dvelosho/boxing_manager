@@ -124,3 +124,55 @@ describe("simulateBout", () => {
     expect(short.roundStats.length).toBeGreaterThan(0);
   });
 });
+
+describe("body in the bout", () => {
+  it("starts with less energy after a weigh-in fine, and keeps it with no penalty", () => {
+    const full = simulateBout({ ...input(5, 1), fighter1: { ...player, startEnergy: 1 } });
+    const same = simulateBout({ ...input(5, 1), fighter1: player });
+    expect(full.eventLog).toEqual(same.eventLog);
+    const tired = simulateBout({ ...input(5, 1), fighter1: { ...player, startEnergy: 0.6 } });
+    expect(tired.eventLog).not.toEqual(same.eventLog);
+  });
+
+  it("an equal reach is the same fight as no reach; a different one changes it", () => {
+    const base = simulateBout(input(11, 3));
+    const equal = simulateBout({
+      ...input(11, 3),
+      fighter1: { ...player, reachCm: 180 },
+      fighter2: { ...rival, reachCm: 180 },
+    });
+    expect(equal.eventLog).toEqual(base.eventLog);
+    const longer = simulateBout({
+      ...input(11, 3),
+      fighter1: { ...player, reachCm: 195 },
+      fighter2: { ...rival, reachCm: 175 },
+    });
+    expect(longer.eventLog).not.toEqual(base.eventLog);
+  });
+
+  it("longer reach wins a little more: moderate, never decisive", () => {
+    const mirror = (reachCm: number): BoutFighter => ({
+      primaries: { fuerza: 60, agilidad: 60, vitalidad: 60 },
+      style: "estilista",
+      skills: { jab: 50, cross: 50, hook: 50, uppercut: 50 },
+      combosSkill: 30,
+      learnedCombos: [],
+      reachCm,
+      plans: [
+        { ...plan("alta", "adaptativo"), slot2: "adaptativo", slot3: "adaptativo" },
+      ],
+    });
+    let longWins = 0;
+    let shortWins = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const a = simulateBout({ rounds: 3, seed, fighter1: mirror(195), fighter2: mirror(180) });
+      const b = simulateBout({ rounds: 3, seed, fighter1: mirror(180), fighter2: mirror(195) });
+      if (a.winner === "fighter1") longWins++;
+      if (a.winner === "fighter2") shortWins++;
+      if (b.winner === "fighter2") longWins++;
+      if (b.winner === "fighter1") shortWins++;
+    }
+    expect(longWins).toBeGreaterThan(shortWins);
+    expect(longWins / (longWins + shortWins)).toBeLessThan(0.7);
+  });
+});

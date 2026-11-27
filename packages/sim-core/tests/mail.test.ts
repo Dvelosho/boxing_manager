@@ -8,6 +8,7 @@ import {
   mailConfig,
   markRead,
   offerMail,
+  releaseBoxer,
   openOffers,
   reportMail,
   seedOffers,
@@ -217,5 +218,60 @@ describe("renovación por correo", () => {
     expect(o.sponsorship.history[0]).toMatchObject({ outcome: "finalizado", brandName: "Energética Real" });
     expect(o.mailbox.items.some((m) => m.kind === "contrato" && m.entry.outcome === "finalizado")).toBe(true);
     expect(o.mailbox.items.some((m) => m.kind === "oferta" && m.offer.kind === "renovacion")).toBe(false);
+  });
+});
+
+describe("releaseBoxer", () => {
+  function withContract(): Office {
+    const res = answerOffer(withOffer(), `oferta:${GYM}:energetica_real:2026-03-02`, true, "2026-03-03", ["b1"]);
+    if (!res.ok) throw new Error(res.reason);
+    return res.office;
+  }
+
+  it("ends his contracts without penalty and records them in the history", () => {
+    const o = withContract();
+    expect(o.sponsorship.contracts).toHaveLength(1);
+    const out = releaseBoxer(o, { id: "b1", name: "Sofía Vega" }, "despedido", "2026-03-10", GYM);
+    expect(out.sponsorship.contracts).toHaveLength(0);
+    expect(out.sponsorship.history.at(-1)).toMatchObject({ boxerId: "b1", outcome: "sin-boxeador" });
+    const mail = out.mailbox.items.find((m) => m.kind === "baja");
+    expect(mail).toMatchObject({ kind: "baja", read: false, gymId: GYM });
+    if (mail?.kind !== "baja") throw new Error("missing baja mail");
+    expect(mail.departure.endedContracts.map((c) => c.brandName)).toEqual([
+      getBrand("energetica_real")!.name,
+    ]);
+    expect(mail.departure.reason).toBe("despedido");
+  });
+
+  it("deletes his pending offers but keeps answered ones and other boxers' offers", () => {
+    const answered = withContract();
+    const other: SponsorOffer = { ...offer("energetica_real", "2026-03-04"), boxerId: "b2", boxerName: "Otra" };
+    const mine = offer("energetica_real", "2026-03-05");
+    const o: Office = {
+      ...answered,
+      mailbox: addMail(answered.mailbox, [offerMail(mine), offerMail(other)]),
+    };
+    const out = releaseBoxer(o, { id: "b1", name: "Sofía Vega" }, "despedido", "2026-03-10", GYM);
+    const offers = out.mailbox.items.filter((m) => m.kind === "oferta");
+    expect(offers.map((m) => (m.kind === "oferta" ? m.offer.id : ""))).toContain(other.id);
+    expect(offers.some((m) => m.kind === "oferta" && m.status === "pendiente" && m.offer.boxerId === "b1")).toBe(false);
+    expect(offers.some((m) => m.kind === "oferta" && m.status === "aceptada")).toBe(true);
+    const baja = out.mailbox.items.find((m) => m.kind === "baja");
+    expect(baja?.kind === "baja" && baja.departure.deletedOffers).toBe(1);
+  });
+
+  it("only touches the gym's own records and notifies even with nothing to cancel", () => {
+    const o = withContract();
+    const elsewhere = releaseBoxer(o, { id: "b1", name: "Sofía Vega" }, "despedido", "2026-03-10", "otro-gym");
+    expect(elsewhere.sponsorship.contracts).toHaveLength(1);
+    const empty = releaseBoxer(office(), { id: "zz", name: "Nadie" }, "salida", "2026-03-10", GYM);
+    const baja = empty.mailbox.items.find((m) => m.kind === "baja");
+    expect(baja?.kind === "baja" && baja.departure).toMatchObject({ endedContracts: [], deletedOffers: 0 });
+  });
+
+  it("is idempotent for the same boxer and date", () => {
+    const once = releaseBoxer(withContract(), { id: "b1", name: "Sofía Vega" }, "despedido", "2026-03-10", GYM);
+    const twice = releaseBoxer(once, { id: "b1", name: "Sofía Vega" }, "despedido", "2026-03-10", GYM);
+    expect(twice.mailbox.items.filter((m) => m.kind === "baja")).toHaveLength(1);
   });
 });

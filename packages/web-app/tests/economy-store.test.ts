@@ -342,6 +342,12 @@ describe("cierre semanal", () => {
     expect(w3.ok && w3.departed).toEqual(["Leo Díaz"]);
     expect(useManagerStore.getState().getBoxer(b.id)).toBeUndefined();
     expect(useManagerStore.getState().getEvent(pending.id)).toBeUndefined();
+    const baja = useManagerStore.getState().mailbox.items.find((m) => m.kind === "baja");
+    expect(baja).toMatchObject({ kind: "baja", read: false });
+    expect(baja?.kind === "baja" && baja.departure).toMatchObject({
+      boxerId: b.id,
+      reason: "salida",
+    });
   });
 });
 

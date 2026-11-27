@@ -22,7 +22,9 @@ export function HomePage() {
   const pendingOffers = openOffers(mailbox, gymId).length;
   const lastReport = gymState.reports[0];
   const nextFight = events
-    .filter((e) => e.status !== "done" && e.date >= gameDate)
+    .filter(
+      (e) => e.status !== "done" && e.status !== "withdrawn" && e.date >= gameDate,
+    )
     .sort((a, b) => a.date.localeCompare(b.date))[0];
   const daysToFight = nextFight ? daysBetween(gameDate, nextFight.date) : null;
 
@@ -210,7 +212,15 @@ export function HomePage() {
           <p className="mt-1 text-sm text-[var(--color-muted)]">
             {events[0].date} · {events[0].eventType} · {events[0].status}
           </p>
-          {events[0].status !== "done" && (
+          {events[0].status === "withdrawn" && (
+            <Link
+              className="mt-2 inline-block text-sm text-brand-light underline"
+              to={`/evento/${events[0].id}/pesaje`}
+            >
+              Ver pesaje
+            </Link>
+          )}
+          {events[0].status !== "done" && events[0].status !== "withdrawn" && (
             <Link
               className="mt-2 inline-block text-sm text-brand-light underline"
               to={`/evento/${events[0].id}/prep`}

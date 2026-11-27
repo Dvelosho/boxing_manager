@@ -2,6 +2,7 @@ import type { MatchEventType, RoundPlan } from "@boxing-manager/sim-core/types";
 import type { FightEconomyReport } from "@boxing-manager/sim-core/career";
 import type { GymFightReport, GymState } from "@boxing-manager/sim-core/gym";
 import type { Mailbox } from "@boxing-manager/sim-core/mail";
+import type { WeighInResult, WeightLimit } from "@boxing-manager/sim-core/weighIn";
 import type {
   LegacyBoxerSponsorship,
   SponsorshipState,
@@ -41,10 +42,25 @@ export type BoxerEconomyFields = {
   lastFightDate: string;
 };
 
-export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & {
+/**
+ * Body of the boxer (sim-core data/body.json). Backfilled on load for boxers
+ * saved before it, with values coherent with their weight class and age.
+ */
+export type BoxerBodyFields = {
+  heightCm: number;
+  /** Wingspan: favors jab and cross from afar, moderately. */
+  reachCm: number;
+  /** Usual weight; always inside the weight class. */
+  weightKg: number;
+  /** Build id (ligera / media / robusta); sets the weight for a given height. */
+  complexion: string;
+};
+
+export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyFields & {
   id: string;
   name: string;
   nickname: string;
+  /** Weight class id (sim-core data/body.json), e.g. "ligero". */
   weightClass: string;
   fuerza: number;
   agilidad: number;
@@ -64,23 +80,27 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & {
   draws: number;
   /** NPC rivals seeded locally; not editable as roster. */
   isRival: boolean;
+  /** Difficulty id (sim-core data/rivals.json) of a randomly generated rival. */
+  difficulty?: string;
   createdAt: string;
 };
 
 /** Boxer as stored by older versions: training/economy fields may be missing. */
 export type LegacyBoxer = Omit<
   ManagerBoxer,
-  keyof BoxerTrainingFields | keyof BoxerEconomyFields
+  keyof BoxerTrainingFields | keyof BoxerEconomyFields | keyof BoxerBodyFields
 > &
   Partial<BoxerTrainingFields> &
-  Partial<BoxerEconomyFields> & {
+  Partial<BoxerEconomyFields> &
+  Partial<BoxerBodyFields> & {
     /** Per-boxer balance of phase 2; moved to the manager's cash on load. */
     money?: number;
     /** Per-boxer contracts of phase 2; moved to the gym's sponsorship on load. */
     sponsorship?: LegacyBoxerSponsorship["sponsorship"];
   };
 
-export type EventStatus = "scheduled" | "prep" | "fight" | "done";
+/** `withdrawn`: failed a strict weigh-in; he does not fight and loses his entry. */
+export type EventStatus = "scheduled" | "prep" | "fight" | "done" | "withdrawn";
 
 export type FightResultMethod = "ko" | "tko" | "decision";
 
@@ -97,6 +117,11 @@ export type PunchTally = { thrown: number; landed: number };
 /** Player vs rival figures of a finished fight. */
 export type FightTally<T> = { player: T; rival: T };
 
+export type StoredWeighIn = WeighInResult & {
+  /** Game date of the weigh-in. */
+  date: string;
+};
+
 export type ManagerEvent = {
   id: string;
   date: string;
@@ -107,6 +132,10 @@ export type ManagerEvent = {
   /** Special event id from sim-core data/economy.json (fixed prize). */
   specialEventId?: string;
   status: EventStatus;
+  /** Weight class limit of the event; none means open weight. */
+  weightLimit?: WeightLimit;
+  /** Weigh-in made before the fight (only when the event has a limit). */
+  weighIn?: StoredWeighIn;
   preparation?: EventPreparation;
   result?: {
     outcome: "win" | "loss" | "draw";
@@ -152,16 +181,5 @@ export type ManagerSnapshot = {
   mailbox?: Mailbox;
   updatedAt: string;
 };
-
-export const WEIGHT_CLASSES = [
-  "Mosca",
-  "Gallo",
-  "Pluma",
-  "Ligero",
-  "Welter",
-  "Medio",
-  "Semipesado",
-  "Pesado",
-] as const;
 
 export const BOXER_STYLES = ["estilista", "fajador", "contragolpeador"] as const;

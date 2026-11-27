@@ -1,0 +1,239 @@
+{
+  "version": "1.0",
+  "batchSize": 3,
+  "maxStored": 12,
+  "styles": [
+    "estilista",
+    "fajador",
+    "contragolpeador"
+  ],
+  "moves": [
+    "jab",
+    "cross",
+    "hook",
+    "uppercut"
+  ],
+  "guards": [
+    "alta",
+    "philly_shell",
+    "peek_a_boo",
+    "baja",
+    "cruzada",
+    "larga"
+  ],
+  "statBounds": {
+    "min": 30,
+    "max": 95,
+    "spread": 12
+  },
+  "difficulties": [
+    {
+      "id": "facil",
+      "label": "Fácil",
+      "level": "novato",
+      "statTotal": [
+        125,
+        140
+      ],
+      "moveCount": 2,
+      "moveSkill": [
+        28,
+        34
+      ],
+      "guardCount": 2,
+      "combosSkill": [
+        0,
+        10
+      ],
+      "age": [
+        18,
+        26
+      ],
+      "popularity": [
+        0,
+        8
+      ],
+      "fights": [
+        0,
+        4
+      ],
+      "winRate": [
+        0.25,
+        0.5
+      ]
+    },
+    {
+      "id": "media",
+      "label": "Media",
+      "level": "amateur",
+      "statTotal": [
+        155,
+        170
+      ],
+      "moveCount": 3,
+      "moveSkill": [
+        40,
+        52
+      ],
+      "guardCount": 3,
+      "combosSkill": [
+        20,
+        35
+      ],
+      "age": [
+        20,
+        30
+      ],
+      "popularity": [
+        12,
+        28
+      ],
+      "fights": [
+        6,
+        12
+      ],
+      "winRate": [
+        0.5,
+        0.65
+      ]
+    },
+    {
+      "id": "dificil",
+      "label": "Difícil",
+      "level": "profesional",
+      "statTotal": [
+        190,
+        205
+      ],
+      "moveCount": 4,
+      "moveSkill": [
+        56,
+        68
+      ],
+      "guardCount": 4,
+      "combosSkill": [
+        40,
+        55
+      ],
+      "age": [
+        22,
+        33
+      ],
+      "popularity": [
+        30,
+        50
+      ],
+      "fights": [
+        12,
+        22
+      ],
+      "winRate": [
+        0.6,
+        0.75
+      ]
+    },
+    {
+      "id": "elite",
+      "label": "Élite",
+      "level": "elite",
+      "statTotal": [
+        225,
+        240
+      ],
+      "moveCount": 4,
+      "moveSkill": [
+        72,
+        86
+      ],
+      "guardCount": 5,
+      "combosSkill": [
+        60,
+        80
+      ],
+      "age": [
+        24,
+        34
+      ],
+      "popularity": [
+        55,
+        80
+      ],
+      "fights": [
+        20,
+        35
+      ],
+      "winRate": [
+        0.75,
+        0.9
+      ]
+    }
+  ],
+  "names": {
+    "first": [
+      "Tomás",
+      "Mateo",
+      "Diego",
+      "Andrés",
+      "Héctor",
+      "Ramiro",
+      "Nicolás",
+      "Esteban",
+      "Óscar",
+      "Bruno",
+      "Julián",
+      "Felipe",
+      "Ignacio",
+      "Sebastián",
+      "Martín",
+      "Lucía",
+      "Camila",
+      "Valentina",
+      "Antonia",
+      "Javiera"
+    ],
+    "last": [
+      "Ríos",
+      "Vargas",
+      "Morales",
+      "Peña",
+      "Blanco",
+      "Castillo",
+      "Herrera",
+      "Vidal",
+      "Delgado",
+      "Salazar",
+      "Cordero",
+      "Araya",
+      "Paredes",
+      "Muñoz",
+      "Quinteros",
+      "Navarro",
+      "Soto",
+      "Fuentes",
+      "Rojas",
+      "Lagos"
+    ],
+    "nicknames": [
+      "El Martillo",
+      "El Relámpago",
+      "Puño de Hierro",
+      "El Toro",
+      "El Canelo",
+      "El Gallo",
+      "El Espectro",
+      "El Cascabel",
+      "El Muro",
+      "El Tornado",
+      "El Rayo",
+      "La Mole",
+      "El Fantasma",
+      "El Capo",
+      "El Titán",
+      "La Cobra",
+      "El Halcón",
+      "La Roca",
+      "El Zurdo",
+      "El Diablo"
+    ]
+  }
+}

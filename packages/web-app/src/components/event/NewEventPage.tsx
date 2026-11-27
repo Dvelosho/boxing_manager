@@ -11,6 +11,21 @@ import {
   listSpecialEvents,
   specialEventBlock,
 } from "@boxing-manager/sim-core/career";
+import { weightOnDay } from "@boxing-manager/sim-core/body";
+import { rivalsConfig } from "@boxing-manager/sim-core/rivals";
+import {
+  resolveWeighIn,
+  weightLimitFor,
+} from "@boxing-manager/sim-core/weighIn";
+import {
+  classLimitText,
+  difficultyLabel,
+  difficultyOptions,
+  weighInText,
+  weighRuleLabel,
+  weightClassLabel,
+  weightClassOptions,
+} from "../../data/bodyLabels";
 import { formatMoney } from "../../data/economyLabels";
 import type { ManagerBoxer } from "../../data/types";
 import { useManagerStore } from "../../stores/managerStore";
@@ -56,10 +71,28 @@ export function NewEventPage() {
   const [boxerId, setBoxerId] = useState(roster[0]?.id ?? "");
   const [rivalId, setRivalId] = useState(rivals[0]?.id ?? "");
   const [specialId, setSpecialId] = useState("");
+  const [limitClass, setLimitClass] = useState("");
+  const [randomClass, setRandomClass] = useState("");
+  const [randomDifficulty, setRandomDifficulty] = useState(
+    rivalsConfig.difficulties[0]!.id,
+  );
+  const generateRivals = useManagerStore((s) => s.generateRivals);
   const [error, setError] = useState<string | null>(null);
 
   const selectedBoxer = roster.find((b) => b.id === boxerId);
   const special = specialId ? getSpecialEvent(specialId) : undefined;
+  const weightLimit = weightLimitFor({
+    eventType: special?.eventType ?? eventType,
+    ...(special ? { specialEventId: special.id } : {}),
+    ...(limitClass ? { weightClass: limitClass } : {}),
+  });
+  const weighPreview =
+    weightLimit && selectedBoxer
+      ? resolveWeighIn(weightLimit, weightOnDay(selectedBoxer, date))
+      : null;
+  const circuit = rivals.filter((r) => r.difficulty === undefined);
+  const generated = rivals.filter((r) => r.difficulty !== undefined);
+  const randomTarget = randomClass || weightLimit?.classId || selectedBoxer?.weightClass || "ligero";
   const estimate = estimatePrize(
     selectedBoxer,
     rivals.find((r) => r.id === rivalId),
@@ -79,6 +112,14 @@ export function NewEventPage() {
       setEventType(def.eventType);
       setRounds(def.rounds);
     }
+  }
+
+  function onGenerateRivals() {
+    const batch = generateRivals({
+      weightClass: randomTarget,
+      difficulty: randomDifficulty,
+    });
+    if (batch[0]) setRivalId(batch[0].id);
   }
 
   function onSubmit(e: FormEvent) {
@@ -105,6 +146,7 @@ export function NewEventPage() {
       boxerId,
       rivalId,
       ...(specialId ? { specialEventId: specialId } : {}),
+      ...(!specialId && limitClass ? { weightClass: limitClass } : {}),
     });
     navigate(`/evento/${event.id}/prep`);
   }
@@ -180,6 +222,55 @@ export function NewEventPage() {
           )}
         </label>
 
+        <div className="flex flex-col gap-1.5 text-sm" data-testid="weight-limit-block">
+          {special ? (
+            <>
+              <span className="font-semibold">Categoría del evento</span>
+              <p className="rounded-md border border-white/10 bg-white/5 px-3 py-2" data-testid="weight-limit-special">
+                {weightLimit
+                  ? `${weightClassLabel(weightLimit.classId)} (${classLimitText(weightLimit.classId)})`
+                  : "Peso libre"}
+              </p>
+            </>
+          ) : (
+            <label className="flex flex-col gap-1.5" htmlFor="event-weight-limit">
+              <span className="font-semibold">Límite de peso</span>
+              <select
+                id="event-weight-limit"
+                className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+                value={limitClass}
+                onChange={(e) => setLimitClass(e.target.value)}
+              >
+                <option value="">Sin límite (peso libre)</option>
+                {weightClassOptions().map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {weightLimit && (
+            <span className="text-xs text-[var(--color-muted)]" data-testid="weight-rule">
+              {weighRuleLabel(weightLimit.rule)}.
+            </span>
+          )}
+          {weighPreview && selectedBoxer && (
+            <p
+              className={`rounded-md border px-3 py-2 text-xs ${
+                weighPreview.outcome === "ok"
+                  ? "border-green-400/40 bg-green-500/10"
+                  : "border-amber-400/50 bg-amber-400/10 text-amber-100"
+              }`}
+              data-testid="weight-check"
+              data-outcome={weighPreview.outcome}
+            >
+              {selectedBoxer.name} pesa {selectedBoxer.weightKg.toFixed(1).replace(".", ",")} kg.{" "}
+              {weighInText(weighPreview)}
+            </p>
+          )}
+        </div>
+
         <fieldset className="flex flex-col gap-2" disabled={special !== undefined}>
           <legend className="text-sm font-semibold">Tipo</legend>
           {(
@@ -242,14 +333,97 @@ export function NewEventPage() {
             value={rivalId}
             onChange={(e) => setRivalId(e.target.value)}
           >
-            {rivals.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-                {r.nickname ? ` «${r.nickname}»` : ""}
-              </option>
-            ))}
+            <optgroup label="Rivales del circuito">
+              {circuit.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {rivalOption(r)}
+                </option>
+              ))}
+            </optgroup>
+            {generated.length > 0 && (
+              <optgroup label="Rivales aleatorios">
+                {generated.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {rivalOption(r)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </label>
+
+        <div
+          className="flex flex-col gap-2 rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+          data-testid="random-rivals"
+        >
+          <p className="font-semibold">Rivales aleatorios</p>
+          <p className="text-xs text-[var(--color-muted)]">
+            Genera rivales de una categoría y dificultad. Cada vez salen otros.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1 text-xs" htmlFor="random-class">
+              Categoría
+              <select
+                id="random-class"
+                className="min-h-touch rounded-md border border-white/15 bg-black/30 px-2 text-sm"
+                value={randomTarget}
+                onChange={(e) => setRandomClass(e.target.value)}
+              >
+                {weightClassOptions().map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs" htmlFor="random-difficulty">
+              Dificultad
+              <select
+                id="random-difficulty"
+                className="min-h-touch rounded-md border border-white/15 bg-black/30 px-2 text-sm"
+                value={randomDifficulty}
+                onChange={(e) => setRandomDifficulty(e.target.value)}
+              >
+                {difficultyOptions().map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onGenerateRivals}
+            data-testid="generate-rivals"
+          >
+            Generar rivales
+          </Button>
+          {generated.length > 0 && (
+            <ul className="flex flex-col gap-1.5" data-testid="generated-rivals">
+              {generated.slice(-rivalsConfig.batchSize).reverse().map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    className={`w-full rounded-md border px-3 py-2 text-left text-xs ${
+                      r.id === rivalId ? "border-brand bg-brand/20" : "border-white/10 bg-black/20"
+                    }`}
+                    onClick={() => setRivalId(r.id)}
+                    data-testid="generated-rival"
+                  >
+                    <span className="font-semibold">{r.name}</span>
+                    {r.nickname ? ` «${r.nickname}»` : ""}
+                    <span className="block text-[var(--color-muted)]">
+                      {weightClassLabel(r.weightClass)} · {difficultyLabel(r.difficulty ?? "")} ·{" "}
+                      {r.heightCm} cm · alcance {r.reachCm} cm · {r.wins}-{r.losses}-{r.draws}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
         {estimate && (
           <p
@@ -275,4 +449,11 @@ export function NewEventPage() {
       </form>
     </section>
   );
+}
+
+function rivalOption(r: ManagerBoxer): string {
+  const tag = [weightClassLabel(r.weightClass), r.difficulty ? difficultyLabel(r.difficulty) : null]
+    .filter(Boolean)
+    .join(" · ");
+  return `${r.name}${r.nickname ? ` «${r.nickname}»` : ""} · ${tag}`;
 }

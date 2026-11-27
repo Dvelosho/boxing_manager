@@ -55,7 +55,23 @@ export type ReportMail = MailBase & { kind: "informe"; report: WeeklyReport };
 export type AlertMail = MailBase & { kind: "aviso"; alert: GymAlert };
 export type ContractMail = MailBase & { kind: "contrato"; entry: SponsorHistoryEntry };
 
-export type MailItem = OfferMail | ReportMail | AlertMail | ContractMail;
+/** Why a boxer is no longer in the gym. */
+export type DepartureReason = "despedido" | "salida";
+
+/** A boxer left the gym: what happened to his contracts and offers. */
+export type BoxerDeparture = {
+  boxerId: string;
+  boxerName: string;
+  reason: DepartureReason;
+  /** Sponsors whose contract ended with him, without penalty. */
+  endedContracts: { contractId: string; brandName: string }[];
+  /** Pending offers and renewals deleted from the mail. */
+  deletedOffers: number;
+};
+
+export type DepartureMail = MailBase & { kind: "baja"; departure: BoxerDeparture };
+
+export type MailItem = OfferMail | ReportMail | AlertMail | ContractMail | DepartureMail;
 
 /** Newest first. */
 export type Mailbox = { items: MailItem[] };
@@ -253,6 +269,57 @@ export function advanceOffice(
 /** An offer on `date` regardless of the drop calendar and roll (a migrated save gets its first one). */
 export function seedOffers(office: Office, date: string, ctx: OfficeContext): Office {
   return rollOffers(office, date, ctx, true);
+}
+
+/**
+ * A boxer is fired or leaves: his contracts end without penalty (they go to
+ * the sponsor history), his pending offers are deleted and a mail tells the
+ * manager. Done once per boxer and date.
+ */
+export function releaseBoxer(
+  office: Office,
+  boxer: { id: string; name: string },
+  reason: DepartureReason,
+  date: string,
+  gymId: string,
+): Office {
+  const mine = (c: SponsorContract) => c.gymId === gymId && c.boxerId === boxer.id;
+  const ended = office.sponsorship.contracts.filter(mine);
+  let deletedOffers = 0;
+  const items = office.mailbox.items.filter((m) => {
+    const drop = isOpenOffer(m) && m.gymId === gymId && m.offer.boxerId === boxer.id;
+    if (drop) deletedOffers++;
+    return !drop;
+  });
+  const departure: BoxerDeparture = {
+    boxerId: boxer.id,
+    boxerName: boxer.name,
+    reason,
+    endedContracts: ended.map((c) => ({ contractId: c.id, brandName: c.brandName })),
+    deletedOffers,
+  };
+  return {
+    sponsorship: {
+      contracts: office.sponsorship.contracts.filter((c) => !mine(c)),
+      history: pushHistory(
+        office.sponsorship.history,
+        ended.map((c) => historyEntry(c, "sin-boxeador", date)),
+      ),
+    },
+    mailbox: addMail(
+      { items },
+      [
+        {
+          id: `baja:${gymId}:${boxer.id}:${date}`,
+          gymId,
+          date,
+          read: false,
+          kind: "baja",
+          departure,
+        },
+      ],
+    ),
+  };
 }
 
 export type AnswerResult =

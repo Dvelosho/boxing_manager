@@ -1,7 +1,21 @@
-import type { MailItem } from "@boxing-manager/sim-core/mail";
+import type { BoxerDeparture, MailItem } from "@boxing-manager/sim-core/mail";
 import { formatMoney } from "./economyLabels";
 import { gymAlertText, gymAlertTitle } from "./gymLabels";
 import { formatGameDate } from "./trainingLabels";
+
+/** What happened to the sponsors and offers of a boxer who left. */
+export function departureSummary(d: BoxerDeparture): string {
+  const contracts = d.endedContracts.length;
+  const parts = [
+    contracts === 0
+      ? "Sin contratos activos"
+      : `${contracts} ${contracts === 1 ? "contrato terminado" : "contratos terminados"} sin multa`,
+    d.deletedOffers === 0
+      ? "sin ofertas pendientes"
+      : `${d.deletedOffers} ${d.deletedOffers === 1 ? "oferta borrada" : "ofertas borradas"}`,
+  ];
+  return parts.join(" · ");
+}
 
 const GYM_OFFICE = "Administración del gym";
 
@@ -30,6 +44,10 @@ export function mailSubject(m: MailItem): string {
       return `Informe semanal: ${m.report.net >= 0 ? "+" : ""}${formatMoney(m.report.net)}`;
     case "aviso":
       return gymAlertTitle(m.alert);
+    case "baja":
+      return m.departure.reason === "despedido"
+        ? `Despediste a ${m.departure.boxerName}`
+        : `${m.departure.boxerName} dejó el gym`;
     case "contrato":
       return m.entry.outcome === "finalizado"
         ? `Terminó el contrato con ${m.entry.brandName}`
@@ -50,6 +68,8 @@ export function mailPreview(m: MailItem): string {
       return `Semana ${formatGameDate(m.report.weekStart)} → ${formatGameDate(m.report.weekEnd)} · caja ${formatMoney(m.report.balanceEnd)}`;
     case "aviso":
       return gymAlertText(m.alert);
+    case "baja":
+      return departureSummary(m.departure);
     case "contrato":
       return `${m.entry.boxerName} · cobrado ${formatMoney(m.entry.totalEarned)}`;
   }

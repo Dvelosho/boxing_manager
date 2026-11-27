@@ -77,6 +77,9 @@ export function EventPrepPage() {
   if (event.status === "done") {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
   }
+  if (event.status === "withdrawn") {
+    return <Navigate to={`/evento/${event.id}/pesaje`} replace />;
+  }
 
   const daysLeft = daysBetween(gameDate, event.date);
 
@@ -112,7 +115,9 @@ export function EventPrepPage() {
               plansByRound: confirmed.plansByRound,
             },
           });
-          navigate(`/evento/${event.id}/pelea`);
+          navigate(
+            `/evento/${event.id}/${event.weightLimit && !event.weighIn ? "pesaje" : "pelea"}`,
+          );
         }}
       />
     </>

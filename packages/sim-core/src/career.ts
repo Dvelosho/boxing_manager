@@ -74,6 +74,8 @@ const EconomyConfigSchema = z.object({
       fixedPrize: z.number().int().nonnegative(),
       loserPrize: z.number().int().nonnegative(),
       popularityBonus: z.number(),
+      /** Weight class limit of the event (data/body.json); none = open weight. */
+      weightClass: z.string().optional(),
     }),
   ),
 });

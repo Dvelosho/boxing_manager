@@ -59,7 +59,8 @@
       "maxPopularity": 25,
       "fixedPrize": 500,
       "loserPrize": 150,
-      "popularityBonus": 4
+      "popularityBonus": 4,
+      "weightClass": "ligero"
     },
     {
       "id": "gala_regional",
@@ -70,7 +71,8 @@
       "minPopularity": 30,
       "fixedPrize": 2500,
       "loserPrize": 700,
-      "popularityBonus": 8
+      "popularityBonus": 8,
+      "weightClass": "welter"
     }
   ]
 }

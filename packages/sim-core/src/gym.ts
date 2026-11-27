@@ -119,6 +119,7 @@ export type LedgerKind =
   | "compra"
   | "mantencion"
   | "sueldo"
+  | "multa"
   | "transferencia";
 
 /** One cash movement: positive amounts are income, negative are expenses. */
@@ -374,6 +375,17 @@ export function spendCash(state: GymState, line: LedgerLine): SpendResult {
       cash: state.cash - cost,
       ledger: [...state.ledger, { ...line, amount: -cost }],
     },
+  };
+}
+
+/** A fine is charged even if it leaves the cash box in debt (the debt rules apply at the close). */
+export function chargeFine(state: GymState, line: LedgerLine): GymState {
+  const cost = Math.round(Math.abs(line.amount));
+  if (cost === 0) return state;
+  return {
+    ...state,
+    cash: state.cash - cost,
+    ledger: [...state.ledger, { ...line, kind: "multa", amount: -cost }],
   };
 }
 

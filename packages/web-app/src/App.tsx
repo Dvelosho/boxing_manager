@@ -15,6 +15,7 @@ import { GymPage } from "./components/gym/GymPage";
 import { TrainingPage } from "./components/training/TrainingPage";
 import { NewEventPage } from "./components/event/NewEventPage";
 import { EventPrepPage } from "./components/event/EventPrepPage";
+import { EventWeighInPage } from "./components/event/EventWeighInPage";
 import { EventFightPage } from "./components/event/EventFightPage";
 import { EventResultPage } from "./components/event/EventResultPage";
 
@@ -43,6 +44,7 @@ export function App() {
               <Route path="gym" element={<GymPage />} />
               <Route path="evento/nuevo" element={<NewEventPage />} />
               <Route path="evento/:id/prep" element={<EventPrepPage />} />
+              <Route path="evento/:id/pesaje" element={<EventWeighInPage />} />
               <Route path="evento/:id/pelea" element={<EventFightPage />} />
               <Route
                 path="evento/:id/resultado"

@@ -13,12 +13,26 @@ import {
   skillsFromMoves,
   STAT_INFO,
   togglePick,
-  weightClassRangeLabel,
 } from "../../data/boxerCreate";
 import { DEFAULT_BOXER_AGE } from "../../data/boxerTraining";
 import { targetLabel, formatLevel } from "../../data/trainingLabels";
 import { trainingConfig } from "@boxing-manager/sim-core/training";
-import { WEIGHT_CLASSES } from "../../data/types";
+import {
+  baseWeight,
+  bodyConfig,
+  classLimitKg,
+  defaultReach,
+  clampReach,
+  heightRange,
+  reachRange,
+} from "@boxing-manager/sim-core/body";
+import {
+  classLimitText,
+  complexionOptions,
+  formatCm,
+  formatKg,
+  weightClassOptions,
+} from "../../data/bodyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
@@ -51,9 +65,18 @@ export function BoxerFormPage() {
   const [name, setName] = useState(existing?.name ?? "");
   const [nickname, setNickname] = useState(existing?.nickname ?? "");
   const [weightClass, setWeightClass] = useState(
-    existing?.weightClass ?? WEIGHT_CLASSES[3],
+    existing?.weightClass ?? DEFAULT_WEIGHT_CLASS,
   );
   const [age, setAge] = useState(existing?.age ?? DEFAULT_BOXER_AGE);
+  const [heightCm, setHeightCm] = useState(
+    existing?.heightCm ?? defaultHeight(DEFAULT_WEIGHT_CLASS, DEFAULT_BOXER_AGE),
+  );
+  const [reachCm, setReachCm] = useState(
+    existing?.reachCm ?? defaultReach(defaultHeight(DEFAULT_WEIGHT_CLASS, DEFAULT_BOXER_AGE)),
+  );
+  const [complexion, setComplexion] = useState(
+    existing?.complexion ?? bodyConfig.defaultComplexion,
+  );
   const [fuerza, setFuerza] = useState(existing?.fuerza ?? PRIMARY_BASE + 10);
   const [agilidad, setAgilidad] = useState(
     existing?.agilidad ?? PRIMARY_BASE + 10,
@@ -97,7 +120,28 @@ export function BoxerFormPage() {
 
   const spent = fuerza + agilidad + vitalidad - PRIMARY_BASE * 3;
   const remaining = PRIMARY_POOL - spent;
-  const weightRange = weightClassRangeLabel(weightClass);
+  const heights = heightRange(weightClass, age);
+  const reaches = reachRange(heightCm);
+  const weightKg = baseWeight(heightCm, complexion, weightClass);
+
+  function pickClass(next: string, nextAge = age) {
+    setWeightClass(next);
+    const range = heightRange(next, nextAge);
+    const h = Math.min(range.maxCm, Math.max(range.minCm, heightCm));
+    setHeightCm(h);
+    setReachCm(clampReach(h, reachCm));
+  }
+
+  function pickAge(next: number) {
+    setAge(next);
+    pickClass(weightClass, next);
+  }
+
+  function pickHeight(h: number) {
+    const keepsGap = reachCm - heightCm;
+    setHeightCm(h);
+    setReachCm(clampReach(h, h + keepsGap));
+  }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -131,6 +175,9 @@ export function BoxerFormPage() {
       name,
       nickname,
       weightClass,
+      heightCm,
+      reachCm,
+      complexion,
       style: existing?.style ?? DEFAULT_BOXER_STYLE,
       age,
       fuerza,
@@ -146,7 +193,9 @@ export function BoxerFormPage() {
       updateBoxer(id, {
         name: name.trim(),
         nickname: nickname.trim(),
-        weightClass,
+        heightCm,
+        reachCm,
+        complexion,
       });
     }
     navigate("/boxeadores");
@@ -228,25 +277,72 @@ export function BoxerFormPage() {
           <span className="font-semibold">Categoría</span>
           <select
             id="boxer-weight"
-            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3 disabled:opacity-60"
             value={weightClass}
-            onChange={(e) => setWeightClass(e.target.value)}
+            disabled={!isNew}
+            onChange={(e) => pickClass(e.target.value)}
           >
-            {WEIGHT_CLASSES.map((w) => (
-              <option key={w} value={w}>
-                {w}
+            {weightClassOptions().map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.label}
               </option>
             ))}
           </select>
-          {weightRange && (
-            <span
-              className="text-xs text-[var(--color-muted)]"
-              data-testid="weight-range"
-            >
-              Rango oficial aprox.: {weightRange}
-            </span>
-          )}
+          <span
+            className="text-xs text-[var(--color-muted)]"
+            data-testid="weight-range"
+          >
+            Límite de la categoría: {classLimitText(weightClass)}
+            {isNew ? "" : ". No se cambia después de crearlo."}
+          </span>
         </label>
+
+        <div className="flex flex-col gap-3 rounded-md border border-white/10 bg-white/5 p-3" data-testid="body-picker">
+          <RangeField
+            id="boxer-height"
+            label="Altura"
+            value={heightCm}
+            min={heights.minCm}
+            max={heights.maxCm}
+            display={formatCm(heightCm)}
+            onChange={pickHeight}
+          />
+          <RangeField
+            id="boxer-reach"
+            label="Alcance"
+            value={reachCm}
+            min={reaches.minCm}
+            max={reaches.maxCm}
+            display={formatCm(reachCm)}
+            onChange={setReachCm}
+          />
+          <p className="-mt-1 text-xs text-[var(--color-muted)]">
+            Más alcance que el rival ayuda con jab y cross desde lejos.
+          </p>
+          <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-complexion">
+            <span className="font-semibold">Complexión</span>
+            <select
+              id="boxer-complexion"
+              className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+              value={complexion}
+              onChange={(e) => setComplexion(e.target.value)}
+            >
+              {complexionOptions().map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-sm" data-testid="body-weight">
+            Peso: <span className="font-semibold">{formatKg(weightKg)}</span>
+            <span className="text-xs text-[var(--color-muted)]">
+              {" "}
+              (según altura y complexión
+              {classLimitKg(weightClass) === null ? "" : `, límite ${classLimitKg(weightClass)} kg`})
+            </span>
+          </p>
+        </div>
 
         {isNew ? (
           <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-age">
@@ -255,7 +351,7 @@ export function BoxerFormPage() {
               id="boxer-age"
               className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
               value={age}
-              onChange={(e) => setAge(Number(e.target.value))}
+              onChange={(e) => pickAge(Number(e.target.value))}
             >
               {Array.from(
                 {
@@ -492,6 +588,53 @@ function StatSlider({
         className="min-h-touch accent-brand"
         aria-label={label}
       />
+    </div>
+  );
+}
+
+const DEFAULT_WEIGHT_CLASS = "ligero";
+
+function defaultHeight(classId: string, age: number): number {
+  const { minCm, maxCm } = heightRange(classId, age);
+  return Math.round((minCm + maxCm) / 2);
+}
+
+function RangeField({
+  id,
+  label,
+  value,
+  min,
+  max,
+  display,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  display: string;
+  onChange: (n: number) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <label className="flex items-center justify-between gap-2 font-semibold" htmlFor={id}>
+        {label}
+        <span data-testid={`${id}-value`}>{display}</span>
+      </label>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="min-h-touch accent-brand"
+      />
+      <span className="flex justify-between text-[10px] text-[var(--color-muted)]">
+        <span>{min} cm</span>
+        <span>{max} cm</span>
+      </span>
     </div>
   );
 }

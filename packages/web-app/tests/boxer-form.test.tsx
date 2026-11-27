@@ -74,16 +74,19 @@ describe("BoxerFormPage create redesign", () => {
     });
   });
 
-  it("muestra placeholder, sin estilo, y rango kg al elegir categoría", async () => {
+  it("muestra placeholder, sin estilo, y límite kg al elegir categoría", async () => {
     const user = userEvent.setup();
     renderForm();
 
     expect(screen.getByTestId("boxer-portrait-placeholder")).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Estilo$/i)).not.toBeInTheDocument();
-    expect(screen.getByTestId("weight-range")).toHaveTextContent(/60–63 kg/);
+    expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 61 kg/);
 
-    await user.selectOptions(screen.getByLabelText(/Categoría/i), "Welter");
-    expect(screen.getByTestId("weight-range")).toHaveTextContent(/67–69 kg/);
+    await user.selectOptions(screen.getByLabelText(/Categoría/i), "welter");
+    expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 67 kg/);
+
+    await user.selectOptions(screen.getByLabelText(/Categoría/i), "pesado");
+    expect(screen.getByTestId("weight-range")).toHaveTextContent(/sin límite/);
   });
 
   it("exige 2 moves y 2 guardias y persiste unlocks", async () => {
