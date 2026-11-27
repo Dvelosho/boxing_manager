@@ -2,6 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 
 import { NARRATOR_FADE_MS, NARRATOR_MAX_QUEUE } from "../../config/fightTiming";
+import type { CornerOrNeutral } from "../../config/corners";
+import {
+  DEFAULT_FIGHTER_IDS,
+  eventCorner,
+  eventSide,
+  paletteFor,
+  type FighterIds,
+  type Side,
+} from "../../utils/corners";
 
 const TEMPLATES: Record<string, (e: GameEvent) => string> = {
   punch_landed: (e) =>
@@ -34,14 +43,33 @@ function lineFor(event: GameEvent): string {
   return "";
 }
 
-type QueueItem = { id: number; text: string; epic: boolean };
+type QueueItem = {
+  id: number;
+  text: string;
+  epic: boolean;
+  corner: CornerOrNeutral;
+  side: Side | null;
+  name: string | null;
+};
 
 type Props = {
   event: GameEvent | null;
+  fighterAName?: string;
+  fighterBName?: string;
+  ids?: FighterIds;
 };
 
-/** Floating Spanish narrator (ÉPICA 8 B.7). */
-export function Narrator({ event }: Props) {
+/**
+ * Floating Spanish narrator (ÉPICA 8 B.7). Each line takes the colour of the
+ * corner of the boxer it is about (blue = A, red = B); round and result lines
+ * stay neutral.
+ */
+export function Narrator({
+  event,
+  fighterAName = "Tú",
+  fighterBName = "Rival",
+  ids = DEFAULT_FIGHTER_IDS,
+}: Props) {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const seqRef = useRef(0);
   const lastKey = useRef<string | null>(null);
@@ -54,10 +82,20 @@ export function Narrator({ event }: Props) {
     const text = lineFor(event);
     if (!text) return;
     const id = ++seqRef.current;
+    const side = eventSide(event, ids);
+    const name = side === "a" ? fighterAName : side === "b" ? fighterBName : null;
+    const corner = eventCorner(event, ids);
     setQueue((q) => {
       const next = [
         ...q,
-        { id, text, epic: event.highlight === "epic" || event.type === "KO" },
+        {
+          id,
+          text,
+          corner,
+          side,
+          name,
+          epic: event.highlight === "epic" || event.type === "KO",
+        },
       ];
       return next.slice(-NARRATOR_MAX_QUEUE);
     });
@@ -71,18 +109,45 @@ export function Narrator({ event }: Props) {
 
   return (
     <div
-      className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex w-[90%] -translate-x-1/2 flex-col items-center gap-1"
+      className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex w-[92%] -translate-x-1/2 flex-col items-stretch gap-1"
       data-testid="narrator"
       aria-live="polite"
     >
-      {items.map((item) => (
-        <div
-          key={item.id}
-          className={`narrator-line rounded bg-black/70 px-3 py-1.5 text-center text-sm shadow ${item.epic ? "narrator-epic" : ""}`}
-        >
-          {item.text}
-        </div>
-      ))}
+      {items.map((item) => {
+        const palette = paletteFor(item.corner);
+        const edge =
+          item.side === "b"
+            ? { borderRight: `4px solid ${palette.solid}` }
+            : { borderLeft: `4px solid ${palette.solid}` };
+        return (
+          <div
+            key={item.id}
+            data-testid="narrator-line"
+            data-corner={item.corner}
+            className={`narrator-line max-w-full rounded px-3 py-1.5 text-sm text-[#f5f5f7] shadow ${
+              item.side === "b" ? "self-end text-right" : item.side === "a" ? "self-start" : "text-center"
+            } ${item.epic ? "narrator-epic" : ""}`}
+            style={{
+              backgroundColor: item.corner === "neutral" ? palette.tint : "rgba(8, 8, 12, 0.82)",
+              backgroundImage: `linear-gradient(${palette.tint}, ${palette.tint})`,
+              ...(item.corner === "neutral" ? {} : edge),
+            }}
+          >
+            {item.name ? (
+              <>
+                <span
+                  className="font-display font-semibold tracking-wide"
+                  style={{ color: palette.text }}
+                  data-testid="narrator-name"
+                >
+                  {item.name}
+                </span>{" "}
+              </>
+            ) : null}
+            {item.text}
+          </div>
+        );
+      })}
     </div>
   );
 }

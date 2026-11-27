@@ -34,3 +34,16 @@ export const DEFAULT_PLAYBACK_SPEED = 1;
 
 /** Demo log pacing: events per round in the placeholder fight. */
 export const DEMO_TICKS_PER_ROUND = 300;
+
+/** Hits in a row (rival never connects in between) that trigger the push-in. */
+export const STREAK_ZOOM_MIN_HITS = 2;
+
+/** Camera push-in scale reached at the peak of the zoom. */
+export const STREAK_ZOOM_SCALE = 1.14;
+
+/**
+ * Push-in + return duration in ms at speed ×1 (divided by the playback speed).
+ * Kept below EVENT_INTERVAL_MS so the camera is back to normal before the next
+ * event: the zoom never lengthens the fight.
+ */
+export const STREAK_ZOOM_MS = 700;

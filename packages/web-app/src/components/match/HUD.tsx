@@ -1,6 +1,8 @@
 import { ProgressBar } from "../common/ProgressBar";
 import { formatRoundClock } from "../../utils/formatTime";
 import type { MatchHudSnapshot } from "../../stores/matchStore";
+import { FIGHTER_CORNER, type Corner } from "../../config/corners";
+import { paletteFor } from "../../utils/corners";
 
 type Props = {
   hud: MatchHudSnapshot;
@@ -18,7 +20,9 @@ function Side({
   ritmo,
   ritmoMax,
   align,
+  corner,
 }: {
+  corner: Corner;
   name: string;
   hp: number;
   hpMax: number;
@@ -31,11 +35,29 @@ function Side({
   ritmoMax: number | undefined;
   align: "left" | "right";
 }) {
+  const palette = paletteFor(corner);
   return (
     <div
-      className={`pointer-events-none flex w-[42%] flex-col gap-1 ${align === "right" ? "items-end text-right" : "items-start"}`}
+      className={`pointer-events-none flex w-[42%] flex-col gap-1 rounded-sm pt-1 ${align === "right" ? "items-end text-right" : "items-start"}`}
+      data-testid={`hud-side-${corner}`}
+      data-corner={corner}
+      style={{
+        borderTop: `3px solid ${palette.solid}`,
+        backgroundImage: `linear-gradient(${palette.tint}, transparent 70%)`,
+      }}
     >
-      <div className="font-display text-sm tracking-wide">{name}</div>
+      <div className="flex flex-col leading-tight">
+        <span
+          className="font-display text-sm font-semibold tracking-wide"
+          style={{ color: palette.text }}
+          data-testid="hud-name"
+        >
+          {name}
+        </span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+          {palette.label}
+        </span>
+      </div>
       <ProgressBar value={hp} max={hpMax} label="PV" tone="hp" className="w-full" />
       <ProgressBar
         value={energy}
@@ -78,6 +100,7 @@ export function HUD({ hud }: Props) {
     >
       <Side
         align="left"
+        corner={FIGHTER_CORNER.a}
         name={hud.fighterA.name}
         hp={hud.fighterA.hp}
         hpMax={hud.fighterA.hpMax}
@@ -99,6 +122,7 @@ export function HUD({ hud }: Props) {
       </div>
       <Side
         align="right"
+        corner={FIGHTER_CORNER.b}
         name={hud.fighterB.name}
         hp={hud.fighterB.hp}
         hpMax={hud.fighterB.hpMax}
