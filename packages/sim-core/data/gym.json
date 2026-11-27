@@ -22,23 +22,6 @@
     { "level": 5, "upgradePrice": 15000, "upkeep": 550, "boxerPopularityCap": 100 }
   ],
   "upkeepPerExtraSlot": 20,
-  "startingFacilities": [
-    {
-      "id": "sacos",
-      "label": "Sacos de boxeo",
-      "description": "Para golpes y combos."
-    },
-    {
-      "id": "ring_pequeno",
-      "label": "Ring pequeño",
-      "description": "Sparring y trabajo de distancia."
-    },
-    {
-      "id": "cuerdas",
-      "label": "Cuerdas para saltar",
-      "description": "Juego de piernas y resistencia."
-    }
-  ],
   "salary": {
     "base": 50,
     "perPopularity": 3,

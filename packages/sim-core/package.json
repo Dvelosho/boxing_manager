@@ -30,6 +30,18 @@
       "types": "./dist/gym.d.ts",
       "import": "./dist/gym.js"
     },
+    "./bonuses": {
+      "types": "./dist/bonuses.d.ts",
+      "import": "./dist/bonuses.js"
+    },
+    "./staff": {
+      "types": "./dist/staff.d.ts",
+      "import": "./dist/staff.js"
+    },
+    "./gymStaff": {
+      "types": "./dist/gymStaff.d.ts",
+      "import": "./dist/gymStaff.js"
+    },
     "./combos": {
       "types": "./dist/combos.d.ts",
       "import": "./dist/combos.js"
