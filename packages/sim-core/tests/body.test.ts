@@ -130,8 +130,22 @@ describe("height, reach and weight", () => {
     expect(bodies.size).toBeGreaterThan(1);
   });
 
-  it("weight of the day is the current weight for now", () => {
+  it("weight of the day is the saved weight without a nutrition record", () => {
     expect(weightOnDay({ weightKg: 60.4 }, "2026-11-27")).toBe(60.4);
+  });
+
+  it("weight of the day carries the saved weight forward with the plan", () => {
+    const boxer = {
+      weightKg: 62,
+      weightDate: "2026-03-02",
+      heightCm: 172,
+      age: 22,
+      nutrition: { plan: "bajar", quality: "buena" },
+    };
+    expect(weightOnDay(boxer, "2026-03-02")).toBe(62);
+    expect(weightOnDay(boxer, "2026-02-01")).toBe(62);
+    expect(weightOnDay(boxer, "2026-03-06")).toBeLessThan(weightOnDay(boxer, "2026-03-04"));
+    expect(weightOnDay(boxer, "2026-03-06")).toBeLessThan(62);
   });
 });
 

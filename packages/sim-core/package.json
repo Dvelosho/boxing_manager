@@ -58,6 +58,10 @@
       "types": "./dist/body.d.ts",
       "import": "./dist/body.js"
     },
+    "./nutrition": {
+      "types": "./dist/nutrition.d.ts",
+      "import": "./dist/nutrition.js"
+    },
     "./weighIn": {
       "types": "./dist/weighIn.d.ts",
       "import": "./dist/weighIn.js"

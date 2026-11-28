@@ -1,3 +1,4 @@
+import { foodSpent } from "./helpers/food";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -104,7 +105,7 @@ describe("efectos tras la pelea simulada", () => {
     expect(result.economy!.prize.amount).toBeGreaterThan(0);
     expect(result.economy!.popularityDelta).toBeGreaterThan(0);
     expect(boxerNow(b.id).popularity).toBeGreaterThan(b.popularity);
-    expect(state().gymState.cash).toBe(cashBefore + result.economy!.totalIncome);
+    expect(state().gymState.cash).toBe(cashBefore + result.economy!.totalIncome - foodSpent());
     expect(result.gym).toMatchObject({ salary: fightSalary(b.popularity) });
     expect(state().gymState.popularity).toBeGreaterThan(gymPop);
   });
@@ -139,7 +140,7 @@ describe("efectos tras la pelea simulada", () => {
     expect(boxerNow(b.id)).toMatchObject({ wins: 0, losses: 1 });
     expect(result.economy!.popularityDelta).toBeLessThan(0);
     expect(result.economy!.prize.amount).toBeLessThan(winEco.prize.amount);
-    expect(state().gymState.cash).toBe(cashBefore + result.economy!.totalIncome);
+    expect(state().gymState.cash).toBe(cashBefore + result.economy!.totalIncome - foodSpent());
     expect(result.gym).toMatchObject({ salary: fightSalary(b.popularity) });
   });
 

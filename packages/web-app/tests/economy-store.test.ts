@@ -44,6 +44,14 @@ function cash() {
   return useManagerStore.getState().gymState.cash;
 }
 
+/** Everything the gym has paid for food so far. */
+function foodSpent() {
+  return useManagerStore
+    .getState()
+    .gymState.ledger.filter((l) => l.kind === "comida")
+    .reduce((n, l) => n + Math.abs(l.amount), 0);
+}
+
 function fight(
   boxerId: string,
   date: string,
@@ -179,9 +187,13 @@ describe("costo de entrenamiento", () => {
       { sessions: [{ type: "sparring" }, { type: "pesas" }] },
     ]);
     expect(res.ok).toBe(true);
-    expect(cash()).toBe(before - sessionCost({ type: "sparring" }) - sessionCost({ type: "pesas" }));
-    const line = useManagerStore.getState().gymState.ledger.at(-1)!;
-    expect(line).toMatchObject({ kind: "entrenamiento", boxerId: b.id });
+    expect(foodSpent()).toBeGreaterThan(0);
+    expect(cash()).toBe(
+      before - sessionCost({ type: "sparring" }) - sessionCost({ type: "pesas" }) - foodSpent(),
+    );
+    const lines = useManagerStore.getState().gymState.ledger;
+    expect(lines.find((l) => l.kind === "entrenamiento")).toMatchObject({ boxerId: b.id });
+    expect(lines.at(-1)).toMatchObject({ kind: "comida", boxerId: b.id });
   });
 
   it("sin dinero rechaza lo de pago, pero lo gratis siempre se puede (aun con deuda)", () => {
@@ -198,7 +210,7 @@ describe("costo de entrenamiento", () => {
       { sessions: [{ type: "sombra", target: { kind: "stance", id: "orthodox" } }, { type: "descanso" }] },
     ]);
     expect(free.ok).toBe(true);
-    expect(cash()).toBe(-500);
+    expect(cash()).toBe(-500 - foodSpent());
   });
 
   it("entrenar nunca deja la caja en negativo", () => {
@@ -206,9 +218,10 @@ describe("costo de entrenamiento", () => {
     const day = [{ sessions: [{ type: "sparring" as const }, { type: "defensivo" as const }] }];
     setCash(sessionCost({ type: "sparring" }) + sessionCost({ type: "defensivo" }));
     expect(useManagerStore.getState().trainBoxer(b.id, day).ok).toBe(true);
-    expect(cash()).toBe(0);
+    expect(cash()).toBe(-foodSpent());
+    const afterFirst = cash();
     expect(useManagerStore.getState().trainBoxer(b.id, day).ok).toBe(false);
-    expect(cash()).toBe(0);
+    expect(cash()).toBe(afterFirst);
   });
 });
 
@@ -221,10 +234,11 @@ describe("premio, patrocinio y sueldo de la pelea", () => {
     useManagerStore.getState().finishEvent(ev.id, { outcome: "win", summary: "ok", finishedAt: "x" });
     const result = useManagerStore.getState().getEvent(ev.id)!.result!;
     expect(result.economy!.prize.amount).toBeGreaterThan(0);
-    expect(cash()).toBe(before + result.economy!.totalIncome);
+    expect(foodSpent()).toBeGreaterThan(0);
+    expect(cash()).toBe(before + result.economy!.totalIncome - foodSpent());
     expect(result.gym).toMatchObject({
-      cashBefore: before,
-      cashAfter: before + result.economy!.totalIncome,
+      cashBefore: before - foodSpent(),
+      cashAfter: before + result.economy!.totalIncome - foodSpent(),
       salary: fightSalary(b.popularity),
     });
     expect(useManagerStore.getState().gymState.owedWages).toHaveLength(1);
@@ -291,14 +305,17 @@ describe("cierre semanal", () => {
     const ev = fight(b.id, "2026-03-04");
     useManagerStore.getState().finishEvent(ev.id, { outcome: "win", summary: "", finishedAt: "x" });
     const afterFight = cash();
+    const fightFood = foodSpent();
     const salary = useManagerStore.getState().getEvent(ev.id)!.result!.gym!.salary;
     const res = useManagerStore.getState().trainBoxer(b.id, rest(5));
     if (!res.ok) throw new Error(res.reason);
     expect(res.toDate).toBe("2026-03-09");
     expect(res.weeklyReports).toHaveLength(1);
     const report = res.weeklyReports[0]!;
-    expect(report.expenses).toBe(gymConfig.levels[0]!.upkeep + salary);
-    expect(cash()).toBe(afterFight - report.expenses);
+    expect(report.expenses).toBe(
+      gymConfig.levels[0]!.upkeep + salary + fightFood + res.food.reduce((n, f) => n + f.cost, 0),
+    );
+    expect(cash()).toBe(afterFight - (report.expenses - fightFood));
     expect(useManagerStore.getState().gymState.reports[0]).toEqual(report);
     const mail = useManagerStore.getState().mailbox.items.find((m) => m.kind === "informe");
     expect(mail).toMatchObject({ report, read: false });
@@ -459,7 +476,7 @@ describe("patrocinadores del gym", () => {
     const eco = store().getEvent(ev.id)!.result!.economy!;
     expect(eco.sponsorPayouts[0]).toMatchObject({ brandName: "Kiosco Don Lalo", paid: true });
     expect(eco.totalIncome).toBe(eco.prize.amount + mail.offer.payPerFight);
-    expect(cash()).toBe(before + eco.totalIncome);
+    expect(cash()).toBe(before + eco.totalIncome - foodSpent());
 
     setCash(1e6);
     store().trainBoxer(b.id, rest(7));
@@ -504,8 +521,10 @@ describe("patrocinadores del gym", () => {
       label: "Energética Real",
       pct: 0.5,
     });
-    expect(cash()).toBe(before - (price - discountAmount(price, 0.5)));
-    expect(store().gymState.ledger.at(-1)!.label).toMatch(/Energética Real cubre 50%/);
+    expect(cash()).toBe(before - (price - discountAmount(price, 0.5)) - foodSpent());
+    expect(store().gymState.ledger.find((l) => l.kind === "entrenamiento")!.label).toMatch(
+      /Energética Real cubre 50%/,
+    );
   });
 
   it("una oferta sin responder se borra a los 3 días; si la leíste queda en el historial", () => {

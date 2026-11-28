@@ -1,3 +1,4 @@
+import { foodOf } from "./helpers/food";
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -112,17 +113,17 @@ describe("Pantalla Gym", () => {
 
   it("muestra el informe semanal después de un cierre", () => {
     const b = seed();
-    useManagerStore.getState().trainBoxer(
+    const res = useManagerStore.getState().trainBoxer(
       b.id,
       Array.from({ length: 7 }, () => ({ sessions: [] })),
     );
+    if (!res.ok) throw new Error(res.reason);
+    const expenses = gymConfig.levels[0]!.upkeep + foodOf(res);
     renderAt("/gym");
     const report = screen.getByTestId("weekly-report");
-    expect(within(report).getByTestId("report-expenses")).toHaveTextContent(
-      `$${gymConfig.levels[0]!.upkeep}`,
-    );
+    expect(within(report).getByTestId("report-expenses")).toHaveTextContent(`$${expenses}`);
     expect(within(report).getByTestId("report-balance")).toHaveTextContent(
-      `$${gymConfig.cash.initial - gymConfig.levels[0]!.upkeep}`,
+      `$${gymConfig.cash.initial - expenses}`,
     );
   });
 

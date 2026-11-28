@@ -1,5 +1,5 @@
 {
-  "version": "2.0",
+  "version": "2.1",
   "maxActiveContracts": 2,
   "payStep": 5,
   "historyLimit": 20,
@@ -121,6 +121,48 @@
       ]
     },
     {
+      "id": "carniceria_wilo_wilo",
+      "name": "Carnicería Wilo Wilo",
+      "tier": "local",
+      "pay": [30, 60],
+      "durationDays": 14,
+      "conditions": [],
+      "benefits": { "foodDiscount": 0.5 },
+      "reasons": [
+        {
+          "when": { "type": "stat", "stat": "fuerza", "min": 55 },
+          "text": "por su apetito de campeón",
+          "body": "{boxer} tiene la fuerza de quien come bien (fuerza {value}). Carnicería Wilo Wilo te vende carne a 50% de descuento mientras dure el contrato."
+        },
+        {
+          "when": { "type": "any" },
+          "text": "porque un boxeador necesita carne",
+          "body": "Un boxeador como {boxer} necesita proteína. Carnicería Wilo Wilo te vende carne a 50% de descuento mientras dure el contrato."
+        }
+      ]
+    },
+    {
+      "id": "verduleria_la_cancha",
+      "name": "Verdulería La Cancha",
+      "tier": "local",
+      "pay": [20, 50],
+      "durationDays": 14,
+      "conditions": [],
+      "benefits": { "foodDiscount": 0.3 },
+      "reasons": [
+        {
+          "when": { "type": "stat", "stat": "vitalidad", "min": 50 },
+          "text": "por su resistencia",
+          "body": "La vitalidad de {boxer} ({value}) se construye con verduras frescas. Te damos 30% de descuento en la comida del gym mientras dure el contrato."
+        },
+        {
+          "when": { "type": "any" },
+          "text": "por ser del barrio",
+          "body": "{boxer} compra en el barrio y queremos verlo ganar. 30% de descuento en la comida del gym mientras dure el contrato."
+        }
+      ]
+    },
+    {
       "id": "energizante_rayo",
       "name": "Energizante Rayo",
       "tier": "regional",
@@ -138,6 +180,27 @@
           "when": { "type": "style", "style": "estilista" },
           "text": "por su estilo",
           "body": "El estilo de {boxer} vende. Queremos que el gym entrene con Rayo."
+        }
+      ]
+    },
+    {
+      "id": "nutricion_andes",
+      "name": "Nutrición Andes",
+      "tier": "regional",
+      "pay": [150, 260],
+      "durationDays": 14,
+      "conditions": [{ "type": "win" }],
+      "benefits": { "foodDiscount": 0.75 },
+      "reasons": [
+        {
+          "when": { "type": "popularity", "min": 20 },
+          "text": "por su imagen",
+          "body": "{boxer} (popularidad {value}) es la cara que buscamos. Pagamos 75% de la comida del gym mientras dure el contrato."
+        },
+        {
+          "when": { "type": "style", "style": "estilista" },
+          "text": "por su estilo",
+          "body": "El estilo de {boxer} vende. Pagamos 75% de la comida del gym mientras dure el contrato."
         }
       ]
     },
@@ -194,6 +257,22 @@
           "when": { "type": "popularity", "min": 45 },
           "text": "por ser una figura nacional",
           "body": "Todo el país conoce a {boxer}. Queremos que entrene gratis con nosotros."
+        }
+      ]
+    },
+    {
+      "id": "mesa_campeona",
+      "name": "Supermercados Mesa Campeona",
+      "tier": "nacional",
+      "pay": [400, 700],
+      "durationDays": 21,
+      "conditions": [{ "type": "win" }, { "type": "minPopularity", "value": 45 }],
+      "benefits": { "foodDiscount": 1 },
+      "reasons": [
+        {
+          "when": { "type": "popularity", "min": 45 },
+          "text": "por ser una figura nacional",
+          "body": "Todo el país conoce a {boxer}. Pagamos toda la comida del gym mientras dure el contrato."
         }
       ]
     },

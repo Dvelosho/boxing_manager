@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
+import { planLabel, qualityLabel } from "@boxing-manager/sim-core/nutrition";
 import { bodyLine, complexionLabel, difficultyLabel, weightClassLabel } from "../../data/bodyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -84,6 +85,9 @@ export function BoxersPage() {
                 </p>
                 <p className="mt-1 text-xs" data-testid="boxer-body">
                   {bodyLine(b)} · {complexionLabel(b.complexion)}
+                </p>
+                <p className="mt-1 text-xs text-[var(--color-muted)]" data-testid="boxer-nutrition">
+                  {planLabel(b.nutrition.plan)} · comida {qualityLabel(b.nutrition.quality).toLowerCase()}
                 </p>
                 <p className="mt-1 text-xs">
                   FUE {Math.floor(b.fuerza)} · AGI {Math.floor(b.agilidad)} · VIT{" "}

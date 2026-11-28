@@ -31,6 +31,7 @@ import { Button } from "../common/Button";
 import { BonusCard } from "./BonusCard";
 import { SessionPicker } from "./SessionPicker";
 import { TrainingConfirm } from "./TrainingConfirm";
+import type { BoxerFood } from "../../data/boxerNutrition";
 import { TrainingSummary } from "./TrainingSummary";
 
 type Slot = TrainingSession | null;
@@ -100,6 +101,7 @@ export function TrainingPage() {
     boxerName: string;
     weeklyReports: WeeklyReport[];
     departed: string[];
+    food: BoxerFood[];
   } | null>(null);
 
   const effectiveHorizon =
@@ -136,6 +138,7 @@ export function TrainingPage() {
         boxerName={report.boxerName}
         weeklyReports={report.weeklyReports}
         departed={report.departed}
+        food={report.food}
         fightEventId={fightToday?.id ?? null}
         onAgain={() => {
           setReport(null);
@@ -239,6 +242,7 @@ export function TrainingPage() {
       boxerName: boxer.name,
       weeklyReports: res.weeklyReports,
       departed: res.departed,
+      food: res.food,
     });
   }
 

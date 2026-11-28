@@ -5,6 +5,7 @@ import {
   declineOffer,
   dropOffers,
   emptySponsorship,
+  foodSponsor,
   getBrand,
   isDropDay,
   isTierUnlocked,
@@ -299,6 +300,31 @@ describe("beneficios", () => {
     for (const d of discounts) {
       expect(d).toBeGreaterThanOrEqual(0.5);
       expect(d).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("Carnicería Wilo Wilo da 50% de descuento en comida mientras dure el contrato", () => {
+    const brand = getBrand("carniceria_wilo_wilo")!;
+    expect(brand.benefits.foodDiscount).toBe(0.5);
+    const reason = offerReason(brand, boxer())!;
+    expect(reason.body).toContain("Carnicería Wilo Wilo te vende carne a 50% de descuento mientras dure el contrato");
+    const c = signed("carniceria_wilo_wilo");
+    expect(foodSponsor({ contracts: [c] }, GYM, "2026-03-02")).toMatchObject({ pct: 0.5, brandName: "Carnicería Wilo Wilo" });
+    expect(foodSponsor({ contracts: [c] }, GYM, addDays(c.expiresOn, 1))).toBeNull();
+    expect(foodSponsor({ contracts: [c] }, "otro", "2026-03-02")).toBeNull();
+    expect(trainingSponsor({ contracts: [c] }, GYM, "2026-03-02")).toBeNull();
+  });
+
+  it("los descuentos de comida no se suman: gana el mejor", () => {
+    const wilo = signed("carniceria_wilo_wilo");
+    const mesa = signed("mesa_campeona");
+    expect(foodSponsor({ contracts: [wilo, mesa] }, GYM, "2026-03-03")?.pct).toBe(1);
+    for (const b of sponsorsConfig.brands) {
+      const d = b.benefits.foodDiscount;
+      if (d !== undefined) {
+        expect(d).toBeGreaterThan(0);
+        expect(d).toBeLessThanOrEqual(1);
+      }
     }
   });
 

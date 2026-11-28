@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { weighStatus, weighStatusText } from "../../data/nutritionLabels";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import { RoundPreparation } from "../preparation/RoundPreparation";
@@ -82,6 +83,7 @@ export function EventPrepPage() {
   }
 
   const daysLeft = daysBetween(gameDate, event.date);
+  const weigh = !event.weighIn ? weighStatus(player, event, gameDate) : null;
 
   return (
     <>
@@ -103,6 +105,24 @@ export function EventPrepPage() {
             className="touch-target inline-flex shrink-0 items-center justify-center rounded-md bg-brand px-3 py-2 text-sm font-semibold text-white"
           >
             Entrenar
+          </Link>
+        </aside>
+      )}
+      {weigh && weigh.limitKg !== null && (
+        <aside
+          className={`mb-4 flex items-center justify-between gap-3 rounded-md border p-3 ${
+            weigh.makesWeight
+              ? "border-green-400/40 bg-green-500/10"
+              : "border-red-400/50 bg-red-500/10"
+          }`}
+          data-testid="prep-weigh-status"
+        >
+          <p className="min-w-0 text-sm">{weighStatusText(weigh)}</p>
+          <Link
+            to={`/nutricion?boxeador=${player.id}`}
+            className="touch-target inline-flex shrink-0 items-center justify-center rounded-md bg-white/10 px-3 py-2 text-sm font-semibold"
+          >
+            Nutrición
           </Link>
         </aside>
       )}

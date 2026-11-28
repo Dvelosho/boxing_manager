@@ -120,6 +120,7 @@ export type LedgerKind =
   | "mantencion"
   | "sueldo"
   | "multa"
+  | "comida"
   | "transferencia";
 
 /** One cash movement: positive amounts are income, negative are expenses. */
@@ -378,15 +379,20 @@ export function spendCash(state: GymState, line: LedgerLine): SpendResult {
   };
 }
 
-/** A fine is charged even if it leaves the cash box in debt (the debt rules apply at the close). */
-export function chargeFine(state: GymState, line: LedgerLine): GymState {
+/** A charge that goes through even if it leaves the cash box in debt (the debt rules apply at the close). */
+export function chargeCash(state: GymState, line: LedgerLine): GymState {
   const cost = Math.round(Math.abs(line.amount));
   if (cost === 0) return state;
   return {
     ...state,
     cash: state.cash - cost,
-    ledger: [...state.ledger, { ...line, kind: "multa", amount: -cost }],
+    ledger: [...state.ledger, { ...line, amount: -cost }],
   };
+}
+
+/** A fine is charged even if it leaves the cash box in debt. */
+export function chargeFine(state: GymState, line: LedgerLine): GymState {
+  return chargeCash(state, { ...line, kind: "multa" });
 }
 
 /* ------------------------------- popularity --------------------------- */

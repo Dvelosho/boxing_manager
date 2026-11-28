@@ -1,0 +1,71 @@
+{
+  "version": "1.0",
+  "defaultPlan": "mantener",
+  "defaultQuality": "basica",
+  "plans": {
+    "mantener": {
+      "label": "Mantener peso",
+      "description": "Come lo que gasta cada día: el peso no cambia.",
+      "kcalFactor": 1,
+      "direction": 0
+    },
+    "bajar": {
+      "label": "Bajar peso",
+      "description": "Come menos de lo que gasta: pierde peso cada día.",
+      "kcalFactor": 0.8,
+      "direction": -1
+    },
+    "subir": {
+      "label": "Subir peso",
+      "description": "Come más de lo que gasta: gana peso cada día.",
+      "kcalFactor": 1.15,
+      "direction": 1
+    }
+  },
+  "qualities": {
+    "basica": {
+      "label": "Básica",
+      "description": "Arroz, pan y huevos. Barata, pero el cuerpo responde más lento.",
+      "costPerDay": 3,
+      "efficiency": 0.8
+    },
+    "buena": {
+      "label": "Buena",
+      "description": "Carne, verduras y fruta. El plan rinde lo esperado.",
+      "costPerDay": 8,
+      "efficiency": 1
+    },
+    "premium": {
+      "label": "Premium",
+      "description": "Dieta de nutricionista. El plan rinde más y más rápido.",
+      "costPerDay": 16,
+      "efficiency": 1.15
+    }
+  },
+  "energy": {
+    "kcalPerKg": 1100,
+    "maxDailyChangeKg": 0.45,
+    "baseActivity": 1.2,
+    "sessionActivity": {
+      "default": 0.2,
+      "descanso": 0,
+      "saco": 0.2,
+      "sparring": 0.3,
+      "cuerda": 0.25,
+      "defensivo": 0.2,
+      "cardio": 0.3,
+      "pesas": 0.2,
+      "sombra": 0.15
+    }
+  },
+  "limits": {
+    "minBmi": 17.5,
+    "maxBmi": 30
+  },
+  "goal": {
+    "marginKg": 1
+  },
+  "preview": {
+    "maxDays": 120
+  }
+}

@@ -35,6 +35,8 @@ const ReasonRuleSchema = z.discriminatedUnion("type", [
 const BenefitsSchema = z.object({
   /** Share (0–1) of the paid training sessions the brand pays. */
   trainingDiscount: z.number().min(0).max(1).optional(),
+  /** Share (0–1) of the food of every gym boxer the brand pays while the contract lasts. */
+  foodDiscount: z.number().min(0).max(1).optional(),
   /** Staff role (see `staffRoles`) the brand lends to the gym, without wage. */
   staff: z.string().optional(),
 });
@@ -665,6 +667,23 @@ export function trainingSponsor(
   let best: TrainingSponsor | null = null;
   for (const c of state.contracts) {
     const pct = c.benefits.trainingDiscount ?? 0;
+    if (pct <= 0 || !activeOn(c, gymId, date)) continue;
+    if (!best || pct > best.pct) best = { pct, brandName: c.brandName, contractId: c.id };
+  }
+  return best;
+}
+
+export type FoodSponsor = { pct: number; brandName: string; contractId: string };
+
+/** Best food discount of the gym's active contracts on `date` (they do not add up). */
+export function foodSponsor(
+  state: Pick<SponsorshipState, "contracts">,
+  gymId: string,
+  date: string,
+): FoodSponsor | null {
+  let best: FoodSponsor | null = null;
+  for (const c of state.contracts) {
+    const pct = c.benefits.foodDiscount ?? 0;
     if (pct <= 0 || !activeOn(c, gymId, date)) continue;
     if (!best || pct > best.pct) best = { pct, brandName: c.brandName, contractId: c.id };
   }
