@@ -1,5 +1,7 @@
 # boxing_manager (JuegoBoxeo)
 
+[![CI](https://github.com/Dvelosho/boxing_manager/actions/workflows/ci.yml/badge.svg)](https://github.com/Dvelosho/boxing_manager/actions/workflows/ci.yml)
+
 Boxing-manager game: a mobile-first PWA in a `pnpm` TypeScript monorepo. Spanish UI.
 
 ## Packages
@@ -64,6 +66,16 @@ pnpm balance    # 10 000 seeded fights → tools/balance-harness/output/balance-
 ```
 
 Per package: `pnpm test:sim-core`, `pnpm test:web`, `pnpm test:balance`.
+
+## CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on push to `main` (old runs of the same PR are cancelled):
+
+- `check` (Node 22): `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+- `test-node-26`: `pnpm test` on Node 26 (catches Node 25+ differences such as the `localStorage` global).
+- `balance` (Node 22): the balance gate (`pnpm test:balance`: no style above 60% winrate, deterministic hash) plus `pnpm balance`, which uploads the CSV report as an artifact.
+
+Run the same checks locally before opening a PR: `pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build`.
 
 ## License
 
