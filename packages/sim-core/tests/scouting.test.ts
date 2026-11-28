@@ -4,6 +4,7 @@ import { initialGymState } from "../src/gym.js";
 import { addMail, emptyMailbox, mailConfig, type ScoutMail } from "../src/mail.js";
 import {
   advanceScouting,
+  bestQualityOf,
   bestScout,
   emptyScouting,
   generateReport,
@@ -11,32 +12,44 @@ import {
   listScouts,
   markSigned,
   missionId,
+  missionSeed,
+  nextQualityCap,
   normalizeScouting,
   openReports,
+  qualityCapFor,
   qualityIds,
   scoutingConfig,
   scoutUnlocked,
   startMission,
+  type ScoutMission,
   type ScoutReport,
 } from "../src/scouting.js";
+import { generateRival } from "../src/rivals.js";
 import { addDays } from "../src/training.js";
 
 const GYM = "gym-1";
 const DATE = "2026-03-02";
 const CLASSES = weightClasses().map((c) => c.id);
 
-function report(scoutId: string, n: number, weightClass: string | null = null): ScoutReport {
+/** A report with the gym famous enough for any prospect, unless `gymPopularity` says otherwise. */
+function report(
+  scoutId: string,
+  n: number,
+  weightClass: string | null = null,
+  gymPopularity = 100,
+): ScoutReport {
   return generateReport({
     seedKey: "uid:gym-1",
     missionId: missionId(GYM, n),
     scoutId,
     weightClass,
     date: DATE,
+    gymPopularity,
   });
 }
 
-function reports(scoutId: string, count = 120): ScoutReport[] {
-  return Array.from({ length: count }, (_, i) => report(scoutId, i + 1));
+function reports(scoutId: string, count = 120, gymPopularity = 100): ScoutReport[] {
+  return Array.from({ length: count }, (_, i) => report(scoutId, i + 1, null, gymPopularity));
 }
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -61,6 +74,7 @@ describe("scout reports", () => {
       scoutId: "regional",
       weightClass: null,
       date: DATE,
+      gymPopularity: 100,
     });
     expect(other.prospect.id).not.toBe(report("regional", 3).prospect.id);
   });
@@ -296,6 +310,7 @@ describe("advanceScouting", () => {
         scoutId: "barrio",
         weightClass: "ligero",
         date: mission.returnsOn,
+        gymPopularity: mission.gymPopularity,
       }),
     );
   });
@@ -395,10 +410,162 @@ describe("markSigned and normalizeScouting", () => {
       missions: [
         { id: "m", scoutId: "barrio", weightClass: null, startedOn: DATE, returnsOn: DATE, fee: 1 },
         { id: "x", scoutId: "ya-no-existe", weightClass: null, startedOn: DATE, returnsOn: DATE, fee: 1 },
-      ],
+      ] as unknown as ScoutMission[],
       sent: 0,
     });
     expect(state.missions.map((m) => m.id)).toEqual(["m"]);
     expect(state.sent).toBe(1);
+  });
+});
+
+describe("quality cap by gym popularity", () => {
+  const tiers = scoutingConfig.qualityCap;
+  const rank = (id: string) => qualityIds().indexOf(id);
+  /** Popularity right below each tier's threshold, and the threshold itself. */
+  const probes = tiers.flatMap((t) => (t.popularity === 0 ? [0] : [t.popularity - 0.01, t.popularity]));
+  // primaries() rounds each stat on its own: the sum can sit one point off the drawn total.
+  const ROUNDING = 1;
+
+  it("goes up step by step with popularity, from fame 0 to the best quality", () => {
+    expect(tiers[0]!.popularity).toBe(0);
+    for (let i = 1; i < tiers.length; i++) {
+      expect(tiers[i]!.popularity).toBeGreaterThan(tiers[i - 1]!.popularity);
+      expect(tiers[i]!.maxStatTotal).toBeGreaterThan(tiers[i - 1]!.maxStatTotal);
+      expect(rank(tiers[i]!.quality)).toBeGreaterThanOrEqual(rank(tiers[i - 1]!.quality));
+    }
+    const best = scoutingConfig.qualities.at(-1)!;
+    expect(tiers.at(-1)).toMatchObject({ quality: best.id, maxStatTotal: best.statTotal[1] });
+    expect(tiers.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("picks the tier of the popularity and says how much is missing for the next", () => {
+    expect(qualityCapFor(0)).toBe(tiers[0]);
+    expect(qualityCapFor(tiers[1]!.popularity - 0.01)).toBe(tiers[0]);
+    expect(qualityCapFor(tiers[1]!.popularity)).toBe(tiers[1]);
+    expect(qualityCapFor(100)).toBe(tiers.at(-1));
+    expect(qualityCapFor(-5)).toBe(tiers[0]);
+    expect(nextQualityCap(tiers[1]!.popularity - 3.5)).toEqual({ cap: tiers[1], missing: 3.5 });
+    expect(nextQualityCap(tiers.at(-1)!.popularity)).toBeNull();
+  });
+
+  it("no scout brings anyone above the cap of the gym's popularity", () => {
+    for (const p of probes) {
+      const cap = qualityCapFor(p);
+      for (const scout of listScouts()) {
+        for (const r of reports(scout.id, 80, p)) {
+          expect(rank(r.prospect.quality)).toBeLessThanOrEqual(rank(cap.quality));
+          expect(total(r)).toBeLessThanOrEqual(cap.maxStatTotal + ROUNDING);
+        }
+      }
+    }
+  });
+
+  it("a gem cannot appear until its popularity, even with the international scout", () => {
+    const joya = tiers.find((t) => t.quality === "joya")!;
+    const before = reports("internacional", 200, joya.popularity - 0.01);
+    expect(before.some((r) => r.prospect.quality === "joya")).toBe(false);
+    const joyaLow = scoutingConfig.qualities.find((q) => q.id === "joya")!.statTotal[0];
+    expect(Math.max(...before.map(total))).toBeLessThan(joyaLow);
+    expect(reports("internacional", 200, joya.popularity).some((r) => r.prospect.quality === "joya")).toBe(true);
+  });
+
+  it("the better the gym's popularity, the better the best and average prospect", () => {
+    const best: number[] = [];
+    const avg: number[] = [];
+    for (const t of tiers) {
+      const totals = reports("internacional", 200, t.popularity).map(total);
+      best.push(Math.max(...totals));
+      avg.push(mean(totals));
+    }
+    for (let i = 1; i < tiers.length; i++) {
+      expect(best[i]!).toBeGreaterThan(best[i - 1]!);
+      expect(avg[i]!).toBeGreaterThan(avg[i - 1]!);
+    }
+  });
+
+  it("only lowers what was drawn: same boxer, same draws, deterministic", () => {
+    for (let n = 1; n <= 60; n++) {
+      const free = report("internacional", n);
+      const capped = report("internacional", n, null, 0);
+      expect(report("internacional", n, null, 0)).toEqual(capped);
+      for (const key of ["id", "name", "nickname", "weightClass", "age", "heightCm", "reachCm", "weightKg", "complexion", "style", "learnedGuards", "skillLevel", "wins", "losses"] as const) {
+        expect(capped.prospect[key]).toEqual(free.prospect[key]);
+      }
+      expect(capped.expiresOn).toBe(free.expiresOn);
+      expect(rank(capped.prospect.quality)).toBeLessThanOrEqual(rank(free.prospect.quality));
+      expect(total(capped)).toBeLessThanOrEqual(total(free) + ROUNDING);
+    }
+  });
+
+  it("a prospect under the cap is exactly the one the seed always gave", () => {
+    const open = tiers.find((t) => t.quality === "destacado" && t.maxStatTotal === 170)!;
+    for (let n = 1; n <= 60; n++) {
+      expect(report("barrio", n, null, open.popularity)).toEqual(report("barrio", n));
+    }
+  });
+
+  it("keeps generateRival's draws: the uncapped prospect is the plain generated rival", () => {
+    for (let n = 1; n <= 30; n++) {
+      const r = report("nacional", n, "welter");
+      const quality = scoutingConfig.qualities.find((q) => q.id === r.prospect.quality)!;
+      const rival = generateRival({
+        seed: missionSeed("uid:gym-1", missionId(GYM, n)),
+        weightClass: "welter",
+        difficulty: "facil",
+        idPrefix: "prospecto",
+        profile: { ...scoutingConfig.base, age: scoutingConfig.age, statTotal: quality.statTotal },
+      });
+      expect(r.prospect).toMatchObject({
+        id: rival.id,
+        name: rival.name,
+        fuerza: rival.fuerza,
+        agilidad: rival.agilidad,
+        vitalidad: rival.vitalidad,
+        weightKg: rival.weightKg,
+        learnedGuards: rival.learnedGuards,
+      });
+    }
+  });
+
+  it("the mission keeps the popularity it was hired with", () => {
+    const low = tiers.find((t) => t.popularity >= getScout("regional")!.fame && t.quality !== "joya")!;
+    const res = startMission(emptyScouting(), rich(low.popularity), {
+      scoutId: "regional",
+      weightClass: null,
+      date: DATE,
+      gymId: GYM,
+    });
+    if (!res.ok) throw new Error(res.reason);
+    expect(res.mission.gymPopularity).toBe(low.popularity);
+    const ctx = { gymId: GYM, seedKey: "uid:gym-1" };
+    const due = advanceScouting(res.scouting, emptyMailbox(), res.mission.returnsOn, ctx);
+    const mail = due.mailbox.items[0] as ScoutMail;
+    expect(mail.report).toEqual(
+      generateReport({
+        seedKey: ctx.seedKey,
+        missionId: res.mission.id,
+        scoutId: "regional",
+        weightClass: null,
+        date: res.mission.returnsOn,
+        gymPopularity: low.popularity,
+      }),
+    );
+    expect(rank(mail.report.prospect.quality)).toBeLessThanOrEqual(rank(low.quality));
+  });
+
+  it("missions saved before the cap take the popularity of the save", () => {
+    const legacy = { id: "m", scoutId: "barrio", weightClass: null, startedOn: DATE, returnsOn: DATE, fee: 1 };
+    const state = normalizeScouting({ missions: [legacy] as unknown as ScoutMission[], sent: 1 }, 33);
+    expect(state.missions[0]!.gymPopularity).toBe(33);
+    const kept = normalizeScouting({ missions: [{ ...legacy, gymPopularity: 7 }], sent: 1 }, 33);
+    expect(kept.missions[0]!.gymPopularity).toBe(7);
+    expect(normalizeScouting({ missions: [legacy] as unknown as ScoutMission[], sent: 1 }).missions[0]!.gymPopularity).toBe(0);
+  });
+
+  it("tells the best quality each scout can bring today", () => {
+    expect(bestQualityOf(getScout("internacional")!, 0)).toBe(tiers[0]!.quality);
+    expect(bestQualityOf(getScout("internacional")!, 100)).toBe("joya");
+    expect(bestQualityOf(getScout("barrio")!, 100)).toBe("destacado");
+    expect(bestQualityOf(getScout("barrio")!, 0)).toBe(tiers[0]!.quality);
   });
 });

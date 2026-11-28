@@ -5,7 +5,8 @@
  * punches are) and gives approximate ranges; the real sheet (exact stats,
  * punches, guards, style) is hidden until the boxer is signed. Better
  * scouts, unlocked with the gym's popularity, give narrower ranges and
- * better prospects.
+ * better prospects; the gym's popularity also caps, step by step, how good
+ * a prospect any scout can bring (data/scouting.json `qualityCap`).
  *
  * Pure and deterministic: every prospect comes from a seed made of the gym
  * key and the mission id (no clock, no Math.random). The prospect reuses the
@@ -42,7 +43,28 @@ const ScoutingConfigSchema = z.object({
     winRate: RangeSchema,
   }),
   qualities: z
-    .array(z.object({ id: z.string().min(1), statTotal: RangeSchema, phrases: PhrasesSchema }))
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().min(1),
+        statTotal: RangeSchema,
+        phrases: PhrasesSchema,
+      }),
+    )
+    .min(1),
+  /**
+   * Best prospect the gym's popularity lets a scout bring, from the lowest
+   * popularity up: a better find is reported as the capped quality, with its
+   * stat total (fuerza + agilidad + vitalidad) at most `maxStatTotal`.
+   */
+  qualityCap: z
+    .array(
+      z.object({
+        popularity: z.number().nonnegative(),
+        quality: z.string().min(1),
+        maxStatTotal: z.number().int().positive(),
+      }),
+    )
     .min(1),
   skills: z
     .array(
@@ -103,6 +125,33 @@ export const scoutingConfig: ScoutingConfig = ScoutingConfigSchema.parse(scoutin
     throw new Error("El primer ojeador debe estar disponible desde el inicio");
   }
   if (scoutingConfig.base.moveCount > 4) throw new Error("scouting.json: demasiados golpes");
+
+  const { qualities, qualityCap } = scoutingConfig;
+  qualities.forEach((q, i) => {
+    if (i > 0 && q.statTotal[0] <= qualities[i - 1]!.statTotal[1]) {
+      throw new Error(`scouting.json: la calidad ${q.id} debe ser mejor que la anterior`);
+    }
+  });
+  if (qualityCap[0]!.popularity !== 0) {
+    throw new Error("scouting.json: el primer tope de calidad debe valer desde fama 0");
+  }
+  qualityCap.forEach((tier, i) => {
+    const index = qualityIds.indexOf(tier.quality);
+    if (index < 0) throw new Error(`scouting.json: tope con calidad desconocida ${tier.quality}`);
+    const [lo, hi] = qualities[index]!.statTotal;
+    if (tier.maxStatTotal < lo || tier.maxStatTotal > hi) {
+      throw new Error(`scouting.json: el tope de fama ${tier.popularity} sale de la calidad ${tier.quality}`);
+    }
+    const prev = qualityCap[i - 1];
+    if (prev && (tier.popularity <= prev.popularity || tier.maxStatTotal <= prev.maxStatTotal)) {
+      throw new Error(`scouting.json: los topes de calidad deben subir con la fama (${tier.popularity})`);
+    }
+  });
+  const top = qualityCap[qualityCap.length - 1]!;
+  const best = qualities[qualities.length - 1]!;
+  if (top.quality !== best.id || top.maxStatTotal !== best.statTotal[1]) {
+    throw new Error("scouting.json: el último tope debe abrir la mejor calidad completa");
+  }
 }
 
 /* -------------------------------- scouts ------------------------------ */
@@ -129,6 +178,48 @@ export function qualityIds(): string[] {
   return scoutingConfig.qualities.map((q) => q.id);
 }
 
+export function qualityLabel(id: string): string {
+  return scoutingConfig.qualities.find((q) => q.id === id)?.label ?? id;
+}
+
+/* ----------------------------- quality cap ---------------------------- */
+
+export type QualityCap = ScoutingConfig["qualityCap"][number];
+
+/** Best prospect any scout can bring with this gym popularity. */
+export function qualityCapFor(gymPopularity: number): QualityCap {
+  const open = scoutingConfig.qualityCap.filter((t) => gymPopularity >= t.popularity);
+  return open[open.length - 1] ?? scoutingConfig.qualityCap[0]!;
+}
+
+/** The next better cap and the popularity still missing for it; null at the top. */
+export function nextQualityCap(
+  gymPopularity: number,
+): { cap: QualityCap; missing: number } | null {
+  const cap = scoutingConfig.qualityCap.find((t) => t.popularity > gymPopularity);
+  return cap ? { cap, missing: Math.round((cap.popularity - gymPopularity) * 100) / 100 } : null;
+}
+
+/** Best quality `scout` can bring with this gym popularity (his own odds and the cap). */
+export function bestQualityOf(scout: Pick<ScoutDef, "quality">, gymPopularity: number): string {
+  const ids = qualityIds();
+  const capIndex = ids.indexOf(qualityCapFor(gymPopularity).quality);
+  const own = ids.reduce((best, id, i) => ((scout.quality[id] ?? 0) > 0 ? i : best), 0);
+  return ids[Math.min(own, capIndex)]!;
+}
+
+/** The drawn quality, lowered to the cap; never above the capped stat total. */
+function applyCap(
+  qualityId: string,
+  cap: QualityCap,
+): { quality: ScoutingConfig["qualities"][number]; statTotal: [number, number] } {
+  const ids = qualityIds();
+  const index = Math.min(ids.indexOf(qualityId), ids.indexOf(cap.quality));
+  const quality = scoutingConfig.qualities[index]!;
+  const [lo, hi] = quality.statTotal;
+  return { quality, statTotal: [lo, Math.min(hi, cap.maxStatTotal)] };
+}
+
 /* --------------------------------- state ------------------------------ */
 
 /** A scout that is away: he is back on `returnsOn`. */
@@ -140,6 +231,8 @@ export type ScoutMission = {
   startedOn: string;
   returnsOn: string;
   fee: number;
+  /** Gym popularity when he was hired: it sets the best prospect he can bring. */
+  gymPopularity: number;
 };
 
 export type ScoutingState = {
@@ -152,10 +245,20 @@ export function emptyScouting(): ScoutingState {
   return { missions: [], sent: 0 };
 }
 
-/** Saves made before the scout have no state. */
-export function normalizeScouting(state: Partial<ScoutingState> | undefined): ScoutingState {
+/**
+ * Saves made before the scout have no state; missions saved before the
+ * quality cap take the gym's popularity at load time.
+ */
+export function normalizeScouting(
+  state: Partial<ScoutingState> | undefined,
+  gymPopularity = 0,
+): ScoutingState {
   const missions = Array.isArray(state?.missions)
-    ? state.missions.filter((m) => getScout(m.scoutId) !== undefined)
+    ? state.missions
+        .filter((m) => getScout(m.scoutId) !== undefined)
+        .map((m) =>
+          Number.isFinite(m.gymPopularity) ? m : { ...m, gymPopularity: Math.max(0, gymPopularity) },
+        )
     : [];
   return {
     missions,
@@ -236,6 +339,8 @@ export function generateReport(input: {
   weightClass: string | null;
   /** Date the report is written; the prospect can be signed `validDays` after it. */
   date: string;
+  /** Gym popularity when the scout was hired (see `qualityCapFor`). */
+  gymPopularity: number;
 }): ScoutReport {
   const scout = getScout(input.scoutId);
   if (!scout) throw new Error(`Ojeador desconocido: ${input.scoutId}`);
@@ -246,8 +351,12 @@ export function generateReport(input: {
   const rng = createRng(seed);
   const classes = weightClasses();
   const classId = input.weightClass ?? pick(rng, classes).id;
-  const qualityId = weighted(rng, qualityIds(), scout.quality);
-  const quality = scoutingConfig.qualities.find((q) => q.id === qualityId)!;
+  // The cap only lowers what was drawn: the same draws happen with or without
+  // it, so an uncapped prospect is the one the seed always gave.
+  const { quality, statTotal } = applyCap(
+    weighted(rng, qualityIds(), scout.quality),
+    qualityCapFor(input.gymPopularity),
+  );
   const skillId = weighted(rng, scoutingConfig.skills.map((x) => x.id), scout.skills);
   const skillDef = scoutingConfig.skills.find((s) => s.id === skillId)!;
   const { base } = scoutingConfig;
@@ -256,7 +365,7 @@ export function generateReport(input: {
     weightClass: classId,
     difficulty: "facil",
     idPrefix: "prospecto",
-    profile: { ...base, age: scoutingConfig.age, statTotal: quality.statTotal },
+    profile: { ...base, age: scoutingConfig.age, statTotal },
   });
 
   const skills = { ...rival.skills };
@@ -340,6 +449,7 @@ export function startMission(
     startedOn: input.date,
     returnsOn: addDays(input.date, scout.days),
     fee: scout.fee,
+    gymPopularity: gymState.popularity,
   };
   return {
     ok: true,
@@ -389,6 +499,7 @@ export function advanceScouting(
       scoutId: m.scoutId,
       weightClass: m.weightClass,
       date: m.returnsOn,
+      gymPopularity: m.gymPopularity,
     }),
   }));
   const withReports = addMail(mailbox, reports);

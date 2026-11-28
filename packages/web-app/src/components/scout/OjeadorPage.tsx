@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
-import { listScouts, openReports, scoutUnlocked, scoutingConfig } from "@boxing-manager/sim-core/scouting";
+import {
+  bestQualityOf,
+  listScouts,
+  openReports,
+  qualityLabel,
+  scoutUnlocked,
+  scoutingConfig,
+} from "@boxing-manager/sim-core/scouting";
 import { weightClassOptions } from "../../data/bodyLabels";
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
 import {
@@ -16,6 +23,7 @@ import { formatGameDate } from "../../data/trainingLabels";
 import { mailPath } from "../../data/mailLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { QualityCapCard } from "./QualityCapCard";
 
 const ANY = "";
 
@@ -54,7 +62,7 @@ export function OjeadorPage() {
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           Paga una tarifa y el ojeador sale a buscar un chico de {prospectAgeText()}. Tarda unos días de
           juego y su informe llega al Correo, con una descripción y rangos aproximados. La ficha completa
-          se ve al fichar. Con más fama del gym se desbloquean ojeadores mejores.
+          se ve al fichar. Con más fama del gym se desbloquean ojeadores mejores y prospectos mejores.
         </p>
       </header>
 
@@ -78,6 +86,8 @@ export function OjeadorPage() {
           </p>
         </div>
       </div>
+
+      <QualityCapCard popularity={gymState.popularity} />
 
       {notice && (
         <p
@@ -168,6 +178,10 @@ export function OjeadorPage() {
                   )}
                 </div>
                 <p className="mt-2 text-sm font-semibold">{scoutSummary(s)}</p>
+                <p className="mt-0.5 text-xs text-white/80" data-testid={`scout-best-${s.id}`}>
+                  Mejor prospecto posible con tu fama:{" "}
+                  <span className="font-semibold">{qualityLabel(bestQualityOf(s, gymState.popularity))}</span>
+                </p>
                 {unlocked ? (
                   <>
                     {poor && (

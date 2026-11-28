@@ -324,6 +324,49 @@ export function projectWeight(boxer: WeightedBoxer, date: string): number {
   }).weightKg;
 }
 
+/* ---------------------------- dated weight ---------------------------- */
+
+/** A stored weight is only meaningful with the date it is for. */
+export type DatedWeight = { weightKg: number; weightDate: string };
+
+/**
+ * The only way to write a stored weight: `boxer` weighing `weightKg` on
+ * `date`. Writing `weightKg` alone would leave `weightDate` pointing at
+ * another day and every projection (weigh-ins, previews) would drift.
+ */
+export function withWeight<T extends object>(boxer: T, weightKg: number, date: string): T & DatedWeight {
+  return { ...boxer, weightKg, weightDate: date };
+}
+
+function isGameDate(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));
+}
+
+/**
+ * The saved weight carried to `date` with his plan, as `projectWeight` sees
+ * it (a lose/gain plan that reaches its goal or a limit on the way goes back
+ * to keeping weight). A weight dated after `date`, or without a valid date,
+ * is taken as the weight of `date`. Returns `boxer` itself when nothing moves.
+ */
+export function settleWeight<T extends WeightedBoxer>(boxer: T, date: string): T & DatedWeight {
+  const from = boxer.weightDate;
+  if (from === date) return boxer as T & DatedWeight;
+  const days = isGameDate(from) ? daysBetween(from, date) : 0;
+  if (days <= 0 || boxer.heightCm === undefined || boxer.age === undefined) {
+    return withWeight(boxer, boxer.weightKg, date);
+  }
+  const run = advanceNutrition({
+    body: { heightCm: boxer.heightCm, weightKg: boxer.weightKg, age: boxer.age },
+    nutrition: normalizeNutrition(boxer.nutrition),
+    fromDate: from!,
+    days,
+  });
+  return {
+    ...withWeight(boxer, run.weightKg, date),
+    ...(boxer.nutrition ? { nutrition: run.nutrition } : {}),
+  };
+}
+
 export type WeightTrendPoint = { date: string; weightKg: number };
 
 /** Day-by-day weights from the weight date up to `date` (the first point is today's weight). */

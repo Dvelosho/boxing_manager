@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { getScout, scoutingConfig, type ScoutingState } from "@boxing-manager/sim-core/scouting";
+import {
+  generateReport,
+  getScout,
+  qualityCapFor,
+  qualityIds,
+  scoutingConfig,
+  type ScoutingState,
+} from "@boxing-manager/sim-core/scouting";
 import type { ScoutMail } from "@boxing-manager/sim-core/mail";
 import { addDays } from "@boxing-manager/sim-core/training";
 import { useManagerStore } from "../src/stores/managerStore";
@@ -229,6 +236,53 @@ describe("fichar al prospecto", () => {
     expect(foodOf(train)).toBeGreaterThan(0);
     store().deleteBoxer(res.boxer.id);
     expect(store().roster().map((b) => b.id)).not.toContain(res.boxer.id);
+  });
+});
+
+describe("techo de calidad", () => {
+  beforeEach(() => seed());
+
+  it("la búsqueda guarda la fama del gym al contratar y el informe respeta su techo", () => {
+    const cap = qualityCapFor(5);
+    const rank = (id: string) => qualityIds().indexOf(id);
+    for (let i = 0; i < 6; i++) {
+      const mail = reportArrives(null);
+      const p = mail.report.prospect;
+      expect(rank(p.quality)).toBeLessThanOrEqual(rank(cap.quality));
+      expect(p.fuerza + p.agilidad + p.vitalidad).toBeLessThanOrEqual(cap.maxStatTotal + 1);
+      seed();
+    }
+  });
+
+  it("ganar fama después de contratar no cambia el techo de esa búsqueda", () => {
+    const b = addBoxer();
+    store().hireScout({ scoutId: "barrio", weightClass: null });
+    const mission = store().scouting.missions[0]!;
+    expect(mission.gymPopularity).toBe(5);
+    useManagerStore.setState({ gymState: { ...store().gymState, popularity: 100 } });
+    store().trainBoxer(b.id, rest(getScout("barrio")!.days));
+    const expected = (gymPopularity: number) =>
+      generateReport({
+        seedKey: `uid-scout:${store().gymId()}`,
+        missionId: mission.id,
+        scoutId: "barrio",
+        weightClass: null,
+        date: mission.returnsOn,
+        gymPopularity,
+      });
+    expect(scoutMails()[0]!.report).toEqual(expected(5));
+  });
+
+  it("una búsqueda guardada antes del techo toma la fama de la partida al cargar", () => {
+    store().hireScout({ scoutId: "barrio", weightClass: null });
+    const snap = JSON.parse(localStorage.getItem("bm-manager-v1:uid-scout")!) as ManagerSnapshot;
+    const { gymPopularity: _p, ...legacy } = snap.scouting!.missions[0]!;
+    snap.scouting = { ...snap.scouting!, missions: [legacy as ScoutingState["missions"][number]] };
+    snap.gymState = { ...snap.gymState!, popularity: 30 };
+    localStorage.setItem("bm-manager-v1:uid-scout", JSON.stringify(snap));
+    store().clear();
+    store().loadForUid("uid-scout");
+    expect(store().scouting.missions[0]!.gymPopularity).toBe(30);
   });
 });
 

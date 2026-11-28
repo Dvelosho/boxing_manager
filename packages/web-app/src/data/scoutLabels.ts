@@ -1,7 +1,9 @@
 import { weightClassLabel } from "@boxing-manager/sim-core/body";
 import {
   getScout,
+  qualityLabel,
   scoutingConfig,
+  type QualityCap,
   type Range,
   type ScoutDef,
   type ScoutMission,
@@ -30,6 +32,17 @@ export function scoutSummary(scout: ScoutDef): string {
 export function prospectAgeText(): string {
   const [lo, hi] = scoutingConfig.age;
   return `${lo} a ${hi} años`;
+}
+
+/** Gym fame as the cap needs it: a whole number, or one decimal when it matters (9,6). */
+export function formatFame(n: number): string {
+  const r = Math.round(n * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1).replace(".", ",");
+}
+
+/** "Destacado · stats hasta 155" */
+export function capText(cap: Pick<QualityCap, "quality" | "maxStatTotal">): string {
+  return `${qualityLabel(cap.quality)} · stats hasta ${cap.maxStatTotal}`;
 }
 
 export function missionTarget(m: Pick<ScoutMission, "weightClass">): string {
