@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   generateReport,
   getScout,
@@ -241,15 +241,23 @@ describe("fichar al prospecto", () => {
 
 describe("techo de calidad", () => {
   beforeEach(() => seed());
+  afterEach(() => vi.restoreAllMocks());
 
   it("la búsqueda guarda la fama del gym al contratar y el informe respeta su techo", () => {
+    // The gym id seeds the prospect: fixed ids make the same gyms every run. The
+    // first one draws a prospect that generateRival alone puts at 144 (cap 140).
+    let n = 612;
+    vi.spyOn(globalThis.crypto, "randomUUID").mockImplementation(
+      () => `00000000-0000-4000-8000-${(n++).toString(16).padStart(12, "0")}` as const,
+    );
+    seed();
     const cap = qualityCapFor(5);
     const rank = (id: string) => qualityIds().indexOf(id);
     for (let i = 0; i < 6; i++) {
       const mail = reportArrives(null);
       const p = mail.report.prospect;
       expect(rank(p.quality)).toBeLessThanOrEqual(rank(cap.quality));
-      expect(p.fuerza + p.agilidad + p.vitalidad).toBeLessThanOrEqual(cap.maxStatTotal + 1);
+      expect(p.fuerza + p.agilidad + p.vitalidad).toBeLessThanOrEqual(cap.maxStatTotal);
       seed();
     }
   });

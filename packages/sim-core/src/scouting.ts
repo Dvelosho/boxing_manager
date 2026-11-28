@@ -19,7 +19,7 @@ import { getWeightClass, weightClasses } from "./body.js";
 import { starterCombos } from "./combos.js";
 import { chargeCash, type GymState } from "./gym.js";
 import { addMail, type Mailbox } from "./mail.js";
-import { generateRival, type GeneratedRival } from "./rivals.js";
+import { generateRival, rivalsConfig, type GeneratedRival } from "./rivals.js";
 import { createRng, fightSeed, type RNG } from "./rng.js";
 import { addDays } from "./training.js";
 
@@ -220,6 +220,29 @@ function applyCap(
   return { quality, statTotal: [lo, Math.min(hi, cap.maxStatTotal)] };
 }
 
+/**
+ * The cap is a hard limit on the real stats, but generateRival can overshoot
+ * the drawn total (each stat is rounded and lifted to the stat floor on its
+ * own). Takes the extra points off his highest stats, never below the floor,
+ * without drawing anything: a prospect within the cap is left untouched.
+ */
+function fitStatTotal<T extends Pick<GeneratedRival, "fuerza" | "agilidad" | "vitalidad">>(
+  boxer: T,
+  maxStatTotal: number,
+): T {
+  const stats = [boxer.fuerza, boxer.agilidad, boxer.vitalidad];
+  const { min } = rivalsConfig.statBounds;
+  let extra = stats.reduce((a, b) => a + b, 0) - maxStatTotal;
+  if (extra <= 0) return boxer;
+  while (extra > 0) {
+    const top = stats.indexOf(Math.max(...stats));
+    if (stats[top]! <= min) break;
+    stats[top] = stats[top]! - 1;
+    extra--;
+  }
+  return { ...boxer, fuerza: stats[0]!, agilidad: stats[1]!, vitalidad: stats[2]! };
+}
+
 /* --------------------------------- state ------------------------------ */
 
 /** A scout that is away: he is back on `returnsOn`. */
@@ -353,20 +376,21 @@ export function generateReport(input: {
   const classId = input.weightClass ?? pick(rng, classes).id;
   // The cap only lowers what was drawn: the same draws happen with or without
   // it, so an uncapped prospect is the one the seed always gave.
-  const { quality, statTotal } = applyCap(
-    weighted(rng, qualityIds(), scout.quality),
-    qualityCapFor(input.gymPopularity),
-  );
+  const cap = qualityCapFor(input.gymPopularity);
+  const { quality, statTotal } = applyCap(weighted(rng, qualityIds(), scout.quality), cap);
   const skillId = weighted(rng, scoutingConfig.skills.map((x) => x.id), scout.skills);
   const skillDef = scoutingConfig.skills.find((s) => s.id === skillId)!;
   const { base } = scoutingConfig;
-  const rival = generateRival({
-    seed,
-    weightClass: classId,
-    difficulty: "facil",
-    idPrefix: "prospecto",
-    profile: { ...base, age: scoutingConfig.age, statTotal },
-  });
+  const rival = fitStatTotal(
+    generateRival({
+      seed,
+      weightClass: classId,
+      difficulty: "facil",
+      idPrefix: "prospecto",
+      profile: { ...base, age: scoutingConfig.age, statTotal },
+    }),
+    cap.maxStatTotal,
+  );
 
   const skills = { ...rival.skills };
   const moves = Object.keys(skills);
