@@ -59,6 +59,8 @@ const RivalsConfigSchema = z.object({
 
 export type RivalsConfig = z.infer<typeof RivalsConfigSchema>;
 export type DifficultyDef = RivalsConfig["difficulties"][number];
+/** Numbers of a difficulty that another generator (the scout) may replace. */
+export type RivalProfile = Partial<Omit<DifficultyDef, "id" | "label" | "level">>;
 export type DifficultyId = string;
 
 export const rivalsConfig: RivalsConfig = RivalsConfigSchema.parse(rivalsJson);
@@ -146,9 +148,13 @@ export function generateRival(input: {
   seed: number;
   weightClass: string;
   difficulty: DifficultyId;
+  /** Replaces numbers of the difficulty (the scout's prospects are younger and fresher). */
+  profile?: RivalProfile;
+  idPrefix?: string;
 }): GeneratedRival {
-  const diff = getDifficulty(input.difficulty);
-  if (!diff) throw new Error(`Dificultad desconocida: ${input.difficulty}`);
+  const base = getDifficulty(input.difficulty);
+  if (!base) throw new Error(`Dificultad desconocida: ${input.difficulty}`);
+  const diff: DifficultyDef = { ...base, ...input.profile };
   if (!getWeightClass(input.weightClass)) {
     throw new Error(`Categoría desconocida: ${input.weightClass}`);
   }
@@ -166,7 +172,7 @@ export function generateRival(input: {
   const wins = Math.round(fights * float(rng, diff.winRate));
   const name = `${pick(rng, rivalsConfig.names.first)} ${pick(rng, rivalsConfig.names.last)}`;
   return {
-    id: `rival-gen-${input.seed.toString(16).padStart(8, "0")}`,
+    id: `${input.idPrefix ?? "rival-gen"}-${input.seed.toString(16).padStart(8, "0")}`,
     name,
     nickname: pick(rng, rivalsConfig.names.nicknames),
     difficulty: diff.id,

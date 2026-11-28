@@ -1,0 +1,430 @@
+/**
+ * The scout: the manager pays a fee, the scout is away a few game days and
+ * his find arrives in the mailbox as a report. The report describes the
+ * prospect in plain words (a young boxer, how good he is, how good his
+ * punches are) and gives approximate ranges; the real sheet (exact stats,
+ * punches, guards, style) is hidden until the boxer is signed. Better
+ * scouts, unlocked with the gym's popularity, give narrower ranges and
+ * better prospects.
+ *
+ * Pure and deterministic: every prospect comes from a seed made of the gym
+ * key and the mission id (no clock, no Math.random). The prospect reuses the
+ * random rival generator. Every number lives in data/scouting.json.
+ */
+
+import { z } from "zod";
+import scoutingJson from "../data/scouting.json" with { type: "json" };
+import { getWeightClass, weightClasses } from "./body.js";
+import { starterCombos } from "./combos.js";
+import { chargeCash, type GymState } from "./gym.js";
+import { addMail, type Mailbox } from "./mail.js";
+import { generateRival, type GeneratedRival } from "./rivals.js";
+import { createRng, fightSeed, type RNG } from "./rng.js";
+import { addDays } from "./training.js";
+
+const RangeSchema = z.tuple([z.number(), z.number()]).refine(([a, b]) => a <= b);
+const PhrasesSchema = z.array(z.string().min(1)).min(1);
+
+const ScoutingConfigSchema = z.object({
+  version: z.string(),
+  /** Missions that can be away at the same time. */
+  maxActive: z.number().int().positive(),
+  /** Days a report can be answered before the prospect signs elsewhere. */
+  validDays: z.number().int().positive(),
+  age: RangeSchema,
+  base: z.object({
+    moveCount: z.number().int().positive(),
+    moveSkill: RangeSchema,
+    guardCount: z.number().int().positive(),
+    combosSkill: RangeSchema,
+    popularity: RangeSchema,
+    fights: RangeSchema,
+    winRate: RangeSchema,
+  }),
+  qualities: z
+    .array(z.object({ id: z.string().min(1), statTotal: RangeSchema, phrases: PhrasesSchema }))
+    .min(1),
+  skills: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        /** How many of his punches have extra skill. */
+        boostMoves: RangeSchema,
+        boost: RangeSchema,
+        phrases: PhrasesSchema,
+      }),
+    )
+    .min(1),
+  intros: PhrasesSchema,
+  scouts: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().min(1),
+        blurb: z.string().min(1),
+        /** Gym popularity needed to hire him. */
+        fame: z.number().nonnegative(),
+        fee: z.number().int().positive(),
+        days: z.number().int().positive(),
+        /** Width of the stat ranges he reports (points). */
+        statRange: z.number().int().positive(),
+        /** Width of the punch skill range he reports (points). */
+        skillRange: z.number().int().positive(),
+        quality: z.record(z.string(), z.number().nonnegative()),
+        skills: z.record(z.string(), z.number().nonnegative()),
+      }),
+    )
+    .min(1),
+});
+
+export type ScoutingConfig = z.infer<typeof ScoutingConfigSchema>;
+export type ScoutDef = ScoutingConfig["scouts"][number];
+export type ProspectQuality = string;
+export type ProspectSkill = string;
+
+export const scoutingConfig: ScoutingConfig = ScoutingConfigSchema.parse(scoutingJson);
+
+{
+  const qualityIds = scoutingConfig.qualities.map((q) => q.id);
+  const skillIds = scoutingConfig.skills.map((s) => s.id);
+  let lastFame = -1;
+  for (const s of scoutingConfig.scouts) {
+    const sameKeys = (rec: Record<string, number>, ids: string[]) =>
+      Object.keys(rec).length === ids.length &&
+      ids.every((id) => rec[id] !== undefined) &&
+      Object.values(rec).some((w) => w > 0);
+    if (!sameKeys(s.quality, qualityIds) || !sameKeys(s.skills, skillIds)) {
+      throw new Error(`Ojeador ${s.id}: probabilidades incompletas`);
+    }
+    if (s.fame <= lastFame) throw new Error(`Ojeador ${s.id}: la fama debe crecer`);
+    lastFame = s.fame;
+  }
+  if (scoutingConfig.scouts[0]!.fame !== 0) {
+    throw new Error("El primer ojeador debe estar disponible desde el inicio");
+  }
+  if (scoutingConfig.base.moveCount > 4) throw new Error("scouting.json: demasiados golpes");
+}
+
+/* -------------------------------- scouts ------------------------------ */
+
+export function listScouts(): readonly ScoutDef[] {
+  return scoutingConfig.scouts;
+}
+
+export function getScout(id: string): ScoutDef | undefined {
+  return scoutingConfig.scouts.find((s) => s.id === id);
+}
+
+export function scoutUnlocked(scout: Pick<ScoutDef, "fame">, gymPopularity: number): boolean {
+  return gymPopularity >= scout.fame;
+}
+
+/** Best scout the gym's popularity allows. */
+export function bestScout(gymPopularity: number): ScoutDef {
+  const open = scoutingConfig.scouts.filter((s) => scoutUnlocked(s, gymPopularity));
+  return open[open.length - 1]!;
+}
+
+export function qualityIds(): string[] {
+  return scoutingConfig.qualities.map((q) => q.id);
+}
+
+/* --------------------------------- state ------------------------------ */
+
+/** A scout that is away: he is back on `returnsOn`. */
+export type ScoutMission = {
+  id: string;
+  scoutId: string;
+  /** Weight class asked for; null lets the scout bring any. */
+  weightClass: string | null;
+  startedOn: string;
+  returnsOn: string;
+  fee: number;
+};
+
+export type ScoutingState = {
+  missions: ScoutMission[];
+  /** Missions sent so far; makes every mission id (and prospect) new. */
+  sent: number;
+};
+
+export function emptyScouting(): ScoutingState {
+  return { missions: [], sent: 0 };
+}
+
+/** Saves made before the scout have no state. */
+export function normalizeScouting(state: Partial<ScoutingState> | undefined): ScoutingState {
+  const missions = Array.isArray(state?.missions)
+    ? state.missions.filter((m) => getScout(m.scoutId) !== undefined)
+    : [];
+  return {
+    missions,
+    sent: Math.max(state?.sent ?? 0, missions.length),
+  };
+}
+
+/* ------------------------------- prospect ----------------------------- */
+
+/** The real boxer behind a report: hidden until he is signed. */
+export type Prospect = Omit<GeneratedRival, "difficulty"> & {
+  quality: ProspectQuality;
+  skillLevel: ProspectSkill;
+  scoutId: string;
+};
+
+export type Range = [number, number];
+
+/** What the manager sees: approximate ranges that contain the real values. */
+export type ProspectRanges = {
+  fuerza: Range;
+  agilidad: Range;
+  vitalidad: Range;
+  /** Average skill of his punches. */
+  habilidad: Range;
+};
+
+export type ScoutReport = {
+  scoutId: string;
+  /** Report in the scout's own words. */
+  description: string;
+  ranges: ProspectRanges;
+  /** Weight class the scout reports. */
+  weightClass: string;
+  /** Last day the prospect can be signed. */
+  expiresOn: string;
+  prospect: Prospect;
+};
+
+function pick<T>(rng: RNG, list: readonly T[]): T {
+  return list[Math.min(list.length - 1, Math.floor(rng.next() * list.length))]!;
+}
+
+function int(rng: RNG, [lo, hi]: readonly [number, number]): number {
+  return Math.round(lo + rng.next() * (hi - lo));
+}
+
+function weighted(rng: RNG, ids: readonly string[], weights: Record<string, number>): string {
+  const total = ids.reduce((sum, id) => sum + (weights[id] ?? 0), 0);
+  let roll = rng.next() * total;
+  for (const id of ids) {
+    roll -= weights[id] ?? 0;
+    if (roll < 0) return id;
+  }
+  return ids[ids.length - 1]!;
+}
+
+/** A range of `width` points that holds `value`, at a seeded position. */
+function approximate(rng: RNG, value: number, width: number): Range {
+  const lo = Math.max(0, Math.min(100 - width, Math.round(value - width * (0.15 + rng.next() * 0.7))));
+  return [lo, lo + width];
+}
+
+function averageSkill(skills: Record<string, number>): number {
+  const values = Object.values(skills);
+  return values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+export function missionSeed(seedKey: string, missionId: string): number {
+  return fightSeed("ojeador", seedKey, missionId);
+}
+
+/** The prospect and report of a mission: the same key and mission give the same one. */
+export function generateReport(input: {
+  seedKey: string;
+  missionId: string;
+  scoutId: string;
+  weightClass: string | null;
+  /** Date the report is written; the prospect can be signed `validDays` after it. */
+  date: string;
+}): ScoutReport {
+  const scout = getScout(input.scoutId);
+  if (!scout) throw new Error(`Ojeador desconocido: ${input.scoutId}`);
+  if (input.weightClass !== null && !getWeightClass(input.weightClass)) {
+    throw new Error(`Categoría desconocida: ${input.weightClass}`);
+  }
+  const seed = missionSeed(input.seedKey, input.missionId);
+  const rng = createRng(seed);
+  const classes = weightClasses();
+  const classId = input.weightClass ?? pick(rng, classes).id;
+  const qualityId = weighted(rng, qualityIds(), scout.quality);
+  const quality = scoutingConfig.qualities.find((q) => q.id === qualityId)!;
+  const skillId = weighted(rng, scoutingConfig.skills.map((x) => x.id), scout.skills);
+  const skillDef = scoutingConfig.skills.find((s) => s.id === skillId)!;
+  const { base } = scoutingConfig;
+  const rival = generateRival({
+    seed,
+    weightClass: classId,
+    difficulty: "facil",
+    idPrefix: "prospecto",
+    profile: { ...base, age: scoutingConfig.age, statTotal: quality.statTotal },
+  });
+
+  const skills = { ...rival.skills };
+  const moves = Object.keys(skills);
+  const boosted = Math.min(moves.length, int(rng, skillDef.boostMoves));
+  const left = [...moves];
+  for (let i = 0; i < boosted; i++) {
+    const move = left.splice(Math.min(left.length - 1, Math.floor(rng.next() * left.length)), 1)[0]!;
+    skills[move] = Math.min(100, skills[move]! + int(rng, skillDef.boost));
+  }
+  const { difficulty: _difficulty, ...fighter } = rival;
+  const prospect: Prospect = {
+    ...fighter,
+    skills,
+    learnedCombos: starterCombos(skills, rival.combosSkill, rival.style),
+    quality: quality.id,
+    skillLevel: skillDef.id,
+    scoutId: scout.id,
+  };
+
+  const description = `${pick(rng, scoutingConfig.intros)} que ${pick(rng, quality.phrases)} y ${pick(rng, skillDef.phrases)}.`;
+  const ranges: ProspectRanges = {
+    fuerza: approximate(rng, prospect.fuerza, scout.statRange),
+    agilidad: approximate(rng, prospect.agilidad, scout.statRange),
+    vitalidad: approximate(rng, prospect.vitalidad, scout.statRange),
+    habilidad: approximate(rng, averageSkill(skills), scout.skillRange),
+  };
+  return {
+    scoutId: scout.id,
+    description,
+    ranges,
+    weightClass: classId,
+    expiresOn: addDays(input.date, scoutingConfig.validDays),
+    prospect,
+  };
+}
+
+/* ------------------------------- missions ----------------------------- */
+
+export type StartResult =
+  | { ok: true; scouting: ScoutingState; gymState: GymState; mission: ScoutMission }
+  | { ok: false; reason: string };
+
+export function missionId(gymId: string, n: number): string {
+  return `mision:${gymId}:${n}`;
+}
+
+/**
+ * Send a scout away: the fee comes out of the cash box (never into debt) and
+ * he is back after his days. The scout must be unlocked by the gym's fame.
+ */
+export function startMission(
+  state: ScoutingState,
+  gymState: GymState,
+  input: { scoutId: string; weightClass: string | null; date: string; gymId: string },
+): StartResult {
+  const scout = getScout(input.scoutId);
+  if (!scout) return { ok: false, reason: "Ojeador desconocido" };
+  if (input.weightClass !== null && !getWeightClass(input.weightClass)) {
+    return { ok: false, reason: "Categoría desconocida" };
+  }
+  if (!scoutUnlocked(scout, gymState.popularity)) {
+    return {
+      ok: false,
+      reason: `Necesitas fama ${scout.fame} en el gym (tienes ${Math.floor(gymState.popularity)})`,
+    };
+  }
+  if (state.missions.length >= scoutingConfig.maxActive) {
+    return { ok: false, reason: `Ya hay ${scoutingConfig.maxActive} ojeadores buscando: espera a que vuelva uno` };
+  }
+  if (gymState.cash < scout.fee) {
+    return {
+      ok: false,
+      reason: `Dinero insuficiente: la tarifa es ${scout.fee} y la caja tiene ${Math.max(0, Math.floor(gymState.cash))}`,
+    };
+  }
+  const mission: ScoutMission = {
+    id: missionId(input.gymId, state.sent + 1),
+    scoutId: scout.id,
+    weightClass: input.weightClass,
+    startedOn: input.date,
+    returnsOn: addDays(input.date, scout.days),
+    fee: scout.fee,
+  };
+  return {
+    ok: true,
+    mission,
+    scouting: { missions: [...state.missions, mission], sent: state.sent + 1 },
+    gymState: chargeCash(gymState, {
+      kind: "ojeador",
+      label: `${scout.label}: tarifa de búsqueda`,
+      amount: scout.fee,
+      date: input.date,
+    }),
+  };
+}
+
+/* ------------------------------ report mail --------------------------- */
+
+export function scoutMailId(gymId: string, missionIdValue: string): string {
+  return `ojeador:${gymId}:${missionIdValue}`;
+}
+
+export type ScoutContext = { gymId: string; seedKey: string };
+
+/**
+ * Let game days pass up to `toDate`: scouts back by then leave their report
+ * in the mailbox (dated the day they returned) and open reports past their
+ * deadline are lost to another gym.
+ */
+export function advanceScouting(
+  state: ScoutingState,
+  mailbox: Mailbox,
+  toDate: string,
+  ctx: ScoutContext,
+): { scouting: ScoutingState; mailbox: Mailbox } {
+  const back = state.missions
+    .filter((m) => m.returnsOn <= toDate)
+    .sort((a, b) => a.returnsOn.localeCompare(b.returnsOn) || a.id.localeCompare(b.id));
+  const reports = back.map((m) => ({
+    id: scoutMailId(ctx.gymId, m.id),
+    gymId: ctx.gymId,
+    date: m.returnsOn,
+    read: false,
+    kind: "ojeador" as const,
+    status: "abierto" as const,
+    report: generateReport({
+      seedKey: ctx.seedKey,
+      missionId: m.id,
+      scoutId: m.scoutId,
+      weightClass: m.weightClass,
+      date: m.returnsOn,
+    }),
+  }));
+  const withReports = addMail(mailbox, reports);
+  const items = withReports.items.map((m) =>
+    m.kind === "ojeador" &&
+    m.gymId === ctx.gymId &&
+    m.status === "abierto" &&
+    toDate > m.report.expiresOn
+      ? { ...m, status: "perdido" as const }
+      : m,
+  );
+  const changed = items.some((m, i) => m !== withReports.items[i]);
+  return {
+    scouting:
+      back.length === 0
+        ? state
+        : { ...state, missions: state.missions.filter((m) => m.returnsOn > toDate) },
+    mailbox: changed ? { items } : withReports,
+  };
+}
+
+/** Prospects waiting for an answer. */
+export function openReports(box: Mailbox, gymId: string) {
+  return box.items.filter(
+    (m): m is Extract<typeof m, { kind: "ojeador" }> =>
+      m.kind === "ojeador" && m.gymId === gymId && m.status === "abierto",
+  );
+}
+
+/** The report of `mailId` is closed because the prospect was signed. */
+export function markSigned(box: Mailbox, mailId: string, boxerId: string): Mailbox {
+  return {
+    items: box.items.map((m) =>
+      m.id === mailId && m.kind === "ojeador" && m.status === "abierto"
+        ? { ...m, status: "fichado" as const, boxerId, read: true }
+        : m,
+    ),
+  };
+}

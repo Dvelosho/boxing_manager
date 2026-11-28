@@ -1,5 +1,6 @@
 import type { BoxerDeparture, MailItem } from "@boxing-manager/sim-core/mail";
 import { formatMoney } from "./economyLabels";
+import { scoutLabel } from "./scoutLabels";
 import { gymAlertText, gymAlertTitle } from "./gymLabels";
 import { formatGameDate } from "./trainingLabels";
 
@@ -29,6 +30,8 @@ export function mailSender(m: MailItem): string {
       return m.offer.brandName;
     case "contrato":
       return m.entry.brandName;
+    case "ojeador":
+      return scoutLabel(m.report.scoutId);
     default:
       return GYM_OFFICE;
   }
@@ -48,6 +51,12 @@ export function mailSubject(m: MailItem): string {
       return m.departure.reason === "despedido"
         ? `Despediste a ${m.departure.boxerName}`
         : `${m.departure.boxerName} dejó el gym`;
+    case "ojeador":
+      return m.status === "fichado"
+        ? `Fichaste a ${m.report.prospect.name}`
+        : m.status === "perdido"
+          ? "El prospecto del ojeador firmó con otro gym"
+          : "Informe del ojeador: encontré un chico";
     case "contrato":
       return m.entry.outcome === "finalizado"
         ? `Terminó el contrato con ${m.entry.brandName}`
@@ -70,6 +79,8 @@ export function mailPreview(m: MailItem): string {
       return gymAlertText(m.alert);
     case "baja":
       return departureSummary(m.departure);
+    case "ojeador":
+      return m.report.description;
     case "contrato":
       return `${m.entry.boxerName} · cobrado ${formatMoney(m.entry.totalEarned)}`;
   }

@@ -11,6 +11,7 @@
 import { z } from "zod";
 import mailJson from "../data/mail.json" with { type: "json" };
 import type { GymAlert, WeeklyReport } from "./gym.js";
+import type { ScoutReport } from "./scouting.js";
 import {
   acceptOffer,
   declineOffer,
@@ -71,7 +72,25 @@ export type BoxerDeparture = {
 
 export type DepartureMail = MailBase & { kind: "baja"; departure: BoxerDeparture };
 
-export type MailItem = OfferMail | ReportMail | AlertMail | ContractMail | DepartureMail;
+/** `abierto`: still can be signed; `perdido`: signed elsewhere after the deadline. */
+export type ScoutStatus = "abierto" | "fichado" | "perdido";
+
+/** A scout's find: described in words, the real sheet is hidden until signed. */
+export type ScoutMail = MailBase & {
+  kind: "ojeador";
+  report: ScoutReport;
+  status: ScoutStatus;
+  /** Boxer created when the prospect was signed. */
+  boxerId?: string;
+};
+
+export type MailItem =
+  | OfferMail
+  | ReportMail
+  | AlertMail
+  | ContractMail
+  | DepartureMail
+  | ScoutMail;
 
 /** Newest first. */
 export type Mailbox = { items: MailItem[] };
@@ -82,6 +101,11 @@ export function emptyMailbox(): Mailbox {
 
 function isOpenOffer(m: MailItem): m is OfferMail {
   return m.kind === "oferta" && m.status === "pendiente";
+}
+
+/** Mail still waiting for an answer: never dropped to make room. */
+function isOpenMail(m: MailItem): boolean {
+  return isOpenOffer(m) || (m.kind === "ojeador" && m.status === "abierto");
 }
 
 /** Add mails that are not there yet (same id = same event), newest first. */
@@ -99,7 +123,7 @@ export function addMail(box: Mailbox, items: readonly MailItem[]): Mailbox {
   );
   let extra = all.length - mailConfig.maxItems;
   for (let i = all.length - 1; i >= 0 && extra > 0; i--) {
-    if (isOpenOffer(all[i]!)) continue;
+    if (isOpenMail(all[i]!)) continue;
     all.splice(i, 1);
     extra--;
   }

@@ -1,0 +1,204 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { getScout } from "@boxing-manager/sim-core/scouting";
+import type { ScoutMail } from "@boxing-manager/sim-core/mail";
+import { AppShell } from "../src/components/layout/AppShell";
+import { BoxersPage } from "../src/components/boxers/BoxersPage";
+import { HomePage } from "../src/components/home/HomePage";
+import { MailDetailPage } from "../src/components/mail/MailDetailPage";
+import { MailPage } from "../src/components/mail/MailPage";
+import { OjeadorPage } from "../src/components/scout/OjeadorPage";
+import { mailPath } from "../src/data/mailLabels";
+import { useManagerStore } from "../src/stores/managerStore";
+
+vi.mock("../src/auth/AuthContext", () => ({
+  useAuth: () => ({ user: { uid: "u-s", email: "t@t.com" }, logout: vi.fn() }),
+}));
+
+const store = () => useManagerStore.getState();
+const START = "2026-03-02";
+const rest = (n: number) => Array.from({ length: n }, () => ({ sessions: [] }));
+
+function seed(cash = 5000, popularity = 5) {
+  localStorage.clear();
+  store().clear();
+  store().loadForUid("uid-scout-ui");
+  store().setGym({ name: "Gym", city: "Santiago", country: "Chile" });
+  useManagerStore.setState({
+    gameDate: START,
+    gymState: {
+      ...store().gymState,
+      cash,
+      popularity,
+      weekBalanceStart: cash,
+      asOf: START,
+      weekStart: START,
+      lastActivityDate: START,
+    },
+  });
+}
+
+function addBoxer(name = "Sofía Vega") {
+  return store().addBoxer({
+    name,
+    nickname: "La Flecha",
+    weightClass: "ligero",
+    fuerza: 45,
+    agilidad: 70,
+    vitalidad: 45,
+    style: "estilista",
+    learnedGuards: ["alta", "baja"],
+    skills: { jab: 20, cross: 30 },
+    age: 22,
+  });
+}
+
+function reportMail(): ScoutMail {
+  const b = store().roster()[0] ?? addBoxer();
+  store().hireScout({ scoutId: "barrio", weightClass: "ligero" });
+  store().trainBoxer(b.id, rest(getScout("barrio")!.days));
+  return store().mailbox.items.find((m): m is ScoutMail => m.kind === "ojeador")!;
+}
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<HomePage />} />
+          <Route path="/ojeador" element={<OjeadorPage />} />
+          <Route path="/boxeadores" element={<BoxersPage />} />
+          <Route path="/boxeadores/:id" element={<div data-testid="boxer-form" />} />
+          <Route path="/correo" element={<MailPage />} />
+          <Route path="/correo/:id" element={<MailDetailPage />} />
+          <Route path="/gym" element={<div data-testid="gym-page" />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("pantalla del ojeador", () => {
+  beforeEach(() => seed());
+
+  it("muestra caja, fama y cupos, y los ojeadores con tarifa y días", () => {
+    renderAt("/ojeador");
+    expect(screen.getByTestId("scout-cash")).toHaveTextContent("$5.000");
+    expect(screen.getByTestId("scout-fame")).toHaveTextContent("5");
+    expect(screen.getByTestId("scout-barrio")).toHaveTextContent(/\$150/);
+    expect(screen.getByTestId("scout-barrio")).toHaveTextContent(/3 días/);
+    expect(screen.getByTestId("scout-send-barrio")).toBeEnabled();
+  });
+
+  it("los ojeadores mejores están bloqueados por fama y dicen cuánta falta", () => {
+    renderAt("/ojeador");
+    expect(screen.getByTestId("scout-regional")).toHaveAttribute("data-locked", "true");
+    expect(screen.getByTestId("scout-lock-regional")).toHaveTextContent(/fama 20/);
+    expect(screen.queryByTestId("scout-send-regional")).toBeNull();
+  });
+
+  it("enviar cobra la tarifa y deja la búsqueda en marcha", async () => {
+    const user = userEvent.setup();
+    renderAt("/ojeador");
+    await user.selectOptions(screen.getByTestId("scout-class"), "welter");
+    await user.click(screen.getByTestId("scout-send-barrio"));
+    expect(screen.getByTestId("scout-notice")).toHaveTextContent(/Vuelve el/);
+    expect(screen.getByTestId("scout-cash")).toHaveTextContent("$4.850");
+    const mission = screen.getByTestId("scout-mission");
+    expect(mission).toHaveTextContent(/Welter/);
+    expect(mission).toHaveTextContent(/Vuelve en 3 días/);
+    expect(store().scouting.missions[0]!.weightClass).toBe("welter");
+  });
+
+  it("sin dinero no deja enviar y dice cuánto falta", () => {
+    seed(100);
+    renderAt("/ojeador");
+    expect(screen.getByTestId("scout-send-barrio")).toBeDisabled();
+    expect(screen.getByTestId("scout-poor-barrio")).toHaveTextContent(/\$50/);
+  });
+
+  it("con todos los ojeadores fuera avisa y bloquea el botón", async () => {
+    const user = userEvent.setup();
+    renderAt("/ojeador");
+    await user.click(screen.getByTestId("scout-send-barrio"));
+    await user.click(screen.getByTestId("scout-send-barrio"));
+    expect(screen.getByTestId("scout-busy")).toBeInTheDocument();
+    expect(screen.getByTestId("scout-send-barrio")).toBeDisabled();
+  });
+
+  it("hay accesos desde Boxeadores y desde el Inicio", () => {
+    renderAt("/boxeadores");
+    expect(screen.getByTestId("boxers-to-scout")).toHaveAttribute("href", "/ojeador");
+  });
+
+  it("el Inicio avisa del prospecto por fichar", () => {
+    reportMail();
+    renderAt("/");
+    expect(screen.getByTestId("home-scout")).toHaveTextContent(/1 prospecto por fichar/);
+  });
+});
+
+describe("informe del ojeador en el Correo", () => {
+  beforeEach(() => seed());
+
+  it("aparece en la lista y se abre con la descripción y rangos, sin datos ocultos", () => {
+    const mail = reportMail();
+    const { prospect: p, ranges } = mail.report;
+    const view = renderAt("/correo");
+    const item = screen.getByTestId("mail-item-ojeador");
+    expect(item).toHaveTextContent(/Ojeador de barrio/);
+    expect(item).toHaveTextContent(mail.report.description);
+    expect(item).not.toHaveTextContent(p.name);
+    view.unmount();
+
+    renderAt(mailPath(mail.id));
+    expect(screen.getByTestId("scout-description")).toHaveTextContent(mail.report.description);
+    expect(screen.getByTestId("range-fuerza-text")).toHaveTextContent(`${ranges.fuerza[0]}–${ranges.fuerza[1]}`);
+    expect(screen.getByTestId("range-habilidad-text")).toBeInTheDocument();
+    expect(screen.getByTestId("prospect-class")).toHaveTextContent("Ligero");
+    expect(screen.getByTestId("prospect-hidden")).toBeInTheDocument();
+    const page = screen.getByTestId("mail-detail");
+    expect(page).not.toHaveTextContent(p.name);
+    for (const guard of p.learnedGuards) {
+      expect(within(page).queryByText(new RegExp(`Guardia ${guard}`, "i"))).toBeNull();
+    }
+    expect(screen.queryByTestId("prospect-sheet")).toBeNull();
+  });
+
+  it("al fichar se revela la ficha completa con los números exactos", async () => {
+    const user = userEvent.setup();
+    const mail = reportMail();
+    const p = mail.report.prospect;
+    renderAt(mailPath(mail.id));
+    await user.click(screen.getByTestId("prospect-sign"));
+    const sheet = screen.getByTestId("prospect-sheet");
+    expect(sheet).toHaveTextContent(p.name);
+    expect(sheet).toHaveTextContent(String(p.fuerza));
+    expect(screen.getByTestId("prospect-signed")).toBeInTheDocument();
+    expect(screen.getByTestId("prospect-to-boxer")).toHaveAttribute("href", `/boxeadores/${p.id}`);
+    expect(screen.queryByTestId("prospect-sign")).toBeNull();
+    expect(store().roster().some((b) => b.id === p.id)).toBe(true);
+  });
+
+  it("sin cupo no deja fichar y manda a comprar uno", async () => {
+    const user = userEvent.setup();
+    const mail = reportMail();
+    while (!store().rosterFull()) addBoxer(`Boxeador ${store().roster().length}`);
+    renderAt(mailPath(mail.id));
+    expect(screen.getByTestId("prospect-sign")).toBeDisabled();
+    expect(screen.getByTestId("prospect-full")).toHaveTextContent(/No quedan cupos/);
+    await user.click(within(screen.getByTestId("prospect-full")).getByRole("link"));
+    expect(screen.getByTestId("gym-page")).toBeInTheDocument();
+  });
+
+  it("un informe vencido dice que llegaste tarde", () => {
+    const mail = reportMail();
+    const b = store().roster()[0]!;
+    for (let i = 0; i < 4; i++) store().trainBoxer(b.id, rest(7));
+    renderAt(mailPath(mail.id));
+    expect(screen.getByTestId("prospect-lost")).toBeInTheDocument();
+    expect(screen.queryByTestId("prospect-sign")).toBeNull();
+  });
+});

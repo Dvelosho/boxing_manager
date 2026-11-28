@@ -17,6 +17,7 @@ import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { WeeklyReportCard } from "../gym/WeeklyReportCard";
+import { ProspectReport } from "../scout/ProspectReport";
 import { SponsorTerms } from "../sponsors/SponsorTerms";
 
 const LINK =
@@ -180,6 +181,8 @@ export function MailDetailPage() {
           </header>
 
           {mail.kind === "oferta" && <OfferBody mail={mail} />}
+
+          {mail.kind === "ojeador" && <ProspectReport mail={mail} />}
 
           {mail.kind === "informe" && (
             <>
