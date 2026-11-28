@@ -12,7 +12,7 @@ Boxing-manager game: a mobile-first PWA in a `pnpm` TypeScript monorepo. Spanish
 
 ## Requirements
 
-- Node.js 22+ (Firebase packages recommend 24.12+)
+- Node.js 22+ (Firebase packages recommend 24.12+); `.nvmrc` suggests 22 LTS, the version CI and the cloud agents use. Tests also pass on Node 25/26.
 - pnpm (version pinned in `package.json` → `packageManager`; `corepack enable` picks it up)
 
 ## Setup
