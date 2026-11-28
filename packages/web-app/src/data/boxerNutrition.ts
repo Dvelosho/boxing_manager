@@ -6,6 +6,8 @@
 import { chargeCash, type GymState } from "@boxing-manager/sim-core/gym";
 import {
   advanceNutrition,
+  settleWeight,
+  withWeight,
   type DaySessions,
   type NutritionStop,
 } from "@boxing-manager/sim-core/nutrition";
@@ -50,8 +52,9 @@ export function eatDays(input: EatInput): FoodRun {
   const toDate = addDays(input.fromDate, input.days);
   const discountOn = (date: string) =>
     foodSponsor(input.sponsorship, input.gymId, date)?.pct ?? 0;
-  const boxers = input.boxers.map((b) => {
-    if (b.isRival || input.days <= 0) return b;
+  const boxers = input.boxers.map((stored) => {
+    if (stored.isRival || input.days <= 0) return stored;
+    const b = settleWeight(stored, input.fromDate);
     const run = advanceNutrition({
       body: { heightCm: b.heightCm, weightKg: b.weightKg, age: b.age },
       nutrition: b.nutrition,
@@ -79,7 +82,22 @@ export function eatDays(input: EatInput): FoodRun {
       sponsor: run.discount > 0 && sponsor ? sponsor.brandName : null,
       ...(run.stopped ? { stopped: run.stopped } : {}),
     });
-    return { ...b, weightKg: run.weightKg, nutrition: run.nutrition, weightDate: toDate };
+    return withWeight({ ...b, nutrition: run.nutrition }, run.weightKg, toDate);
   });
   return { boxers, gymState, food };
+}
+
+/**
+ * Every stored weight dated `date` (see settleWeight). The store runs it on
+ * every save, so a flow that moves the calendar or rewrites a weight can
+ * never leave `weightKg` and `weightDate` out of step.
+ */
+export function datedWeights(boxers: ManagerBoxer[], date: string): ManagerBoxer[] {
+  let changed = false;
+  const out = boxers.map((b) => {
+    const settled = settleWeight(b, date);
+    if (settled !== b) changed = true;
+    return settled;
+  });
+  return changed ? out : boxers;
 }

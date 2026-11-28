@@ -18,7 +18,9 @@ import {
   daysToReach,
   getPlan,
   normalizeNutrition,
+  settleWeight,
   weightBounds,
+  withWeight,
   type Nutrition,
 } from "@boxing-manager/sim-core/nutrition";
 import {
@@ -119,7 +121,7 @@ import {
   toProfile,
   withTrainingDefaults,
 } from "../data/boxerTraining";
-import { eatDays, type BoxerFood } from "../data/boxerNutrition";
+import { datedWeights, eatDays, type BoxerFood } from "../data/boxerNutrition";
 import { rivalDefaultPopularity, seedRivals } from "../data/rivals";
 import type {
   BoxerBodyFields,
@@ -134,15 +136,22 @@ import type {
   StoredWeighIn,
 } from "../data/types";
 
-/** Backfill unlocks, training and economy fields for snapshots saved by older versions. */
+/**
+ * Backfill unlocks, training and economy fields for snapshots saved by older
+ * versions, and date the weight on the game date: a weight saved for another
+ * day is carried to it with the boxer's plan.
+ */
 function normalizeBoxer(
   b: LegacyBoxer | ManagerBoxer,
   gameDate: string,
 ): ManagerBoxer {
   const popularity =
     b.popularity ?? (b.isRival ? rivalDefaultPopularity(b.id) : undefined);
-  return withTrainingDefaults(
-    { ...b, ...(popularity !== undefined ? { popularity } : {}) },
+  return settleWeight(
+    withTrainingDefaults(
+      { ...b, ...(popularity !== undefined ? { popularity } : {}) },
+      gameDate,
+    ),
     gameDate,
   );
 }
@@ -426,7 +435,7 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       gameDate,
       gymState,
       boxers: normalized,
-      scouting: normalizeScouting(parsed.scouting),
+      scouting: normalizeScouting(parsed.scouting, gymState.popularity),
       sponsorship: office.sponsorship,
       mailbox: withAlertMail(office.mailbox, gymId, gymState, normalized, gameDate),
     };
@@ -636,8 +645,8 @@ function commit(
   // state unchanged — callers (e.g. CreateGymPage) would look like a no-op.
   if (!uid) return false;
   const nextGym = patch.gym !== undefined ? patch.gym : gym;
-  const nextBoxers = patch.boxers ?? boxers;
   const nextDate = patch.gameDate ?? gameDate;
+  const nextBoxers = datedWeights(patch.boxers ?? boxers, nextDate);
   const nextGymState = patch.gymState ?? gymState;
   const next = {
     version: 1 as const,
@@ -791,12 +800,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       const bodyChanged =
         patch.heightCm !== undefined || patch.complexion !== undefined;
       return bodyChanged
-        ? {
-            ...next,
-            reachCm: clampReach(next.heightCm, next.reachCm),
-            weightKg: baseWeight(next.heightCm, next.complexion, next.weightClass),
-            weightDate: get().gameDate,
-          }
+        ? withWeight(
+            { ...next, reachCm: clampReach(next.heightCm, next.reachCm) },
+            baseWeight(next.heightCm, next.complexion, next.weightClass),
+            get().gameDate,
+          )
         : next;
     });
     commit(set, get, { boxers });

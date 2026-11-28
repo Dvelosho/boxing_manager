@@ -10,15 +10,19 @@ import {
   normalizeNutrition,
   nutritionConfig,
   projectWeight,
+  settleWeight,
   weightBounds,
   weightTrend,
+  withWeight,
 } from "../src/nutrition.js";
+import { addDays } from "../src/training.js";
 import {
   adjacentClasses,
   canChangeClass,
   classGoalKg,
   classLimitKg,
   weightClassOfWeight,
+  weightOnDay,
 } from "../src/body.js";
 
 const BODY = { heightCm: 175, weightKg: 64, age: 22 };
@@ -174,6 +178,52 @@ describe("projection", () => {
     expect(projectWeight(boxer, "2026-01-01")).toBe(63);
     expect(projectWeight({ weightKg: 63 }, "2027-01-01")).toBe(63);
     expect(projectWeight({ ...boxer, nutrition: undefined }, "2026-03-20")).toBe(63);
+  });
+});
+
+describe("dated weight", () => {
+  const boxer = { weightKg: 64, weightDate: D0, heightCm: 175, age: 22, nutrition: plan("bajar") };
+  const later = (days: number) => addDays(D0, days);
+
+  it("withWeight always writes the weight with the date it is for", () => {
+    const moved = withWeight({ ...boxer, name: "X" }, 61.5, later(3));
+    expect(moved).toMatchObject({ name: "X", weightKg: 61.5, weightDate: later(3), nutrition: boxer.nutrition });
+    expect(boxer.weightKg).toBe(64);
+    expect(projectWeight(moved, later(3))).toBe(61.5);
+  });
+
+  it("settleWeight on the weight date changes nothing (same object)", () => {
+    expect(settleWeight(boxer, D0)).toBe(boxer);
+  });
+
+  it("settleWeight carries the weight forward like the projection", () => {
+    const settled = settleWeight(boxer, later(5));
+    expect(settled.weightDate).toBe(later(5));
+    expect(settled.weightKg).toBe(projectWeight(boxer, later(5)));
+    expect(projectWeight(settled, later(5))).toBe(projectWeight(boxer, later(5)));
+  });
+
+  it("settling on the way gives the same weight as one jump, also when the goal is reached", () => {
+    const goal = { ...boxer, nutrition: { ...plan("bajar"), goalKg: 63 } };
+    const jump = projectWeight(goal, later(30));
+    let step: typeof goal = goal;
+    for (let d = 1; d <= 30; d++) step = settleWeight(step, later(d));
+    expect(step.weightKg).toBe(jump);
+    expect(step.weightKg).toBe(63);
+    expect(step.nutrition.plan).toBe(nutritionConfig.defaultPlan);
+    expect(settleWeight(goal, later(9))).toMatchObject({ weightKg: projectWeight(goal, later(9)) });
+  });
+
+  it("a weight dated in the future, or without a valid date, becomes the weight of the day", () => {
+    expect(settleWeight({ ...boxer, weightDate: later(4) }, D0)).toMatchObject({ weightKg: 64, weightDate: D0 });
+    expect(settleWeight({ ...boxer, weightDate: "ayer" }, D0)).toMatchObject({ weightKg: 64, weightDate: D0 });
+    expect(settleWeight({ weightKg: 70 }, D0)).toEqual({ weightKg: 70, weightDate: D0 });
+    expect(settleWeight({ weightKg: 70, weightDate: "2026-02-30x" }, D0).weightDate).toBe(D0);
+  });
+
+  it("weightOnDay agrees with the settled weight on any later day", () => {
+    const settled = settleWeight(boxer, later(4));
+    for (const d of [4, 6, 12]) expect(weightOnDay(settled, later(d))).toBe(weightOnDay(boxer, later(d)));
   });
 });
 

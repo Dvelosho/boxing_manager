@@ -76,7 +76,8 @@ export function withTrainingDefaults(
     weightClass,
     ...body,
     nutrition: normalizeNutrition(b.nutrition),
-    weightDate: b.weightDate ?? gameDate,
+    // A weight made up now is today's weight, whatever date was saved with none.
+    weightDate: hasSavedWeight(b) && b.weightDate ? b.weightDate : gameDate,
     style,
     learnedGuards,
     skills,
@@ -92,6 +93,10 @@ export function withTrainingDefaults(
   };
   const profile = ensureTrainingFields(toProfile(base));
   return { ...base, aptitudes: profile.aptitudes };
+}
+
+function hasSavedWeight(b: Pick<LegacyBoxer, "weightKg">): b is { weightKg: number } {
+  return typeof b.weightKg === "number" && Number.isFinite(b.weightKg) && b.weightKg > 0;
 }
 
 /**
@@ -116,11 +121,11 @@ function bodyWithDefaults(
       heightCm,
       b.reachCm ?? (sameHeight ? generated.reachCm : defaultReach(heightCm)),
     ),
-    weightKg:
-      b.weightKg ??
-      (sameHeight && !b.complexion
+    weightKg: hasSavedWeight(b)
+      ? b.weightKg
+      : sameHeight && !b.complexion
         ? generated.weightKg
-        : baseWeight(heightCm, complexion, weightClass)),
+        : baseWeight(heightCm, complexion, weightClass),
   };
 }
 

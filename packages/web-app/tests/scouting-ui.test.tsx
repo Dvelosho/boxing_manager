@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { getScout } from "@boxing-manager/sim-core/scouting";
+import { getScout, scoutingConfig } from "@boxing-manager/sim-core/scouting";
 import type { ScoutMail } from "@boxing-manager/sim-core/mail";
 import { AppShell } from "../src/components/layout/AppShell";
 import { BoxersPage } from "../src/components/boxers/BoxersPage";
@@ -137,6 +137,63 @@ describe("pantalla del ojeador", () => {
     reportMail();
     renderAt("/");
     expect(screen.getByTestId("home-scout")).toHaveTextContent(/1 prospecto por fichar/);
+  });
+});
+
+describe("techo de calidad por fama del gym", () => {
+  const tiers = scoutingConfig.qualityCap;
+
+  it("con poca fama muestra la calidad máxima de hoy y cuánta fama falta para la siguiente", () => {
+    seed(5000, 5);
+    renderAt("/ojeador");
+    const current = screen.getByTestId("scout-cap-current");
+    expect(current).toHaveTextContent("Normal");
+    expect(current).toHaveTextContent(`stats hasta ${tiers[0]!.maxStatTotal}`);
+    const next = screen.getByTestId("scout-cap-next");
+    expect(next).toHaveTextContent(`Destacado · stats hasta ${tiers[1]!.maxStatTotal}`);
+    expect(next).toHaveTextContent(`fama ${tiers[1]!.popularity}`);
+    expect(screen.getByTestId("scout-cap-missing")).toHaveTextContent(`Te faltan ${tiers[1]!.popularity - 5} de fama`);
+    expect(within(next).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "5");
+    expect(screen.getByTestId("scout-cap-tier-0")).toHaveAttribute("data-state", "actual");
+    expect(screen.getByTestId(`scout-cap-tier-${tiers.at(-1)!.popularity}`)).toHaveAttribute("data-state", "bloqueado");
+    expect(screen.getByTestId(`scout-cap-tier-${tiers.at(-1)!.popularity}`)).toHaveTextContent(
+      `Fama ${tiers.at(-1)!.popularity}`,
+    );
+  });
+
+  it("con fama intermedia abre la joya parcial y muestra los decimales que faltan", () => {
+    const joya = tiers.find((t) => t.quality === "joya")!;
+    const after = tiers[tiers.indexOf(joya) + 1]!;
+    seed(5000, joya.popularity + 2.5);
+    renderAt("/ojeador");
+    expect(screen.getByTestId("scout-fame")).toHaveTextContent(String(joya.popularity + 2.5).replace(".", ","));
+    expect(screen.getByTestId("scout-cap-current")).toHaveTextContent(`Joya · stats hasta ${joya.maxStatTotal}`);
+    expect(screen.getByTestId("scout-cap-missing")).toHaveTextContent(
+      `Te faltan ${String(after.popularity - joya.popularity - 2.5).replace(".", ",")} de fama`,
+    );
+    expect(screen.getByTestId(`scout-cap-tier-${joya.popularity}`)).toHaveAttribute("data-state", "actual");
+    expect(screen.getByTestId("scout-cap-tier-0")).toHaveAttribute("data-state", "abierto");
+  });
+
+  it("con la fama máxima dice que ya abre los mejores prospectos", () => {
+    seed(5000, 100);
+    renderAt("/ojeador");
+    expect(screen.getByTestId("scout-cap-current")).toHaveTextContent(`Joya · stats hasta ${tiers.at(-1)!.maxStatTotal}`);
+    expect(screen.getByTestId("scout-cap-next")).toHaveTextContent(/ya abre los mejores prospectos/);
+    expect(screen.queryByTestId("scout-cap-missing")).toBeNull();
+    expect(screen.getByTestId("scout-cap")).toHaveTextContent(/los mejores talentos quieren firmar/);
+  });
+
+  it("cada ojeador dice el mejor prospecto que puede traer con la fama de hoy", () => {
+    seed(5000, 5);
+    const first = renderAt("/ojeador");
+    expect(screen.getByTestId("scout-best-barrio")).toHaveTextContent("Normal");
+    expect(screen.queryByTestId("scout-best-internacional")).toBeNull();
+    first.unmount();
+    seed(5000, 100);
+    renderAt("/ojeador");
+    expect(screen.getByTestId("scout-best-barrio")).toHaveTextContent("Destacado");
+    expect(screen.getByTestId("scout-best-internacional")).toHaveTextContent("Joya");
   });
 });
 

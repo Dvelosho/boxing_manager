@@ -1,11 +1,19 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
-import { listScouts, openReports, scoutUnlocked, scoutingConfig } from "@boxing-manager/sim-core/scouting";
+import {
+  bestQualityOf,
+  listScouts,
+  openReports,
+  qualityLabel,
+  scoutUnlocked,
+  scoutingConfig,
+} from "@boxing-manager/sim-core/scouting";
 import { weightClassOptions } from "../../data/bodyLabels";
-import { formatMoney, formatPopularity } from "../../data/economyLabels";
+import { formatMoney } from "../../data/economyLabels";
 import {
   daysText,
+  formatFame,
   missionDaysLeft,
   missionTarget,
   prospectAgeText,
@@ -16,6 +24,7 @@ import { formatGameDate } from "../../data/trainingLabels";
 import { mailPath } from "../../data/mailLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { QualityCapCard } from "./QualityCapCard";
 
 const ANY = "";
 
@@ -54,7 +63,7 @@ export function OjeadorPage() {
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           Paga una tarifa y el ojeador sale a buscar un chico de {prospectAgeText()}. Tarda unos días de
           juego y su informe llega al Correo, con una descripción y rangos aproximados. La ficha completa
-          se ve al fichar. Con más fama del gym se desbloquean ojeadores mejores.
+          se ve al fichar. Con más fama del gym se desbloquean ojeadores mejores y prospectos mejores.
         </p>
       </header>
 
@@ -68,7 +77,7 @@ export function OjeadorPage() {
         <div className="rounded-md border border-white/10 bg-white/5 p-2">
           <p className="text-[var(--color-muted)]">Fama del gym</p>
           <p className="font-display text-lg" data-testid="scout-fame">
-            {formatPopularity(gymState.popularity)}
+            {formatFame(gymState.popularity)}
           </p>
         </div>
         <div className="rounded-md border border-white/10 bg-white/5 p-2">
@@ -78,6 +87,8 @@ export function OjeadorPage() {
           </p>
         </div>
       </div>
+
+      <QualityCapCard popularity={gymState.popularity} />
 
       {notice && (
         <p
@@ -170,6 +181,10 @@ export function OjeadorPage() {
                 <p className="mt-2 text-sm font-semibold">{scoutSummary(s)}</p>
                 {unlocked ? (
                   <>
+                    <p className="mt-0.5 text-xs text-white/80" data-testid={`scout-best-${s.id}`}>
+                      Mejor prospecto posible con tu fama:{" "}
+                      <span className="font-semibold">{qualityLabel(bestQualityOf(s, gymState.popularity))}</span>
+                    </p>
                     {poor && (
                       <p className="mt-1 text-xs text-brand-light" data-testid={`scout-poor-${s.id}`}>
                         Te faltan {formatMoney(s.fee - Math.max(0, gymState.cash))} para la tarifa.
@@ -186,7 +201,7 @@ export function OjeadorPage() {
                   </>
                 ) : (
                   <p className="mt-1 text-xs text-[var(--color-muted)]" data-testid={`scout-lock-${s.id}`}>
-                    Se desbloquea con fama {s.fame} del gym (tienes {formatPopularity(gymState.popularity)}).
+                    Se desbloquea con fama {s.fame} del gym (tienes {formatFame(gymState.popularity)}).
                     Gana peleas para subirla.
                   </p>
                 )}
