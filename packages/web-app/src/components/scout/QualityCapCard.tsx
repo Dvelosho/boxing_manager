@@ -29,8 +29,10 @@ export function QualityCapCard({ popularity }: { popularity: number }) {
         <span className="text-sm text-white/80">· stats hasta {cap.maxStatTotal}</span>
       </p>
       <p className="mt-1 text-xs text-[var(--color-muted)]">
-        Con fama {formatFame(popularity)}, ningún ojeador te trae a alguien mejor: los grandes talentos
-        no firman con un gym poco conocido. Stats = fuerza + agilidad + vitalidad.
+        {next
+          ? `Con fama ${formatFame(popularity)}, ningún ojeador te trae a alguien mejor: los grandes talentos no firman con un gym poco conocido.`
+          : `Con fama ${formatFame(popularity)}, los mejores talentos quieren firmar con tu gym.`}{" "}
+        Stats = fuerza + agilidad + vitalidad.
       </p>
 
       {next ? (

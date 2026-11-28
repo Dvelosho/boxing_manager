@@ -166,6 +166,7 @@ describe("techo de calidad por fama del gym", () => {
     const after = tiers[tiers.indexOf(joya) + 1]!;
     seed(5000, joya.popularity + 2.5);
     renderAt("/ojeador");
+    expect(screen.getByTestId("scout-fame")).toHaveTextContent(String(joya.popularity + 2.5).replace(".", ","));
     expect(screen.getByTestId("scout-cap-current")).toHaveTextContent(`Joya · stats hasta ${joya.maxStatTotal}`);
     expect(screen.getByTestId("scout-cap-missing")).toHaveTextContent(
       `Te faltan ${String(after.popularity - joya.popularity - 2.5).replace(".", ",")} de fama`,
@@ -180,13 +181,14 @@ describe("techo de calidad por fama del gym", () => {
     expect(screen.getByTestId("scout-cap-current")).toHaveTextContent(`Joya · stats hasta ${tiers.at(-1)!.maxStatTotal}`);
     expect(screen.getByTestId("scout-cap-next")).toHaveTextContent(/ya abre los mejores prospectos/);
     expect(screen.queryByTestId("scout-cap-missing")).toBeNull();
+    expect(screen.getByTestId("scout-cap")).toHaveTextContent(/los mejores talentos quieren firmar/);
   });
 
   it("cada ojeador dice el mejor prospecto que puede traer con la fama de hoy", () => {
     seed(5000, 5);
     const first = renderAt("/ojeador");
     expect(screen.getByTestId("scout-best-barrio")).toHaveTextContent("Normal");
-    expect(screen.getByTestId("scout-best-internacional")).toHaveTextContent("Normal");
+    expect(screen.queryByTestId("scout-best-internacional")).toBeNull();
     first.unmount();
     seed(5000, 100);
     renderAt("/ojeador");
