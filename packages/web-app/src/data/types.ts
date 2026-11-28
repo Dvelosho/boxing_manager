@@ -3,6 +3,7 @@ import type { FightEconomyReport } from "@boxing-manager/sim-core/career";
 import type { GymFightReport, GymState } from "@boxing-manager/sim-core/gym";
 import type { Mailbox } from "@boxing-manager/sim-core/mail";
 import type { WeighInResult, WeightLimit } from "@boxing-manager/sim-core/weighIn";
+import type { Nutrition } from "@boxing-manager/sim-core/nutrition";
 import type {
   LegacyBoxerSponsorship,
   SponsorshipState,
@@ -56,7 +57,17 @@ export type BoxerBodyFields = {
   complexion: string;
 };
 
-export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyFields & {
+/**
+ * Daily food plan (sim-core data/nutrition.json). `weightKg` is the weight on
+ * `weightDate`: every game day that passes moves it with the plan.
+ */
+export type BoxerNutritionFields = {
+  nutrition: Nutrition;
+  /** Game date `weightKg` is for. */
+  weightDate: string;
+};
+
+export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyFields & BoxerNutritionFields & {
   id: string;
   name: string;
   nickname: string;
@@ -88,11 +99,12 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
 /** Boxer as stored by older versions: training/economy fields may be missing. */
 export type LegacyBoxer = Omit<
   ManagerBoxer,
-  keyof BoxerTrainingFields | keyof BoxerEconomyFields | keyof BoxerBodyFields
+  keyof BoxerTrainingFields | keyof BoxerEconomyFields | keyof BoxerBodyFields | keyof BoxerNutritionFields
 > &
   Partial<BoxerTrainingFields> &
   Partial<BoxerEconomyFields> &
-  Partial<BoxerBodyFields> & {
+  Partial<BoxerBodyFields> &
+  Partial<BoxerNutritionFields> & {
     /** Per-boxer balance of phase 2; moved to the manager's cash on load. */
     money?: number;
     /** Per-boxer contracts of phase 2; moved to the gym's sponsorship on load. */

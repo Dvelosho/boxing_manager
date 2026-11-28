@@ -23,6 +23,7 @@ import {
   normalizeWeightClassId,
   getComplexion,
 } from "@boxing-manager/sim-core/body";
+import { normalizeNutrition } from "@boxing-manager/sim-core/nutrition";
 import { createFighterProfile } from "@boxing-manager/sim-core/unlocks";
 import type { FighterProfile } from "@boxing-manager/sim-core/types";
 import {
@@ -74,6 +75,8 @@ export function withTrainingDefaults(
     ...b,
     weightClass,
     ...body,
+    nutrition: normalizeNutrition(b.nutrition),
+    weightDate: b.weightDate ?? gameDate,
     style,
     learnedGuards,
     skills,

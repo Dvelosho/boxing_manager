@@ -7,7 +7,10 @@ import {
   STAT_LABELS,
   targetLabel,
 } from "../../data/trainingLabels";
+import type { BoxerFood } from "../../data/boxerNutrition";
+import { formatKg } from "../../data/bodyLabels";
 import { formatMoney } from "../../data/economyLabels";
+import { signedKg, stopText } from "../../data/nutritionLabels";
 import { Button } from "../common/Button";
 import { WeeklyReportCard } from "../gym/WeeklyReportCard";
 
@@ -18,6 +21,7 @@ type Props = {
   /** Weekly closes that happened during these days. */
   weeklyReports: WeeklyReport[];
   departed: string[];
+  food: BoxerFood[];
   fightEventId: string | null;
   onAgain: () => void;
 };
@@ -71,6 +75,7 @@ export function TrainingSummary({
   boxerName,
   weeklyReports,
   departed,
+  food,
   fightEventId,
   onAgain,
 }: Props) {
@@ -121,6 +126,43 @@ export function TrainingSummary({
         >
           {departed.join(", ")} {departed.length === 1 ? "dejó" : "dejaron"} el gym.
         </p>
+      )}
+
+      {food.length > 0 && (
+        <div
+          className="rounded-md border border-white/10 bg-white/5 p-3"
+          data-testid="training-food"
+        >
+          <h2 className="font-display text-base">Comida del gym</h2>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {food.map((f) => (
+              <li key={f.boxerId} className="text-sm">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0 truncate">{f.boxerName}</span>
+                  <span className="shrink-0 tabular-nums text-[var(--color-muted)]">
+                    {formatKg(f.fromKg)} → <span className="text-white">{formatKg(f.toKg)}</span>{" "}
+                    ({signedKg(f.toKg - f.fromKg)})
+                  </span>
+                </span>
+                {f.stopped && (
+                  <span className="block text-xs text-amber-200">
+                    {stopText(f.stopped.reason, f.boxerName)}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-[var(--color-muted)]" data-testid="training-food-cost">
+            Comida pagada con la caja: {formatMoney(food.reduce((n, f) => n + f.cost, 0))}
+            {food.some((f) => f.sponsor)
+              ? ` (${[...new Set(food.flatMap((f) => (f.sponsor ? [f.sponsor] : [])))].join(", ")} descuenta ${formatMoney(food.reduce((n, f) => n + f.discount, 0))})`
+              : ""}
+            .
+          </p>
+          <Link to="/nutricion" className="mt-1 inline-block text-sm text-brand-light underline">
+            Ver nutrición
+          </Link>
+        </div>
       )}
 
       {weeklyReports.length > 0 && (

@@ -15,6 +15,7 @@ export const LEDGER_LABELS: Record<LedgerKind, string> = {
   mantencion: "Mantención",
   sueldo: "Sueldo",
   multa: "Multa",
+  comida: "Comida",
   transferencia: "Transferencia",
 };
 

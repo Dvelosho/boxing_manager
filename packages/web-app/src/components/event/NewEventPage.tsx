@@ -265,8 +265,15 @@ export function NewEventPage() {
               data-testid="weight-check"
               data-outcome={weighPreview.outcome}
             >
-              {selectedBoxer.name} pesa {selectedBoxer.weightKg.toFixed(1).replace(".", ",")} kg.{" "}
-              {weighInText(weighPreview)}
+              {selectedBoxer.name} pesa {selectedBoxer.weightKg.toFixed(1).replace(".", ",")} kg hoy.{" "}
+              {weighInText(weighPreview)}{" "}
+              <Link
+                to={`/nutricion?boxeador=${selectedBoxer.id}`}
+                className="font-semibold underline"
+                data-testid="weight-nutrition-link"
+              >
+                Ajustar nutrición
+              </Link>
             </p>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { foodOf, foodSpent } from "./helpers/food";
 import { beforeEach, describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -65,9 +66,10 @@ describe("Home", () => {
     const b = seed(-120);
     const g = useManagerStore.getState().gymState;
     useManagerStore.setState({ gymState: { ...g, debtWeeks: 1 } });
-    useManagerStore.getState().trainBoxer(b.id, [{ sessions: [] }]);
+    const res = useManagerStore.getState().trainBoxer(b.id, [{ sessions: [] }]);
+    if (!res.ok) throw new Error(res.reason);
     renderAt("/");
-    expect(screen.getByTestId("home-cash")).toHaveTextContent("-$120");
+    expect(screen.getByTestId("home-cash")).toHaveTextContent(`-$${120 + foodOf(res)}`);
     expect(screen.getByTestId("home-mail")).toHaveTextContent(/\d sin leer/);
     expect(screen.getByTestId("home-mail")).toHaveTextContent(/Caja en negativo/);
   });
@@ -103,7 +105,7 @@ describe("Entrenamiento con costo", () => {
     await user.click(screen.getByTestId("confirm-training"));
     await user.click(screen.getByTestId("confirm-training-accept"));
     expect(await screen.findByTestId("training-summary")).toBeInTheDocument();
-    expect(useManagerStore.getState().gymState.cash).toBe(0);
+    expect(useManagerStore.getState().gymState.cash).toBe(-foodSpent());
   });
 
   it("el saldo ya comprometido en la agenda bloquea la siguiente sesión de pago", async () => {
@@ -132,7 +134,7 @@ describe("Entrenamiento con costo", () => {
       `$${sessionCost({ type: "cardio" })}`,
     );
     expect(useManagerStore.getState().gymState.cash).toBe(
-      1000 - sessionCost({ type: "cardio" }),
+      1000 - sessionCost({ type: "cardio" }) - foodSpent(),
     );
   });
 });

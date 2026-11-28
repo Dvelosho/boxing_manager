@@ -11,6 +11,7 @@
 import { z } from "zod";
 import bodyJson from "../data/body.json" with { type: "json" };
 import { normalizeDistance, type DistanceInput } from "./distance.js";
+import { goalMarginKg, projectWeight, type WeightedBoxer } from "./nutrition.js";
 import { createRng, fightSeed, type RNG } from "./rng.js";
 
 const RangeSchema = z
@@ -226,12 +227,40 @@ export function baseWeight(
 }
 
 /**
- * Weight of a boxer on a game day. For now it is his current weight; the
- * nutrition system will make it vary with training and food, so every
- * weigh-in reads the weight through here.
+ * Weight of a boxer on a game day: his saved weight carried forward with his
+ * nutrition plan (see nutrition.ts), assuming he does not train from then on.
+ * Every weigh-in and weight preview reads the weight through here.
  */
-export function weightOnDay(body: Pick<BoxerBody, "weightKg">, _date: string): number {
-  return body.weightKg;
+export function weightOnDay(body: WeightedBoxer, date: string): number {
+  return projectWeight(body, date);
+}
+
+/* ------------------------------ class changes ------------------------- */
+
+/** Classes right below and above (a missing side has none). */
+export function adjacentClasses(id: string): { down?: WeightClassId; up?: WeightClassId } {
+  const classes = bodyConfig.weightClasses;
+  const i = classes.findIndex((c) => c.id === id);
+  if (i < 0) return {};
+  return {
+    ...(i > 0 ? { down: classes[i - 1]!.id } : {}),
+    ...(i < classes.length - 1 ? { up: classes[i + 1]!.id } : {}),
+  };
+}
+
+/**
+ * Weight (kg) a plan heads to for `targetId`: a safe margin inside the class
+ * (under its limit when going down, over the class below when going up).
+ */
+export function classGoalKg(targetId: string, direction: "down" | "up"): number {
+  const { minKg, maxKg } = classWeightRange(targetId);
+  const margin = goalMarginKg();
+  return round1(direction === "down" ? maxKg - margin : minKg + margin);
+}
+
+/** A boxer can move to a class when his weight is already inside it. */
+export function canChangeClass(weightKg: number, targetId: string): boolean {
+  return weightClassOfWeight(weightKg) === targetId;
 }
 
 /* ------------------------------- generation --------------------------- */

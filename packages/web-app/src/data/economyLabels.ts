@@ -57,6 +57,15 @@ export function benefitsText(
           : `Paga el ${percentText(discount)} de las sesiones de pago de entrenamiento`,
     });
   }
+  const food = terms.benefits.foodDiscount;
+  if (food) {
+    lines.push({
+      text:
+        food >= 1
+          ? "Paga toda la comida del gym"
+          : `Descuento del ${percentText(food)} en la comida del gym`,
+    });
+  }
   const role = terms.benefits.staff
     ? staffRole(terms.benefits.staff)
     : undefined;

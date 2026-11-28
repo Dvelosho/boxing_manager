@@ -4,6 +4,7 @@ import {
   boxerPopularityCap,
   boxerSlots,
   buyExtraSlot,
+  chargeCash,
   chargeFine,
   canAddBoxer,
   extraSlotPrice,
@@ -326,5 +327,20 @@ describe("chargeFine", () => {
     expect(out.cash).toBe(-20);
     expect(out.ledger.at(-1)).toMatchObject({ kind: "multa", amount: -50, boxerId: "b1" });
     expect(chargeFine(s, { kind: "multa", label: "x", amount: 0, date: D0 })).toBe(s);
+  });
+});
+
+describe("chargeCash", () => {
+  it("cobra aunque deje la caja en deuda y deja el tipo del cargo", () => {
+    const state = { ...initialGymState(D0), cash: 5 };
+    const next = chargeCash(state, { kind: "comida", label: "Comida", amount: 40, date: D0 });
+    expect(next.cash).toBe(-35);
+    expect(next.ledger.at(-1)).toMatchObject({ kind: "comida", amount: -40 });
+    expect(chargeCash(state, { kind: "comida", label: "Nada", amount: 0, date: D0 })).toBe(state);
+  });
+
+  it("una multa sigue registrándose como multa", () => {
+    const next = chargeFine(initialGymState(D0), { kind: "comida", label: "Multa", amount: 50, date: D0 });
+    expect(next.ledger.at(-1)?.kind).toBe("multa");
   });
 });

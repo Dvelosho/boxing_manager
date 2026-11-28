@@ -7,7 +7,21 @@ import {
   roundsForEventType,
   type MatchEventType,
 } from "@boxing-manager/sim-core/types";
-import { baseWeight, clampReach, weightOnDay } from "@boxing-manager/sim-core/body";
+import {
+  adjacentClasses,
+  baseWeight,
+  canChangeClass,
+  classGoalKg,
+  clampReach,
+  weightOnDay,
+} from "@boxing-manager/sim-core/body";
+import {
+  daysToReach,
+  getPlan,
+  normalizeNutrition,
+  weightBounds,
+  type Nutrition,
+} from "@boxing-manager/sim-core/nutrition";
 import {
   resolveWeighIn,
   weightLimitFor,
@@ -68,10 +82,12 @@ import {
 import {
   emptySponsorship,
   migrateSponsorship,
+  foodSponsor,
   settleContracts,
   sponsorStaff,
   trainingSponsor,
   type FightMethod,
+  type FoodSponsor,
   type SponsorCandidate,
   type SponsorContract,
   type SponsorshipState,
@@ -95,10 +111,12 @@ import {
   toProfile,
   withTrainingDefaults,
 } from "../data/boxerTraining";
+import { eatDays, type BoxerFood } from "../data/boxerNutrition";
 import { rivalDefaultPopularity, seedRivals } from "../data/rivals";
 import type {
   BoxerBodyFields,
   BoxerEconomyFields,
+  BoxerNutritionFields,
   BoxerTrainingFields,
   LegacyBoxer,
   ManagerBoxer,
@@ -399,7 +417,7 @@ type ManagerState = {
     country: string;
     logoUrl?: string | null;
   }) => ManagerGym | null;
-  addBoxer: (input: Omit<ManagerBoxer, "id" | "createdAt" | "isRival" | "wins" | "losses" | "draws" | "difficulty" | keyof BoxerTrainingFields | keyof BoxerEconomyFields | keyof BoxerBodyFields> & Partial<BoxerTrainingFields> & Partial<BoxerBodyFields> & {
+  addBoxer: (input: Omit<ManagerBoxer, "id" | "createdAt" | "isRival" | "wins" | "losses" | "draws" | "difficulty" | keyof BoxerTrainingFields | keyof BoxerEconomyFields | keyof BoxerBodyFields | keyof BoxerNutritionFields> & Partial<BoxerTrainingFields> & Partial<BoxerBodyFields> & {
     wins?: number;
     losses?: number;
     draws?: number;
@@ -434,6 +452,27 @@ type ManagerState = {
   weighInEvent: (
     id: string,
   ) => { ok: true; result: StoredWeighIn } | { ok: false; reason: string };
+  /** Change the food plan and/or quality of a boxer (a new plan drops the weight goal). */
+  setNutrition: (
+    id: string,
+    patch: Partial<Pick<Nutrition, "plan" | "quality">>,
+  ) => { ok: true } | { ok: false; reason: string };
+  /** Head for the class below or above: sets the plan and the goal weight. */
+  startClassChange: (
+    id: string,
+    targetClass: string,
+  ) => { ok: true; goalKg: number; days: number | null } | { ok: false; reason: string };
+  /** Stop heading to another class and keep the weight. */
+  cancelClassChange: (id: string) => void;
+  /** Move the boxer to the class his weight is already in. */
+  changeWeightClass: (
+    id: string,
+    targetClass: string,
+  ) =>
+    | { ok: true; from: string; to: string; openEvents: number }
+    | { ok: false; reason: string };
+  /** Sponsor discounting the gym's food today, if any. */
+  foodSponsorToday: () => FoodSponsor | null;
   /** True when every boxer slot of the gym is taken. */
   rosterFull: () => boolean;
   buyGymSlot: () => { ok: true } | { ok: false; reason: string };
@@ -497,6 +536,8 @@ type ManagerState = {
         weeklyReports: WeeklyReport[];
         /** Names of boxers that left the gym at those closes. */
         departed: string[];
+        /** What every boxer ate during these days (cost and weight). */
+        food: BoxerFood[];
       }
     | { ok: false; reason: string };
   getBoxer: (id: string) => ManagerBoxer | undefined;
@@ -674,6 +715,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
             ...next,
             reachCm: clampReach(next.heightCm, next.reachCm),
             weightKg: baseWeight(next.heightCm, next.complexion, next.weightClass),
+            weightDate: get().gameDate,
           }
         : next;
     });
@@ -763,6 +805,90 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     }
     return { ok: true, result };
   },
+
+  setNutrition: (id, patch) => {
+    const boxer = get().boxers.find((b) => b.id === id);
+    if (!boxer || boxer.isRival) return { ok: false, reason: "Boxeador no encontrado" };
+    const planChanged = patch.plan !== undefined && patch.plan !== boxer.nutrition.plan;
+    const next = normalizeNutrition({
+      plan: patch.plan ?? boxer.nutrition.plan,
+      quality: patch.quality ?? boxer.nutrition.quality,
+      ...(planChanged || boxer.nutrition.goalKg === undefined
+        ? {}
+        : {
+            goalKg: boxer.nutrition.goalKg,
+            ...(boxer.nutrition.targetClass ? { targetClass: boxer.nutrition.targetClass } : {}),
+          }),
+    });
+    const boxers = get().boxers.map((b) => (b.id === id ? { ...b, nutrition: next } : b));
+    if (!commit(set, get, { boxers })) return { ok: false, reason: "Sin sesión activa" };
+    return { ok: true };
+  },
+
+  startClassChange: (id, targetClass) => {
+    const boxer = get().boxers.find((b) => b.id === id);
+    if (!boxer || boxer.isRival) return { ok: false, reason: "Boxeador no encontrado" };
+    const near = adjacentClasses(boxer.weightClass);
+    const direction = near.down === targetClass ? "down" : near.up === targetClass ? "up" : null;
+    if (!direction) return { ok: false, reason: "Solo puedes pasar a la categoría de al lado" };
+    const goalKg = classGoalKg(targetClass, direction);
+    const { minKg, maxKg } = weightBounds(boxer.heightCm);
+    if (goalKg < minKg) {
+      return { ok: false, reason: `Con ${boxer.heightCm} cm no puede bajar tanto sin perder salud` };
+    }
+    if (goalKg > maxKg) {
+      return { ok: false, reason: `Con ${boxer.heightCm} cm no puede subir tanto sin perder salud` };
+    }
+    const nutrition: Nutrition = {
+      plan: direction === "down" ? "bajar" : "subir",
+      quality: boxer.nutrition.quality,
+      goalKg,
+      targetClass,
+    };
+    if (getPlan(nutrition.plan).direction === 0) return { ok: false, reason: "Plan no válido" };
+    const boxers = get().boxers.map((b) => (b.id === id ? { ...b, nutrition } : b));
+    if (!commit(set, get, { boxers })) return { ok: false, reason: "Sin sesión activa" };
+    return {
+      ok: true,
+      goalKg,
+      days: daysToReach(
+        { heightCm: boxer.heightCm, weightKg: boxer.weightKg, age: boxer.age },
+        nutrition,
+        goalKg,
+      ),
+    };
+  },
+
+  cancelClassChange: (id) => {
+    const boxer = get().boxers.find((b) => b.id === id);
+    if (!boxer || boxer.isRival) return;
+    const boxers = get().boxers.map((b) =>
+      b.id === id ? { ...b, nutrition: normalizeNutrition({ quality: b.nutrition.quality }) } : b,
+    );
+    commit(set, get, { boxers });
+  },
+
+  changeWeightClass: (id, targetClass) => {
+    const boxer = get().boxers.find((b) => b.id === id);
+    if (!boxer || boxer.isRival) return { ok: false, reason: "Boxeador no encontrado" };
+    if (boxer.weightClass === targetClass) return { ok: false, reason: "Ya está en esa categoría" };
+    if (!canChangeClass(boxer.weightKg, targetClass)) {
+      return { ok: false, reason: "Su peso todavía no corresponde a esa categoría" };
+    }
+    const from = boxer.weightClass;
+    const boxers = get().boxers.map((b) =>
+      b.id === id
+        ? { ...b, weightClass: targetClass, nutrition: normalizeNutrition({ quality: b.nutrition.quality }) }
+        : b,
+    );
+    const openEvents = get().events.filter(
+      (e) => e.boxerId === id && isOpenEvent(e) && e.weightLimit && e.weightLimit.classId !== targetClass,
+    ).length;
+    if (!commit(set, get, { boxers })) return { ok: false, reason: "Sin sesión activa" };
+    return { ok: true, from, to: targetClass, openEvents };
+  },
+
+  foodSponsorToday: () => foodSponsor(get().sponsorship, gymIdOf(get().gym), get().gameDate),
 
   rosterFull: () =>
     !canAddBoxer(get().gymState, get().boxers.filter((b) => !b.isRival).length),
@@ -867,8 +993,16 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const aged = get().boxers.map((b) =>
       advanceBoxerCalendar(b, fromDate, elapsed),
     );
-    const week = advanceGym(get().gymState, fightDate, rosterEntries(aged));
-    const advanced = withPressPopularity(aged, week.boxerPopularity);
+    const fed = eatDays({
+      boxers: aged,
+      gymState: get().gymState,
+      sponsorship: get().sponsorship,
+      gymId: gymIdOf(get().gym),
+      fromDate,
+      days: elapsed,
+    });
+    const week = advanceGym(fed.gymState, fightDate, rosterEntries(fed.boxers));
+    const advanced = withPressPopularity(fed.boxers, week.boxerPopularity);
     let gymState = week.state;
     const gymId = gymIdOf(get().gym);
     const gone = new Set(week.departures);
@@ -1078,9 +1212,18 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         ? advanceBoxerEconomy(fromProfile(b, res.profile), fromDate, toDate)
         : advanceBoxerCalendar(b, fromDate, days.length),
     );
-    const week = advanceGym(paid.state, toDate, rosterEntries(trained));
+    const fed = eatDays({
+      boxers: trained,
+      gymState: paid.state,
+      sponsorship: get().sponsorship,
+      gymId,
+      fromDate,
+      days: days.length,
+      training: { [boxerId]: days.map((d) => d.sessions.map((s) => s.type)) },
+    });
+    const week = advanceGym(fed.gymState, toDate, rosterEntries(fed.boxers));
     const { boxers, events } = withoutDeparted(
-      withPressPopularity(trained, week.boxerPopularity),
+      withPressPopularity(fed.boxers, week.boxerPopularity),
       get().events,
       week.departures,
     );
@@ -1093,7 +1236,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
             week.reports.map((r) => reportMail(r, gymId)),
           ),
         },
-        trained,
+        fed.boxers,
         week.departures,
         "salida",
         toDate,
@@ -1122,6 +1265,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       toDate,
       weeklyReports: week.reports,
       departed: departedNames(week.reports),
+      food: fed.food,
     };
   },
 
