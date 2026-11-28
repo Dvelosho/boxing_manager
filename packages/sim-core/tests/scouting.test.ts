@@ -423,7 +423,8 @@ describe("quality cap by gym popularity", () => {
   const rank = (id: string) => qualityIds().indexOf(id);
   /** Popularity right below each tier's threshold, and the threshold itself. */
   const probes = tiers.flatMap((t) => (t.popularity === 0 ? [0] : [t.popularity - 0.01, t.popularity]));
-  // primaries() rounds each stat on its own: the sum can sit one point off the drawn total.
+  // primaries() rounds each stat on its own: the sum can sit one point off the drawn total
+  // (above the cap it is trimmed, see fitStatTotal).
   const ROUNDING = 1;
 
   it("goes up step by step with popularity, from fame 0 to the best quality", () => {
@@ -452,12 +453,37 @@ describe("quality cap by gym popularity", () => {
     for (const p of probes) {
       const cap = qualityCapFor(p);
       for (const scout of listScouts()) {
-        for (const r of reports(scout.id, 80, p)) {
+        for (const r of reports(scout.id, 800, p)) {
           expect(rank(r.prospect.quality)).toBeLessThanOrEqual(rank(cap.quality));
-          expect(total(r)).toBeLessThanOrEqual(cap.maxStatTotal + ROUNDING);
+          expect(total(r)).toBeLessThanOrEqual(cap.maxStatTotal);
         }
       }
     }
+  });
+
+  it("a prospect the stat floor pushes over the cap loses the extra from his best stats", () => {
+    const n = 488;
+    const r = report("barrio", n, null, 0);
+    const quality = scoutingConfig.qualities.find((q) => q.id === r.prospect.quality)!;
+    const rival = generateRival({
+      seed: missionSeed("uid:gym-1", missionId(GYM, n)),
+      weightClass: r.prospect.weightClass,
+      difficulty: "facil",
+      idPrefix: "prospecto",
+      profile: {
+        ...scoutingConfig.base,
+        age: scoutingConfig.age,
+        statTotal: [quality.statTotal[0], Math.min(quality.statTotal[1], tiers[0]!.maxStatTotal)],
+      },
+    });
+    expect([rival.fuerza, rival.agilidad, rival.vitalidad]).toEqual([58, 56, 30]);
+    expect([r.prospect.fuerza, r.prospect.agilidad, r.prospect.vitalidad]).toEqual([55, 55, 30]);
+    expect(total(r)).toBe(tiers[0]!.maxStatTotal);
+    for (const key of ["id", "name", "age", "heightCm", "weightKg", "style", "learnedGuards", "wins"] as const) {
+      expect(r.prospect[key]).toEqual(rival[key]);
+    }
+    expect(r.ranges.fuerza[0]).toBeLessThanOrEqual(55);
+    expect(r.ranges.fuerza[1]).toBeGreaterThanOrEqual(55);
   });
 
   it("a gem cannot appear until its popularity, even with the international scout", () => {
