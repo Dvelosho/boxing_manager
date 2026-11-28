@@ -10,6 +10,7 @@
     "test:balance": "pnpm --filter @boxing-manager/balance-harness test",
     "balance": "pnpm --filter @boxing-manager/balance-harness start",
     "build": "pnpm -r --filter @boxing-manager/* build",
+    "typecheck": "pnpm --filter @boxing-manager/sim-core build && pnpm -r typecheck",
     "dev:web": "pnpm --filter @boxing-manager/web-app dev"
   }
 }

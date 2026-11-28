@@ -1,6 +1,5 @@
 /**
  * Manager domain state keyed by Firebase uid, persisted in localStorage.
- * No Django API in PR1.
  */
 import { create } from "zustand";
 import {

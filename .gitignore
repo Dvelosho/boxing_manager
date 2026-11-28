@@ -1,30 +1,9 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-.eggs/
-dist/
-build/
-.venv/
-venv/
-env/
-
-# Frontend (Vite) — commit built static/frontend for Django; ignore deps
-frontend/node_modules/
-frontend/dist/
-
-# TypeScript monorepo packages
 node_modules/
+dist/
 packages/*/dist/
 tools/*/output/
 *.tsbuildinfo
-
-# Django / local
 *.log
-db.sqlite3
-media/
-staticfiles/
 .env
 
 # IDE / OS
@@ -32,6 +11,3 @@ staticfiles/
 .vscode/
 *.swp
 .DS_Store
-
-# Local email dumps
-sent_emails/

@@ -9,6 +9,7 @@
     "dev": "vite",
     "prebuild": "pnpm run build:deps",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepreview": "pnpm run build:deps",
     "preview": "vite preview",
     "pretest": "pnpm run build:deps",
