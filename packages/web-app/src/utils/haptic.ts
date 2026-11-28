@@ -3,12 +3,13 @@
  * No-ops on desktop / when reduce-vibration is preferred.
  */
 
-export type HapticPattern = "tap" | "impact" | "knockdown" | "ko";
+export type HapticPattern = "tap" | "impact" | "knockdown" | "count" | "ko";
 
 const PATTERNS: Record<HapticPattern, number | number[]> = {
   tap: 10,
   impact: [15, 30, 15],
   knockdown: [40, 60, 40, 60, 80],
+  count: 35,
   ko: [80, 40, 80, 40, 120, 60, 200],
 };
 

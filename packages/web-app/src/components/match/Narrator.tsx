@@ -13,8 +13,20 @@ import {
   type Side,
 } from "../../utils/corners";
 import { punchLabel } from "../../data/actionLabels";
+import {
+  fallLines,
+  lineSeed,
+  outLine,
+  standLines,
+  staysLines,
+  type Line,
+  type LineKind,
+} from "../../data/refereeLines";
 
 type Names = { a: string; b: string };
+
+/** Crowd lines sit apart from the corners' blue and red. */
+const CROWD_COLOR = "#fbbf24";
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -51,14 +63,9 @@ const TEMPLATES: Record<
       ? `Lanza el ${punchLabel(e.data.actionId)}… ¡y se lo esquivan!`
       : `Falla el ${punchLabel(e.data.actionId)}.`,
   punch_blocked: (e) => `${capitalize(punchLabel(e.data.actionId))} contra la guardia.`,
-  KNOCKDOWN: () => "¡¡CAÍDA!! El árbitro empieza la cuenta.",
-  getup: (e) =>
-    e.data.success === false
-      ? `Sigue en la lona… ¡${String(e.data.count ?? "")}!`
-      : `¡Se levanta a la cuenta de ${String(e.data.count ?? 8)}! Sigue en pelea.`,
   KO: (e) =>
     typeof e.data.count === "number"
-      ? `…¡9 y ${e.data.count}! No se levanta. ¡KNOCKOUT!`
+      ? outLine(lineSeed(e.tick, e.target)).text
       : "¡KNOCKOUT! Fin del combate.",
   TKO: () => "El árbitro detiene el combate. ¡TKO!",
   CUT: () => "Se abre un corte.",
@@ -77,11 +84,29 @@ const TEMPLATES: Record<
 /** Lines that already name the boxers (no name prefix needed). */
 const SELF_NAMED = new Set(["phase_event"]);
 
-function lineFor(event: GameEvent, names: Names, ids: FighterIds): string {
+/** Knockdown and get-up events speak with the narrator and the crowd. */
+function refereeLines(event: GameEvent): Line[] | null {
+  const seed = lineSeed(event.tick, event.target);
+  if (event.type === "KNOCKDOWN") return fallLines(seed);
+  if (event.type === "getup") {
+    const count = event.data.count ?? 8;
+    return event.data.success === false
+      ? staysLines(seed, String(count))
+      : standLines(seed, Number(count));
+  }
+  return null;
+}
+
+function linesFor(event: GameEvent, names: Names, ids: FighterIds): Line[] {
+  const referee = refereeLines(event);
+  if (referee) return referee;
   const fn = TEMPLATES[event.type];
-  if (fn) return fn(event, names, ids);
-  if (event.highlight === "epic") return "¡Momento épico en el ring!";
-  return "";
+  const text = fn
+    ? fn(event, names, ids)
+    : event.highlight === "epic"
+      ? "¡Momento épico en el ring!"
+      : "";
+  return text ? [{ kind: "narrator", text }] : [];
 }
 
 type QueueItem = {
@@ -91,10 +116,29 @@ type QueueItem = {
   corner: CornerOrNeutral;
   side: Side | null;
   name: string | null;
+  kind: LineKind;
+};
+
+type PushBase = {
+  side: Side | null;
+  corner: CornerOrNeutral;
+  /** Prefix the line with the boxer's name. */
+  named: boolean;
+  epic: boolean;
+};
+
+/** A line spoken at a moment of the count (not tied to a log event). */
+export type NarratorCue = {
+  /** Changes for every new line, so each one is shown once. */
+  key: string;
+  line: Line;
+  /** Boxer on the canvas, for the colour of the line. */
+  side: Side | null;
 };
 
 type Props = {
   event: GameEvent | null;
+  cue?: NarratorCue | null;
   fighterAName?: string;
   fighterBName?: string;
   ids?: FighterIds;
@@ -107,6 +151,7 @@ type Props = {
  */
 export function Narrator({
   event,
+  cue = null,
   fighterAName = "Tú",
   fighterBName = "Rival",
   ids = DEFAULT_FIGHTER_IDS,
@@ -115,42 +160,59 @@ export function Narrator({
   const seqRef = useRef(0);
   const lastKey = useRef<string | null>(null);
 
+  const timers = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((t) => window.clearTimeout(t));
+  }, []);
+
+  const push = (lines: Line[], base: PushBase) => {
+    const items: QueueItem[] = lines.map((line) => {
+      const crowd = line.kind === "crowd";
+      const side = crowd ? null : base.side;
+      return {
+        id: ++seqRef.current,
+        text: line.text,
+        kind: line.kind,
+        epic: base.epic && !crowd,
+        corner: crowd ? "neutral" : base.corner,
+        side,
+        name: crowd ? "Público" : base.named ? (side === "a" ? fighterAName : side === "b" ? fighterBName : null) : null,
+      };
+    });
+    setQueue((q) => [...q, ...items].slice(-NARRATOR_MAX_QUEUE));
+    for (const item of items) {
+      const t = window.setTimeout(() => {
+        timers.current.delete(t);
+        setQueue((q) => q.filter((x) => x.id !== item.id));
+      }, NARRATOR_FADE_MS);
+      timers.current.add(t);
+    }
+  };
+
   useEffect(() => {
     if (!event) return;
     const key = `${event.tick}:${event.type}:${event.target}`;
     if (lastKey.current === key) return;
     lastKey.current = key;
-    const text = lineFor(event, { a: fighterAName, b: fighterBName }, ids);
-    if (!text) return;
-    const id = ++seqRef.current;
-    const side = eventSide(event, ids);
-    const name = SELF_NAMED.has(event.type)
-      ? null
-      : side === "a"
-        ? fighterAName
-        : side === "b"
-          ? fighterBName
-          : null;
-    const corner = eventCorner(event, ids);
-    setQueue((q) => {
-      const next = [
-        ...q,
-        {
-          id,
-          text,
-          corner,
-          side,
-          name,
-          epic: event.highlight === "epic" || event.type === "KO",
-        },
-      ];
-      return next.slice(-NARRATOR_MAX_QUEUE);
+    const lines = linesFor(event, { a: fighterAName, b: fighterBName }, ids);
+    if (lines.length === 0) return;
+    push(lines, {
+      side: eventSide(event, ids),
+      corner: eventCorner(event, ids),
+      named: !SELF_NAMED.has(event.type),
+      epic: event.highlight === "epic" || event.type === "KO",
     });
-    const t = window.setTimeout(() => {
-      setQueue((q) => q.filter((item) => item.id !== id));
-    }, NARRATOR_FADE_MS);
-    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event]);
+
+  const lastCue = useRef<string | null>(null);
+  useEffect(() => {
+    if (!cue || lastCue.current === cue.key) return;
+    lastCue.current = cue.key;
+    push([cue.line], { side: cue.side, corner: "neutral", named: false, epic: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cue]);
 
   const items = useMemo(() => queue, [queue]);
 
@@ -171,9 +233,10 @@ export function Narrator({
             key={item.id}
             data-testid="narrator-line"
             data-corner={item.corner}
+            data-kind={item.kind}
             className={`narrator-line max-w-full rounded px-3 py-1.5 text-sm text-[#f5f5f7] shadow ${
               item.side === "b" ? "self-end text-right" : item.side === "a" ? "self-start" : "text-center"
-            } ${item.epic ? "narrator-epic" : ""}`}
+            } ${item.epic ? "narrator-epic" : ""} ${item.kind === "crowd" ? "text-xs italic" : ""}`}
             style={{
               backgroundColor: item.corner === "neutral" ? palette.tint : "rgba(8, 8, 12, 0.82)",
               backgroundImage: `linear-gradient(${palette.tint}, ${palette.tint})`,
@@ -184,7 +247,7 @@ export function Narrator({
               <>
                 <span
                   className="font-display font-semibold tracking-wide"
-                  style={{ color: palette.text }}
+                  style={{ color: item.kind === "crowd" ? CROWD_COLOR : palette.text }}
                   data-testid="narrator-name"
                 >
                   {item.name}

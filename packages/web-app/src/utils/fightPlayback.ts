@@ -42,6 +42,8 @@ export type FightSummary = {
 };
 
 export type FightPlayback = {
+  /** Engine version the fight was played with (sim-core `ENGINE_VERSION`). */
+  engineVersion: number;
   events: GameEvent[];
   summary: FightSummary;
 };
@@ -194,7 +196,7 @@ export function buildFightPlayback(
     });
   });
 
-  return { events, summary: summarizeBout(result, ids) };
+  return { engineVersion: result.engineVersion, events, summary: summarizeBout(result, ids) };
 }
 
 function isHudFrame(value: unknown): value is HudFrame {

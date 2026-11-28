@@ -95,6 +95,11 @@ export function resolveHit(
   const rules = resolveKnockdownRules(options.knockdownRules);
   const distance = normalizeDistance(options.distance ?? "mid");
 
+  // A downed boxer cannot be hit.
+  if (defender.isDown) {
+    return { hit: false, damage: 0, equilibriumDamage: 0, events, hitChance: 0 };
+  }
+
   // Invalid distance → automatic miss (or ineligible if mode says so — same outcome).
   if (!isDistanceValidForAction(action.validDistances, distance)) {
     events.push({

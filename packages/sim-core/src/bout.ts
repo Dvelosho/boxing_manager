@@ -1,6 +1,12 @@
 import { simulateMatch, type SimulateMatchResult } from "./match.js";
 import { fightSeed } from "./rng.js";
 export { fightSeed };
+export {
+  ENGINE_VERSION,
+  LEGACY_ENGINE_VERSION,
+  engineVersionOf,
+  isCurrentEngine,
+} from "./engineVersion.js";
 import { initFighterState, type PrimaryStats } from "./stats.js";
 import { MatchConfigSchema, RoundPlanSchema, type RoundPlan } from "./types.js";
 

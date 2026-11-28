@@ -4,7 +4,7 @@ import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import type { HitStreak } from "../../utils/hitStreak";
 
 /** Horizontal focus of each boxer in the ring canvas (see PixiRenderer). */
-const FOCUS_ORIGIN = { a: "32% 62%", b: "68% 62%" } as const;
+export const FOCUS_ORIGIN = { a: "32% 62%", b: "68% 62%" } as const;
 
 type Props = {
   /** Streak ending at the current event, or null for no zoom. */

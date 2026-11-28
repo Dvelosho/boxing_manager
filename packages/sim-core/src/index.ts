@@ -67,6 +67,13 @@ export {
 
 export { GetupSequence, type GetupSequenceResult } from "./getupSequence.js";
 
+export {
+  ENGINE_VERSION,
+  LEGACY_ENGINE_VERSION,
+  engineVersionOf,
+  isCurrentEngine,
+} from "./engineVersion.js";
+
 export { EventLog } from "./eventLog.js";
 
 export {
