@@ -3,12 +3,12 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { simulateBout } from "@boxing-manager/sim-core/bout";
+import { ENGINE_VERSION, simulateBout } from "@boxing-manager/sim-core/bout";
 import { fightSalary } from "@boxing-manager/sim-core/gym";
 import { EventFightPage } from "../src/components/event/EventFightPage";
 import { EventPrepPage } from "../src/components/event/EventPrepPage";
 import { EventResultPage } from "../src/components/event/EventResultPage";
-import { boutInputFor, fightEventResult } from "../src/data/fightSetup";
+import { boutInputFor, fightEventResult, fightReplay } from "../src/data/fightSetup";
 import type { ManagerEvent } from "../src/data/types";
 import { useManagerStore } from "../src/stores/managerStore";
 import { useMatchStore } from "../src/stores/matchStore";
@@ -185,10 +185,12 @@ describe("páginas de prep y pelea con la simulación real", () => {
   it("la pantalla de pelea termina el evento con el resultado simulado", () => {
     const b = setup("uid-page");
     const { event, summary } = simulatedEvent(b.id, koWin);
-    const expected = fightEventResult(summary, {
+    const expectedNames = {
       a: boxerNow(b.id).name,
       b: state().getBoxer(event.rivalId)!.name,
-    });
+    };
+    const expected = fightEventResult(summary, expectedNames);
+    const inputBefore = boutInputFor(event, boxerNow(b.id), state().getBoxer(event.rivalId)!);
     vi.useFakeTimers({
       toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance"],
     });
@@ -216,6 +218,9 @@ describe("páginas de prep y pelea con la simulación real", () => {
     const done = state().getEvent(event.id)!;
     expect(done.status).toBe("done");
     expect(done.result).toMatchObject({ ...expected, finishedAt: expect.any(String) });
+    expect(done.result!.replay).toEqual(
+      fightReplay({ input: inputBefore, engineVersion: ENGINE_VERSION }, expectedNames),
+    );
     expect(screen.getByTestId("fight-result")).toHaveTextContent("Victoria");
     expect(screen.getByTestId("fight-method")).toHaveTextContent(`KO · asalto ${summary.round}`);
   });

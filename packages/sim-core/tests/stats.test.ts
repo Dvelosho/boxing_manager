@@ -3,6 +3,8 @@ import {
   deriveSecondaries,
   getStyleSecondaryMods,
   initFighterState,
+  SECONDARY_FORMULAS,
+  SECONDARY_KEYS,
 } from "../src/stats.js";
 
 const BASE_50 = { fuerza: 50, agilidad: 50, vitalidad: 50 } as const;
@@ -30,6 +32,25 @@ describe("deriveSecondaries", () => {
     expect(fajador.daño).toBeCloseTo(raw.daño * (1 + fajMod));
     expect(estilista.daño).toBeCloseTo(raw.daño * (1 + estMod));
     expect(fajador.daño).toBeGreaterThan(estilista.daño);
+  });
+
+  it("SECONDARY_FORMULAS gives bit-identical values to the hand-written sums", () => {
+    for (const [FUE, AGI, VIT] of [
+      [37.3, 61.9, 44.1],
+      [83.7, 29.45, 71.13],
+      [50, 50, 50],
+    ] as const) {
+      const s = deriveSecondaries({ fuerza: FUE, agilidad: AGI, vitalidad: VIT }, "");
+      expect(s).toEqual({
+        daño: FUE * 0.65 + AGI * 0.15,
+        defensa: AGI * 0.5 + VIT * 0.3,
+        velocidad: AGI * 0.8 + FUE * 0.1,
+        equilibrio: VIT * 0.45 + FUE * 0.25 + AGI * 0.2,
+        resistencia: VIT * 0.6 + FUE * 0.15,
+        energia: VIT * 0.5 + FUE * 0.25,
+      });
+    }
+    expect(Object.keys(SECONDARY_FORMULAS)).toEqual([...SECONDARY_KEYS]);
   });
 });
 

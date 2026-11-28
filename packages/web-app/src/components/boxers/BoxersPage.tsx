@@ -105,6 +105,13 @@ export function BoxersPage() {
               </div>
               <div className="flex flex-col gap-1">
                 <Link
+                  to={`/boxeadores/${b.id}/perfil`}
+                  className="text-sm text-brand-light underline"
+                  data-testid="boxer-profile-link"
+                >
+                  Perfil
+                </Link>
+                <Link
                   to={`/boxeadores/${b.id}`}
                   className="text-sm text-brand-light underline"
                 >
@@ -133,7 +140,9 @@ export function BoxersPage() {
               key={r.id}
               className="rounded-md border border-dashed border-white/15 px-3 py-2 text-sm"
             >
-              <span className="font-semibold">{r.name}</span>
+              <Link to={`/boxeadores/${r.id}/perfil`} className="font-semibold underline">
+                {r.name}
+              </Link>
               {r.nickname ? ` «${r.nickname}»` : ""} · {weightClassLabel(r.weightClass)} ·{" "}
               {r.difficulty ? `${difficultyLabel(r.difficulty)} · ` : ""}
               {r.style}

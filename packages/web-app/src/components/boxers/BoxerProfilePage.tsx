@@ -1,0 +1,215 @@
+import { useEffect, useMemo } from "react";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { bodyLine, weightClassLabel } from "../../data/bodyLabels";
+import { RADAR_MAX, radarStats } from "../../data/boxerStats";
+import { formatDelta, formatMoney, formatPopularity } from "../../data/economyLabels";
+import {
+  boxerFightHistory,
+  METHOD_LABEL,
+  OUTCOME_LABEL,
+  type FightHistoryEntry,
+} from "../../data/fightHistory";
+import { useManagerStore } from "../../stores/managerStore";
+import { Button } from "../common/Button";
+import { StatRadar } from "./StatRadar";
+
+const OUTCOME_TONE: Record<FightHistoryEntry["outcome"], string> = {
+  win: "bg-emerald-500/20 text-emerald-200",
+  loss: "bg-red-500/20 text-red-200",
+  draw: "bg-white/10 text-white",
+};
+
+function FightRow({ fight }: { fight: FightHistoryEntry }) {
+  const noteId = `replay-note-${fight.eventId}`;
+  return (
+    <li
+      className="flex flex-col gap-2 rounded-md border border-white/10 bg-white/5 p-3"
+      data-testid="fight-history-item"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2">
+            <span
+              className={`rounded px-1.5 py-0.5 text-xs font-semibold ${OUTCOME_TONE[fight.outcome]}`}
+            >
+              {OUTCOME_LABEL[fight.outcome]}
+            </span>
+            <span className="truncate text-sm font-semibold">vs {fight.rivalName}</span>
+          </p>
+          <p className="mt-1 text-xs text-[var(--color-muted)]" data-testid="fight-history-method">
+            {METHOD_LABEL[fight.method]}
+            {fight.round ? ` · asalto ${fight.round}` : ""}
+          </p>
+        </div>
+        <time className="shrink-0 text-xs tabular-nums text-[var(--color-muted)]" dateTime={fight.date}>
+          {fight.date}
+        </time>
+      </div>
+      <p className="flex gap-3 text-xs" data-testid="fight-history-economy">
+        <span>
+          Premio{" "}
+          <strong className="tabular-nums">
+            {fight.prize === null ? "—" : formatMoney(fight.prize)}
+          </strong>
+        </span>
+        <span>
+          Popularidad{" "}
+          <strong
+            className={`tabular-nums ${
+              fight.popularityDelta === null
+                ? ""
+                : fight.popularityDelta >= 0
+                  ? "text-emerald-300"
+                  : "text-red-300"
+            }`}
+          >
+            {fight.popularityDelta === null ? "—" : formatDelta(fight.popularityDelta)}
+          </strong>
+        </span>
+      </p>
+      {fight.replay.ok ? (
+        <Link
+          to={`/evento/${fight.eventId}/repeticion`}
+          className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-3 py-2 text-sm font-semibold"
+          data-testid="fight-replay"
+        >
+          Ver de nuevo la pelea
+        </Link>
+      ) : (
+        <>
+          <Button
+            variant="secondary"
+            disabled
+            aria-describedby={noteId}
+            data-testid="fight-replay"
+          >
+            Ver de nuevo la pelea
+          </Button>
+          <p
+            id={noteId}
+            className="rounded border border-amber-400/30 bg-amber-400/10 p-2 text-xs"
+            data-testid="fight-replay-note"
+          >
+            {fight.replay.message}
+          </p>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** Boxer sheet: header, radar of the six derived stats and fight history. */
+export function BoxerProfilePage() {
+  const { id } = useParams<{ id: string }>();
+  const boxer = useManagerStore((s) => (id ? s.getBoxer(id) : undefined));
+  const gym = useManagerStore((s) => s.gym);
+  const events = useManagerStore((s) => s.events);
+  const boxers = useManagerStore((s) => s.boxers);
+
+  const stats = useMemo(() => (boxer ? radarStats(boxer) : []), [boxer]);
+  const history = useMemo(
+    () => (boxer ? boxerFightHistory(events, boxers, boxer.id) : []),
+    [events, boxers, boxer],
+  );
+
+  const { hash } = useLocation();
+  const hasBoxer = boxer !== undefined;
+  useEffect(() => {
+    if (hasBoxer && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hasBoxer, hash]);
+
+  if (!boxer) return <Navigate to="/boxeadores" replace />;
+
+  return (
+    <section className="flex flex-col gap-6" data-testid="boxer-profile">
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl">{boxer.name}</h1>
+          {boxer.nickname && (
+            <p className="text-xs text-[var(--color-muted)]">«{boxer.nickname}»</p>
+          )}
+          <p className="mt-1 text-xs text-[var(--color-muted)]">
+            {boxer.isRival ? "Rival del circuito" : (gym?.name ?? "Tu gym")} ·{" "}
+            {weightClassLabel(boxer.weightClass)} · {boxer.style}
+          </p>
+          <p className="mt-1 text-xs">
+            {boxer.age} años · {bodyLine(boxer)}
+          </p>
+        </div>
+        {!boxer.isRival && (
+          <Link
+            to={`/boxeadores/${boxer.id}`}
+            className="touch-target shrink-0 rounded-md bg-white/10 px-3 py-2 text-sm font-semibold"
+          >
+            Editar
+          </Link>
+        )}
+      </header>
+
+      <dl className="grid grid-cols-3 gap-2 text-center" data-testid="profile-status">
+        <div className="rounded-md bg-white/5 p-2">
+          <dt className="text-xs text-[var(--color-muted)]">Récord</dt>
+          <dd className="font-display text-lg tabular-nums">
+            {boxer.wins}-{boxer.losses}-{boxer.draws}
+          </dd>
+        </div>
+        <div className="rounded-md bg-white/5 p-2">
+          <dt className="text-xs text-[var(--color-muted)]">Popularidad</dt>
+          <dd className="font-display text-lg tabular-nums">{formatPopularity(boxer.popularity)}</dd>
+        </div>
+        <div className="rounded-md bg-white/5 p-2">
+          <dt className="text-xs text-[var(--color-muted)]">FUE · AGI · VIT</dt>
+          <dd className="font-display text-lg tabular-nums">
+            {Math.floor(boxer.fuerza)}·{Math.floor(boxer.agilidad)}·{Math.floor(boxer.vitalidad)}
+          </dd>
+        </div>
+      </dl>
+
+      <section aria-labelledby="radar-title" className="rounded-md border border-white/10 p-3">
+        <h2 id="radar-title" className="font-display text-lg">
+          Stats de combate
+        </h2>
+        <p className="text-xs text-[var(--color-muted)]">
+          Derivados de FUE, AGI y VIT con el estilo, igual que en la pelea.
+        </p>
+        <StatRadar stats={stats} max={RADAR_MAX} />
+        <ul className="mt-2 flex flex-col gap-2" data-testid="stat-list">
+          {stats.map((s) => (
+            <li key={s.key} className="text-sm">
+              <div className="flex justify-between gap-2">
+                <span>{s.label}</span>
+                <span className="font-semibold tabular-nums">{Math.round(s.value)}</span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded bg-white/10" aria-hidden="true">
+                <div
+                  className="h-full rounded bg-brand-light"
+                  style={{ width: `${Math.min(100, (s.value / RADAR_MAX) * 100)}%` }}
+                />
+              </div>
+              <p className="mt-0.5 text-[11px] text-[var(--color-muted)]">{s.formula}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {!boxer.isRival && (
+        <section aria-labelledby="history-title" id="historial" className="scroll-mt-16">
+          <h2 id="history-title" className="font-display text-lg">
+            Historial de peleas
+          </h2>
+          {history.length === 0 ? (
+            <p className="mt-2 text-sm text-[var(--color-muted)]" data-testid="fight-history-empty">
+              Todavía no ha peleado.
+            </p>
+          ) : (
+            <ul className="mt-2 flex flex-col gap-3" data-testid="fight-history">
+              {history.map((f) => (
+                <FightRow key={f.eventId} fight={f} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </section>
+  );
+}

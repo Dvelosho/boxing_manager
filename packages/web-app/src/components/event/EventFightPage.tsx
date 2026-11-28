@@ -20,8 +20,9 @@ export function EventFightPage() {
   const fight = useMemo(() => {
     if (!event || !player || !rival) return null;
     const names = { a: player.name, b: rival.name };
-    const result = simulateBout(boutInputFor(event, player, rival));
-    return { names, ...buildFightPlayback(result, { names }) };
+    const input = boutInputFor(event, player, rival);
+    const result = simulateBout(input);
+    return { names, input, ...buildFightPlayback(result, { names }) };
     // Re-simulate only when the bout's inputs change, not on unrelated commits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -37,7 +38,10 @@ export function EventFightPage() {
   const onComplete = useCallback(() => {
     if (!event || !fight) return;
     finishEvent(event.id, {
-      ...fightEventResult(fight.summary, fight.names),
+      ...fightEventResult(fight.summary, fight.names, {
+        input: fight.input,
+        engineVersion: fight.engineVersion,
+      }),
       finishedAt: new Date().toISOString(),
     });
     navigate(`/evento/${event.id}/resultado`);

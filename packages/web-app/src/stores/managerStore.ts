@@ -122,6 +122,7 @@ import {
   withTrainingDefaults,
 } from "../data/boxerTraining";
 import { datedWeights, eatDays, type BoxerFood } from "../data/boxerNutrition";
+import { withRivalNames } from "../data/fightHistory";
 import { rivalDefaultPopularity, seedRivals } from "../data/rivals";
 import type {
   BoxerBodyFields,
@@ -435,6 +436,7 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       gameDate,
       gymState,
       boxers: normalized,
+      events: withRivalNames(parsed.events ?? [], normalized),
       scouting: normalizeScouting(parsed.scouting, gymState.popularity),
       sponsorship: office.sponsorship,
       mailbox: withAlertMail(office.mailbox, gymId, gymState, normalized, gameDate),

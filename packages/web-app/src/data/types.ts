@@ -1,4 +1,5 @@
 import type { MatchEventType, RoundPlan } from "@boxing-manager/sim-core/types";
+import type { BoutInput } from "@boxing-manager/sim-core/bout";
 import type { FightEconomyReport } from "@boxing-manager/sim-core/career";
 import type { GymFightReport, GymState } from "@boxing-manager/sim-core/gym";
 import type { Mailbox } from "@boxing-manager/sim-core/mail";
@@ -130,6 +131,18 @@ export type PunchTally = { thrown: number; landed: number };
 /** Player vs rival figures of a finished fight. */
 export type FightTally<T> = { player: T; rival: T };
 
+/**
+ * Everything needed to watch a finished fight again: the exact bout input
+ * (seed, plan per round, stats and style of both boxers that day) and the
+ * engine version that simulated it.
+ */
+export type FightReplay = {
+  /** sim-core `ENGINE_VERSION` of the fight; read it with `engineVersionOf`. */
+  engineVersion: number;
+  input: BoutInput;
+  names: { a: string; b: string };
+};
+
 export type StoredWeighIn = WeighInResult & {
   /** Game date of the weigh-in. */
   date: string;
@@ -167,6 +180,10 @@ export type ManagerEvent = {
     economy?: FightEconomyReport;
     /** Manager's cash, boxer salary and gym popularity of the fight. */
     gym?: GymFightReport;
+    /** Rival's name that day; generated rivals can be dropped later. */
+    rivalName?: string;
+    /** Missing in fights saved before the history: they cannot be replayed. */
+    replay?: FightReplay;
   };
   createdAt: string;
 };

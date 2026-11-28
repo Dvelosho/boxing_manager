@@ -29,7 +29,7 @@ export type SecondaryModKey = keyof SecondaryStats;
 /** Fractional modifiers keyed like styles.json secondaryMods. */
 export type SecondaryMods = Partial<Record<SecondaryModKey, number>>;
 
-const SECONDARY_KEYS: SecondaryModKey[] = [
+export const SECONDARY_KEYS: readonly SecondaryModKey[] = [
   "daño",
   "defensa",
   "velocidad",
@@ -37,6 +37,22 @@ const SECONDARY_KEYS: SecondaryModKey[] = [
   "resistencia",
   "energia",
 ];
+
+/**
+ * Weight of each primary in every secondary, before style mods. Terms are
+ * summed in this order (float sums are order-sensitive and the sim must stay
+ * bit-identical).
+ */
+export const SECONDARY_FORMULAS: Readonly<
+  Record<SecondaryModKey, readonly (readonly [keyof PrimaryStats, number])[]>
+> = {
+  daño: [["fuerza", 0.65], ["agilidad", 0.15]],
+  defensa: [["agilidad", 0.5], ["vitalidad", 0.3]],
+  velocidad: [["agilidad", 0.8], ["fuerza", 0.1]],
+  equilibrio: [["vitalidad", 0.45], ["fuerza", 0.25], ["agilidad", 0.2]],
+  resistencia: [["vitalidad", 0.6], ["fuerza", 0.15]],
+  energia: [["vitalidad", 0.5], ["fuerza", 0.25]],
+};
 
 /** Resolve style secondaryMods from styles.json; empty/unknown → {}. */
 export function getStyleSecondaryMods(estilo: string): SecondaryMods {
@@ -65,16 +81,14 @@ export function deriveSecondaries(
   estilo: string,
   mods?: SecondaryMods,
 ): SecondaryStats {
-  const { fuerza: FUE, agilidad: AGI, vitalidad: VIT } = base;
-
-  const raw: SecondaryStats = {
-    daño: FUE * 0.65 + AGI * 0.15,
-    defensa: AGI * 0.5 + VIT * 0.3,
-    velocidad: AGI * 0.8 + FUE * 0.1,
-    equilibrio: VIT * 0.45 + FUE * 0.25 + AGI * 0.2,
-    resistencia: VIT * 0.6 + FUE * 0.15,
-    energia: VIT * 0.5 + FUE * 0.25,
-  };
+  const raw = Object.fromEntries(
+    SECONDARY_KEYS.map((key) => {
+      const [first, ...rest] = SECONDARY_FORMULAS[key];
+      let value = base[first![0]] * first![1];
+      for (const [stat, weight] of rest) value += base[stat] * weight;
+      return [key, value];
+    }),
+  ) as SecondaryStats;
 
   const styleMods = getStyleSecondaryMods(estilo);
   const afterStyle = applyMods(raw, styleMods);
