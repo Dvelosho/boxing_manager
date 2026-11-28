@@ -2,7 +2,7 @@
 
 Mobile-first PWA (ÉPICA 8) for Boxing Manager. Spanish UI. Depends on `@boxing-manager/sim-core`.
 
-PR1 adds **Firebase Auth** (Email/Password + Google) and the manager flow (gym → home → boxers → free event → prep → fight → result) with **local persistence** keyed by Firebase `uid`. Django stays online; no Django API yet.
+**Firebase Auth** (Email/Password + Google) and the manager flow (gym → home → boxers → free event → prep → fight → result) with **local persistence** keyed by Firebase `uid`. There is no backend: the game state lives on the device.
 
 ## Firebase env
 
@@ -64,5 +64,4 @@ pnpm --filter @boxing-manager/web-app build
 
 - **Sprites**: `/public/sprites/` placeholders. `PixiRenderer` draws procedural graphics until real sheets land.
 - **Audio**: stub files under `/public/audio/`.
-- **Fight playback**: demo event log until live sim wiring.
 - **Manual checks** (CI limited): Lighthouse PWA, 60fps on mid-range Android, offline after first load, touch targets on a 360px device.

@@ -2,7 +2,6 @@ import { z } from "zod";
 
 /**
  * Catalog keys are string slugs (see packages/sim-core/data/*.json).
- * Django numeric Guardia/Postura/Golpe ids can be mapped at the boundary.
  */
 export type CatalogId = string;
 

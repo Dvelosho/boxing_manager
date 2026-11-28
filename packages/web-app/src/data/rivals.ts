@@ -1,6 +1,5 @@
 /**
- * Default NPC rivals (mirrors Django boxers/default_rivals.py names/styles).
- * Seeded into local manager persistence per uid — no Django API.
+ * Default NPC rivals of the circuit, seeded into local manager persistence per uid.
  */
 import { NOVICE_MOVE_SKILL } from "./boxerCreate";
 import { withTrainingDefaults } from "./boxerTraining";
