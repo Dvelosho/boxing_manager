@@ -8,6 +8,7 @@ import { AppShell } from "./components/layout/AppShell";
 import { HomePage } from "./components/home/HomePage";
 import { BoxersPage } from "./components/boxers/BoxersPage";
 import { BoxerFormPage } from "./components/boxers/BoxerFormPage";
+import { BoxerProfilePage } from "./components/boxers/BoxerProfilePage";
 import { SponsorsPage } from "./components/sponsors/SponsorsPage";
 import { MailPage } from "./components/mail/MailPage";
 import { MailDetailPage } from "./components/mail/MailDetailPage";
@@ -20,6 +21,7 @@ import { EventPrepPage } from "./components/event/EventPrepPage";
 import { EventWeighInPage } from "./components/event/EventWeighInPage";
 import { EventFightPage } from "./components/event/EventFightPage";
 import { EventResultPage } from "./components/event/EventResultPage";
+import { EventReplayPage } from "./components/event/EventReplayPage";
 
 export function App() {
   return (
@@ -39,6 +41,7 @@ export function App() {
               <Route path="boxeadores" element={<BoxersPage />} />
               <Route path="boxeadores/nuevo" element={<BoxerFormPage />} />
               <Route path="boxeadores/:id" element={<BoxerFormPage />} />
+              <Route path="boxeadores/:id/perfil" element={<BoxerProfilePage />} />
               <Route path="entrenamiento" element={<TrainingPage />} />
               <Route path="nutricion" element={<NutritionPage />} />
               <Route path="ojeador" element={<OjeadorPage />} />
@@ -54,6 +57,7 @@ export function App() {
                 path="evento/:id/resultado"
                 element={<EventResultPage />}
               />
+              <Route path="evento/:id/repeticion" element={<EventReplayPage />} />
             </Route>
           </Route>
 

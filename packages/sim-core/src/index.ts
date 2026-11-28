@@ -5,6 +5,8 @@ export {
 
 export {
   deriveSecondaries,
+  SECONDARY_FORMULAS,
+  SECONDARY_KEYS,
   getStyleSecondaryMods,
   initFighterState,
   type FighterCombatProfile,

@@ -14,6 +14,7 @@ import type { FightSummary } from "../utils/fightPlayback";
 import { DEFAULT_BOXER_STYLE } from "./boxerCreate";
 import type {
   EventPreparation,
+  FightReplay,
   FightResultMethod,
   ManagerBoxer,
   ManagerEvent,
@@ -71,10 +72,17 @@ type FightResultFields = Omit<
   "finishedAt" | "economy" | "gym"
 >;
 
-/** Event result (player's point of view) from a simulated fight. */
+/** Bout input and engine version of a fight that was just played. */
+export type PlayedBout = { input: BoutInput; engineVersion: number };
+
+/**
+ * Event result (player's point of view) from a simulated fight. With the
+ * played bout it also keeps what the history needs to replay it.
+ */
 export function fightEventResult(
   summary: FightSummary,
   names: { a: string; b: string },
+  played?: PlayedBout,
 ): FightResultFields {
   const outcome =
     summary.winner === "a" ? "win" : summary.winner === "b" ? "loss" : "draw";
@@ -95,6 +103,17 @@ export function fightEventResult(
     knockdowns: { player: summary.knockdowns.a, rival: summary.knockdowns.b },
     score: { player: summary.score.a, rival: summary.score.b },
     summary: text,
+    rivalName: names.b,
+    ...(played ? { replay: fightReplay(played, names) } : {}),
+  };
+}
+
+export function fightReplay(played: PlayedBout, names: { a: string; b: string }): FightReplay {
+  return {
+    engineVersion: played.engineVersion,
+    // Same shape it will have after a reload from localStorage.
+    input: JSON.parse(JSON.stringify(played.input)) as BoutInput,
+    names: { ...names },
   };
 }
 

@@ -54,6 +54,10 @@
       "types": "./dist/bout.d.ts",
       "import": "./dist/bout.js"
     },
+    "./stats": {
+      "types": "./dist/stats.d.ts",
+      "import": "./dist/stats.js"
+    },
     "./body": {
       "types": "./dist/body.d.ts",
       "import": "./dist/body.js"

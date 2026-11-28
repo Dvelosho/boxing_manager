@@ -1,13 +1,7 @@
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useManagerStore } from "../../stores/managerStore";
 import { FightEconomySummary } from "../economy/FightEconomySummary";
-import type { FightResultMethod } from "../../data/types";
-
-const METHOD_LABEL: Record<FightResultMethod, string> = {
-  ko: "KO",
-  tko: "KO técnico",
-  decision: "Decisión",
-};
+import { METHOD_LABEL } from "../../data/fightHistory";
 
 export function EventResultPage() {
   const { id } = useParams<{ id: string }>();
@@ -104,6 +98,15 @@ export function EventResultPage() {
         >
           Otra pelea
         </Link>
+        {player && !player.isRival && (
+          <Link
+            to={`/boxeadores/${player.id}/perfil#historial`}
+            className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
+            data-testid="result-to-profile"
+          >
+            Ver perfil e historial
+          </Link>
+        )}
         <Link
           to="/"
           className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
