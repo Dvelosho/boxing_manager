@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 import { useMatchStore } from "../stores/matchStore";
 import { haptic } from "../utils/haptic";
-import { PLAYBACK_STATE_HZ, ROUND_BREAK_MS } from "../config/fightTiming";
+import {
+  GETUP_SLOWMO_FACTOR,
+  PLAYBACK_STATE_HZ,
+  ROUND_BREAK_MS,
+} from "../config/fightTiming";
+import { downCountAt, downHoldMs, downSequenceAt, isSlowMoAt, type DownCountState } from "../utils/downCount";
 import {
   eventHoldMs,
   roundBreakAt,
@@ -18,11 +23,16 @@ export type RoundRest = RoundBreakInfo & {
   totalMs: number;
 };
 
+export type DownCount = DownCountState;
+
 /**
  * Drives match playback from an event log.
  * Each event is held for `eventHoldMs` (scaled by speed); after a `round_end`
  * followed by another round, playback rests for `ROUND_BREAK_MS` (scaled by
  * speed) and can be skipped with `skipRest`.
+ * While a boxer is down the fight waits on the knockdown: the referee count
+ * (`down`) runs between the knockdown and the get-up, one vibration per number,
+ * and after a get-up playback runs in slow motion for a couple of events.
  * Pixi render loop stays on rAF separately.
  */
 export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
@@ -34,8 +44,10 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
   const completed = useRef(false);
   /** Elapsed base-ms (speed ×1 time) on the current event / break. */
   const elapsed = useRef({ index: -1, ms: 0 });
+  const countRef = useRef({ seq: -1, count: 0 });
   const skipRequested = useRef(false);
   const [restElapsedMs, setRestElapsedMs] = useState({ index: -1, ms: 0 });
+  const [countAt, setCountAt] = useState({ index: -1, count: 0 });
 
   useEffect(() => {
     setEventLog(eventLog);
@@ -51,6 +63,8 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
     if (elapsed.current.index !== seekIndex) {
       elapsed.current = { index: seekIndex, ms: 0 };
       skipRequested.current = false;
+      const seq = downSequenceAt(eventLog, seekIndex);
+      if (!seq || seq.start === seekIndex) countRef.current = { seq: -1, count: 0 };
     }
 
     let raf = 0;
@@ -60,10 +74,24 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
     const tick = (now: number) => {
       const dt = now - last;
       last = now;
-      elapsed.current.ms += dt * speed;
+      const slow = isSlowMoAt(eventLog, seekIndex) ? GETUP_SLOWMO_FACTOR : 1;
+      elapsed.current.ms += dt * speed * slow;
 
       const info = roundBreakAt(eventLog, seekIndex);
-      const holdMs = info ? ROUND_BREAK_MS : eventHoldMs(eventLog[seekIndex]);
+      const holdMs = info
+        ? ROUND_BREAK_MS
+        : (downHoldMs(eventLog, seekIndex) ?? eventHoldMs(eventLog[seekIndex]));
+
+      const counting = downCountAt(eventLog, seekIndex, elapsed.current.ms);
+      if (counting && !counting.settled) {
+        const prev = countRef.current;
+        const sameCount = prev.seq === counting.seq.start;
+        if (!sameCount || counting.count !== prev.count) {
+          countRef.current = { seq: counting.seq.start, count: counting.count };
+          setCountAt({ index: seekIndex, count: counting.count });
+          if (sameCount ? counting.count > prev.count : counting.count > 0) haptic("count");
+        }
+      }
       const ready = skipRequested.current || elapsed.current.ms >= holdMs;
 
       if (info && now - lastStateUpdate >= STATE_MS) {
@@ -105,6 +133,14 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
     return () => cancelAnimationFrame(raf);
   }, [playing, speed, seekIndex, eventLog, setSeekIndex, onComplete]);
 
+  const down = downCountAt(eventLog, seekIndex, 0);
+  const downState: DownCountState | null = down
+    ? {
+        ...down,
+        count: countAt.index === seekIndex ? Math.max(countAt.count, down.count) : down.count,
+      }
+    : null;
+
   const skipRest = useCallback(() => {
     skipRequested.current = true;
     if (!playing) {
@@ -132,5 +168,7 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
     progress: eventLog.length ? seekIndex / (eventLog.length - 1 || 1) : 0,
     rest,
     skipRest,
+    down: downState,
+    slowMo: isSlowMoAt(eventLog, seekIndex),
   };
 }

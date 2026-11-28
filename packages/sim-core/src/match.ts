@@ -14,6 +14,7 @@ import {
 } from "./distance.js";
 import { calculateEnergyCost } from "./economy.js";
 import { EventLog } from "./eventLog.js";
+import { ENGINE_VERSION } from "./engineVersion.js";
 import { GetupSequence } from "./getupSequence.js";
 import {
   resetRoundAccumulators,
@@ -130,6 +131,8 @@ export type SimulateMatchResult = {
   fighter2: FighterState;
   score1: number;
   score2: number;
+  /** Engine version the fight was played with (see engineVersion.ts). */
+  engineVersion: number;
 };
 
 type ActiveCombo = {
@@ -697,6 +700,12 @@ export function simulateRound(
 
       const opponent = actor === a ? b : a;
 
+      // A downed boxer cannot be hit: the other waits out the count.
+      if (opponent.state.isDown) {
+        actor.combo = null;
+        continue;
+      }
+
       // Phase event before AI (shared bout distance)
       const applied = phaseEngine.rollPhaseEvent({
         tick,
@@ -994,6 +1003,7 @@ export function simulateMatch(
       method: matchMethod,
       score1: total1,
       score2: total2,
+      engineVersion: ENGINE_VERSION,
     },
   };
   eventLog.push(
@@ -1009,5 +1019,6 @@ export function simulateMatch(
     fighter2: f2,
     score1: total1,
     score2: total2,
+    engineVersion: ENGINE_VERSION,
   };
 }

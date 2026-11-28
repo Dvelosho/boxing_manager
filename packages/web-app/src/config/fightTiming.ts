@@ -44,3 +44,34 @@ export const STREAK_ZOOM_SCALE = 1.14;
  * event: the zoom never lengthens the fight.
  */
 export const STREAK_ZOOM_MS = 700;
+
+/**
+ * Referee count (presentation only: the sim already decided whether the boxer
+ * gets up). While a boxer is down the fight waits on the knockdown and the
+ * count runs 1..COUNT_MAX; every real ms below is at speed ×1.
+ */
+export const COUNT_MAX = 10;
+
+/** Beat on the knockdown itself before the referee says "1". */
+export const COUNT_LEAD_MS = 900;
+
+/** Time between two numbers of the count. */
+export const COUNT_STEP_MS = 1000;
+
+/** Count reached when the bell saves a boxer who was still down. */
+export const COUNT_BELL = 5;
+
+/** Extra camera push-in per second counted, towards the boxer on the canvas. */
+export const COUNT_ZOOM_STEP = 0.012;
+
+/** Duration of one push-in step at speed ×1 (divided by the playback speed). */
+export const COUNT_ZOOM_MS = 450;
+
+/** Playback runs at this share of its speed right after a boxer stands. */
+export const GETUP_SLOWMO_FACTOR = 0.5;
+
+/** Events played in slow motion after the get-up (the get-up itself included). */
+export const GETUP_SLOWMO_EVENTS = 2;
+
+/** White-amber flash when a boxer stands, at speed ×1. */
+export const GETUP_FLASH_MS = 650;

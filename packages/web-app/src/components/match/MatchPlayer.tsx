@@ -1,18 +1,24 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 import { PixiRenderer } from "../../render/PixiRenderer";
 import { HUD } from "./HUD";
-import { Narrator } from "./Narrator";
 import { Button } from "../common/Button";
 import { useMatch } from "../../hooks/useMatch";
 import { useMatchStore, type PlaybackSpeed, type MatchHudSnapshot } from "../../stores/matchStore";
 import { RoundRestOverlay } from "./RoundRestOverlay";
-import { haptic } from "../../utils/haptic";
+import { haptic, isReduceVibration, setReduceVibration } from "../../utils/haptic";
 import { PLAYBACK_SPEEDS } from "../../config/fightTiming";
 import { roundAt } from "../../utils/playbackTiming";
 import { ritmoAt } from "../../utils/ritmo";
 import { detectHitStreak } from "../../utils/hitStreak";
 import { StreakZoom } from "./StreakZoom";
+import { CountZoom } from "./CountZoom";
+import { GetupFlash } from "./GetupFlash";
+import { RefereeCount } from "./RefereeCount";
+import { Narrator, type NarratorCue } from "./Narrator";
+import { countCue, lineSeed } from "../../data/refereeLines";
+import { isStandEvent } from "../../utils/downCount";
+import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import { hudAt } from "../../utils/fightPlayback";
 import { DEFAULT_FIGHTER_IDS } from "../../utils/corners";
 
@@ -57,8 +63,11 @@ export function MatchPlayer({
   fighterBName = "Rival",
   totalRounds,
 }: Props) {
-  const { playing, speed, seekIndex, currentEvent, progress, rest, skipRest } =
+  const { playing, speed, seekIndex, currentEvent, progress, rest, skipRest, down, slowMo } =
     useMatch(eventLog, onComplete);
+  const reduced = usePrefersReducedMotion();
+  const [vibration, setVibration] = useState(() => !isReduceVibration());
+  const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
 
   const togglePlaying = useMatchStore((s) => s.togglePlaying);
   const setSpeed = useMatchStore((s) => s.setSpeed);
@@ -80,6 +89,18 @@ export function MatchPlayer({
     [eventLog, seekIndex],
   );
 
+  const standing = down?.settled === true && down.seq.kind === "stands";
+  const counting = down !== null && !standing && down.count > 0;
+  const countSide = counting ? (down?.seq.side ?? null) : null;
+  const countName = countSide ? names[countSide] : "";
+  const flashKey = isStandEvent(eventLog, seekIndex) ? seekIndex : null;
+  const cue = useMemo<NarratorCue | null>(() => {
+    if (!down || down.settled || down.count >= down.seq.endCount) return null;
+    const kd = eventLog[down.seq.start];
+    const line = kd ? countCue(down.count, lineSeed(kd.tick, kd.target)) : null;
+    return line ? { key: `${down.seq.start}:${down.count}`, line, side: null } : null;
+  }, [down, eventLog]);
+
   const major = useMemo(
     () =>
       currentEvent &&
@@ -94,14 +115,35 @@ export function MatchPlayer({
     <section className="flex w-full flex-col gap-3" data-testid="match-player">
       <div className={`relative ${major ? "ring-2 ring-amber-400" : ""}`}>
         <StreakZoom streak={streak} eventKey={seekIndex} speed={speed}>
-          <PixiRenderer
-            event={currentEvent}
-            fighterAName={fighterAName}
-            fighterBName={fighterBName}
-          />
+          <CountZoom side={countSide} count={counting ? (down?.count ?? 0) : 0} speed={speed}>
+            <PixiRenderer
+              event={currentEvent}
+              fighterAName={fighterAName}
+              fighterBName={fighterBName}
+            />
+          </CountZoom>
         </StreakZoom>
+        {counting && down ? (
+          <RefereeCount
+            count={down.count}
+            side={countSide}
+            name={countName}
+            out={down.seq.kind === "out" && down.settled}
+          />
+        ) : null}
+        <GetupFlash flashKey={flashKey} speed={speed} />
+        {slowMo && !rest ? (
+          <div
+            className="pointer-events-none absolute right-2 top-2 z-20 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-widest text-amber-300"
+            data-testid="slowmo-badge"
+            data-reduced-motion={reduced ? "true" : undefined}
+          >
+            Cámara lenta
+          </div>
+        ) : null}
         <Narrator
           event={currentEvent}
+          cue={cue}
           fighterAName={fighterAName}
           fighterBName={fighterBName}
         />
@@ -142,6 +184,21 @@ export function MatchPlayer({
           ))}
         </div>
       </div>
+
+      {canVibrate ? (
+        <Button
+          variant="secondary"
+          className="!min-h-touch self-center px-4 text-sm"
+          aria-pressed={vibration}
+          onClick={() => {
+            const next = !vibration;
+            setReduceVibration(!next);
+            setVibration(next);
+          }}
+        >
+          Vibración: {vibration ? "sí" : "no"}
+        </Button>
+      ) : null}
 
       <label className="flex flex-col gap-1 text-xs text-[var(--color-muted)]">
         Posición
