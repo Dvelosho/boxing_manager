@@ -1,5 +1,22 @@
 import "@testing-library/jest-dom/vitest";
 
+// Node 25+ defines its own globalThis.localStorage/sessionStorage (undefined or
+// an empty object without --localstorage-file). Vitest's jsdom environment skips
+// window keys the Node global already has, so the tests would see Node's storage
+// instead of jsdom's. Point both back at the jsdom window's Storage.
+const jsdomWindow = (globalThis as { jsdom?: { window: Window } }).jsdom?.window;
+for (const key of ["localStorage", "sessionStorage"] as const) {
+  const storage = jsdomWindow?.[key];
+  if (storage) {
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: storage,
+    });
+  }
+}
+
 // Minimal matchMedia for prefers-reduced-motion checks
 Object.defineProperty(window, "matchMedia", {
   writable: true,
