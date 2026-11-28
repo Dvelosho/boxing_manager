@@ -12,6 +12,27 @@ import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 
 function StatusChip({ mail, gameDate }: { mail: MailItem; gameDate: string }) {
+  if (mail.kind === "ojeador") {
+    if (mail.status === "abierto") {
+      return (
+        <span
+          className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-200"
+          data-testid="mail-deadline"
+        >
+          Por fichar
+        </span>
+      );
+    }
+    return (
+      <span
+        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+          mail.status === "fichado" ? "bg-green-500/15 text-green-300" : "bg-white/10 text-white/70"
+        }`}
+      >
+        {mail.status === "fichado" ? "Fichado" : "Perdido"}
+      </span>
+    );
+  }
   if (mail.kind !== "oferta") return null;
   if (mail.status === "pendiente") {
     return (
@@ -49,7 +70,7 @@ export function MailPage() {
         <h1 className="font-display text-2xl">Correo</h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           {unread > 0 ? `${unread} sin leer · ` : ""}Ofertas de patrocinio,
-          informes semanales y avisos del gym. Las ofertas sin responder se
+          informes semanales, informes del ojeador y avisos del gym. Las ofertas sin responder se
           borran al vencer.
         </p>
       </header>

@@ -32,6 +32,15 @@ import {
   type GeneratedRival,
 } from "@boxing-manager/sim-core/rivals";
 import {
+  advanceScouting,
+  emptyScouting,
+  markSigned,
+  normalizeScouting,
+  startMission,
+  type Prospect,
+  type ScoutingState,
+} from "@boxing-manager/sim-core/scouting";
+import {
   clampPopularity,
   fighterRating,
   getSpecialEvent,
@@ -173,6 +182,7 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     gymState: initialGymState(gameDate),
     sponsorship: emptySponsorship(),
     mailbox: emptyMailbox(),
+    scouting: emptyScouting(),
     updatedAt: now,
   };
 }
@@ -281,6 +291,53 @@ function rivalToBoxer(r: GeneratedRival, gameDate: string, createdAt: string): M
   );
 }
 
+/** A signed prospect joins the roster with the sheet the scout kept hidden. */
+function prospectToBoxer(p: Prospect, gameDate: string, createdAt: string): ManagerBoxer {
+  return withTrainingDefaults(
+    {
+      id: p.id,
+      name: p.name,
+      nickname: p.nickname,
+      weightClass: p.weightClass,
+      heightCm: p.heightCm,
+      reachCm: p.reachCm,
+      weightKg: p.weightKg,
+      complexion: p.complexion,
+      age: p.age,
+      fuerza: p.fuerza,
+      agilidad: p.agilidad,
+      vitalidad: p.vitalidad,
+      style: p.style,
+      learnedGuards: p.learnedGuards,
+      skills: p.skills,
+      combosSkill: p.combosSkill,
+      learnedCombos: p.learnedCombos,
+      popularity: p.popularity,
+      wins: p.wins,
+      losses: p.losses,
+      draws: p.draws,
+      isRival: false,
+      createdAt,
+    },
+    gameDate,
+  );
+}
+
+/** Scouts back by `toDate` leave their report in the mail. */
+function withScouts(
+  office: Office,
+  scouting: ScoutingState,
+  toDate: string,
+  uid: string | null,
+  gymId: string,
+): { office: Office; scouting: ScoutingState } {
+  const res = advanceScouting(scouting, office.mailbox, toDate, {
+    gymId,
+    seedKey: `${uid ?? ""}:${gymId}`,
+  });
+  return { office: { ...office, mailbox: res.mailbox }, scouting: res.scouting };
+}
+
 function rekeyGym<T extends { gymId: string }>(items: readonly T[], from: string, to: string): T[] {
   return items.map((x) => (x.gymId === from ? { ...x, gymId: to } : x));
 }
@@ -370,6 +427,7 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       gameDate,
       gymState,
       boxers: normalized,
+      scouting: normalizeScouting(parsed.scouting),
       sponsorship: office.sponsorship,
       mailbox: withAlertMail(office.mailbox, gymId, gymState, normalized, gameDate),
     };
@@ -408,6 +466,8 @@ type ManagerState = {
   /** Sponsor contracts and history of the gym. */
   sponsorship: SponsorshipState;
   mailbox: Mailbox;
+  /** Scouts that are away (their reports arrive in the mail). */
+  scouting: ScoutingState;
   hydrated: boolean;
   loadForUid: (uid: string) => void;
   clear: () => void;
@@ -448,6 +508,15 @@ type ManagerState = {
     weightClass: string;
     difficulty: string;
   }) => ManagerBoxer[];
+  /** Send a scout away: pays the fee; his report arrives in the mail. */
+  hireScout: (input: {
+    scoutId: string;
+    weightClass: string | null;
+  }) => { ok: true; returnsOn: string } | { ok: false; reason: string };
+  /** Sign the prospect of a scout report: needs a free slot; reveals the full sheet. */
+  signProspect: (
+    mailId: string,
+  ) => { ok: true; boxer: ManagerBoxer } | { ok: false; reason: string };
   /** Weigh-in of an event with a weight limit (once per event). */
   weighInEvent: (
     id: string,
@@ -552,11 +621,18 @@ function commit(
   patch: Partial<
     Pick<
       ManagerState,
-      "gym" | "boxers" | "events" | "gameDate" | "gymState" | "sponsorship" | "mailbox"
+      | "gym"
+      | "boxers"
+      | "events"
+      | "gameDate"
+      | "gymState"
+      | "sponsorship"
+      | "mailbox"
+      | "scouting"
     >
   >,
 ): boolean {
-  const { uid, gym, boxers, events, gameDate, gymState, sponsorship, mailbox } = get();
+  const { uid, gym, boxers, events, gameDate, gymState, sponsorship, mailbox, scouting } = get();
   // Without a uid, persist would write under a null key and leave React
   // state unchanged — callers (e.g. CreateGymPage) would look like a no-op.
   if (!uid) return false;
@@ -573,6 +649,7 @@ function commit(
     gameDate: nextDate,
     gymState: nextGymState,
     sponsorship: patch.sponsorship ?? sponsorship,
+    scouting: patch.scouting ?? scouting,
     mailbox: withAlertMail(
       patch.mailbox ?? mailbox,
       gymIdOf(nextGym),
@@ -593,6 +670,7 @@ function commit(
     gymState: next.gymState,
     sponsorship: next.sponsorship,
     mailbox: next.mailbox,
+    scouting: next.scouting,
   });
   return true;
 }
@@ -606,6 +684,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   gymState: initialGymState(todayIso()),
   sponsorship: emptySponsorship(),
   mailbox: emptyMailbox(),
+  scouting: emptyScouting(),
   hydrated: false,
 
   loadForUid: (uid) => {
@@ -620,6 +699,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gymState: snap.gymState ?? initialGymState(gameDate),
       sponsorship: snap.sponsorship ?? emptySponsorship(),
       mailbox: snap.mailbox ?? emptyMailbox(),
+      scouting: snap.scouting ?? emptyScouting(),
       hydrated: true,
     });
     persist(snap);
@@ -635,6 +715,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gymState: initialGymState(todayIso()),
       sponsorship: emptySponsorship(),
       mailbox: emptyMailbox(),
+      scouting: emptyScouting(),
       hydrated: false,
     });
   },
@@ -766,6 +847,49 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       boxers: [...boxers, ...added].filter((b) => !drop.has(b.id)),
     });
     return added;
+  },
+
+  hireScout: (input) => {
+    const res = startMission(get().scouting, get().gymState, {
+      scoutId: input.scoutId,
+      weightClass: input.weightClass,
+      date: get().gameDate,
+      gymId: gymIdOf(get().gym),
+    });
+    if (!res.ok) return res;
+    if (!commit(set, get, { scouting: res.scouting, gymState: res.gymState })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true, returnsOn: res.mission.returnsOn };
+  },
+
+  signProspect: (mailId) => {
+    const mail = get().mailbox.items.find((m) => m.id === mailId);
+    if (!mail || mail.kind !== "ojeador") return { ok: false, reason: "Informe no encontrado" };
+    if (mail.status === "fichado") return { ok: false, reason: "Ya lo fichaste" };
+    if (mail.status === "perdido") {
+      return { ok: false, reason: "Llegaste tarde: el prospecto firmó con otro gym" };
+    }
+    if (get().rosterFull()) {
+      return { ok: false, reason: "No quedan cupos en el gym: compra un cupo o sube de nivel" };
+    }
+    if (get().boxers.some((b) => b.id === mail.report.prospect.id)) {
+      return { ok: false, reason: "Ya lo fichaste" };
+    }
+    const boxer = prospectToBoxer(
+      mail.report.prospect,
+      get().gameDate,
+      new Date().toISOString(),
+    );
+    if (
+      !commit(set, get, {
+        boxers: [...get().boxers, boxer],
+        mailbox: markSigned(get().mailbox, mailId, boxer.id),
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true, boxer };
   },
 
   weighInEvent: (id) => {
@@ -1029,6 +1153,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         gymState,
       ),
     );
+    const desk = withScouts(office, get().scouting, fightDate, get().uid, gymId);
+    office = desk.office;
     const economyMethod: FightMethod =
       result.method === "ko" || result.method === "tko" ? "ko" : "decision";
     let economy: FightEconomyReport | undefined;
@@ -1107,6 +1233,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gymState,
       sponsorship: office.sponsorship,
       mailbox: office.mailbox,
+      scouting: desk.scouting,
       ...(elapsed > 0 ? { gameDate: fightDate } : {}),
     });
   },
@@ -1227,7 +1354,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       get().events,
       week.departures,
     );
-    const office = advanceOffice(
+    const advancedOffice = advanceOffice(
       releaseAll(
         {
           sponsorship: get().sponsorship,
@@ -1246,6 +1373,13 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       toDate,
       officeContext(gymId, boxers, week.state),
     );
+    const { office, scouting } = withScouts(
+      advancedOffice,
+      get().scouting,
+      toDate,
+      get().uid,
+      gymId,
+    );
     if (
       !commit(set, get, {
         boxers,
@@ -1254,6 +1388,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         gymState: week.state,
         sponsorship: office.sponsorship,
         mailbox: office.mailbox,
+        scouting,
       })
     ) {
       return { ok: false, reason: "Sin sesión activa" };

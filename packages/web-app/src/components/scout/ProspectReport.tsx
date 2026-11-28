@@ -1,0 +1,163 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { boxerSlots } from "@boxing-manager/sim-core/gym";
+import type { ScoutMail } from "@boxing-manager/sim-core/mail";
+import { daysBetween } from "@boxing-manager/sim-core/training";
+import { bodyLine, complexionLabel, weightClassLabel } from "../../data/bodyLabels";
+import { CREATE_GUARDS, CREATE_MOVES } from "../../data/boxerCreate";
+import { daysLeftText } from "../../data/economyLabels";
+import { prospectAgeText } from "../../data/scoutLabels";
+import { formatGameDate } from "../../data/trainingLabels";
+import { useManagerStore } from "../../stores/managerStore";
+import { Button } from "../common/Button";
+import { RangeBar } from "./RangeBar";
+
+const moveLabel = (id: string) => CREATE_MOVES.find((m) => m.id === id)?.label ?? id;
+const guardLabel = (id: string) => CREATE_GUARDS.find((g) => g.id === id)?.label ?? id;
+
+function FullSheet({ mail }: { mail: ScoutMail }) {
+  const { prospect: p, ranges } = mail.report;
+  return (
+    <div
+      className="rounded-md border border-green-400/40 bg-green-500/10 p-3"
+      data-testid="prospect-sheet"
+    >
+      <p className="font-display text-lg">
+        {p.name} <span className="text-sm text-[var(--color-muted)]">«{p.nickname}»</span>
+      </p>
+      <p className="text-xs text-[var(--color-muted)]">
+        {p.age} años · {weightClassLabel(p.weightClass)} · {p.style}
+      </p>
+      <p className="mt-1 text-xs">
+        {bodyLine(p)} · {complexionLabel(p.complexion)}
+      </p>
+      <div className="mt-3 flex flex-col gap-2">
+        <RangeBar label="Fuerza" range={ranges.fuerza} exact={p.fuerza} />
+        <RangeBar label="Agilidad" range={ranges.agilidad} exact={p.agilidad} />
+        <RangeBar label="Vitalidad" range={ranges.vitalidad} exact={p.vitalidad} />
+      </div>
+      <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">Golpes</p>
+      <ul className="mt-1 grid grid-cols-2 gap-x-3 text-sm">
+        {Object.entries(p.skills).map(([move, level]) => (
+          <li key={move} className="flex justify-between">
+            <span>{moveLabel(move)}</span>
+            <span className="tabular-nums">{Math.round(level)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-[var(--color-muted)]">
+        Guardias: {p.learnedGuards.map(guardLabel).join(", ")}
+      </p>
+    </div>
+  );
+}
+
+export function ProspectReport({ mail }: { mail: ScoutMail }) {
+  const gameDate = useManagerStore((s) => s.gameDate);
+  const signProspect = useManagerStore((s) => s.signProspect);
+  const full = useManagerStore((s) => s.rosterFull());
+  const slots = useManagerStore((s) => boxerSlots(s.gymState));
+  const rosterSize = useManagerStore((s) => s.roster().length);
+  const [error, setError] = useState<string | null>(null);
+  const { report } = mail;
+  const open = mail.status === "abierto";
+  const left = daysBetween(gameDate, report.expiresOn) + 1;
+
+  function sign() {
+    const res = signProspect(mail.id);
+    setError(res.ok ? null : res.reason);
+  }
+
+  return (
+    <>
+      <blockquote
+        className="rounded-md border-l-4 border-brand bg-white/5 p-3 text-sm italic leading-relaxed"
+        data-testid="scout-description"
+      >
+        «{report.description}»
+      </blockquote>
+
+      {mail.status === "fichado" ? (
+        <>
+          <p className="text-sm" data-testid="prospect-signed">
+            Lo fichaste: ya está en tu plantilla y esta es su ficha completa.
+          </p>
+          <FullSheet mail={mail} />
+          {mail.boxerId && (
+            <Link
+              to={`/boxeadores/${mail.boxerId}`}
+              className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
+              data-testid="prospect-to-boxer"
+            >
+              Ver boxeador
+            </Link>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="rounded-md border border-white/10 bg-white/5 p-3" data-testid="prospect-ranges">
+            <p className="text-xs text-[var(--color-muted)]">
+              Lo que vio el ojeador (rangos aproximados): joven de {prospectAgeText()}, categoría{" "}
+              <span className="font-semibold text-white" data-testid="prospect-class">
+                {weightClassLabel(report.weightClass)}
+              </span>
+              .
+            </p>
+            <div className="mt-3 flex flex-col gap-3">
+              <RangeBar label="Fuerza" range={report.ranges.fuerza} testId="range-fuerza" />
+              <RangeBar label="Agilidad" range={report.ranges.agilidad} testId="range-agilidad" />
+              <RangeBar label="Vitalidad" range={report.ranges.vitalidad} testId="range-vitalidad" />
+              <RangeBar label="Habilidad en golpes" range={report.ranges.habilidad} testId="range-habilidad" />
+            </div>
+            <p className="mt-3 text-xs text-[var(--color-muted)]" data-testid="prospect-hidden">
+              Nombre, golpes, guardias, estilo y cuerpo exacto se revelan al fichar.
+            </p>
+          </div>
+
+          {open ? (
+            <>
+              <p className="text-sm font-semibold text-amber-300" data-testid="prospect-deadline">
+                {daysLeftText(left)} para fichar (hasta el {formatGameDate(report.expiresOn)})
+              </p>
+              <p className="text-xs text-[var(--color-muted)]" data-testid="prospect-slots">
+                Cupos {rosterSize}/{slots}
+                {full ? " · sin cupo libre" : ""}
+              </p>
+              {full && (
+                <p className="text-xs text-brand-light" data-testid="prospect-full">
+                  No quedan cupos:{" "}
+                  <Link to="/gym" className="underline">
+                    compra uno o sube de nivel el gym
+                  </Link>{" "}
+                  para fichar.
+                </p>
+              )}
+              {error && (
+                <p className="text-sm text-brand-light" role="alert">
+                  {error}
+                </p>
+              )}
+              <Button onClick={sign} disabled={full} data-testid="prospect-sign">
+                Fichar
+              </Button>
+            </>
+          ) : (
+            <p
+              className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+              data-testid="prospect-lost"
+            >
+              Llegaste tarde: el chico firmó con otro gym.
+            </p>
+          )}
+        </>
+      )}
+      <Link
+        to="/ojeador"
+        className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
+        data-testid="mail-to-scout"
+      >
+        Ir al ojeador
+      </Link>
+    </>
+  );
+}

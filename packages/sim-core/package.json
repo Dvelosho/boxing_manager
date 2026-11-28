@@ -70,6 +70,10 @@
       "types": "./dist/rivals.d.ts",
       "import": "./dist/rivals.js"
     },
+    "./scouting": {
+      "types": "./dist/scouting.d.ts",
+      "import": "./dist/scouting.js"
+    },
     "./types": {
       "types": "./dist/types.d.ts",
       "import": "./dist/types.js"

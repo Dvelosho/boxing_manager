@@ -5,6 +5,7 @@ import { boxerSlots, fightSalary } from "@boxing-manager/sim-core/gym";
 import { useManagerStore } from "../../stores/managerStore";
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
 import { openOffers } from "@boxing-manager/sim-core/mail";
+import { openReports } from "@boxing-manager/sim-core/scouting";
 import { mailPath, mailSubject } from "../../data/mailLabels";
 
 const NEWS_PLACEHOLDER =
@@ -20,6 +21,8 @@ export function HomePage() {
   const gymId = useManagerStore((s) => s.gymId());
   const unreadMail = mailbox.items.filter((m) => m.gymId === gymId && !m.read);
   const pendingOffers = openOffers(mailbox, gymId).length;
+  const scouting = useManagerStore((s) => s.scouting);
+  const waitingProspects = openReports(mailbox, gymId).length;
   const lastReport = gymState.reports[0];
   const nextFight = events
     .filter(
@@ -99,6 +102,23 @@ export function HomePage() {
           </p>
         )}
         <p className="mt-2 text-sm font-semibold text-brand-light">Ver gym y finanzas →</p>
+      </Link>
+
+      <Link
+        to="/ojeador"
+        className="block rounded-md border border-white/10 p-3"
+        data-testid="home-scout"
+      >
+        <p className="font-display text-lg">Ojeador</p>
+        <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+          {scouting.missions.length > 0
+            ? `${scouting.missions.length} ${scouting.missions.length === 1 ? "ojeador buscando" : "ojeadores buscando"}`
+            : "Manda a buscar un chico con talento"}
+          {waitingProspects > 0
+            ? ` · ${waitingProspects} ${waitingProspects === 1 ? "prospecto por fichar" : "prospectos por fichar"}`
+            : ""}
+        </p>
+        <p className="mt-1 text-sm font-semibold text-brand-light">Ir al ojeador →</p>
       </Link>
 
       <article

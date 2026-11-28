@@ -4,6 +4,7 @@ import type { GymFightReport, GymState } from "@boxing-manager/sim-core/gym";
 import type { Mailbox } from "@boxing-manager/sim-core/mail";
 import type { WeighInResult, WeightLimit } from "@boxing-manager/sim-core/weighIn";
 import type { Nutrition } from "@boxing-manager/sim-core/nutrition";
+import type { ScoutingState } from "@boxing-manager/sim-core/scouting";
 import type {
   LegacyBoxerSponsorship,
   SponsorshipState,
@@ -191,6 +192,8 @@ export type ManagerSnapshot = {
   sponsorship?: SponsorshipState;
   /** Mail: sponsor offers, weekly reports and warnings. */
   mailbox?: Mailbox;
+  /** Scouts away; missing in saves made before the scout. */
+  scouting?: ScoutingState;
   updatedAt: string;
 };
 

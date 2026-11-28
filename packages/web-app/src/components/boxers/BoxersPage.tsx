@@ -39,12 +39,21 @@ export function BoxersPage() {
             </Link>
           </p>
         </div>
-        <Link
-          to="/boxeadores/nuevo"
-          className="touch-target shrink-0 rounded-md bg-brand px-3 py-2 text-sm font-semibold text-white"
-        >
-          Nuevo
-        </Link>
+        <div className="flex shrink-0 flex-col gap-2">
+          <Link
+            to="/boxeadores/nuevo"
+            className="touch-target rounded-md bg-brand px-3 py-2 text-center text-sm font-semibold text-white"
+          >
+            Nuevo
+          </Link>
+          <Link
+            to="/ojeador"
+            className="touch-target rounded-md bg-white/10 px-3 py-2 text-center text-sm font-semibold"
+            data-testid="boxers-to-scout"
+          >
+            Ojeador
+          </Link>
+        </div>
       </div>
 
       {fired && (

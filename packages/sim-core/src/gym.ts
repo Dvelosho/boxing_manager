@@ -121,6 +121,7 @@ export type LedgerKind =
   | "sueldo"
   | "multa"
   | "comida"
+  | "ojeador"
   | "transferencia";
 
 /** One cash movement: positive amounts are income, negative are expenses. */
