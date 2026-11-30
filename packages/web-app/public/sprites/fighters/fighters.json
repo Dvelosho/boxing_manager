@@ -1,0 +1,45 @@
+{
+  "contract": 1,
+  "placeholder": true,
+  "frameSize": [
+    256,
+    256
+  ],
+  "pivot": [
+    0.5,
+    0.92
+  ],
+  "figureHeight": 200,
+  "head": [
+    146,
+    50
+  ],
+  "layers": [
+    {
+      "name": "piel",
+      "tint": "skin",
+      "atlas": "boxer-media-piel.json"
+    },
+    {
+      "name": "pantalon",
+      "tint": "trunks",
+      "atlas": "boxer-media-pantalon.json"
+    },
+    {
+      "name": "guantes",
+      "tint": "corner",
+      "atlas": "boxer-media-guantes.json"
+    },
+    {
+      "name": "contorno-detalles",
+      "tint": "none",
+      "atlas": "boxer-media-contorno-detalles.json"
+    }
+  ],
+  "ring": {
+    "fondo": "ring/ring-fondo.png",
+    "publico": "ring/ring-publico.png",
+    "lona": "ring/ring-lona.png",
+    "cuerdas": "ring/ring-cuerdas.png"
+  }
+}

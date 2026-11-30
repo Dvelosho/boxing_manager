@@ -1,12 +1,9 @@
-# Sprites (placeholders)
+# Sprites
 
-Real spritesheets are not committed yet (asset budget / art pipeline).
-
-| Path | Intended use |
-|------|----------------|
+| Path | Use |
+|------|-----|
 | `icon-192.png` / `icon-512.png` | PWA icons (generated placeholders) |
-| `ring-bg.png` | Ring background for PixiRenderer |
-| `fighter-sheet.png` | Idle / punch / block / dodge / stagger / KD / getup / walk |
+| `fighters/` | Combat art: boxer atlases per layer, ring layers and `fighters.json` (placeholders for now; see `fighters/README.md`) |
 
-`PixiRenderer` draws procedural graphics until these files are replaced with final art.
-Keep total static assets under ~5 MB.
+`PixiRenderer` loads `fighters/fighters.json` and draws procedural figures for
+anything missing. Keep total static assets under ~5 MB.

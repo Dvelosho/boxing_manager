@@ -2,9 +2,15 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { hashDirs, serviceWorkerVersion } from "./build/assetsVersion";
+
+const assetsVersion = hashDirs(path.resolve(__dirname, "public"), ["sprites", "audio"]);
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorkerVersion(assetsVersion)],
+  define: {
+    __BM_ASSETS_VERSION__: JSON.stringify(assetsVersion),
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

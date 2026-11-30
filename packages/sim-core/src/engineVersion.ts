@@ -9,6 +9,9 @@
  *  - 2: a downed boxer cannot be hit; the standing boxer waits until the
  *       get-up sequence ends (stands, KO or end of round).
  *
+ * Adding purely descriptive events (no RNG draw, no state change, such as
+ * COUNTER_HIT and STAGGER) keeps outcomes and does not need a bump.
+ *
  * Fights saved before this field existed carry no version and count as 1.
  */
 export const ENGINE_VERSION = 2;

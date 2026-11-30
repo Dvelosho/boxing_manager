@@ -1,42 +1,27 @@
 /**
- * Sprite placeholders (ÉPICA 8).
- * Real spritesheets can replace these paths under /public/sprites/.
- * Until then, PixiRenderer draws procedural rectangles.
+ * Static asset paths (ÉPICA 8). Combat art lives under /sprites/fighters and is
+ * described by its manifest (see public/sprites/fighters/README.md); the
+ * renderer draws procedural figures for anything missing.
  */
 
+/**
+ * Hash of /public/sprites and /public/audio, computed by vite.config.ts.
+ * Appended as `?v=` to art URLs and part of the service worker cache name, so
+ * replacing a file under the same name reaches players.
+ */
+export const ASSETS_VERSION: string =
+  typeof __BM_ASSETS_VERSION__ === "string" ? __BM_ASSETS_VERSION__ : "";
+
+export const FIGHTER_ART_BASE = "/sprites/fighters/";
+export const FIGHTER_ART_MANIFEST = "fighters.json";
+
 export const SPRITE_PATHS = {
-  ringBg: "/sprites/ring-bg.png",
-  fighterSheet: "/sprites/fighter-sheet.png",
+  fighterManifest: `${FIGHTER_ART_BASE}${FIGHTER_ART_MANIFEST}`,
   icon192: "/sprites/icon-192.png",
   icon512: "/sprites/icon-512.png",
 } as const;
 
-export type FighterAnim =
-  | "idle"
-  | "jab"
-  | "cross"
-  | "hook"
-  | "uppercut"
-  | "block"
-  | "dodge"
-  | "stagger"
-  | "kd"
-  | "getup"
-  | "walk";
-
-export const ANIM_FRAME_COUNTS: Record<FighterAnim, number> = {
-  idle: 4,
-  jab: 3,
-  cross: 4,
-  hook: 4,
-  uppercut: 5,
-  block: 2,
-  dodge: 3,
-  stagger: 3,
-  kd: 4,
-  getup: 5,
-  walk: 4,
-};
+export type { FighterAnim } from "./animStates";
 
 /** Documented leftover: audio cues use silent placeholders until assets land. */
 export const AUDIO_PATHS = {

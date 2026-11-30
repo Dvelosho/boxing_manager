@@ -1,92 +1,101 @@
 import { useEffect, useRef } from "react";
-import { Application, Graphics, Container, Text } from "pixi.js";
-import type { GameEvent } from "@boxing-manager/sim-core/types";
+import { Application, Container, Graphics, Sprite, Text, type Texture } from "pixi.js";
+import type { CombatDistance, GameEvent } from "@boxing-manager/sim-core/types";
 import {
+  applyCue,
   createAnimState,
   eventCues,
-  PUNCH_ANIMS,
+  followUp,
   tickAnim,
   type AnimState,
 } from "./animations";
+import { ANIM_STATES, DOWN_ANIMS, type FighterAnim } from "./animStates";
+import { loadCombatArt, type CombatArt } from "./artLoader";
+import { drawProceduralFighter, proceduralHead, proceduralPose } from "./proceduralFighter";
+import { cornerColor, DEFAULT_SKIN, layerTint, towardsWhite } from "./fighterTints";
+import {
+  approach,
+  FIGHTER_X,
+  FIGURE_HEIGHT,
+  fighterTargetX,
+  GROUND_Y,
+  PROCEDURAL_REF_HEIGHT,
+} from "./ringLayout";
 import { CORNER_PALETTE, FIGHTER_CORNER } from "../config/corners";
-import { ANIM_FRAME_COUNTS } from "./sprites";
+import type { Side } from "../utils/corners";
 
 type FighterVisual = {
   name: string;
-  side: "left" | "right";
-  hpRatio: number;
   anim: AnimState;
   flash: number;
   bleed: boolean;
+  /** Feet x as a fraction of the width. */
+  x: number;
 };
+
+type Particle = { x: number; y: number; vx: number; vy: number; life: number; size: number };
 
 type Props = {
   event: GameEvent | null;
+  /** Position of `event` in the log; a jump (seek) resets the poses. */
+  eventKey?: number;
   fighterAName?: string;
   fighterBName?: string;
+  /** Playback rate (×1 / ×2 / ×4, slow motion included): animations keep pace. */
+  speed?: number;
+  /** Screen shake allowed (off with prefers-reduced-motion or vibration off). */
+  shake?: boolean;
+  /** prefers-reduced-motion: no particles, no crowd bounce, poses snap. */
+  reducedMotion?: boolean;
   className?: string;
 };
 
-/** Procedural pose offsets (px) while sprite sheets are placeholders. */
-function poseFor(anim: AnimState): { lean: number; gloveX: number; gloveY: number } {
-  const t = 1 - anim.frame / Math.max(1, ANIM_FRAME_COUNTS[anim.anim] - 1);
-  if (PUNCH_ANIMS.has(anim.anim)) {
-    const reach = { jab: 34, cross: 40, hook: 28, uppercut: 22 }[
-      anim.anim as "jab" | "cross" | "hook" | "uppercut"
-    ];
-    const height = { jab: 72, cross: 70, hook: 76, uppercut: 60 + 24 * (1 - t) }[
-      anim.anim as "jab" | "cross" | "hook" | "uppercut"
-    ];
-    return { lean: 8 * t, gloveX: 18 + reach * t, gloveY: height };
-  }
-  if (anim.anim === "stagger") return { lean: -8 * t, gloveX: 14, gloveY: 64 };
-  if (anim.anim === "dodge") return { lean: -12 * t, gloveX: 12, gloveY: 78 };
-  if (anim.anim === "block") return { lean: 0, gloveX: 12, gloveY: 82 };
-  return { lean: 0, gloveX: 16, gloveY: 66 };
-}
-
-function batteryLow(): boolean {
-  // Battery API optional; default false.
-  return false;
-}
+const SIDES: readonly Side[] = ["a", "b"];
+const FACING: Record<Side, 1 | -1> = { a: 1, b: -1 };
+/** Real ms for a boxer to cover most of a distance change at ×1. */
+const MOVE_MS = 160;
 
 /**
- * PixiJS ring renderer (ÉPICA 8 B.8).
- * Uses procedural graphics as sprite placeholders until /public/sprites assets land.
+ * PixiJS ring renderer (ÉPICA 8 B.8). Draws the art from
+ * /sprites/fighters/fighters.json when present (layered, tinted, mirrored for
+ * the red corner) and the procedural figures for whatever is missing.
  */
 export function PixiRenderer({
   event,
+  eventKey,
   fighterAName = "Tú",
   fighterBName = "Rival",
+  speed = 1,
+  shake = true,
+  reducedMotion = false,
   className = "",
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const appRef = useRef<Application | null>(null);
+  const artRef = useRef<CombatArt | null>(null);
+  const optsRef = useRef({ speed, shake, reducedMotion });
+  optsRef.current = { speed, shake, reducedMotion };
   const stateRef = useRef<{
     a: FighterVisual;
     b: FighterVisual;
+    distance: CombatDistance;
     shake: number;
-    particles: { x: number; y: number; vx: number; vy: number; life: number }[];
+    crowd: number;
+    impacts: { side: Side; counter: boolean }[];
+    particles: Particle[];
+    lastKey: number | null;
   }>({
-    a: {
-      name: fighterAName,
-      side: "left",
-      hpRatio: 1,
-      anim: createAnimState("idle"),
-      flash: 0,
-      bleed: false,
-    },
-    b: {
-      name: fighterBName,
-      side: "right",
-      hpRatio: 1,
-      anim: createAnimState("idle"),
-      flash: 0,
-      bleed: false,
-    },
+    a: { name: fighterAName, anim: createAnimState("idle"), flash: 0, bleed: false, x: FIGHTER_X.mid.a },
+    b: { name: fighterBName, anim: createAnimState("idle"), flash: 0, bleed: false, x: FIGHTER_X.mid.b },
+    distance: "mid",
     shake: 0,
+    crowd: 0,
+    impacts: [],
     particles: [],
+    lastKey: null,
   });
+
+  const framesOf = (anim: FighterAnim) =>
+    artRef.current?.fighter?.frameCount(anim) ?? ANIM_STATES[anim].frames;
 
   useEffect(() => {
     stateRef.current.a.name = fighterAName;
@@ -96,34 +105,34 @@ export function PixiRenderer({
   useEffect(() => {
     if (!event) return;
     const s = stateRef.current;
+    const jumped =
+      eventKey !== undefined && s.lastKey !== null && Math.abs(eventKey - s.lastKey) > 1;
+    s.lastKey = eventKey ?? null;
+    if (jumped) {
+      for (const side of SIDES) {
+        s[side].anim = createAnimState("idle", framesOf("idle"));
+        s[side].bleed = false;
+      }
+    }
     const cues = eventCues(event);
     if (cues.reset) {
       s.a.bleed = false;
       s.b.bleed = false;
     }
-    for (const side of ["a", "b"] as const) {
+    for (const side of SIDES) {
       const cue = cues[side];
       const fighter = s[side];
-      // A boxer on the canvas only leaves the knockdown pose by getting up
-      // or at the next bell.
-      const staysDown =
-        fighter.anim.anim === "kd" && cue.anim !== "getup" && cue.anim !== "idle";
-      if (cue.anim && !staysDown) {
-        fighter.anim = createAnimState(cue.anim, cue.anim === "idle");
-      }
+      fighter.anim = applyCue(fighter.anim, cue.anim, framesOf, cue.next ?? null);
       if (cue.flash) fighter.flash = 1;
       if (cue.bleed) fighter.bleed = true;
     }
-    if (cues.impact) {
-      const x = cues.impact === "a" ? 0.36 : 0.64;
-      s.particles.push(
-        { x, y: 0.45, vx: -0.002, vy: -0.004, life: 1 },
-        { x, y: 0.45, vx: 0.002, vy: -0.003, life: 1 },
-        { x, y: 0.45, vx: 0, vy: -0.005, life: 1 },
-      );
-    }
+    s.distance = cues.distance;
+    if (cues.impact) s.impacts.push({ side: cues.impact, counter: cues.counter });
     s.shake = Math.max(s.shake, cues.shake);
-  }, [event]);
+    if (cues.shake >= 1) s.crowd = 1;
+    // framesOf reads a ref; only a new event should re-run this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event, eventKey]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -137,153 +146,278 @@ export function PixiRenderer({
       autoDensity: true,
       resizeTo: host,
     });
-    appRef.current = app;
     const canvas = app.view as unknown as HTMLCanvasElement;
     host.appendChild(canvas);
+    app.ticker.maxFPS = 60;
 
     const root = new Container();
     app.stage.addChild(root);
 
-    const ring = new Graphics();
-    const fighters = new Graphics();
+    const ringBack = new Container();
+    const fondo = new Sprite();
+    const publico = new Sprite();
+    const lona = new Sprite();
+    const ringShapes = new Graphics();
+    ringBack.addChild(fondo, publico, lona, ringShapes);
+    const shadows = new Graphics();
+    const fighterNodes: Record<Side, { root: Container; procedural: Graphics; layers: Sprite[] }> = {
+      a: { root: new Container(), procedural: new Graphics(), layers: [] },
+      b: { root: new Container(), procedural: new Graphics(), layers: [] },
+    };
+    for (const side of SIDES) fighterNodes[side].root.addChild(fighterNodes[side].procedural);
+    const cuerdas = new Sprite();
     const fx = new Graphics();
     const labels = new Container();
-    root.addChild(ring, fighters, fx, labels);
+    root.addChild(ringBack, shadows, fighterNodes.a.root, fighterNodes.b.root, cuerdas, fx, labels);
+    for (const sprite of [fondo, publico, lona, cuerdas]) sprite.visible = false;
 
-    const nameA = new Text(fighterAName, {
+    const nameA = new Text(stateRef.current.a.name, {
       fontFamily: "Oswald, sans-serif",
       fontSize: 14,
       fill: CORNER_PALETTE[FIGHTER_CORNER.a].pixi,
     });
-    const nameB = new Text(fighterBName, {
+    const nameB = new Text(stateRef.current.b.name, {
       fontFamily: "Oswald, sans-serif",
       fontSize: 14,
       fill: CORNER_PALETTE[FIGHTER_CORNER.b].pixi,
     });
     labels.addChild(nameA, nameB);
 
-    const targetFps = batteryLow() ? 30 : 60;
-    app.ticker.maxFPS = targetFps;
+    let laidOut = { w: 0, h: 0 };
+    const layoutRing = (w: number, h: number) => {
+      const ring = artRef.current?.ring ?? {};
+      const place = (sprite: Sprite, texture: Texture | undefined, fit: "cover" | "band") => {
+        sprite.visible = Boolean(texture);
+        if (!texture) return;
+        sprite.texture = texture;
+        if (fit === "cover") {
+          sprite.position.set(0, 0);
+          sprite.width = w;
+          sprite.height = h;
+        } else {
+          // Crowd strip: full width, bottom edge on the canvas line.
+          const scale = w / texture.width;
+          sprite.scale.set(scale);
+          sprite.position.set(0, h * 0.6 - texture.height * scale);
+        }
+      };
+      place(fondo, ring.fondo, "cover");
+      place(publico, ring.publico, "band");
+      place(lona, ring.lona, "cover");
+      place(cuerdas, ring.cuerdas, "cover");
 
-    const drawFighter = (
-      g: Graphics,
-      baseX: number,
-      y: number,
-      color: number,
-      flash: number,
-      anim: AnimState,
-      facing: 1 | -1,
-    ) => {
-      const down = anim.anim === "kd";
-      const pose = poseFor(anim);
-      const x = baseX + pose.lean * facing;
-      const h = down ? 28 : 70;
-      const w = down ? 70 : 36;
-      g.beginFill(color, 1 - flash * 0.4);
-      if (flash > 0.2) g.beginFill(0xffffff, flash);
-      g.drawRoundedRect(x - w / 2, y - h, w, h, 6);
-      g.endFill();
-      // head
-      if (!down) {
-        g.beginFill(0xf0d0a0);
-        g.drawCircle(x, y - h - 12, 14);
-        g.endFill();
-        g.beginFill(color);
-        g.drawCircle(x + pose.gloveX * facing, y - pose.gloveY, 7);
-        g.endFill();
+      ringShapes.clear();
+      if (!ring.lona) {
+        ringShapes.beginFill(0x8b6914);
+        ringShapes.drawRect(0, h * 0.55, w, h * 0.45);
+        ringShapes.endFill();
+        ringShapes.beginFill(0x333344);
+        ringShapes.drawRect(w * 0.06, h * 0.3, 10, h * 0.4);
+        ringShapes.drawRect(w * 0.92, h * 0.3, 10, h * 0.4);
+        ringShapes.endFill();
       }
+      if (!ring.cuerdas) {
+        ringShapes.lineStyle(4, 0xd32f2f);
+        for (let i = 0; i < 3; i++) {
+          const y = h * 0.35 + i * 18;
+          ringShapes.moveTo(w * 0.08, y);
+          ringShapes.lineTo(w * 0.92, y);
+        }
+        ringShapes.lineStyle(0);
+      }
+      laidOut = { w, h };
     };
 
-    app.ticker.add((delta) => {
+    const attachArt = (art: CombatArt) => {
+      artRef.current = art;
+      laidOut = { w: 0, h: 0 };
+      const fighter = art.fighter;
+      for (const side of SIDES) {
+        const node = fighterNodes[side];
+        for (const sprite of node.layers) sprite.destroy();
+        node.layers = (fighter?.layers ?? []).map(() => {
+          const sprite = new Sprite();
+          sprite.anchor.set(fighter!.manifest.pivot[0], fighter!.manifest.pivot[1]);
+          sprite.visible = false;
+          node.root.addChild(sprite);
+          return sprite;
+        });
+      }
+    };
+    void loadCombatArt().then((art) => {
+      if (!destroyed) attachArt(art);
+    });
+
+    /** World position of a boxer's head (sparks, blood). */
+    const headAt = (side: Side, w: number, h: number) => {
+      const v = stateRef.current[side];
+      const fx0 = v.x * w;
+      const fy0 = h * GROUND_Y;
+      const facing = FACING[side];
+      const fighter = artRef.current?.fighter;
+      if (fighter) {
+        const m = fighter.manifest;
+        const scale = (h * FIGURE_HEIGHT) / m.figureHeight;
+        if (DOWN_ANIMS.has(v.anim.anim)) {
+          return { x: fx0 + facing * m.figureHeight * 0.35 * scale, y: fy0 - 16 * scale };
+        }
+        return {
+          x: fx0 + facing * (m.head[0] - m.pivot[0] * m.frameSize[0]) * scale,
+          y: fy0 + (m.head[1] - m.pivot[1] * m.frameSize[1]) * scale,
+        };
+      }
+      const scale = h / PROCEDURAL_REF_HEIGHT;
+      const head = proceduralHead(proceduralPose(v.anim));
+      return { x: fx0 + facing * head.x * scale, y: fy0 + head.y * scale };
+    };
+
+    const drawFighter = (side: Side, w: number, h: number) => {
+      const v = stateRef.current[side];
+      const node = fighterNodes[side];
+      const facing = FACING[side];
+      node.root.position.set(v.x * w, h * GROUND_Y);
+      const fighter = artRef.current?.fighter;
+      if (fighter) {
+        const scale = (h * FIGURE_HEIGHT) / fighter.manifest.figureHeight;
+        node.root.scale.set(scale * facing, scale);
+        node.procedural.visible = false;
+        const resolved = fighter.resolve(v.anim.anim);
+        fighter.layers.forEach((layer, i) => {
+          const sprite = node.layers[i];
+          if (!sprite) return;
+          const frames = layer.frames[resolved.anim];
+          if (!frames || frames.length === 0) {
+            sprite.visible = false;
+            return;
+          }
+          const index = resolved.lastFrameOnly
+            ? frames.length - 1
+            : Math.min(
+                frames.length - 1,
+                Math.floor((v.anim.frame * frames.length) / Math.max(1, v.anim.frames)),
+              );
+          sprite.texture = frames[index]!;
+          sprite.tint = towardsWhite(layerTint(layer.tint, side), v.flash * 0.8);
+          sprite.visible = true;
+        });
+        return;
+      }
+      const scale = h / PROCEDURAL_REF_HEIGHT;
+      node.root.scale.set(scale * facing, scale);
+      node.procedural.visible = true;
+      node.procedural.clear();
+      drawProceduralFighter(
+        node.procedural,
+        v.anim,
+        { body: cornerColor(side), skin: DEFAULT_SKIN },
+        v.flash,
+      );
+    };
+
+    app.ticker.add(() => {
       if (destroyed) return;
-      const dt = (1000 / 60) * delta;
+      const realMs = app.ticker.deltaMS;
+      const { speed: rate, shake: shakeOn, reducedMotion: reduced } = optsRef.current;
+      const dt = realMs * rate;
       const s = stateRef.current;
       const w = app.screen.width;
       const h = app.screen.height;
+      if (w !== laidOut.w || h !== laidOut.h) layoutRing(w, h);
 
-      s.a.anim = tickAnim(s.a.anim, dt);
-      s.b.anim = tickAnim(s.b.anim, dt);
-      s.a.flash = Math.max(0, s.a.flash - dt / 250);
-      s.b.flash = Math.max(0, s.b.flash - dt / 250);
-      s.shake = Math.max(0, s.shake - dt / 400);
+      const clinch = s.a.anim.anim === "clinch" || s.b.anim.anim === "clinch";
+      for (const side of SIDES) {
+        const v = s[side];
+        v.anim = tickAnim(v.anim, dt);
+        const next = followUp(v.anim);
+        if (next) v.anim = createAnimState(next, framesOf(next));
+        v.flash = Math.max(0, v.flash - realMs / 250);
+        v.x = approach(
+          v.x,
+          fighterTargetX(side, s.distance, clinch),
+          reduced ? 1 : Math.min(1, dt / MOVE_MS),
+        );
+      }
+      s.shake = Math.max(0, s.shake - realMs / 400);
+      s.crowd = Math.max(0, s.crowd - realMs / 900);
+
+      const shakeX = shakeOn && s.shake > 0 ? (Math.random() - 0.5) * 12 * s.shake : 0;
+      const shakeY = shakeOn && s.shake > 0 ? (Math.random() - 0.5) * 8 * s.shake : 0;
+      root.position.set(shakeX, shakeY);
+      if (publico.visible && publico.texture) {
+        const bounce = reduced ? 0 : Math.abs(Math.sin(s.crowd * Math.PI * 4)) * 4 * s.crowd;
+        const scale = w / publico.texture.width;
+        publico.y = h * 0.6 - publico.texture.height * scale - bounce;
+      }
+
+      shadows.clear();
+      for (const side of SIDES) {
+        shadows.beginFill(0x000000, 0.28);
+        shadows.drawEllipse(s[side].x * w, h * GROUND_Y, h * 0.09, h * 0.022);
+        shadows.endFill();
+      }
+      drawFighter("a", w, h);
+      drawFighter("b", w, h);
+
+      for (const impact of s.impacts) {
+        if (reduced) continue;
+        const head = headAt(impact.side, w, h);
+        const count = impact.counter ? 6 : 3;
+        for (let i = 0; i < count; i++) {
+          const angle = -Math.PI / 2 + (i - (count - 1) / 2) * 0.5;
+          const speedPx = (impact.counter ? 0.28 : 0.2) * (h / PROCEDURAL_REF_HEIGHT);
+          s.particles.push({
+            x: head.x,
+            y: head.y + 10,
+            vx: Math.cos(angle) * speedPx,
+            vy: Math.sin(angle) * speedPx,
+            life: 1,
+            size: impact.counter ? 5 : 4,
+          });
+        }
+      }
+      s.impacts = [];
       s.particles = s.particles
         .map((p) => ({
           ...p,
-          x: p.x + p.vx * delta,
-          y: p.y + p.vy * delta,
-          life: p.life - dt / 400,
+          x: p.x + p.vx * realMs,
+          y: p.y + p.vy * realMs,
+          life: p.life - realMs / 400,
         }))
         .filter((p) => p.life > 0);
 
-      const shakeX = s.shake > 0 ? (Math.random() - 0.5) * 12 * s.shake : 0;
-      const shakeY = s.shake > 0 ? (Math.random() - 0.5) * 8 * s.shake : 0;
-      root.position.set(shakeX, shakeY);
-
-      ring.clear();
-      // canvas floor
-      ring.beginFill(0x8b6914);
-      ring.drawRect(0, h * 0.55, w, h * 0.45);
-      ring.endFill();
-      // ropes
-      ring.lineStyle(4, 0xd32f2f);
-      for (let i = 0; i < 3; i++) {
-        const y = h * 0.35 + i * 18;
-        ring.moveTo(w * 0.08, y);
-        ring.lineTo(w * 0.92, y);
-      }
-      // posts
-      ring.lineStyle(0);
-      ring.beginFill(0x333344);
-      ring.drawRect(w * 0.06, h * 0.3, 10, h * 0.4);
-      ring.drawRect(w * 0.92, h * 0.3, 10, h * 0.4);
-      ring.endFill();
-
-      fighters.clear();
-      const groundY = h * 0.72;
-      drawFighter(fighters, w * 0.32, groundY, 0x1565c0, s.a.flash, s.a.anim, 1);
-      drawFighter(fighters, w * 0.68, groundY, 0xd32f2f, s.b.flash, s.b.anim, -1);
-
-      for (const [fighter, x] of [
-        [s.a, w * 0.32],
-        [s.b, w * 0.68],
-      ] as const) {
-        if (!fighter.bleed || fighter.anim.anim === "kd") continue;
-        fighters.beginFill(0xb00020);
-        fighters.drawCircle(x + 6, groundY - 84, 4);
-        fighters.drawRect(x + 4, groundY - 84, 3, 12);
-        fighters.endFill();
-      }
-
       fx.clear();
+      for (const side of SIDES) {
+        const v = s[side];
+        if (!v.bleed || DOWN_ANIMS.has(v.anim.anim)) continue;
+        const head = headAt(side, w, h);
+        const unit = h / PROCEDURAL_REF_HEIGHT;
+        fx.beginFill(0xb00020);
+        fx.drawCircle(head.x + FACING[side] * 6 * unit, head.y - 2 * unit, 4 * unit);
+        fx.drawRect(head.x + FACING[side] * 4 * unit, head.y - 2 * unit, 3 * unit, 12 * unit);
+        fx.endFill();
+      }
       for (const p of s.particles) {
         fx.beginFill(0xffeb3b, p.life);
-        fx.drawCircle(p.x * w, p.y * h, 4 * p.life);
+        fx.drawCircle(p.x, p.y, p.size * p.life);
         fx.endFill();
       }
 
       nameA.text = s.a.name;
       nameB.text = s.b.name;
-      nameA.position.set(w * 0.32 - nameA.width / 2, groundY + 8);
-      nameB.position.set(w * 0.68 - nameB.width / 2, groundY + 8);
-
-      // return to idle when one-shot ends
-      if (!s.a.anim.loop && s.a.anim.frame >= 2 && s.a.anim.anim !== "kd") {
-        s.a.anim = createAnimState("idle");
-      }
-      if (!s.b.anim.loop && s.b.anim.frame >= 2 && s.b.anim.anim !== "kd") {
-        s.b.anim = createAnimState("idle");
-      }
+      nameA.position.set(s.a.x * w - nameA.width / 2, h * GROUND_Y + 8);
+      nameB.position.set(s.b.x * w - nameB.width / 2, h * GROUND_Y + 8);
     });
 
     return () => {
       destroyed = true;
       app.destroy(true, { children: true });
-      appRef.current = null;
       if (host.contains(canvas)) {
         host.removeChild(canvas);
       }
     };
-  }, [fighterAName, fighterBName]);
+    // The Pixi app lives for the whole fight; props reach it through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div

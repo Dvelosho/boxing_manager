@@ -1,10 +1,12 @@
 /**
  * Adapts a sim-core bout (`simulateBout`) to the match player: keeps the
  * events worth narrating, numbers ticks across rounds, adds the knockdown
- * count and a HUD frame (vitals, punches, clock) to every event.
+ * count and a HUD frame (vitals, punches, clock) to every event. Minor engine
+ * events (defence, footwork, counters, post-get-up wobble) ride along as
+ * `data.visuals` and the ring distance as `data.ringDistance`.
  */
 import type { SimulateMatchResult } from "@boxing-manager/sim-core/bout";
-import type { GameEvent } from "@boxing-manager/sim-core/types";
+import type { CombatDistance, GameEvent } from "@boxing-manager/sim-core/types";
 import type { MatchHudSnapshot } from "../stores/matchStore";
 import type { PunchTally } from "../data/types";
 import { DEFAULT_FIGHTER_IDS, sideOfFighter, type FighterIds, type Side } from "./corners";
@@ -55,13 +57,75 @@ export type PlaybackOptions = {
   tickDurationMs?: number;
 };
 
-/** Defensive moves and footwork: frequent and not worth a narrator line. */
-const DROPPED_TYPES = new Set([
-  "info",
-  "energy_spent",
-  "guard_changed",
-  "stance_changed",
-]);
+/**
+ * Visual-only signals carried in `data.visuals` of a playback event. They come
+ * from engine events too frequent (or too minor) to get their own hold time:
+ * the renderer plays them inside the host event, so the fight never runs
+ * longer because of them.
+ */
+export type PlaybackVisual =
+  /** `info` defensive action (esquiva, guardia, clinch, respiro, juegoPies…). */
+  | { kind: "defensive"; side: Side; actionId: string }
+  /** `info` footwork that moved the shared distance. */
+  | {
+      kind: "footwork";
+      side: Side;
+      actionId: string;
+      from: CombatDistance;
+      to: CombatDistance;
+    }
+  /** `COUNTER_HIT`: `side` landed the host punch inside the rival's recovery. */
+  | { kind: "counter"; side: Side }
+  /** `STAGGER`: `side` wobbles right after the host get-up. */
+  | { kind: "stagger"; side: Side };
+
+/** Never emitted by the engine today; nothing to show. */
+const DROPPED_TYPES = new Set(["energy_spent", "guard_changed", "stance_changed"]);
+
+/** Folded into the event they describe (the one logged right before). */
+const TRAILING_VISUALS = new Set(["COUNTER_HIT", "STAGGER"]);
+
+const DISTANCES: readonly CombatDistance[] = ["close", "mid", "long"];
+
+function asDistance(value: unknown): CombatDistance | null {
+  return DISTANCES.includes(value as CombatDistance) ? (value as CombatDistance) : null;
+}
+
+/** Visuals of a playback event (empty when it carries none). */
+export function visualsOf(event: Pick<GameEvent, "data"> | null | undefined): PlaybackVisual[] {
+  const visuals = event?.data?.visuals;
+  return Array.isArray(visuals) ? (visuals as PlaybackVisual[]) : [];
+}
+
+/** Ring distance right after a playback event (`mid` for older logs). */
+export function ringDistanceOf(event: Pick<GameEvent, "data"> | null | undefined): CombatDistance {
+  return asDistance(event?.data?.ringDistance) ?? "mid";
+}
+
+/**
+ * Pending `info` signals between two narrated events, one per kind and side:
+ * the latest defensive move wins, footwork keeps where it started and ended.
+ */
+class PendingVisuals {
+  private byKey = new Map<string, PlaybackVisual>();
+
+  add(visual: PlaybackVisual): void {
+    const key = `${visual.kind}:${visual.side}`;
+    const prev = this.byKey.get(key);
+    if (visual.kind === "footwork" && prev?.kind === "footwork") {
+      this.byKey.set(key, { ...visual, from: prev.from });
+      return;
+    }
+    this.byKey.delete(key);
+    this.byKey.set(key, visual);
+  }
+
+  take(): PlaybackVisual[] {
+    const list = [...this.byKey.values()];
+    this.byKey.clear();
+    return list;
+  }
+}
 
 /** Referee count shown at the n-th get-up attempt (index 0 = first). */
 export const GETUP_COUNT = { stands: [6, 8, 9], stays: [4, 7, 9], out: 10 } as const;
@@ -128,13 +192,43 @@ export function buildFightPlayback(
   const log = result.eventLog;
   const finalIndex = log.length - 1;
   const events: GameEvent[] = [];
+  const pending = new PendingVisuals();
   let round = 1;
   let roundTick = 0;
+  let distance: CombatDistance = "mid";
 
   log.forEach((ev, index) => {
     if (DROPPED_TYPES.has(ev.type)) return;
     // A fight stopped early logs its round's match_end before the final one.
     if (ev.type === "match_end" && index !== finalIndex) return;
+
+    if (ev.type === "info") {
+      const side = sideOfFighter(ev.target, ids);
+      const actionId = typeof ev.data.actionId === "string" ? ev.data.actionId : "";
+      if (!side || !actionId) return;
+      if (ev.data.kind === "footwork") {
+        const from = asDistance(ev.data.distanceBefore) ?? distance;
+        const to = asDistance(ev.data.distanceAfter) ?? distance;
+        distance = to;
+        pending.add({ kind: "footwork", side, actionId, from, to });
+      } else if (ev.data.kind === "defensive") {
+        pending.add({ kind: "defensive", side, actionId });
+      }
+      return;
+    }
+    if (TRAILING_VISUALS.has(ev.type)) {
+      const side =
+        ev.type === "COUNTER_HIT"
+          ? sideOfFighter(ev.data.attackerId, ids)
+          : sideOfFighter(ev.target, ids);
+      const host = events[events.length - 1];
+      if (side && host) {
+        const visual: PlaybackVisual =
+          ev.type === "COUNTER_HIT" ? { kind: "counter", side } : { kind: "stagger", side };
+        host.data.visuals = [...visualsOf(host), visual];
+      }
+      return;
+    }
 
     const { vitals: stamped, ...rest } = ev.data as Record<string, unknown> & {
       vitals?: Vitals;
@@ -146,7 +240,12 @@ export function buildFightPlayback(
     if (ev.type === "round_start") {
       round = typeof data.round === "number" ? data.round : round + 1;
       getupAttempts.clear();
+      distance = asDistance(data.distance) ?? "mid";
     }
+    distance = asDistance(data.distance) ?? distance;
+    data.ringDistance = distance;
+    const visuals = pending.take();
+    if (visuals.length > 0) data.visuals = visuals;
     if (ev.type !== "match_end") roundTick = ev.tick;
     if (ev.type === "round_start" || ev.type === "round_end") {
       highlight = "phase";

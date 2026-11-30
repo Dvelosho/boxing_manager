@@ -191,6 +191,37 @@ function spendEnergy(
   actor.state.energy = Math.max(0, actor.state.energy - cost);
 }
 
+/**
+ * Marks a clean hit that landed while the defender was in the recovery after
+ * their own punch (the counter window the AI already aims at). Purely
+ * descriptive: it reads state that was already decided and draws no RNG, so
+ * fight outcomes for a seed are unchanged.
+ */
+function withCounterHit(
+  events: GameEvent[],
+  attackerId: string,
+  actionId: string,
+): GameEvent[] {
+  const landed = events.findIndex((e) => e.type === "punch_landed");
+  if (landed < 0) return events;
+  const hit = events[landed]!;
+  const counter: GameEvent = {
+    type: "COUNTER_HIT",
+    tick: hit.tick,
+    target: hit.target,
+    highlight: "none",
+    category: "combat",
+    ...(hit.phase !== undefined ? { phase: hit.phase } : {}),
+    data: {
+      attackerId,
+      actionId,
+      punchTarget: hit.data.punchTarget,
+      damage: hit.data.damage,
+    },
+  };
+  return [...events.slice(0, landed + 1), counter, ...events.slice(landed + 1)];
+}
+
 function applyDefensive(
   actor: Actor,
   opponent: Actor,
@@ -305,6 +336,7 @@ function resolveAction(
 
   if (action.type === "offensive") {
     actor.punchesThrown += 1;
+    const counterWindow = opponent.state.inRecovery;
     const result = resolveHit(actor.state, opponent.state, action, rng, {
       tick,
       phase,
@@ -313,7 +345,11 @@ function resolveAction(
       ...(combo ? { combo } : {}),
     });
 
-    events.push(...result.events);
+    events.push(
+      ...(counterWindow
+        ? withCounterHit(result.events, actor.state.id, action.id)
+        : result.events),
+    );
     if (result.hit && !result.hitToGuard) {
       actor.punchesLanded += 1;
       actor.damageDealt += result.damage;
