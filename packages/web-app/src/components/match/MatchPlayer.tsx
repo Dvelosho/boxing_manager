@@ -7,7 +7,7 @@ import { useMatch } from "../../hooks/useMatch";
 import { useMatchStore, type PlaybackSpeed, type MatchHudSnapshot } from "../../stores/matchStore";
 import { RoundRestOverlay } from "./RoundRestOverlay";
 import { haptic, isReduceVibration, setReduceVibration } from "../../utils/haptic";
-import { PLAYBACK_SPEEDS } from "../../config/fightTiming";
+import { GETUP_SLOWMO_FACTOR, PLAYBACK_SPEEDS } from "../../config/fightTiming";
 import { roundAt } from "../../utils/playbackTiming";
 import { ritmoAt } from "../../utils/ritmo";
 import { detectHitStreak } from "../../utils/hitStreak";
@@ -118,8 +118,12 @@ export function MatchPlayer({
           <CountZoom side={countSide} count={counting ? (down?.count ?? 0) : 0} speed={speed}>
             <PixiRenderer
               event={currentEvent}
+              eventKey={seekIndex}
               fighterAName={fighterAName}
               fighterBName={fighterBName}
+              speed={speed * (slowMo && !rest ? GETUP_SLOWMO_FACTOR : 1)}
+              shake={!reduced && vibration}
+              reducedMotion={reduced}
             />
           </CountZoom>
         </StreakZoom>

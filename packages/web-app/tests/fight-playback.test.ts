@@ -7,7 +7,14 @@ import {
   fightEventResult,
 } from "../src/data/fightSetup";
 import type { ManagerEvent } from "../src/data/types";
-import { buildFightPlayback, GETUP_COUNT, hudAt, type HudFrame } from "../src/utils/fightPlayback";
+import {
+  buildFightPlayback,
+  GETUP_COUNT,
+  hudAt,
+  ringDistanceOf,
+  visualsOf,
+  type HudFrame,
+} from "../src/utils/fightPlayback";
 import { roundBreakAt } from "../src/utils/playbackTiming";
 import { sideOfFighter } from "../src/utils/corners";
 import {
@@ -208,6 +215,72 @@ describe("adaptación del log al reproductor", () => {
     );
     expect(kds).toHaveLength(3);
     expect(events[events.length - 1]!.data.method).toBe("tko");
+  });
+});
+
+describe("señales visuales para el arte", () => {
+  const VISUAL_ONLY = new Set(["info", "COUNTER_HIT", "STAGGER"]);
+
+  it("no agregan eventos: la pelea dura lo mismo que antes", () => {
+    const { result, playback } = decisionFight(3);
+    const narrated = result.eventLog.filter(
+      (e, i) =>
+        !VISUAL_ONLY.has(e.type) &&
+        !(e.type === "match_end" && i !== result.eventLog.length - 1),
+    );
+    expect(types(playback.events)).toEqual(types(narrated));
+    for (const t of VISUAL_ONLY) expect(types(playback.events)).not.toContain(t);
+  });
+
+  it("las acciones defensivas y el juego de pies llegan como visuals del evento siguiente", () => {
+    const { result, playback } = decisionFight(3);
+    expect(result.eventLog.some((e) => e.type === "info")).toBe(true);
+    const all = playback.events.flatMap((e) => visualsOf(e));
+    expect(all.some((v) => v.kind === "defensive")).toBe(true);
+    expect(all.some((v) => v.kind === "footwork")).toBe(true);
+    for (const e of playback.events) {
+      const v = visualsOf(e);
+      // One signal per kind and side at most: compact even after long exchanges.
+      const keys = v.map((x) => `${x.kind}:${x.side}`);
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+  });
+
+  it("los contragolpes y el tambaleo del motor quedan pegados al golpe y a la levantada", () => {
+    let counters = 0;
+    let staggers = 0;
+    for (const fight of [decisionFight(3), koFight("a"), koFight("b"), tkoFight()]) {
+      for (const e of fight.playback.events) {
+        for (const v of visualsOf(e)) {
+          if (v.kind === "counter") {
+            counters += 1;
+            expect(e.type).toBe("punch_landed");
+            expect(sideOfFighter(e.data.attackerId)).toBe(v.side);
+          }
+          if (v.kind === "stagger") {
+            staggers += 1;
+            expect(e.type).toBe("getup");
+            expect(e.data.success).toBe(true);
+            expect(sideOfFighter(e.target)).toBe(v.side);
+          }
+        }
+      }
+    }
+    expect(counters).toBeGreaterThan(0);
+    expect(staggers).toBeGreaterThan(0);
+  });
+
+  it("cada evento lleva la distancia del ring, que sigue al juego de pies", () => {
+    const { playback } = decisionFight(3);
+    for (const e of playback.events) expect(["close", "mid", "long"]).toContain(ringDistanceOf(e));
+    for (const e of playback.events) {
+      const step = visualsOf(e).filter((v) => v.kind === "footwork").pop();
+      if (step?.kind === "footwork" && typeof e.data.distance !== "string") {
+        expect(ringDistanceOf(e)).toBe(step.to);
+      }
+    }
+    const starts = playback.events.filter((e) => e.type === "round_start");
+    for (const s of starts) expect(ringDistanceOf(s)).toBe(s.data.distance ?? "mid");
   });
 });
 

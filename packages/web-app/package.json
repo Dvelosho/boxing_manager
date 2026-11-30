@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "pretest": "pnpm run build:deps",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "art:placeholders": "node scripts/generate-placeholder-art.mjs"
   },
   "dependencies": {
     "@boxing-manager/sim-core": "workspace:*",

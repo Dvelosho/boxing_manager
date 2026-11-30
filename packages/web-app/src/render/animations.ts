@@ -1,6 +1,11 @@
-import type { GameEvent } from "@boxing-manager/sim-core/types";
-import type { FighterAnim } from "./sprites";
-import { ANIM_FRAME_COUNTS } from "./sprites";
+import type { CombatDistance, GameEvent } from "@boxing-manager/sim-core/types";
+import {
+  ANIM_STATES,
+  DOWN_ANIMS,
+  FRAME_MS,
+  PUNCH_ANIMS,
+  type FighterAnim,
+} from "./animStates";
 import {
   DEFAULT_FIGHTER_IDS,
   opponentOf,
@@ -8,38 +13,62 @@ import {
   type FighterIds,
   type Side,
 } from "../utils/corners";
+import { ringDistanceOf, visualsOf } from "../utils/fightPlayback";
+
+export { PUNCH_ANIMS };
 
 export type AnimState = {
   anim: FighterAnim;
+  /** Frames of the art (or procedural figure) drawing this state. */
+  frames: number;
   frame: number;
+  /** Base-time ms (×1) since the state started. */
   elapsedMs: number;
-  loop: boolean;
+  /** A non-looping state reached its end. */
+  done: boolean;
+  /** State to play when this one ends instead of `idle`. */
+  next: FighterAnim | null;
 };
-
-const FRAME_MS = 1000 / 12;
 
 export function createAnimState(
   anim: FighterAnim = "idle",
-  loop = true,
+  frames: number = ANIM_STATES[anim].frames,
+  next: FighterAnim | null = null,
 ): AnimState {
-  return { anim, frame: 0, elapsedMs: 0, loop };
+  return { anim, frames: Math.max(1, frames), frame: 0, elapsedMs: 0, done: false, next };
 }
 
+/** Base-time length of a non-looping state: its frames or its minimum, whichever is longer. */
+export function animDurationMs(anim: FighterAnim, frames: number): number {
+  return Math.max(Math.max(1, frames) * FRAME_MS, ANIM_STATES[anim].minMs);
+}
+
+/**
+ * Advances a state by `dtMs` of base time (callers scale real time by the
+ * playback speed). Looping states wrap; the rest spread their frames over
+ * `animDurationMs` and flag `done` only after the last frame was shown.
+ */
 export function tickAnim(state: AnimState, dtMs: number): AnimState {
-  const next = { ...state, elapsedMs: state.elapsedMs + dtMs };
-  const max = ANIM_FRAME_COUNTS[state.anim] ?? 1;
-  while (next.elapsedMs >= FRAME_MS) {
-    next.elapsedMs -= FRAME_MS;
-    next.frame += 1;
-    if (next.frame >= max) {
-      next.frame = state.loop ? 0 : max - 1;
-    }
+  const elapsedMs = state.elapsedMs + dtMs;
+  const frames = Math.max(1, state.frames);
+  if (ANIM_STATES[state.anim].end === "loop") {
+    return { ...state, elapsedMs, frame: Math.floor(elapsedMs / FRAME_MS) % frames };
   }
-  return next;
+  const duration = animDurationMs(state.anim, frames);
+  const frame = Math.min(frames - 1, Math.floor((elapsedMs / duration) * frames));
+  return { ...state, elapsedMs, frame, done: elapsedMs >= duration };
 }
 
-export function playOnce(anim: FighterAnim): AnimState {
-  return createAnimState(anim, false);
+/**
+ * State after `state` finished, or null when it keeps going (loops, holds
+ * without a queued state, or still running).
+ */
+export function followUp(state: AnimState): FighterAnim | null {
+  if (!state.done) return null;
+  const end = ANIM_STATES[state.anim].end;
+  if (end === "idle") return state.next ?? "idle";
+  if (end === "hold") return state.next;
+  return null;
 }
 
 const PUNCH_ANIM: Record<string, FighterAnim> = {
@@ -59,21 +88,25 @@ const PUNCH_ANIM: Record<string, FighterAnim> = {
   uppercut: "uppercut",
 };
 
-export const PUNCH_ANIMS: ReadonlySet<FighterAnim> = new Set([
-  "jab",
-  "cross",
-  "hook",
-  "uppercut",
-]);
-
 /** Sprite animation for a sim-core punch id. */
 export function punchAnim(actionId: unknown): FighterAnim {
   return (typeof actionId === "string" && PUNCH_ANIM[actionId]) || "jab";
 }
 
+/** Defensive `info` moves and footwork (see PlaybackVisual). */
+const DEFENSIVE_ANIM: Record<string, FighterAnim> = {
+  esquiva: "dodge",
+  guardia: "guard_up",
+  clinch: "clinch",
+  respiro: "breathe",
+  juegoPies: "walk",
+};
+
 export type FighterCue = {
-  /** One-shot animation to start (kd stays until a get-up or new round). */
+  /** State to start (down states stay until a get-up, a KO or a new round). */
   anim?: FighterAnim;
+  /** State queued after `anim` ends instead of idle (get-up → wobble). */
+  next?: FighterAnim;
   flash?: boolean;
   bleed?: boolean;
 };
@@ -85,8 +118,12 @@ export type EventCues = {
   shake: number;
   /** Side that took a clean hit (impact particles), if any. */
   impact: Side | null;
+  /** The hit was a counter (stronger impact). */
+  counter: boolean;
   /** New round: clear knockdown poses and cuts. */
   reset: boolean;
+  /** Ring distance after the event (boxers stand closer or farther). */
+  distance: CombatDistance;
 };
 
 const STRIKES = new Set([
@@ -96,25 +133,50 @@ const STRIKES = new Set([
   "COUNTER_HIT",
 ]);
 
+/** Shake of a clean counter: noticeable, well under a knockdown's. */
+const COUNTER_SHAKE = 0.35;
+
 /**
  * What each boxer does on screen for an event. The attacker comes from
  * `data.attackerId` (or is the opposite of `target`); the defender, the
- * knocked-down boxer or the cut one is `target`.
+ * knocked-down boxer or the cut one is `target`. Visual signals folded into
+ * the event (`data.visuals`) animate a boxer the main event leaves free.
  */
 export function eventCues(
   event: Pick<GameEvent, "type" | "target" | "data" | "highlight">,
   ids: FighterIds = DEFAULT_FIGHTER_IDS,
 ): EventCues {
-  const cues: EventCues = { a: {}, b: {}, shake: 0, impact: null, reset: false };
+  const cues: EventCues = {
+    a: {},
+    b: {},
+    shake: 0,
+    impact: null,
+    counter: false,
+    reset: false,
+    distance: ringDistanceOf(event),
+  };
   const target = sideOfFighter(event.target, ids);
   const attacker =
     sideOfFighter(event.data?.attackerId, ids) ?? (target ? opponentOf(target) : null);
+  const visuals = visualsOf(event);
 
   if (STRIKES.has(event.type) && target && attacker) {
     cues[attacker].anim = punchAnim(event.data?.actionId);
     if (event.type === "punch_landed" || event.type === "COUNTER_HIT") {
-      cues[target] = { anim: "stagger", flash: true };
+      const counter =
+        event.type === "COUNTER_HIT" ||
+        visuals.some((v) => v.kind === "counter" && v.side === attacker);
+      const reaction: FighterAnim = counter
+        ? "wobble"
+        : event.data?.punchTarget === "body"
+          ? "hit_body"
+          : "stagger";
+      cues[target] = { anim: reaction, flash: true };
       cues.impact = target;
+      if (counter) {
+        cues.counter = true;
+        cues.shake = COUNTER_SHAKE;
+      }
     } else if (event.type === "punch_blocked") {
       cues[target].anim = "block";
     } else if (event.data?.evaded === true) {
@@ -122,16 +184,23 @@ export function eventCues(
     }
   }
   if (event.type === "KNOCKDOWN" && target) {
-    cues[target] = { anim: "kd", flash: true };
+    cues[target] = { anim: "kd", next: "down_loop", flash: true };
     if (attacker) cues[attacker].anim = punchAnim(event.data?.actionId);
     cues.shake = 1;
   }
   if ((event.type === "KO" || event.type === "TKO") && target) {
-    cues[target].anim = "kd";
+    cues[target].anim = "ko";
     cues.shake = 1;
   }
   if (event.type === "getup" && target) {
-    cues[target].anim = event.data?.success === false ? "kd" : "getup";
+    if (event.data?.success === false) {
+      cues[target].anim = "down_loop";
+    } else {
+      cues[target].anim = "getup";
+      if (visuals.some((v) => v.kind === "stagger" && v.side === target)) {
+        cues[target].next = "wobble";
+      }
+    }
   }
   if (event.type === "CUT" && target) cues[target].bleed = true;
   if (event.type === "round_start") {
@@ -139,8 +208,53 @@ export function eventCues(
     cues.a.anim = "idle";
     cues.b.anim = "idle";
   }
+  if (event.type === "match_end") {
+    const winner = sideOfFighter(event.data?.winner, ids);
+    if (winner) {
+      cues[winner].anim = "victory";
+      cues[opponentOf(winner)].anim = "defeat";
+    }
+  }
+
+  for (const visual of visuals) {
+    if (visual.kind !== "defensive" && visual.kind !== "footwork") continue;
+    const cue = cues[visual.side];
+    if (cue.anim) continue;
+    const anim = visual.kind === "footwork" ? "walk" : DEFENSIVE_ANIM[visual.actionId];
+    if (!anim) continue;
+    cue.anim = anim;
+    if (anim === "clinch" && !cues[opponentOf(visual.side)].anim) {
+      cues[opponentOf(visual.side)].anim = "clinch";
+    }
+  }
+
   if (event.highlight === "epic" || event.highlight === "critical") {
     cues.shake = Math.max(cues.shake, 0.7);
   }
   return cues;
+}
+
+/**
+ * Next animation of a boxer for a cue. A boxer lying on the canvas only leaves
+ * it by getting up, at the next bell, or into the KO / defeat / victory poses;
+ * a KO on a boxer already down skips straight to its final frame.
+ */
+export function applyCue(
+  current: AnimState,
+  cueAnim: FighterAnim | undefined,
+  framesOf: (anim: FighterAnim) => number,
+  next: FighterAnim | null = null,
+): AnimState {
+  if (!cueAnim) return current;
+  const down = DOWN_ANIMS.has(current.anim);
+  if (down && !["getup", "idle", "ko", "down_loop", "defeat", "victory"].includes(cueAnim)) {
+    return current;
+  }
+  if (down && cueAnim === "defeat") return current;
+  if (current.anim === "ko" && cueAnim === "down_loop") return current;
+  const state = createAnimState(cueAnim, framesOf(cueAnim), next);
+  if (cueAnim === "ko" && down) {
+    return tickAnim(state, animDurationMs("ko", state.frames));
+  }
+  return state;
 }

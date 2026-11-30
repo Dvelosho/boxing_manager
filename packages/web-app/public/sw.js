@@ -1,10 +1,15 @@
 /* Boxing Manager service worker (ÉPICA 8 B.9)
  * Cache-first for static assets; network-first for navigations.
  * Workbox-style strategy without requiring a build plugin in v1.
+ *
+ * The build replaces __BM_CACHE_VERSION__ with a hash of /sprites, /audio and
+ * the bundle (build/assetsVersion.ts). New art → new cache name → the old
+ * caches are deleted on activate, so replaced files are fetched again.
  */
 
-const CACHE_STATIC = "bm-static-v1";
-const CACHE_DYNAMIC = "bm-dynamic-v1";
+const CACHE_VERSION = "__BM_CACHE_VERSION__";
+const CACHE_STATIC = `bm-static-${CACHE_VERSION}`;
+const CACHE_DYNAMIC = `bm-dynamic-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
 
 const PRECACHE = [
@@ -58,6 +63,9 @@ self.addEventListener("fetch", (event) => {
         (cached) =>
           cached ||
           fetch(request).then((res) => {
+            // A missing file (404) must not stick: the renderer falls back and
+            // retries once the art exists.
+            if (!res.ok) return res;
             const copy = res.clone();
             void caches.open(CACHE_STATIC).then((c) => c.put(request, copy));
             return res;

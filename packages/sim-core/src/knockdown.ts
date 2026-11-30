@@ -488,6 +488,17 @@ export function attemptGetup(
       standingRatio: standing.ratio,
     },
   });
+  // Describes the post-get-up wobble set above (cannot attack meanwhile);
+  // no RNG, no state change.
+  events.push({
+    type: "STAGGER",
+    tick: opts.tick,
+    target: fighter.id,
+    highlight: "none",
+    category: "getup",
+    phase: opts.phase !== undefined ? String(opts.phase) : undefined,
+    data: { reason: "getup", staggerTicks: fighter.staggerTicks },
+  });
 
   return {
     type,

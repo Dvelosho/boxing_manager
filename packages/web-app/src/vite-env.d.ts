@@ -13,3 +13,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** Hash of the static art and audio (vite.config.ts `define`). */
+declare const __BM_ASSETS_VERSION__: string;
