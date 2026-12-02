@@ -35,6 +35,7 @@ export function mailSender(m: MailItem): string {
     case "mafia":
     case "historia":
     case "tutorial":
+    case "marketing":
       return m.sender;
     default:
       return GYM_OFFICE;
@@ -70,6 +71,7 @@ export function mailSubject(m: MailItem): string {
     case "mafia":
     case "historia":
     case "tutorial":
+    case "marketing":
       return m.subject;
   }
 }
@@ -101,5 +103,7 @@ export function mailPreview(m: MailItem): string {
         : m.payload.body.slice(0, 100);
     case "tutorial":
       return m.payload.tournamentLabel;
+    case "marketing":
+      return m.offer.body.slice(0, 100);
   }
 }

@@ -1,0 +1,81 @@
+{
+  "version": "1.0",
+  "renewal": {
+    "noticeDays": 3
+  },
+  "defaultDurationWeeks": 4,
+  "levels": [
+    {
+      "level": 1,
+      "label": "Campaña básica",
+      "playable": true,
+      "famePerWeek": 2,
+      "weeklyCost": 40,
+      "hireCost": 200,
+      "durationWeeks": 4,
+      "renewalFamePerWeek": 2,
+      "renewalWeeklyCost": 55,
+      "renewalHireCost": 280
+    },
+    {
+      "level": 2,
+      "label": "Campaña media",
+      "playable": true,
+      "famePerWeek": 6,
+      "weeklyCost": 90,
+      "hireCost": 450,
+      "durationWeeks": 4,
+      "renewalFamePerWeek": 5,
+      "renewalWeeklyCost": 120,
+      "renewalHireCost": 600
+    },
+    {
+      "level": 3,
+      "label": "Campaña buena",
+      "playable": true,
+      "famePerWeek": 10,
+      "weeklyCost": 160,
+      "hireCost": 800,
+      "durationWeeks": 4,
+      "renewalFamePerWeek": 8,
+      "renewalWeeklyCost": 210,
+      "renewalHireCost": 1050
+    },
+    {
+      "level": 4,
+      "label": "Campaña avanzada",
+      "playable": false,
+      "famePerWeek": 14,
+      "weeklyCost": 240,
+      "hireCost": 1200,
+      "durationWeeks": 4,
+      "renewalFamePerWeek": 12,
+      "renewalWeeklyCost": 300,
+      "renewalHireCost": 1500
+    },
+    {
+      "level": 5,
+      "label": "Campaña élite",
+      "playable": false,
+      "famePerWeek": 18,
+      "weeklyCost": 340,
+      "hireCost": 1800,
+      "durationWeeks": 4,
+      "renewalFamePerWeek": 15,
+      "renewalWeeklyCost": 420,
+      "renewalHireCost": 2200
+    },
+    {
+      "level": 6,
+      "label": "Campaña mundial",
+      "playable": false,
+      "famePerWeek": 24,
+      "weeklyCost": 480,
+      "hireCost": 2600,
+      "durationWeeks": 4,
+      "renewalFamePerWeek": 20,
+      "renewalWeeklyCost": 580,
+      "renewalHireCost": 3200
+    }
+  ]
+}

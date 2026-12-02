@@ -88,8 +88,14 @@ export function GymPage() {
         >
           Próximo cierre {formatGameDate(week.closesOn)}: mantención{" "}
           {formatMoney(week.upkeep + week.facilityUpkeep)}
+          {week.marketingCost > 0
+            ? ` + marketing ${formatMoney(week.marketingCost)}`
+            : ""}
           {week.trainerWages > 0
             ? ` + entrenadores ${formatMoney(week.trainerWages)}`
+            : ""}
+          {week.areaStaffWages > 0
+            ? ` + área ${formatMoney(week.areaStaffWages)}`
             : ""}
           {week.wages > 0 ? ` + sueldos ${formatMoney(week.wages)}` : ""} →
           quedarías con{" "}
@@ -97,6 +103,18 @@ export function GymPage() {
             {formatMoney(week.cashAfter)}
           </span>
         </p>
+        {week.facilityUpkeepLines.length > 0 && (
+          <ul
+            className="mt-1 space-y-0.5 text-[11px] text-[var(--color-muted)]"
+            data-testid="cash-upkeep-lines"
+          >
+            {week.facilityUpkeepLines.map((l) => (
+              <li key={l.id}>
+                Mantención por ampliación: {l.label} · {formatMoney(l.upkeep)}/sem
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div

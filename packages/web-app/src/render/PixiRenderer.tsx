@@ -228,12 +228,21 @@ export function PixiRenderer({
       laidOut = { w, h };
     };
 
+    /** Hide old square/head procedural figures until layered art is ready. */
+    let artReady = false;
+    for (const side of SIDES) {
+      fighterNodes[side].procedural.visible = false;
+      fighterNodes[side].root.visible = false;
+    }
+
     const attachArt = (art: CombatArt) => {
       artRef.current = art;
+      artReady = true;
       laidOut = { w: 0, h: 0 };
       const fighter = art.fighter;
       for (const side of SIDES) {
         const node = fighterNodes[side];
+        node.root.visible = true;
         for (const sprite of node.layers) sprite.destroy();
         node.layers = (fighter?.layers ?? []).map(() => {
           const sprite = new Sprite();
@@ -276,6 +285,11 @@ export function PixiRenderer({
       const node = fighterNodes[side];
       const facing = FACING[side];
       node.root.position.set(v.x * w, h * GROUND_Y);
+      if (!artReady) {
+        node.procedural.visible = false;
+        for (const sprite of node.layers) sprite.visible = false;
+        return;
+      }
       const fighter = artRef.current?.fighter;
       if (fighter) {
         const scale = (h * FIGURE_HEIGHT) / fighter.manifest.figureHeight;
@@ -302,6 +316,7 @@ export function PixiRenderer({
         });
         return;
       }
+      // Offline / missing-atlas fallback only — never shown during the art load flash.
       const scale = h / PROCEDURAL_REF_HEIGHT;
       node.root.scale.set(scale * facing, scale);
       node.procedural.visible = true;

@@ -11,6 +11,7 @@
 import { z } from "zod";
 import mailJson from "../data/mail.json" with { type: "json" };
 import type { GymAlert, WeeklyReport } from "./gym.js";
+import type { MarketingOffer } from "./marketing.js";
 import type { ScoutReport } from "./scouting.js";
 import {
   acceptOffer,
@@ -148,6 +149,15 @@ export type TutorialMail = MailBase & {
   payload: TutorialMailPayload;
 };
 
+/** Marketing contract renewal (worse terms) before expiry. */
+export type MarketingMail = MailBase & {
+  kind: "marketing";
+  sender: string;
+  subject: string;
+  status: OfferStatus;
+  offer: MarketingOffer;
+};
+
 export type MailItem =
   | OfferMail
   | ReportMail
@@ -157,7 +167,30 @@ export type MailItem =
   | ScoutMail
   | MafiaMail
   | StoryOfferMail
-  | TutorialMail;
+  | TutorialMail
+  | MarketingMail;
+
+export function marketingMail(
+  offer: MarketingOffer,
+  gymId: string,
+): MarketingMail {
+  const target =
+    offer.target.kind === "gym" ? "el gym" : offer.target.boxerName;
+  return {
+    id: offer.id,
+    gymId,
+    date: offer.arrivedOn,
+    read: false,
+    kind: "marketing",
+    sender: "Marketing",
+    subject:
+      offer.kind === "renovacion"
+        ? `Renovación de marketing (${target})`
+        : `Contrato de marketing (${target})`,
+    status: "pendiente",
+    offer,
+  };
+}
 
 /** Newest first. */
 export type Mailbox = { items: MailItem[] };
@@ -177,7 +210,8 @@ function isOpenMail(m: MailItem): boolean {
     (m.kind === "ojeador" && m.status === "abierto") ||
     (m.kind === "mafia" && m.status === "pendiente") ||
     (m.kind === "historia" && m.status === "pendiente") ||
-    (m.kind === "tutorial" && m.status === "pendiente")
+    (m.kind === "tutorial" && m.status === "pendiente") ||
+    (m.kind === "marketing" && m.status === "pendiente")
   );
 }
 

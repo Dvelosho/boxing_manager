@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { GymPage } from "../src/components/gym/GymPage";
+import { ShopPage } from "../src/components/gym/ShopPage";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { useManagerStore } from "../src/stores/managerStore";
 
@@ -45,6 +46,7 @@ function renderAt(path: string) {
       <Routes>
         <Route path="/finanzas" element={<GymPage />} />
         <Route path="/gym" element={<GymPage />} />
+        <Route path="/tienda" element={<ShopPage />} />
         <Route path="/entrenamiento" element={<TrainingPage />} />
       </Routes>
     </MemoryRouter>,
@@ -98,13 +100,12 @@ describe("Instalaciones", () => {
     expect(screen.getByTestId("facility-block-prensa")).toHaveTextContent(/gym nivel 2/);
   });
 
-  it("kinesiología está marcada como próximamente y sin efecto", () => {
+  it("kinesiología vive en la Tienda como área con obras", () => {
     renderAt("/finanzas?tab=instalaciones");
-    const card = screen.getByTestId("facility-kinesiologia");
-    expect(within(card).getByTestId("facility-soon-kinesiologia")).toHaveTextContent(
-      /Próximamente/,
-    );
-    expect(within(card).queryByTestId("facility-effect-kinesiologia")).toBeNull();
+    expect(screen.queryByTestId("facility-kinesiologia")).toBeNull();
+    renderAt("/tienda");
+    expect(screen.getByTestId("shop-facility-kinesiologia")).toBeInTheDocument();
+    expect(screen.getByTestId("shop-areas")).toBeInTheDocument();
   });
 });
 

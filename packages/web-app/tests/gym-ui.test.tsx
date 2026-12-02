@@ -106,8 +106,11 @@ describe("Pantalla Finanzas", () => {
     await user.click(screen.getByTestId("buy-slot"));
     expect(useManagerStore.getState().gymState.extraSlots).toBe(1);
     await user.click(screen.getByTestId("upgrade-gym"));
-    expect(useManagerStore.getState().gymState.level).toBe(2);
-    expect(useManagerStore.getState().gymState.cash).toBe(
+    const g = useManagerStore.getState().gymState;
+    expect(g.level).toBe(1);
+    expect(g.construction.some((j) => j.kind === "gym" && j.targetLevel === 2)).toBe(true);
+    expect(screen.getByTestId("gym-building")).toBeInTheDocument();
+    expect(g.cash).toBe(
       20000 - slotPrice - gymConfig.levels[1]!.upgradePrice,
     );
   });

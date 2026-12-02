@@ -90,9 +90,13 @@ describe("instalaciones en la tienda", () => {
     expect(store.upgradeFacility("inexistente").ok).toBe(false);
   });
 
-  it("kinesiología se compra pero no tiene mantención ni efecto", () => {
+  it("kinesiología entra en obras y cobra mantención al habilitarse", () => {
     useManagerStore.setState({ gymState: { ...gym(), level: 2 } });
     expect(useManagerStore.getState().upgradeFacility("kinesiologia")).toEqual({ ok: true });
+    expect(gym().facilities.kinesiologia).toBeUndefined();
+    expect(gym().construction.some((j) => j.kind === "facility" && j.facilityId === "kinesiologia")).toBe(
+      true,
+    );
     expect(facilitiesUpkeep(gym().facilities)).toBe(0);
   });
 });

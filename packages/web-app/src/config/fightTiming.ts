@@ -5,7 +5,7 @@
  */
 
 /** Time each event stays on screen before the next one (was 100 ms). */
-export const EVENT_INTERVAL_MS = 900;
+export const EVENT_INTERVAL_MS = 1350;
 
 /** Extra hold multiplier for dramatic events so they can be read. */
 export const EVENT_HOLD_MULTIPLIER = {
@@ -21,7 +21,7 @@ export const EVENT_HOLD_MULTIPLIER = {
 export const ROUND_BREAK_MS = 4000;
 
 /** How long a narrator line stays visible. */
-export const NARRATOR_FADE_MS = 3200;
+export const NARRATOR_FADE_MS = 4000;
 
 /** Max narrator lines stacked on screen. */
 export const NARRATOR_MAX_QUEUE = 3;

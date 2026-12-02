@@ -46,6 +46,10 @@
       "types": "./dist/gymStaff.d.ts",
       "import": "./dist/gymStaff.js"
     },
+    "./marketing": {
+      "types": "./dist/marketing.d.ts",
+      "import": "./dist/marketing.js"
+    },
     "./combos": {
       "types": "./dist/combos.d.ts",
       "import": "./dist/combos.js"

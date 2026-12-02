@@ -93,13 +93,6 @@ export function FightIntro({ player, rival, eventLabel, onDone }: Props) {
         <div className="mx-auto mt-[-0.35rem] h-2 w-40 rounded-full bg-white/20 sm:w-52" />
       </div>
 
-      {(phase === "enter" || phase === "done") && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-[22%] flex justify-center gap-16 sm:gap-24" aria-hidden>
-          <div className="h-16 w-8 rounded-t-full bg-sky-500/70 shadow-[0_0_16px_rgba(56,189,248,0.45)]" />
-          <div className="h-16 w-8 rounded-t-full bg-red-500/70 shadow-[0_0_16px_rgba(239,68,68,0.45)]" />
-        </div>
-      )}
-
       <div className="relative z-10 mt-auto flex flex-col gap-3 p-4 pb-6">
         <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">Narrador</p>
         <p className="font-display text-xl leading-snug sm:text-2xl" data-testid="fight-intro-line">

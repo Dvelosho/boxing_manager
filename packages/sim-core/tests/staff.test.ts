@@ -102,15 +102,18 @@ describe("catalog data", () => {
     }
   });
 
-  it("keeps kinesiología as a clearly marked reserved facility with no effect", () => {
+  it("trata kinesiología como área comprable con mantención y obras", () => {
     const kine = getFacility("kinesiologia")!;
-    expect(kine.comingSoon).toMatch(/fatiga/);
-    expect(kine.levels.every((l) => l.rules.length === 0 && !l.press && l.upkeep === 0)).toBe(
+    expect(kine.category).toBe("area");
+    expect(kine.unlocksHiring).toBe("kinesiologo");
+    expect(kine.buildWeeksPerLevel).toBe(1);
+    expect(kine.levels[0]!.upkeep).toBeGreaterThan(0);
+    const bought = upgrade(level(maxGymLevel()), "kinesiologia");
+    expect(bought.facilities.kinesiologia).toBeUndefined();
+    expect(bought.construction.some((j) => j.kind === "facility" && j.facilityId === "kinesiologia")).toBe(
       true,
     );
-    const state = upgrade(level(maxGymLevel()), "kinesiologia");
-    expect(trainingBonusSources(state)).toEqual([]);
-    expect(projectWeek(state).facilityUpkeep).toBe(0);
+    expect(trainingBonusSources(bought)).toEqual([]);
   });
 
   it("starts with sacos, ring and cuerdas at level 1 and no bonus", () => {
@@ -319,8 +322,10 @@ describe("facilities", () => {
     expect(facilitiesUpkeep(s.facilities)).toBe(upkeep);
     expect(projectWeek(s).facilityUpkeep).toBe(upkeep);
     const res = advanceGym(s, closeDay, []);
-    const line = res.reports[0]!.lines.find((l) => l.label === "Mantención de instalaciones");
-    expect(line).toMatchObject({ kind: "mantencion", amount: -upkeep });
+    const lines = res.reports[0]!.lines.filter(
+      (l) => l.kind === "mantencion" && l.label.startsWith("Mantención por ampliación"),
+    );
+    expect(lines.reduce((sum, l) => sum + l.amount, 0)).toBe(-upkeep);
     expect(res.state.cash).toBe(s.cash - projectWeek(s).total);
   });
 

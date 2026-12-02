@@ -122,11 +122,27 @@ export function BoxerProfilePage() {
 
   if (!boxer) return <Navigate to="/boxeadores" replace />;
 
+  const injured = Boolean(boxer.injury && gameDate < boxer.injury.untilDate);
+
   return (
     <section className="flex flex-col gap-6" data-testid="boxer-profile">
-      <header className="flex items-start justify-between gap-3">
+      <header
+        className={
+          injured
+            ? "flex items-start justify-between gap-3 rounded-md border border-red-400/25 bg-red-950/35 p-3"
+            : "flex items-start justify-between gap-3"
+        }
+        data-injured={injured ? "true" : "false"}
+      >
         <div className="min-w-0">
-          <h1 className="font-display text-2xl">{boxer.name}</h1>
+          <h1 className="font-display text-2xl">
+            {injured && (
+              <span className="mr-1.5 inline-block text-red-300/90" aria-label="Lesionado">
+                ✕
+              </span>
+            )}
+            {boxer.name}
+          </h1>
           {boxer.nickname && (
             <p className="text-xs text-[var(--color-muted)]">«{boxer.nickname}»</p>
           )}
@@ -137,7 +153,7 @@ export function BoxerProfilePage() {
           <p className="mt-1 text-xs">
             {boxer.age} años · {bodyLine(boxer)}
           </p>
-          {boxer.injury && gameDate < boxer.injury.untilDate && (
+          {injured && boxer.injury && (
             <p className="mt-1 text-xs text-amber-300" data-testid="profile-injury">
               Lesión {boxer.injury.severity} ({boxer.injury.source}) hasta{" "}
               {boxer.injury.untilDate}

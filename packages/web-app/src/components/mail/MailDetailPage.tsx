@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
   MafiaMail,
+  MarketingMail,
   OfferMail,
   StoryOfferMail,
   TutorialMail,
@@ -424,6 +425,72 @@ function StoryOfferBody({ mail }: { mail: StoryOfferMail }) {
   );
 }
 
+function MarketingBody({ mail }: { mail: MarketingMail }) {
+  const answerMarketingOffer = useManagerStore((s) => s.answerMarketingOffer);
+  const [error, setError] = useState<string | null>(null);
+  const { offer } = mail;
+  const target =
+    offer.target.kind === "gym" ? "el gym" : offer.target.boxerName;
+
+  function answer(accept: boolean) {
+    const res = answerMarketingOffer(mail.id, accept);
+    setError(res.ok ? null : res.reason);
+  }
+
+  return (
+    <>
+      <p className="text-sm leading-relaxed" data-testid="mail-body">
+        {offer.body}
+      </p>
+      <div className="rounded-md border border-white/10 bg-white/5 p-3">
+        <p className="font-display text-base">{offer.label}</p>
+        <p className="text-xs text-[var(--color-muted)]">
+          +{offer.famePerWeek} fama/semana para {target} ·{" "}
+          {formatMoney(offer.weeklyCost)}/semana · firma{" "}
+          {formatMoney(offer.hireCost)} · {offer.durationWeeks} semanas
+        </p>
+      </div>
+      {mail.status === "pendiente" ? (
+        <>
+          {error && (
+            <p className="text-sm text-brand-light" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              onClick={() => answer(true)}
+              data-testid="marketing-accept"
+            >
+              Renovar
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => answer(false)}
+              data-testid="marketing-decline"
+            >
+              Rechazar
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p
+          className={`rounded-md p-3 text-sm ${
+            mail.status === "aceptada"
+              ? "border border-green-400/40 bg-green-500/10"
+              : "border border-white/10 bg-white/5"
+          }`}
+          data-testid="marketing-status"
+        >
+          {mail.status === "aceptada"
+            ? "Aceptaste la renovación de marketing."
+            : "Rechazaste la renovación; el contrato termina en su fecha."}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function MailDetailPage() {
   const { id = "" } = useParams();
   const mail = useManagerStore((s) => s.mailbox.items.find((m) => m.id === id));
@@ -468,6 +535,8 @@ export function MailDetailPage() {
           </header>
 
           {mail.kind === "oferta" && <OfferBody mail={mail} />}
+
+          {mail.kind === "marketing" && <MarketingBody mail={mail} />}
 
           {mail.kind === "mafia" && <MafiaBody mail={mail} />}
 
