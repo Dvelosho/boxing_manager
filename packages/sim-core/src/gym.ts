@@ -132,6 +132,23 @@ export type LedgerKind =
   | "prestamo"
   | "historia";
 
+/** Every ledger kind the game can generate (stable UI / totals order). */
+export const LEDGER_KINDS: readonly LedgerKind[] = [
+  "premio",
+  "patrocinio",
+  "entrenamiento",
+  "compra",
+  "mantencion",
+  "sueldo",
+  "multa",
+  "comida",
+  "nutricionista",
+  "ojeador",
+  "transferencia",
+  "prestamo",
+  "historia",
+] as const;
+
 /** One cash movement: positive amounts are income, negative are expenses. */
 export type LedgerLine = {
   kind: LedgerKind;
@@ -140,6 +157,37 @@ export type LedgerLine = {
   date: string;
   boxerId?: string;
 };
+
+/** Income / expenses / net for one ledger kind. */
+export type CategoryTotal = {
+  kind: LedgerKind;
+  income: number;
+  expenses: number;
+  net: number;
+};
+
+/** Sum ledger lines by kind (includes kinds with zero activity). */
+export function categoryTotals(
+  lines: readonly LedgerLine[],
+): CategoryTotal[] {
+  const map = new Map<LedgerKind, CategoryTotal>();
+  for (const kind of LEDGER_KINDS) {
+    map.set(kind, { kind, income: 0, expenses: 0, net: 0 });
+  }
+  for (const line of lines) {
+    const row = map.get(line.kind) ?? {
+      kind: line.kind,
+      income: 0,
+      expenses: 0,
+      net: 0,
+    };
+    if (line.amount > 0) row.income += line.amount;
+    else if (line.amount < 0) row.expenses += -line.amount;
+    row.net += line.amount;
+    map.set(line.kind, row);
+  }
+  return LEDGER_KINDS.map((kind) => map.get(kind)!);
+}
 
 /**
  * Wage owed and charged at the next weekly close: a boxer's fight salary, or

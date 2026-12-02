@@ -22,6 +22,7 @@ export function HomePage() {
   const gameDate = useManagerStore((s) => s.gameDate);
   const gameTime = useManagerStore((s) => s.gameTime);
   const dayLog = useManagerStore((s) => s.dayLog);
+  const pendingTraining = useManagerStore((s) => s.pendingTraining);
   const gymState = useManagerStore((s) => s.gymState);
   const mailbox = useManagerStore((s) => s.mailbox);
   const story = useManagerStore((s) => s.story);
@@ -55,6 +56,8 @@ export function HomePage() {
     missions: scouting.missions,
     story,
     dayLog,
+    pendingTraining,
+    roster,
   });
   const news = buildHomeNews({
     gameDate,

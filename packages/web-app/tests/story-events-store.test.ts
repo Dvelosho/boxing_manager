@@ -3,6 +3,7 @@ import { chargeCash } from "@boxing-manager/sim-core/gym";
 import { addDays } from "@boxing-manager/sim-core/training";
 import { storyConfig } from "@boxing-manager/sim-core/storyEvents";
 import { useManagerStore } from "../src/stores/managerStore";
+import { passDays } from "./helpers/time";
 
 const START = "2026-03-02";
 const store = () => useManagerStore.getState();
@@ -56,8 +57,7 @@ describe("story events in manager store", () => {
       }),
     });
     // Advance calendar so syncStoryWorld runs (food/weekly path).
-    const trained = store().trainBoxer(b.id, rest(1));
-    expect(trained.ok).toBe(true);
+    passDays(1);
     expect(store().story.mafiaStatus).toBe("active");
     expect(store().mailbox.items.some((m) => m.kind === "mafia")).toBe(true);
 
@@ -82,7 +82,7 @@ describe("story events in manager store", () => {
         date: START,
       }),
     });
-    store().trainBoxer(b.id, rest(1));
+    passDays(1);
     expect(store().story.mafiaStatus).toBe("gameover");
     expect(store().trainBoxer(b.id, rest(1)).ok).toBe(false);
   });
@@ -91,7 +91,7 @@ describe("story events in manager store", () => {
     seed(1000);
     // Force offer pass without waiting for train (call via train rest).
     const b = store().roster()[0]!;
-    store().trainBoxer(b.id, rest(1));
+    passDays(1);
     const offers = store().mailbox.items.filter((m) => m.kind === "historia");
     expect(offers.length).toBeGreaterThan(0);
     const pareja = offers.find(
@@ -113,7 +113,7 @@ describe("story events in manager store", () => {
 
   it("acepta buff de pago con beneficio de comida/entrenamiento", () => {
     const b = seed(1000);
-    store().trainBoxer(b.id, rest(1));
+    passDays(1);
     const buffMail = store().mailbox.items.find(
       (m) => m.kind === "historia" && m.payload.eventId === "baile-viral",
     );

@@ -6,6 +6,7 @@ import { addDays } from "@boxing-manager/sim-core/training";
 import { useManagerStore } from "../src/stores/managerStore";
 import type { ManagerSnapshot } from "../src/data/types";
 import { foodOf, foodSpent } from "./helpers/food";
+import { passDays } from "./helpers/time";
 import { mailOffer } from "./helpers/sponsors";
 
 const store = () => useManagerStore.getState();
@@ -58,38 +59,36 @@ describe("plan de nutrición del boxeador", () => {
 
   it("mantener no mueve el peso y solo cobra la comida", () => {
     const b = addBoxer();
-    const res = store().trainBoxer(b.id, rest(5));
-    if (!res.ok) throw new Error(res.reason);
+    passDays(5);
     expect(boxerNow(b.id).weightKg).toBe(b.weightKg);
     expect(boxerNow(b.id).weightDate).toBe(addDays(START, 5));
-    expect(foodOf(res)).toBe(5 * foodCostPerDay("basica"));
-    expect(store().gymState.ledger.find((l) => l.kind === "comida")).toMatchObject({
-      amount: -5 * foodCostPerDay("basica"),
-      boxerId: b.id,
-    });
+    expect(foodSpent()).toBe(5 * foodCostPerDay("basica"));
+    expect(
+      store()
+        .gymState.ledger.filter((l) => l.kind === "comida")
+        .reduce((n, l) => n + l.amount, 0),
+    ).toBe(-5 * foodCostPerDay("basica"));
   });
 
   it("bajar peso baja los kilos día a día y la comida premium baja más rápido", () => {
     const b = addBoxer();
     store().setNutrition(b.id, { plan: "bajar" });
-    const slow = store().trainBoxer(b.id, rest(6));
-    if (!slow.ok) throw new Error(slow.reason);
+    passDays(6);
     const basic = b.weightKg - boxerNow(b.id).weightKg;
     expect(basic).toBeGreaterThan(0);
 
     seed();
     const c = addBoxer();
     store().setNutrition(c.id, { plan: "bajar", quality: "premium" });
-    const fast = store().trainBoxer(c.id, rest(6));
-    if (!fast.ok) throw new Error(fast.reason);
+    passDays(6);
     expect(c.weightKg - boxerNow(c.id).weightKg).toBeGreaterThan(basic);
-    expect(foodOf(fast)).toBe(6 * foodCostPerDay("premium"));
+    expect(foodSpent()).toBe(6 * foodCostPerDay("premium"));
   });
 
   it("subir peso sube los kilos", () => {
     const b = addBoxer();
     store().setNutrition(b.id, { plan: "subir" });
-    store().trainBoxer(b.id, rest(6));
+    passDays(6);
     expect(boxerNow(b.id).weightKg).toBeGreaterThan(b.weightKg);
   });
 
@@ -99,7 +98,7 @@ describe("plan de nutrición del boxeador", () => {
     const date = addDays(START, 8);
     const predicted = weightOnDay(boxerNow(b.id), date);
     expect(predicted).toBeLessThan(b.weightKg);
-    store().trainBoxer(b.id, rest(8));
+    passDays(8);
     expect(boxerNow(b.id).weightKg).toBe(predicted);
   });
 
@@ -138,16 +137,20 @@ describe("plan de nutrición del boxeador", () => {
         },
       },
     });
-    const res = store().trainBoxer(b.id, rest(3));
-    expect(res.ok).toBe(true);
+    passDays(3);
     expect(store().gymState.cash).toBe(1 - 3 * foodCostPerDay("basica"));
   });
 
   it("los rivales no comen a cuenta del gym", () => {
     const b = addBoxer();
     const rivals = store().rivals();
-    store().trainBoxer(b.id, rest(3));
-    expect(store().gymState.ledger.filter((l) => l.kind === "comida")).toHaveLength(1);
+    passDays(3);
+    expect(
+      store().gymState.ledger.filter((l) => l.kind === "comida" && l.boxerId === b.id),
+    ).toHaveLength(3);
+    expect(
+      store().gymState.ledger.some((l) => l.kind === "comida" && rivals.some((r) => r.id === l.boxerId)),
+    ).toBe(false);
     expect(store().rivals().map((r) => r.weightKg)).toEqual(rivals.map((r) => r.weightKg));
   });
 });
@@ -186,10 +189,8 @@ describe("patrocinador de comida", () => {
 
     const gross = 4 * foodCostPerDay("buena");
     store().setNutrition(b.id, { quality: "buena" });
-    const res = store().trainBoxer(b.id, rest(4));
-    if (!res.ok) throw new Error(res.reason);
-    expect(foodOf(res)).toBe(Math.round(gross / 2));
-    expect(res.food[0]).toMatchObject({ sponsor: "Carnicería Wilo Wilo", discount: gross - Math.round(gross / 2) });
+    passDays(4);
+    expect(foodSpent()).toBe(Math.round(gross / 2));
     expect(store().gymState.ledger.find((l) => l.kind === "comida")!.label).toMatch(/Wilo Wilo cubre 50%/);
   });
 
@@ -223,10 +224,10 @@ describe("cambio de categoría", () => {
     expect(early).toMatchObject({ ok: false });
 
     expect(start.days).toBeGreaterThan(5);
-    store().trainBoxer(b.id, rest(start.days! - 10));
+    passDays(start.days! - 10);
     expect(weightClassOfWeight(boxerNow(b.id).weightKg)).toBe("welter");
     expect(store().changeWeightClass(b.id, "ligero").ok).toBe(false);
-    store().trainBoxer(b.id, rest(10));
+    passDays(10);
     expect(weightClassOfWeight(boxerNow(b.id).weightKg)).toBe("ligero");
     const done = store().changeWeightClass(b.id, "ligero");
     expect(done).toMatchObject({ ok: true, from: "welter", to: "ligero" });
@@ -238,11 +239,11 @@ describe("cambio de categoría", () => {
     const b = addBoxer({ weightClass: "welter" });
     const start = store().startClassChange(b.id, "ligero");
     if (!start.ok) throw new Error("reason" in start ? start.reason : start.message);
-    store().trainBoxer(b.id, rest(40));
+    passDays(40);
     const kg = boxerNow(b.id).weightKg;
     expect(kg).toBeGreaterThanOrEqual(start.goalKg - 0.01);
     expect(boxerNow(b.id).nutrition.plan).toBe("mantener");
-    store().trainBoxer(b.id, rest(5));
+    passDays(5);
     expect(boxerNow(b.id).weightKg).toBe(kg);
   });
 
@@ -258,7 +259,7 @@ describe("cambio de categoría", () => {
     const start = store().startClassChange(b.id, "welter");
     if (!start.ok) throw new Error("reason" in start ? start.reason : start.message);
     expect(start.days).toBeGreaterThan(0);
-    store().trainBoxer(b.id, rest(start.days!));
+    passDays(start.days!);
     expect(weightClassOfWeight(boxerNow(b.id).weightKg)).toBe("welter");
     expect(store().changeWeightClass(b.id, "welter")).toMatchObject({ ok: true, to: "welter" });
   });

@@ -11,7 +11,8 @@ import type { ScoutMail } from "@boxing-manager/sim-core/mail";
 import { addDays } from "@boxing-manager/sim-core/training";
 import { useManagerStore } from "../src/stores/managerStore";
 import type { ManagerSnapshot } from "../src/data/types";
-import { foodOf } from "./helpers/food";
+import { foodSpent } from "./helpers/food";
+import { passDays } from "./helpers/time";
 
 const store = () => useManagerStore.getState();
 const START = "2026-03-02";
@@ -59,8 +60,8 @@ function reportArrives(weightClass: string | null = "ligero"): ScoutMail {
   const res = store().hireScout({ scoutId: "barrio", weightClass });
   if (!res.ok) throw new Error(res.reason);
   const days = getScout("barrio")!.days;
-  const train = store().trainBoxer(addBoxerIfNone().id, rest(days));
-  if (!train.ok) throw new Error(train.reason);
+  addBoxerIfNone();
+  passDays(days);
   return scoutMails()[0]!;
 }
 
@@ -111,9 +112,9 @@ describe("el informe llega al Correo", () => {
     const b = addBoxer();
     store().hireScout({ scoutId: "barrio", weightClass: "pesado" });
     const days = getScout("barrio")!.days;
-    store().trainBoxer(b.id, rest(days - 1));
+    passDays(days - 1);
     expect(scoutMails()).toHaveLength(0);
-    store().trainBoxer(b.id, rest(1));
+    passDays(1);
     const [mail] = scoutMails();
     expect(mail).toBeDefined();
     expect(mail!.status).toBe("abierto");
@@ -227,10 +228,7 @@ describe("fichar al prospecto", () => {
     const mail = reportArrives();
     const wait = scoutingConfig.validDays + 1;
     const b = store().roster()[0]!;
-    for (let left = wait; left > 0; left -= 7) {
-      const res = store().trainBoxer(b.id, rest(Math.min(7, left)));
-      if (!res.ok) throw new Error(res.reason);
-    }
+    passDays(wait);
     expect(scoutMails()[0]!.status).toBe("perdido");
     const res = store().signProspect(mail.id);
     expect(res.ok).toBe(false);
@@ -241,10 +239,8 @@ describe("fichar al prospecto", () => {
     const mail = reportArrives();
     const res = store().signProspect(mail.id);
     if (!res.ok) throw new Error(res.reason);
-    const train = store().trainBoxer(res.boxer.id, rest(2));
-    if (!train.ok) throw new Error(train.reason);
-    expect(train.food.map((f) => f.boxerId)).toContain(res.boxer.id);
-    expect(foodOf(train)).toBeGreaterThan(0);
+    passDays(2);
+    expect(foodSpent()).toBeGreaterThan(0);
     store().deleteBoxer(res.boxer.id);
     expect(store().roster().map((b) => b.id)).not.toContain(res.boxer.id);
   });
@@ -279,7 +275,7 @@ describe("techo de calidad", () => {
     const mission = store().scouting.missions[0]!;
     expect(mission.gymPopularity).toBe(5);
     useManagerStore.setState({ gymState: { ...store().gymState, popularity: 100 } });
-    store().trainBoxer(b.id, rest(getScout("barrio")!.days));
+    passDays(getScout("barrio")!.days);
     const expected = (gymPopularity: number) =>
       generateReport({
         seedKey: `uid-scout:${store().gymId()}`,

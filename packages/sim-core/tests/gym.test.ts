@@ -24,6 +24,8 @@ import {
   weeklyUpkeep,
   type GymState,
   type RosterEntry,
+  categoryTotals,
+  LEDGER_KINDS,
 } from "../src/gym.js";
 import { addDays, ensureTrainingFields, runTrainingPlan } from "../src/training.js";
 import { createFighterProfile } from "../src/unlocks.js";
@@ -361,5 +363,23 @@ describe("chargeCash", () => {
   it("una multa sigue registrándose como multa", () => {
     const next = chargeFine(initialGymState(D0), { kind: "comida", label: "Multa", amount: 50, date: D0 });
     expect(next.ledger.at(-1)?.kind).toBe("multa");
+  });
+});
+
+describe("categoryTotals", () => {
+  it("agrupa ingresos y gastos por tipo e incluye tipos vacíos", () => {
+    const totals = categoryTotals([
+      { kind: "premio", label: "Bolsa", amount: 100, date: D0 },
+      { kind: "comida", label: "Comida", amount: -20, date: D0 },
+      { kind: "comida", label: "Comida", amount: -10, date: D0 },
+      { kind: "patrocinio", label: "Marca", amount: 50, date: D0 },
+    ]);
+    expect(totals).toHaveLength(LEDGER_KINDS.length);
+    const premio = totals.find((t) => t.kind === "premio")!;
+    const comida = totals.find((t) => t.kind === "comida")!;
+    const sueldo = totals.find((t) => t.kind === "sueldo")!;
+    expect(premio).toMatchObject({ income: 100, expenses: 0, net: 100 });
+    expect(comida).toMatchObject({ income: 0, expenses: 30, net: -30 });
+    expect(sueldo).toMatchObject({ income: 0, expenses: 0, net: 0 });
   });
 });

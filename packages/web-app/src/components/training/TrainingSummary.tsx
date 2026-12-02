@@ -23,6 +23,8 @@ type Props = {
   departed: string[];
   food: BoxerFood[];
   fightEventId: string | null;
+  /** Extra plan days waiting for Dev / pass day. */
+  scheduledDays?: number;
   onAgain: () => void;
 };
 
@@ -77,6 +79,7 @@ export function TrainingSummary({
   departed,
   food,
   fightEventId,
+  scheduledDays = 0,
   onAgain,
 }: Props) {
   const skills = Object.entries(report.skills);
@@ -98,9 +101,20 @@ export function TrainingSummary({
         <h1 className="font-display text-2xl">Resumen</h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           {boxerName} · {report.days.length}{" "}
-          {report.days.length === 1 ? "día" : "días"} · {report.sessionsDone}{" "}
-          sesiones. Hoy es {formatGameDate(toDate)}.
+          {report.days.length === 1 ? "día aplicado" : "días aplicados"} ·{" "}
+          {report.sessionsDone} sesiones. Fecha del juego:{" "}
+          {formatGameDate(toDate)}.
         </p>
+        {scheduledDays > 0 && (
+          <p
+            className="mt-1 text-sm text-amber-200"
+            data-testid="training-scheduled"
+          >
+            Quedan {scheduledDays}{" "}
+            {scheduledDays === 1 ? "día agendado" : "días agendados"} para cuando
+            pases el día (Dev). El reloj no avanzó.
+          </p>
+        )}
         {report.cost > 0 && (
           <p
             className="mt-1 text-sm text-[var(--color-muted)]"

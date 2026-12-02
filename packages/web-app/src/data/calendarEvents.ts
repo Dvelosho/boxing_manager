@@ -2,13 +2,24 @@
  * Build the 7-day home calendar strip: today is the 3rd day
  * (window = [today-2 … today+4]).
  *
- * Symbols: blue ● when there is a fight/scout/mafia/training; red − otherwise.
- * Tap opens the day detail (past: training report or “nada que informar”).
+ * Marks:
+ * - − when at least one gym boxer can train that day
+ * - ● when every gym boxer is busy (injured / fight / training)
+ * - "pelea" label when a fight is scheduled that day
  */
 import { addDays, daysBetween } from "@boxing-manager/sim-core/training";
 import type { ScoutMission } from "@boxing-manager/sim-core/scouting";
-import type { StoryState } from "@boxing-manager/sim-core/storyEvents";
-import type { DayLogEntry, ManagerEvent } from "./types";
+import {
+  injuryBlocksTraining,
+  type BoxerInjury,
+  type StoryState,
+} from "@boxing-manager/sim-core/storyEvents";
+import type {
+  DayLogEntry,
+  ManagerEvent,
+  PendingTrainingPlan,
+} from "./types";
+import { dayLogItemCopy } from "./dayReports";
 import { formatGameDate } from "./trainingLabels";
 import { eventTime } from "./fightClock";
 
@@ -17,6 +28,8 @@ export type CalendarItemKind =
   | "scout"
   | "mafia"
   | "training"
+  | "idle"
+  | "injured"
   | "training-gap"
   | "empty";
 
@@ -35,11 +48,23 @@ export type CalendarDay = {
   isPast: boolean;
   weekdayLabel: string;
   dateLabel: string;
-  /** Blue ● when something is on; red − when empty / no training. */
+  /**
+   * − (`empty`) = someone can still train;
+   * ● (`event`) = everyone is busy.
+   */
   marker: "event" | "empty";
+  /** True when a fight is scheduled (or done) that day. */
+  hasFight: boolean;
   items: CalendarItem[];
   /** Short line for the strip under the marker. */
   summary: string;
+};
+
+export type CalendarBoxer = {
+  id: string;
+  name: string;
+  injury?: BoxerInjury | null;
+  isRival?: boolean;
 };
 
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -56,13 +81,9 @@ function fightLabel(event: ManagerEvent): string {
   return event.eventType === "ranking" ? "Pelea de ranking" : "Pelea amistosa";
 }
 
-export type CalendarInput = {
-  gameDate: string;
-  events: readonly ManagerEvent[];
-  missions: readonly ScoutMission[];
-  story: Pick<StoryState, "mafiaStatus" | "mafia">;
-  dayLog?: readonly DayLogEntry[];
-};
+function isOpenEvent(e: ManagerEvent): boolean {
+  return e.status !== "done" && e.status !== "withdrawn";
+}
 
 function logFor(
   dayLog: readonly DayLogEntry[] | undefined,
@@ -71,8 +92,66 @@ function logFor(
   return dayLog?.find((d) => d.date === date);
 }
 
+function hasTrainingOnDate(
+  boxerId: string,
+  date: string,
+  dayLog: readonly DayLogEntry[] | undefined,
+  pending: readonly PendingTrainingPlan[] | undefined,
+): boolean {
+  const log = logFor(dayLog, date);
+  if (
+    log?.training.some(
+      (t) =>
+        t.boxerId === boxerId &&
+        (t.status === "trained" || (t.status === undefined && t.sessions)),
+    )
+  ) {
+    return true;
+  }
+  return (pending ?? []).some(
+    (p) =>
+      p.boxerId === boxerId &&
+      p.days.some((_, i) => addDays(p.nextDate, i) === date),
+  );
+}
+
+function hasFightOnDate(
+  boxerId: string,
+  date: string,
+  events: readonly ManagerEvent[],
+): boolean {
+  return events.some(
+    (e) => e.boxerId === boxerId && e.date === date && isOpenEvent(e),
+  );
+}
+
+/** True when the boxer cannot take a new training plan that day. */
+export function boxerBusyOnDate(
+  boxer: CalendarBoxer,
+  date: string,
+  events: readonly ManagerEvent[],
+  dayLog?: readonly DayLogEntry[],
+  pending?: readonly PendingTrainingPlan[],
+): boolean {
+  if (injuryBlocksTraining(boxer.injury, date)) return true;
+  if (hasFightOnDate(boxer.id, date, events)) return true;
+  if (hasTrainingOnDate(boxer.id, date, dayLog, pending)) return true;
+  return false;
+}
+
+export type CalendarInput = {
+  gameDate: string;
+  events: readonly ManagerEvent[];
+  missions: readonly ScoutMission[];
+  story: Pick<StoryState, "mafiaStatus" | "mafia">;
+  dayLog?: readonly DayLogEntry[];
+  pendingTraining?: readonly PendingTrainingPlan[];
+  roster?: readonly CalendarBoxer[];
+};
+
 /** Seven days with today as the third entry. */
 export function weekCalendar(input: CalendarInput): CalendarDay[] {
+  const roster = (input.roster ?? []).filter((b) => !b.isRival);
   const days: CalendarDay[] = [];
   for (let i = 0; i < 7; i++) {
     const date = addDays(input.gameDate, i - 2);
@@ -80,10 +159,12 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
     const isToday = i === 2;
     const items: CalendarItem[] = [];
 
+    let hasFight = false;
     for (const e of input.events) {
       if (e.date !== date) continue;
       if (e.status === "done" || e.status === "withdrawn") {
         if (isPast) {
+          hasFight = true;
           items.push({
             kind: "fight",
             label: `${fightLabel(e)} (hecha)`,
@@ -93,6 +174,7 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
         }
         continue;
       }
+      hasFight = true;
       const ready = e.preparation && date <= input.gameDate;
       items.push({
         kind: "fight",
@@ -132,48 +214,73 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
     const log = logFor(input.dayLog, date);
     if (log && log.training.length > 0) {
       for (const t of log.training) {
+        const copy = dayLogItemCopy(t);
+        const status = t.status ?? "trained";
         items.push({
-          kind: "training",
-          label: `Ent. ${t.boxerName}`,
-          detail:
-            t.sessions.length > 0
-              ? t.sessions.join(", ")
-              : "Día de entrenamiento",
-          href: `/entrenamiento?boxeador=${t.boxerId}`,
+          kind:
+            status === "idle"
+              ? "idle"
+              : status === "injured"
+                ? "injured"
+                : "training",
+          label: copy.label,
+          detail: copy.detail,
+          href:
+            status === "trained"
+              ? `/entrenamiento?boxeador=${t.boxerId}`
+              : undefined,
         });
       }
     }
 
-    const hasReal =
-      items.some((it) => it.kind !== "training-gap" && it.kind !== "empty");
+    const canTrainAnyone =
+      roster.length === 0
+        ? !hasFight
+        : roster.some(
+            (b) =>
+              !boxerBusyOnDate(
+                b,
+                date,
+                input.events,
+                input.dayLog,
+                input.pendingTraining,
+              ),
+          );
+    // − = someone can train; ● = everyone busy.
+    const marker: CalendarDay["marker"] = canTrainAnyone ? "empty" : "event";
 
-    if (!hasReal) {
+    if (items.length === 0) {
       if (isPast) {
         items.push({
           kind: "empty",
           label: "Nada que informar",
           detail: "Sin entrenamiento ni eventos ese día",
         });
-      } else {
+      } else if (canTrainAnyone) {
         items.push({
           kind: "training-gap",
           label: "Sin entrenamiento",
-          detail: "No hay nada agendado",
+          detail: "Hay boxeadores disponibles para entrenar",
           href: "/entrenamiento",
+        });
+      } else {
+        items.push({
+          kind: "empty",
+          label: "Todos ocupados",
+          detail: "Nadie puede entrenar este día",
         });
       }
     }
 
-    const marker: CalendarDay["marker"] = hasReal ? "event" : "empty";
-    const summary = hasReal
-      ? items
-          .filter((it) => it.kind !== "empty" && it.kind !== "training-gap")
-          .map((it) => it.label)
-          .slice(0, 2)
-          .join(" · ")
-      : isPast
-        ? "Nada que informar"
-        : "Sin ent.";
+    const summary = hasFight
+      ? "pelea"
+      : canTrainAnyone
+        ? isPast
+          ? log && log.training.some((t) => (t.status ?? "trained") === "trained")
+            ? "Ent."
+            : "Sin ent."
+          : "Disp."
+        : "Ocupados";
 
     days.push({
       date,
@@ -183,6 +290,7 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
       weekdayLabel: weekdayOf(date),
       dateLabel: formatGameDate(date),
       marker,
+      hasFight,
       items,
       summary,
     });

@@ -785,6 +785,14 @@ export function daysLeftOnBuff(buff: ActiveStoryBuff, date: string): number {
   return Math.max(0, daysBetween(date, buff.untilDate));
 }
 
+/** Whole days of injury left as of `date` (0 when recovered). */
+export function daysLeftOnInjury(
+  injury: BoxerInjury,
+  date: string,
+): number {
+  return Math.max(0, daysBetween(date, injury.untilDate));
+}
+
 /** Ledger kinds used by story cash movements (extend gym LedgerKind in gym.ts). */
 export type StoryLedgerKind = "prestamo" | "historia";
 

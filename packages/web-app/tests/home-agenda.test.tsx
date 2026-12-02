@@ -107,4 +107,38 @@ describe("Inicio agenda / calendario / Dev", () => {
       /Nada que informar/i,
     );
   });
+
+  it("muestra pelea en el día con combate y − si alguien puede entrenar", async () => {
+    const b = seed();
+    const rival = useManagerStore.getState().rivals()[0]!;
+    const tomorrow = addDays(START, 1);
+    useManagerStore.getState().createEvent({
+      date: tomorrow,
+      time: "21:00",
+      eventType: "friendly",
+      boxerId: b.id,
+      rivalId: rival.id,
+    });
+    // Second free boxer keeps − available on fight day for the other fighter.
+    useManagerStore.getState().addBoxer({
+      name: "Libre",
+      nickname: "",
+      weightClass: "Ligero",
+      fuerza: 40,
+      agilidad: 40,
+      vitalidad: 40,
+      style: "estilista",
+      learnedGuards: ["alta"],
+      skills: { jab: 10 },
+      age: 23,
+    });
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("calendar-pelea-3")).toHaveTextContent(/pelea/i);
+    expect(screen.getByTestId("calendar-marker-3")).toHaveTextContent("−");
+    expect(screen.getByTestId("calendar-marker-2")).toHaveTextContent("−");
+  });
 });

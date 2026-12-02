@@ -12,6 +12,7 @@ import { MailPage } from "../src/components/mail/MailPage";
 import { OjeadorPage } from "../src/components/scout/OjeadorPage";
 import { mailPath } from "../src/data/mailLabels";
 import { useManagerStore } from "../src/stores/managerStore";
+import { passDays } from "./helpers/time";
 
 vi.mock("../src/auth/AuthContext", () => ({
   useAuth: () => ({ user: { uid: "u-s", email: "t@t.com" }, logout: vi.fn() }),
@@ -56,9 +57,9 @@ function addBoxer(name = "Sofía Vega") {
 }
 
 function reportMail(): ScoutMail {
-  const b = store().roster()[0] ?? addBoxer();
+  store().roster()[0] ?? addBoxer();
   store().hireScout({ scoutId: "barrio", weightClass: "ligero" });
-  store().trainBoxer(b.id, rest(getScout("barrio")!.days));
+  passDays(getScout("barrio")!.days);
   return store().mailbox.items.find((m): m is ScoutMail => m.kind === "ojeador")!;
 }
 
@@ -255,7 +256,7 @@ describe("informe del ojeador en el Correo", () => {
   it("un informe vencido dice que llegaste tarde", () => {
     const mail = reportMail();
     const b = store().roster()[0]!;
-    for (let i = 0; i < 4; i++) store().trainBoxer(b.id, rest(7));
+    for (let i = 0; i < 4; i++) passDays(7);
     renderAt(mailPath(mail.id));
     expect(screen.getByTestId("prospect-lost")).toBeInTheDocument();
     expect(screen.queryByTestId("prospect-sign")).toBeNull();

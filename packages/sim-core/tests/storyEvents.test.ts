@@ -7,6 +7,7 @@ import {
   emptyStoryState,
   fightMafiaLoan,
   injurySeverityForRounds,
+  daysLeftOnInjury,
   offerStoryEvents,
   payMafiaLoan,
   storyConfig,
@@ -257,5 +258,18 @@ describe("eventos de popularidad", () => {
     );
     expect(storyConfig.events.some((e) => e.price === 0 && e.requireFreeSlot)).toBe(true);
     expect(storyConfig.events.some((e) => e.price > 0 && e.kind === "buff")).toBe(true);
+  });
+});
+
+describe("daysLeftOnInjury", () => {
+  it("cuenta los días restantes hasta untilDate", () => {
+    const injury = {
+      severity: "leve" as const,
+      untilDate: "2026-03-09",
+      source: "test",
+    };
+    expect(daysLeftOnInjury(injury, "2026-03-02")).toBe(7);
+    expect(daysLeftOnInjury(injury, "2026-03-09")).toBe(0);
+    expect(daysLeftOnInjury(injury, "2026-03-10")).toBe(0);
   });
 });

@@ -137,6 +137,7 @@ export function TrainingPage() {
     weeklyReports: WeeklyReport[];
     departed: string[];
     food: BoxerFood[];
+    scheduledDays: number;
   } | null>(null);
 
   useEffect(() => {
@@ -221,6 +222,7 @@ export function TrainingPage() {
         weeklyReports={report.weeklyReports}
         departed={report.departed}
         food={report.food}
+        scheduledDays={report.scheduledDays}
         fightEventId={fightToday?.id ?? null}
         onAgain={() => {
           setReport(null);
@@ -314,6 +316,7 @@ export function TrainingPage() {
       weeklyReports: res.weeklyReports,
       departed: res.departed,
       food: res.food,
+      scheduledDays: res.scheduledDays,
     });
   }
 
