@@ -6,6 +6,7 @@ import { MatchPlayer } from "../match/MatchPlayer";
 import { FightIntro } from "../match/FightIntro";
 import { useManagerStore } from "../../stores/managerStore";
 import { boutInputFor, fightEventResult } from "../../data/fightSetup";
+import { isFightReady } from "../../data/fightClock";
 import { buildFightPlayback } from "../../utils/fightPlayback";
 
 export function EventFightPage() {
@@ -13,6 +14,8 @@ export function EventFightPage() {
   const getEvent = useManagerStore((s) => s.getEvent);
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const finishEvent = useManagerStore((s) => s.finishEvent);
+  const gameDate = useManagerStore((s) => s.gameDate);
+  const gameTime = useManagerStore((s) => s.gameTime);
   const navigate = useNavigate();
   const [introDone, setIntroDone] = useState(false);
 
@@ -58,6 +61,10 @@ export function EventFightPage() {
 
   if (event.status === "done") {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
+  }
+  // Future-dated fights must stay on prep until the game clock reaches them.
+  if (!isFightReady(event, gameDate, gameTime)) {
+    return <Navigate to={`/evento/${event.id}/prep`} replace />;
   }
   if (event.weightLimit && (!event.weighIn || event.status === "withdrawn")) {
     return <Navigate to={`/evento/${event.id}/pesaje`} replace />;

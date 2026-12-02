@@ -171,9 +171,22 @@ export type StoredWeighIn = WeighInResult & {
   date: string;
 };
 
+/** One past calendar day: training sessions or an empty day note. */
+export type DayLogEntry = {
+  date: string;
+  /** Boxers who trained that day (empty → “nada que informar”). */
+  training: {
+    boxerId: string;
+    boxerName: string;
+    sessions: string[];
+  }[];
+};
+
 export type ManagerEvent = {
   id: string;
   date: string;
+  /** Local fight clock `HH:MM` (defaults to 21:00 when missing). */
+  time?: string;
   eventType: MatchEventType;
   rounds: number;
   boxerId: string;
@@ -219,6 +232,10 @@ export type ManagerSnapshot = {
   events: ManagerEvent[];
   /** In-game calendar date (YYYY-MM-DD); defaults to today when missing. */
   gameDate?: string;
+  /** In-game clock `HH:MM`; defaults to day start when missing. */
+  gameTime?: string;
+  /** Past-day training reports for the home calendar strip. */
+  dayLog?: DayLogEntry[];
   /**
    * Manager's cash, gym level, slots, popularity and weekly finances. `gym`
    * holds the gym's identity (name, city). Missing in saves made before it:

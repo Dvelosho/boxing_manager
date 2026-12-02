@@ -27,6 +27,7 @@ import {
   weightClassOptions,
 } from "../../data/bodyLabels";
 import { formatMoney } from "../../data/economyLabels";
+import { DEFAULT_FIGHT_TIME } from "../../data/fightClock";
 import type { ManagerBoxer } from "../../data/types";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -66,7 +67,9 @@ export function NewEventPage() {
   const navigate = useNavigate();
 
   const gameDate = useManagerStore((s) => s.gameDate);
+  const gameTime = useManagerStore((s) => s.gameTime);
   const [date, setDate] = useState(gameDate);
+  const [time, setTime] = useState(gameTime || DEFAULT_FIGHT_TIME);
   const [eventType, setEventType] = useState<MatchEventType>("friendly");
   const [rounds, setRounds] = useState(MATCH_EVENT_ROUNDS.friendly);
   const [boxerId, setBoxerId] = useState(roster[0]?.id ?? "");
@@ -151,6 +154,7 @@ export function NewEventPage() {
     try {
       const event = createEvent({
         date,
+        time,
         eventType,
         rounds,
         boxerId,
@@ -189,18 +193,37 @@ export function NewEventPage() {
       </p>
 
       <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-        <label className="flex flex-col gap-1.5 text-sm" htmlFor="event-date">
-          <span className="font-semibold">Fecha</span>
-          <input
-            id="event-date"
-            type="date"
-            required
-            min={gameDate}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
-          />
-        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1.5 text-sm" htmlFor="event-date">
+            <span className="font-semibold">Fecha</span>
+            <input
+              id="event-date"
+              type="date"
+              required
+              min={gameDate}
+              value={date}
+              onChange={(e) => {
+                const next = e.target.value;
+                setDate(next);
+                if (next === gameDate) setTime(gameTime || DEFAULT_FIGHT_TIME);
+                else if (time === gameTime) setTime(DEFAULT_FIGHT_TIME);
+              }}
+              className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm" htmlFor="event-time">
+            <span className="font-semibold">Hora</span>
+            <input
+              id="event-time"
+              type="time"
+              required
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+              data-testid="event-time"
+            />
+          </label>
+        </div>
 
         <label className="flex flex-col gap-1.5 text-sm" htmlFor="event-special">
           <span className="font-semibold">Evento especial</span>

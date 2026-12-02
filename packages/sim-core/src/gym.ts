@@ -82,7 +82,12 @@ const GymConfigSchema = z
       extraSlot: z.object({
         price: z.number().int().positive(),
         priceStep: z.number().int().nonnegative(),
+        /** Hard cap on bought extras (legacy); prefer totalCap for roster size. */
         max: z.number().int().nonnegative(),
+        /** Max boxers in the gym (level slots + extras). */
+        totalCap: z.number().int().positive(),
+        /** Gym fame (popularity) required to buy an extra slot. */
+        fameUnlock: z.number().nonnegative(),
       }),
     }),
   })
@@ -295,7 +300,8 @@ export function levelSlots(level: number): number {
 }
 
 export function boxerSlots(state: Pick<GymState, "level" | "extraSlots">): number {
-  return levelSlots(state.level) + state.extraSlots;
+  const raw = levelSlots(state.level) + state.extraSlots;
+  return Math.min(gymConfig.shop.extraSlot.totalCap, raw);
 }
 
 export function canAddBoxer(
@@ -812,9 +818,11 @@ export function gymAlerts(state: GymState, roster: readonly RosterEntry[]): GymA
 
 /* ----------------------------------- shop ----------------------------- */
 
+/** Cost of the next extra slot: $price × n for the nth purchase. */
 export function extraSlotPrice(state: Pick<GymState, "extraSlots">): number {
   const { price, priceStep } = gymConfig.shop.extraSlot;
-  return price + priceStep * state.extraSlots;
+  const n = state.extraSlots + 1;
+  return priceStep > 0 ? priceStep * n : price * n;
 }
 
 /** Price of the next gym level, or null at the top level. */
@@ -840,7 +848,7 @@ export function shopBlockReason(block: ShopBlock): string {
       return `Dinero insuficiente: faltan ${block.missing}`;
     case "maximo":
       if (block.item === "cupo") {
-        return `Máximo ${gymConfig.shop.extraSlot.max} cupos comprados: sube el nivel del gym`;
+        return `Máximo ${gymConfig.shop.extraSlot.totalCap} cupos en total`;
       }
       return block.item === "nivel"
         ? "El gym ya está en el nivel máximo"
@@ -872,8 +880,16 @@ export function purchaseBlock(state: GymState, price: number): ShopBlock | null 
 
 /** Null when the next slot can be bought; otherwise why not. */
 export function extraSlotBlock(state: GymState): ShopBlock | null {
-  if (state.extraSlots >= gymConfig.shop.extraSlot.max) {
+  const { max, totalCap, fameUnlock } = gymConfig.shop.extraSlot;
+  if (boxerSlots(state) >= totalCap || state.extraSlots >= max) {
     return { kind: "maximo", item: "cupo" };
+  }
+  if (state.popularity < fameUnlock) {
+    return {
+      kind: "popularidad",
+      needed: fameUnlock,
+      have: state.popularity,
+    };
   }
   return purchaseBlock(state, extraSlotPrice(state));
 }

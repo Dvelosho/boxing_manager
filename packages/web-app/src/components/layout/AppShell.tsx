@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
+import { formatMoney } from "../../data/economyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 
@@ -51,6 +52,7 @@ function MailLink() {
 export function AppShell() {
   const { user, logout } = useAuth();
   const gym = useManagerStore((s) => s.gym);
+  const cash = useManagerStore((s) => s.gymState.cash);
 
   return (
     <div className="app-shell mx-auto max-w-lg lg:max-w-none">
@@ -66,6 +68,13 @@ export function AppShell() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <p
+            className={`font-display text-sm tabular-nums ${cash < 0 ? "text-red-300" : "text-white"}`}
+            data-testid="header-cash"
+            title="Caja del manager"
+          >
+            {formatMoney(cash)}
+          </p>
           <MailLink />
           <span className="hidden max-w-[9rem] truncate text-xs text-[var(--color-muted)] xs:inline">
             {user?.displayName || user?.email}

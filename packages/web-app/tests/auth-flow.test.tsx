@@ -94,14 +94,15 @@ describe("Home + entrenamiento placeholders", () => {
     });
   });
 
-  it("home muestra noticias placeholder", () => {
+  it("home muestra noticias del juego", () => {
     render(
       <MemoryRouter>
         <HomePage />
       </MemoryRouter>,
     );
-    expect(screen.getByTestId("home-news")).toBeInTheDocument();
-    expect(screen.getByText(/placeholder fijo/i)).toBeInTheDocument();
+    const news = screen.getByTestId("home-news");
+    expect(news).toBeInTheDocument();
+    expect(news).toHaveTextContent(/Sin novedades|sin leer|Ojeador|Pelea|Torneo/i);
   });
 
   it("entrenamiento sin boxeadores pide crear uno", () => {

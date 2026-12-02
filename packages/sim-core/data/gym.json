@@ -54,9 +54,11 @@
   },
   "shop": {
     "extraSlot": {
-      "price": 800,
-      "priceStep": 400,
-      "max": 6
+      "price": 2000,
+      "priceStep": 2000,
+      "max": 6,
+      "totalCap": 6,
+      "fameUnlock": 80
     }
   }
 }
