@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { OfferMail } from "@boxing-manager/sim-core/mail";
+import type {
+  MafiaMail,
+  OfferMail,
+  StoryOfferMail,
+} from "@boxing-manager/sim-core/mail";
 import {
   daysToAnswer,
   gymContracts,
@@ -137,6 +141,211 @@ function OfferBody({ mail }: { mail: OfferMail }) {
   );
 }
 
+function MafiaBody({ mail }: { mail: MafiaMail }) {
+  const cash = useManagerStore((s) => s.gymState.cash);
+  const roster = useManagerStore((s) => s.roster());
+  const payMafia = useManagerStore((s) => s.payMafia);
+  const fightMafia = useManagerStore((s) => s.fightMafia);
+  const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
+  const [fighterId, setFighterId] = useState(roster[0]?.id ?? "");
+  const pending = mail.status === "pendiente";
+  const canPay = cash >= mail.payload.amountDue;
+
+  function pay() {
+    const res = payMafia();
+    setError(res.ok ? null : res.reason);
+  }
+
+  function fight() {
+    if (!fighterId) {
+      setError("Elige un boxeador");
+      return;
+    }
+    const res = fightMafia(fighterId);
+    if (!res.ok) {
+      setError(res.reason);
+      return;
+    }
+    setError(null);
+    setSummary(res.summary);
+  }
+
+  return (
+    <>
+      <p className="text-sm leading-relaxed whitespace-pre-line" data-testid="mail-body">
+        {mail.payload.body}
+      </p>
+      {mail.status !== "gameover" && (
+        <div
+          className="rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
+          data-testid="mafia-terms"
+        >
+          <p className="font-display text-base">
+            Cobro {mail.payload.phase === "cobro1" ? "1" : "2"}:{" "}
+            {formatMoney(mail.payload.amountDue)}
+          </p>
+          <p className="text-xs text-[var(--color-muted)]">
+            Base {formatMoney(mail.payload.base)} · vence{" "}
+            {formatGameDate(mail.payload.dueDate)} · esto es parte de la historia
+          </p>
+          <p className="mt-1 text-xs text-[var(--color-muted)]">
+            Caja actual: {formatMoney(cash)}
+          </p>
+        </div>
+      )}
+      {pending && (
+        <>
+          {error && (
+            <p className="text-sm text-brand-light" role="alert">
+              {error}
+            </p>
+          )}
+          <Button onClick={pay} disabled={!canPay} data-testid="mafia-pay">
+            Pagar {formatMoney(mail.payload.amountDue)}
+          </Button>
+          {!canPay && (
+            <p className="text-xs text-[var(--color-muted)]">
+              No alcanza la caja para pagar: pelea o junta plata antes del cobro.
+            </p>
+          )}
+          <div className="flex flex-col gap-2" data-testid="mafia-fight-block">
+            <label className="text-xs text-[var(--color-muted)]" htmlFor="mafia-fighter">
+              Boxeador para la pelea especial (siempre pierdes)
+            </label>
+            <select
+              id="mafia-fighter"
+              className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3 text-sm"
+              value={fighterId}
+              onChange={(e) => setFighterId(e.target.value)}
+              data-testid="mafia-fighter"
+            >
+              {roster.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+            <Button variant="secondary" onClick={fight} data-testid="mafia-fight">
+              Pelear y perdonar la deuda
+            </Button>
+          </div>
+        </>
+      )}
+      {mail.status === "pagada" && (
+        <p className="rounded-md border border-green-400/40 bg-green-500/10 p-3 text-sm">
+          Pagaste el cobro. La familia se retira… por ahora.
+        </p>
+      )}
+      {(mail.status === "peleada" || summary) && (
+        <p
+          className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+          data-testid="mafia-fight-result"
+        >
+          {summary ?? "La pelea saldó la deuda con una lesión."}
+        </p>
+      )}
+      {mail.status === "gameover" && (
+        <p
+          className="rounded-md border border-red-400/50 bg-red-500/15 p-3 text-sm"
+          data-testid="mafia-gameover"
+        >
+          Fin de la partida.
+        </p>
+      )}
+    </>
+  );
+}
+
+function StoryOfferBody({ mail }: { mail: StoryOfferMail }) {
+  const answerStoryMail = useManagerStore((s) => s.answerStoryMail);
+  const cash = useManagerStore((s) => s.gymState.cash);
+  const [error, setError] = useState<string | null>(null);
+  const [joined, setJoined] = useState<string | null>(null);
+  const pending = mail.status === "pendiente";
+  const price = mail.payload.price;
+  const canAfford = price === 0 || cash >= price;
+
+  function answer(accept: boolean) {
+    const res = answerStoryMail(mail.id, accept);
+    if (!res.ok) {
+      setError(res.reason);
+      return;
+    }
+    setError(null);
+    if (res.boxer) setJoined(res.boxer.name);
+  }
+
+  return (
+    <>
+      <p className="text-sm leading-relaxed" data-testid="mail-body">
+        {mail.payload.body}
+      </p>
+      <div
+        className="rounded-md border border-white/10 bg-white/5 p-3"
+        data-testid="story-terms"
+      >
+        <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+          {mail.payload.tone}
+        </p>
+        {mail.payload.kind === "recruit" ? (
+          <p className="mt-1 text-sm">
+            Fichaje gratis · un atributo excelente
+            {mail.payload.excellentPrimary !== "any"
+              ? ` (${mail.payload.excellentPrimary})`
+              : ""}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm">
+            Beneficio {mail.payload.durationDays} días ·{" "}
+            {price > 0 ? formatMoney(price) : "gratis"}
+          </p>
+        )}
+      </div>
+      {pending ? (
+        <>
+          {error && (
+            <p className="text-sm text-brand-light" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              onClick={() => answer(true)}
+              disabled={!canAfford}
+              data-testid="story-accept"
+            >
+              {price > 0 ? `Pagar ${formatMoney(price)}` : "Aceptar"}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => answer(false)}
+              data-testid="story-decline"
+            >
+              Rechazar
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p
+          className={`rounded-md p-3 text-sm ${
+            mail.status === "aceptada"
+              ? "border border-green-400/40 bg-green-500/10"
+              : "border border-white/10 bg-white/5"
+          }`}
+          data-testid="story-status"
+        >
+          {mail.status === "aceptada"
+            ? joined
+              ? `${joined} entró al gym.`
+              : "Aceptaste el evento."
+            : "Rechazaste el evento."}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function MailDetailPage() {
   const { id = "" } = useParams();
   const mail = useManagerStore((s) => s.mailbox.items.find((m) => m.id === id));
@@ -181,6 +390,10 @@ export function MailDetailPage() {
           </header>
 
           {mail.kind === "oferta" && <OfferBody mail={mail} />}
+
+          {mail.kind === "mafia" && <MafiaBody mail={mail} />}
+
+          {mail.kind === "historia" && <StoryOfferBody mail={mail} />}
 
           {mail.kind === "ojeador" && <ProspectReport mail={mail} />}
 

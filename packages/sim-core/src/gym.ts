@@ -122,7 +122,9 @@ export type LedgerKind =
   | "multa"
   | "comida"
   | "ojeador"
-  | "transferencia";
+  | "transferencia"
+  | "prestamo"
+  | "historia";
 
 /** One cash movement: positive amounts are income, negative are expenses. */
 export type LedgerLine = {

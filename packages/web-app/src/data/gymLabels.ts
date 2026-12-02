@@ -18,6 +18,8 @@ export const LEDGER_LABELS: Record<LedgerKind, string> = {
   comida: "Comida",
   ojeador: "Ojeador",
   transferencia: "Transferencia",
+  prestamo: "Préstamo",
+  historia: "Historia",
 };
 
 export function shopBlockText(block: ShopBlock): string {

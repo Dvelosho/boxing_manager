@@ -10,6 +10,10 @@ import type {
   LegacyBoxerSponsorship,
   SponsorshipState,
 } from "@boxing-manager/sim-core/sponsors";
+import type {
+  BoxerInjury,
+  StoryState,
+} from "@boxing-manager/sim-core/storyEvents";
 
 export type ManagerGym = {
   id: string;
@@ -106,6 +110,8 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
   isRival: boolean;
   /** Difficulty id (sim-core data/rivals.json) of a randomly generated rival. */
   difficulty?: string;
+  /** Injury from the mafia special fight (or similar); blocks training until `untilDate`. */
+  injury?: BoxerInjury | null;
   createdAt: string;
 };
 
@@ -222,6 +228,11 @@ export type ManagerSnapshot = {
   mailbox?: Mailbox;
   /** Scouts away; missing in saves made before the scout. */
   scouting?: ScoutingState;
+  /**
+   * Mafia loan, popularity story offers and temporary buffs. Missing in saves
+   * made before story events.
+   */
+  story?: StoryState;
   updatedAt: string;
 };
 

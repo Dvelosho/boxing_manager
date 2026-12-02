@@ -123,6 +123,20 @@ describe("plan de nutrición del boxeador", () => {
     const b = addBoxer();
     useManagerStore.setState({
       gymState: { ...store().gymState, cash: 1, weekBalanceStart: 1 },
+      // Active mafia: food can push cash negative without a new bailout.
+      story: {
+        mafiaStatus: "active",
+        offeredIds: [],
+        buffs: [],
+        mafia: {
+          base: 600,
+          phase: "cobro1",
+          amountDue: 1200,
+          dueDate: "2026-03-05",
+          startedOn: START,
+          mailId: "mafia:nutri",
+        },
+      },
     });
     const res = store().trainBoxer(b.id, rest(3));
     expect(res.ok).toBe(true);

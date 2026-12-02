@@ -18,6 +18,7 @@ export function HomePage() {
   const gameDate = useManagerStore((s) => s.gameDate);
   const gymState = useManagerStore((s) => s.gymState);
   const mailbox = useManagerStore((s) => s.mailbox);
+  const story = useManagerStore((s) => s.story);
   const gymId = useManagerStore((s) => s.gymId());
   const unreadMail = mailbox.items.filter((m) => m.gymId === gymId && !m.read);
   const pendingOffers = openOffers(mailbox, gymId).length;
@@ -30,6 +31,8 @@ export function HomePage() {
     )
     .sort((a, b) => a.date.localeCompare(b.date))[0];
   const daysToFight = nextFight ? daysBetween(gameDate, nextFight.date) : null;
+  const gameOver = story.mafiaStatus === "gameover";
+  const mafiaActive = story.mafiaStatus === "active" ? story.mafia : undefined;
 
   return (
     <section className="flex flex-col gap-6">
@@ -41,6 +44,36 @@ export function HomePage() {
             : "Sin gimnasio"}
         </p>
       </div>
+
+      {gameOver && (
+        <article
+          className="rounded-md border border-red-400/50 bg-red-500/15 p-4"
+          data-testid="home-gameover"
+        >
+          <h2 className="font-display text-lg text-red-200">Game over</h2>
+          <p className="mt-2 text-sm">
+            {story.gameOverReason ??
+              "La caja volvió a negativo después del préstamo mafioso."}
+          </p>
+          <Link to="/correo" className="mt-3 inline-block text-sm font-semibold text-brand-light">
+            Ver el correo →
+          </Link>
+        </article>
+      )}
+
+      {mafiaActive && !gameOver && (
+        <Link
+          to="/correo"
+          className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
+          data-testid="home-mafia"
+        >
+          <p className="font-semibold">Préstamo mafioso activo</p>
+          <p className="mt-0.5 text-xs text-white/80">
+            Cobro {formatMoney(mafiaActive.amountDue)} · vence{" "}
+            {formatGameDate(mafiaActive.dueDate)} · paga o pelea desde el correo
+          </p>
+        </Link>
+      )}
 
       {(unreadMail.length > 0 || pendingOffers > 0) && (
         <Link
