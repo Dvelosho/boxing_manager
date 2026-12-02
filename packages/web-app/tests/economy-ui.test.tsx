@@ -62,16 +62,16 @@ describe("Home", () => {
     );
   });
 
-  it("avisa de la deuda con un correo sin leer", () => {
+  it("avisa del préstamo mafioso al primer saldo negativo", () => {
     const b = seed(-120);
-    const g = useManagerStore.getState().gymState;
-    useManagerStore.setState({ gymState: { ...g, debtWeeks: 1 } });
     const res = useManagerStore.getState().trainBoxer(b.id, [{ sessions: [] }]);
     if (!res.ok) throw new Error(res.reason);
     renderAt("/");
-    expect(screen.getByTestId("home-cash")).toHaveTextContent(`-$${120 + foodOf(res)}`);
+    // Bailout leaves the cash buffer of the mafia loan.
+    expect(screen.getByTestId("home-cash")).toHaveTextContent("$500");
+    expect(screen.getByTestId("home-mafia")).toHaveTextContent(/Préstamo mafioso/);
     expect(screen.getByTestId("home-mail")).toHaveTextContent(/\d sin leer/);
-    expect(screen.getByTestId("home-mail")).toHaveTextContent(/Caja en negativo/);
+    expect(screen.getByTestId("home-mail")).toHaveTextContent(/favor entre amigos|Un favor/i);
   });
 });
 
@@ -94,6 +94,22 @@ describe("Entrenamiento con costo", () => {
   it("sin dinero bloquea lo de pago, lo explica y deja entrenar gratis", async () => {
     const user = userEvent.setup();
     const b = seed(0);
+    // Keep the debt open so food can leave cash negative without a new loan.
+    useManagerStore.setState({
+      story: {
+        mafiaStatus: "active",
+        offeredIds: [],
+        buffs: [],
+        mafia: {
+          base: 600,
+          phase: "cobro1",
+          amountDue: 1200,
+          dueDate: "2026-03-05",
+          startedOn: "2026-03-02",
+          mailId: "mafia:ui",
+        },
+      },
+    });
     renderAt(`/entrenamiento?boxeador=${b.id}`);
     await user.click(screen.getByTestId("day-1-slot-1"));
     expect(screen.getByTestId("session-sparring")).toBeDisabled();

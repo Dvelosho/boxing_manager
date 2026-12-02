@@ -84,13 +84,64 @@ export type ScoutMail = MailBase & {
   boxerId?: string;
 };
 
+/** Collection phase of the mafia loan story event. */
+export type MafiaPhase = "cobro1" | "cobro2";
+
+export type MafiaMailPayload = {
+  phase: MafiaPhase;
+  base: number;
+  amountDue: number;
+  dueDate: string;
+  body: string;
+};
+
+/** Loan shark mail: pay or fight. */
+export type MafiaMail = MailBase & {
+  kind: "mafia";
+  sender: string;
+  subject: string;
+  status: "pendiente" | "pagada" | "peleada" | "gameover";
+  payload: MafiaMailPayload;
+};
+
+export type StoryRecruitPayload = {
+  kind: "recruit";
+  eventId: string;
+  tone: "romance" | "gracioso" | "serio";
+  price: number;
+  excellentPrimary: "fuerza" | "agilidad" | "vitalidad" | "any";
+  body: string;
+};
+
+export type StoryBuffPayload = {
+  kind: "buff";
+  eventId: string;
+  tone: "romance" | "gracioso" | "serio";
+  price: number;
+  durationDays: number;
+  body: string;
+};
+
+export type StoryOfferPayload = StoryRecruitPayload | StoryBuffPayload;
+
+/** One-shot popularity / roster story offer. */
+export type StoryOfferMail = MailBase & {
+  kind: "historia";
+  sender: string;
+  subject: string;
+  status: "pendiente" | "aceptada" | "rechazada";
+  payload: StoryOfferPayload;
+};
+
 export type MailItem =
   | OfferMail
   | ReportMail
   | AlertMail
   | ContractMail
   | DepartureMail
-  | ScoutMail;
+  | ScoutMail
+  | MafiaMail
+  | StoryOfferMail;
 
 /** Newest first. */
 export type Mailbox = { items: MailItem[] };
@@ -105,7 +156,12 @@ function isOpenOffer(m: MailItem): m is OfferMail {
 
 /** Mail still waiting for an answer: never dropped to make room. */
 function isOpenMail(m: MailItem): boolean {
-  return isOpenOffer(m) || (m.kind === "ojeador" && m.status === "abierto");
+  return (
+    isOpenOffer(m) ||
+    (m.kind === "ojeador" && m.status === "abierto") ||
+    (m.kind === "mafia" && m.status === "pendiente") ||
+    (m.kind === "historia" && m.status === "pendiente")
+  );
 }
 
 /** Add mails that are not there yet (same id = same event), newest first. */

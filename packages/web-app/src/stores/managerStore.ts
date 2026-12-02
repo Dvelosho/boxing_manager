@@ -90,6 +90,21 @@ import {
   type OfficeContext,
 } from "@boxing-manager/sim-core/mail";
 import {
+  answerStoryOffer,
+  emptyStoryState,
+  fightMafiaLoan,
+  injuryBlocksTraining,
+  normalizeStoryState,
+  offerStoryEvents,
+  payMafiaLoan,
+  pruneStoryBuffs,
+  storyBonusSources,
+  storyFoodPerk,
+  syncCashStory,
+  type StoryRecruitSheet,
+  type StoryState,
+} from "@boxing-manager/sim-core/storyEvents";
+import {
   emptySponsorship,
   migrateSponsorship,
   foodSponsor,
@@ -192,7 +207,90 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     sponsorship: emptySponsorship(),
     mailbox: emptyMailbox(),
     scouting: emptyScouting(),
+    story: emptyStoryState(),
     updatedAt: now,
+  };
+}
+
+function clearExpiredInjuries(boxers: ManagerBoxer[], date: string): ManagerBoxer[] {
+  let changed = false;
+  const out = boxers.map((b) => {
+    if (!b.injury || date < b.injury.untilDate) return b;
+    changed = true;
+    return { ...b, injury: null };
+  });
+  return changed ? out : boxers;
+}
+
+function storyRecruitToBoxer(
+  sheet: StoryRecruitSheet,
+  gameDate: string,
+  createdAt: string,
+): ManagerBoxer {
+  return withTrainingDefaults(
+    {
+      id: sheet.id,
+      name: sheet.name,
+      nickname: sheet.nickname,
+      weightClass: sheet.weightClass,
+      heightCm: sheet.heightCm,
+      reachCm: sheet.reachCm,
+      weightKg: sheet.weightKg,
+      complexion: sheet.complexion,
+      fuerza: sheet.fuerza,
+      agilidad: sheet.agilidad,
+      vitalidad: sheet.vitalidad,
+      style: sheet.style,
+      learnedGuards: sheet.learnedGuards,
+      skills: sheet.skills,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      isRival: false,
+      createdAt,
+      age: sheet.age,
+    },
+    gameDate,
+  );
+}
+
+/** After cash/date moves: mafia loan, game over, and one-shot story offers. */
+function syncStoryWorld(input: {
+  story: StoryState;
+  gymState: GymState;
+  mailbox: Mailbox;
+  boxers: ManagerBoxer[];
+  gymId: string;
+  date: string;
+}): {
+  story: StoryState;
+  gymState: GymState;
+  mailbox: Mailbox;
+  boxers: ManagerBoxer[];
+} {
+  const boxers = clearExpiredInjuries(input.boxers, input.date);
+  let story = pruneStoryBuffs(input.story, input.date);
+  let { gymState, mailbox } = input;
+  ({ story, gymState, mailbox } = syncCashStory({
+    story,
+    gymState,
+    mailbox,
+    gymId: input.gymId,
+    date: input.date,
+  }));
+  const offered = offerStoryEvents({
+    story,
+    mailbox,
+    gymId: input.gymId,
+    date: input.date,
+    gymState,
+    rosterSize: boxers.filter((b) => !b.isRival).length,
+  });
+  return {
+    story: offered.story,
+    gymState,
+    mailbox: offered.mailbox,
+    boxers,
   };
 }
 
@@ -440,6 +538,7 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       scouting: normalizeScouting(parsed.scouting, gymState.popularity),
       sponsorship: office.sponsorship,
       mailbox: withAlertMail(office.mailbox, gymId, gymState, normalized, gameDate),
+      story: normalizeStoryState(parsed.story),
     };
   } catch {
     return emptySnapshot(uid);
@@ -478,6 +577,8 @@ type ManagerState = {
   mailbox: Mailbox;
   /** Scouts that are away (their reports arrive in the mail). */
   scouting: ScoutingState;
+  /** Mafia loan, popularity offers and temporary story buffs. */
+  story: StoryState;
   hydrated: boolean;
   loadForUid: (uid: string) => void;
   clear: () => void;
@@ -595,6 +696,19 @@ type ManagerState = {
     mailId: string,
     accept: boolean,
   ) => { ok: true; contract?: SponsorContract } | { ok: false; reason: string };
+  /** Accept or decline a popularity / roster story offer. */
+  answerStoryMail: (
+    mailId: string,
+    accept: boolean,
+  ) => { ok: true; boxer?: ManagerBoxer } | { ok: false; reason: string };
+  /** Pay the active mafia collection. */
+  payMafia: () => { ok: true } | { ok: false; reason: string };
+  /** Special fight vs the mafia boxer (always a loss; forgives the loan). */
+  fightMafia: (
+    boxerId: string,
+  ) =>
+    | { ok: true; summary: string; rounds: number }
+    | { ok: false; reason: string };
   /** Accept the open renewal offer of a contract. */
   renewContract: (
     contractId: string,
@@ -641,10 +755,22 @@ function commit(
       | "sponsorship"
       | "mailbox"
       | "scouting"
+      | "story"
     >
   >,
 ): boolean {
-  const { uid, gym, boxers, events, gameDate, gymState, sponsorship, mailbox, scouting } = get();
+  const {
+    uid,
+    gym,
+    boxers,
+    events,
+    gameDate,
+    gymState,
+    sponsorship,
+    mailbox,
+    scouting,
+    story,
+  } = get();
   // Without a uid, persist would write under a null key and leave React
   // state unchanged — callers (e.g. CreateGymPage) would look like a no-op.
   if (!uid) return false;
@@ -662,6 +788,7 @@ function commit(
     gymState: nextGymState,
     sponsorship: patch.sponsorship ?? sponsorship,
     scouting: patch.scouting ?? scouting,
+    story: patch.story ?? story,
     mailbox: withAlertMail(
       patch.mailbox ?? mailbox,
       gymIdOf(nextGym),
@@ -683,6 +810,7 @@ function commit(
     sponsorship: next.sponsorship,
     mailbox: next.mailbox,
     scouting: next.scouting,
+    story: next.story,
   });
   return true;
 }
@@ -697,6 +825,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   sponsorship: emptySponsorship(),
   mailbox: emptyMailbox(),
   scouting: emptyScouting(),
+  story: emptyStoryState(),
   hydrated: false,
 
   loadForUid: (uid) => {
@@ -712,6 +841,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       sponsorship: snap.sponsorship ?? emptySponsorship(),
       mailbox: snap.mailbox ?? emptyMailbox(),
       scouting: snap.scouting ?? emptyScouting(),
+      story: normalizeStoryState(snap.story),
       hydrated: true,
     });
     persist(snap);
@@ -728,6 +858,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       sponsorship: emptySponsorship(),
       mailbox: emptyMailbox(),
       scouting: emptyScouting(),
+      story: emptyStoryState(),
       hydrated: false,
     });
   },
@@ -1124,6 +1255,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   finishEvent: (id, result) => {
     const event = get().events.find((e) => e.id === id);
     if (!event || !isOpenEvent(event)) return;
+    if (get().story.mafiaStatus === "gameover") return;
     // The fight takes place on its date: the calendar catches up first.
     const fromDate = get().gameDate;
     const elapsed = Math.max(0, daysBetween(fromDate, event.date));
@@ -1139,6 +1271,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gymId: gymIdOf(get().gym),
       fromDate,
       days: elapsed,
+      foodPerk: storyFoodPerk(get().story, fromDate),
     });
     const week = advanceGym(fed.gymState, fightDate, rosterEntries(fed.boxers));
     const advanced = withPressPopularity(fed.boxers, week.boxerPopularity);
@@ -1242,13 +1375,22 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         : e,
     );
     const { boxers, events } = withoutDeparted(fought, closed, week.departures);
+    const synced = syncStoryWorld({
+      story: get().story,
+      gymState,
+      mailbox: office.mailbox,
+      boxers,
+      gymId,
+      date: fightDate,
+    });
     commit(set, get, {
       events,
-      boxers,
-      gymState,
+      boxers: synced.boxers,
+      gymState: synced.gymState,
       sponsorship: office.sponsorship,
-      mailbox: office.mailbox,
+      mailbox: synced.mailbox,
       scouting: desk.scouting,
+      story: synced.story,
       ...(elapsed > 0 ? { gameDate: fightDate } : {}),
     });
   },
@@ -1284,6 +1426,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   },
 
   answerOffer: (mailId, accept) => {
+    if (get().story.mafiaStatus === "gameover") {
+      return { ok: false, reason: "La partida terminó" };
+    }
     const rosterIds = get().roster().map((b) => b.id);
     const res = answerOfferIn(
       { sponsorship: get().sponsorship, mailbox: get().mailbox },
@@ -1304,6 +1449,101 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return { ok: true, ...(res.contract ? { contract: res.contract } : {}) };
   },
 
+  answerStoryMail: (mailId, accept) => {
+    if (get().story.mafiaStatus === "gameover") {
+      return { ok: false, reason: "La partida terminó" };
+    }
+    const roster = get().roster();
+    const res = answerStoryOffer(get().story, get().gymState, get().mailbox, {
+      mailId,
+      accept,
+      date: get().gameDate,
+      gymId: gymIdOf(get().gym),
+      rosterSize: roster.length,
+      weightClass: roster[0]?.weightClass,
+    });
+    if (!res.ok) return res;
+    let boxers = get().boxers;
+    let boxer: ManagerBoxer | undefined;
+    if (res.recruit) {
+      boxer = storyRecruitToBoxer(
+        res.recruit,
+        get().gameDate,
+        new Date().toISOString(),
+      );
+      boxers = [...boxers, boxer];
+    }
+    if (
+      !commit(set, get, {
+        story: res.story,
+        gymState: res.gymState,
+        mailbox: res.mailbox,
+        boxers,
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true, ...(boxer ? { boxer } : {}) };
+  },
+
+  payMafia: () => {
+    if (get().story.mafiaStatus === "gameover") {
+      return { ok: false, reason: "La partida terminó" };
+    }
+    const res = payMafiaLoan(
+      get().story,
+      get().gymState,
+      get().mailbox,
+      get().gameDate,
+    );
+    if (!res.ok) return res;
+    if (
+      !commit(set, get, {
+        story: res.story,
+        gymState: res.gymState,
+        mailbox: res.mailbox,
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true };
+  },
+
+  fightMafia: (boxerId) => {
+    if (get().story.mafiaStatus === "gameover") {
+      return { ok: false, reason: "La partida terminó" };
+    }
+    const boxer = get().boxers.find((b) => b.id === boxerId && !b.isRival);
+    if (!boxer) return { ok: false, reason: "Boxeador no encontrado" };
+    if (injuryBlocksTraining(boxer.injury, get().gameDate)) {
+      return { ok: false, reason: "Ese boxeador está lesionado" };
+    }
+    const res = fightMafiaLoan(get().story, get().gymState, get().mailbox, {
+      date: get().gameDate,
+      gymId: gymIdOf(get().gym),
+      boxerId: boxer.id,
+      boxerName: boxer.name,
+      vitalidad: boxer.vitalidad,
+    });
+    if (!res.ok) return res;
+    const boxers = get().boxers.map((b) =>
+      b.id === boxer.id
+        ? { ...b, injury: res.injury, losses: b.losses + 1 }
+        : b,
+    );
+    if (
+      !commit(set, get, {
+        story: res.story,
+        gymState: res.gymState,
+        mailbox: res.mailbox,
+        boxers,
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true, summary: res.summary, rounds: res.rounds };
+  },
+
   renewContract: (contractId) => {
     const mail = openOffers(get().mailbox, gymIdOf(get().gym)).find(
       (m) => m.offer.contractId === contractId,
@@ -1319,9 +1559,18 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     sponsorStaff(get().sponsorship, gymIdOf(get().gym), get().gameDate),
 
   trainBoxer: (boxerId, days) => {
+    if (get().story.mafiaStatus === "gameover") {
+      return { ok: false, reason: "La partida terminó" };
+    }
     const boxer = get().boxers.find((b) => b.id === boxerId);
     if (!boxer || boxer.isRival) {
       return { ok: false, reason: "Boxeador no encontrado" };
+    }
+    if (injuryBlocksTraining(boxer.injury, get().gameDate)) {
+      return {
+        ok: false,
+        reason: `${boxer.name} está lesionado hasta el ${boxer.injury!.untilDate}`,
+      };
     }
     if (days.length === 0) {
       return { ok: false, reason: "Agenda vacía" };
@@ -1333,7 +1582,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       startDate: fromDate,
       fightDates: get().upcomingFightDates(boxerId),
       budget: Math.max(0, get().gymState.cash),
-      bonuses: trainingBonusSources(get().gymState),
+      bonuses: [
+        ...trainingBonusSources(get().gymState),
+        ...storyBonusSources(get().story, fromDate),
+      ],
       discount: sponsor ? { pct: sponsor.pct, label: sponsor.brandName } : null,
     });
     if (!res.ok) return res;
@@ -1362,6 +1614,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       fromDate,
       days: days.length,
       training: { [boxerId]: days.map((d) => d.sessions.map((s) => s.type)) },
+      foodPerk: storyFoodPerk(get().story, fromDate),
     });
     const week = advanceGym(fed.gymState, toDate, rosterEntries(fed.boxers));
     const { boxers, events } = withoutDeparted(
@@ -1395,15 +1648,24 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       get().uid,
       gymId,
     );
+    const synced = syncStoryWorld({
+      story: get().story,
+      gymState: week.state,
+      mailbox: office.mailbox,
+      boxers,
+      gymId,
+      date: toDate,
+    });
     if (
       !commit(set, get, {
-        boxers,
+        boxers: synced.boxers,
         events,
         gameDate: toDate,
-        gymState: week.state,
+        gymState: synced.gymState,
         sponsorship: office.sponsorship,
-        mailbox: office.mailbox,
+        mailbox: synced.mailbox,
         scouting,
+        story: synced.story,
       })
     ) {
       return { ok: false, reason: "Sin sesión activa" };

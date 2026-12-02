@@ -104,6 +104,7 @@ export function BoxerProfilePage() {
   const { id } = useParams<{ id: string }>();
   const boxer = useManagerStore((s) => (id ? s.getBoxer(id) : undefined));
   const gym = useManagerStore((s) => s.gym);
+  const gameDate = useManagerStore((s) => s.gameDate);
   const events = useManagerStore((s) => s.events);
   const boxers = useManagerStore((s) => s.boxers);
 
@@ -136,6 +137,12 @@ export function BoxerProfilePage() {
           <p className="mt-1 text-xs">
             {boxer.age} años · {bodyLine(boxer)}
           </p>
+          {boxer.injury && gameDate < boxer.injury.untilDate && (
+            <p className="mt-1 text-xs text-amber-300" data-testid="profile-injury">
+              Lesión {boxer.injury.severity} ({boxer.injury.source}) hasta{" "}
+              {boxer.injury.untilDate}
+            </p>
+          )}
         </div>
         {!boxer.isRival && (
           <Link

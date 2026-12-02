@@ -1,0 +1,139 @@
+{
+  "version": "1.0",
+  "mafia": {
+    "cashBuffer": 500,
+    "firstMultiplier": 2,
+    "secondMultiplier": 5,
+    "firstDueDays": 3,
+    "secondDueDays": 3,
+    "injuryDays": {
+      "leve": 7,
+      "media": 14,
+      "grave": 28
+    },
+    "rounds": {
+      "lightMax": 3,
+      "mediumMax": 6,
+      "fightMax": 12
+    },
+    "mail": {
+      "sender": "Don Carmine",
+      "subject": "Un favor entre amigos",
+      "body": "Vi que la caja se puso fea. Te dejo plata para salir del pozo: es un préstamo de la familia. En tres días de juego cobramos el doble del monto base. Si no pagas, la cuenta sube. Puedes pagar… o pelear contra nuestro muchacho. Esto es parte de la historia del gym: no es un bug."
+    },
+    "escalationSubject": "La cuenta subió",
+    "escalationBody": "No pagaste a tiempo. Ahora la familia cobra cinco veces el monto base. Paga o pelea. No hay tercera advertencia."
+  },
+  "recruit": {
+    "excellentStat": [78, 88],
+    "otherStat": [38, 52],
+    "age": [18, 24],
+    "moves": ["jab", "cross", "hook", "uppercut"],
+    "moveSkill": [28, 36],
+    "moveCount": 2,
+    "guards": ["alta", "baja", "philly_shell", "peek_a_boo"],
+    "guardCount": 2,
+    "defaultWeightClass": "ligero",
+    "styles": ["estilista", "fajador", "contragolpeador"]
+  },
+  "events": [
+    {
+      "id": "pareja",
+      "tone": "romance",
+      "kind": "recruit",
+      "minGymSlots": 3,
+      "minGymPopularity": 40,
+      "requireFreeSlot": true,
+      "price": 0,
+      "excellentPrimary": "any",
+      "sender": "Valentina Ruiz",
+      "subject": "Mi pareja busca gym",
+      "body": "Hola. Vi tu gym en el circuito. Mi pareja boxea y quiere un lugar serio. Entra gratis si tienes cupo: tiene un atributo excelente. ¿Lo/la recibes?"
+    },
+    {
+      "id": "gato-saltador",
+      "tone": "gracioso",
+      "kind": "recruit",
+      "minGymSlots": 2,
+      "minGymPopularity": 15,
+      "requireFreeSlot": true,
+      "price": 0,
+      "excellentPrimary": "agilidad",
+      "sender": "Doña Marta (portera)",
+      "subject": "El pibe del gato en la cuerda",
+      "body": "Hay un pibe que entrena saltando con el gato del edificio. Es un desastre… pero vuela. Si tienes cupo, entra gratis. Su agilidad es excelente (el gato también)."
+    },
+    {
+      "id": "baile-viral",
+      "tone": "gracioso",
+      "kind": "buff",
+      "minGymSlots": 1,
+      "minGymPopularity": 20,
+      "requireFreeSlot": false,
+      "price": 220,
+      "durationDays": 10,
+      "sender": "Influencer 'PieLento'",
+      "subject": "Challenge del jab baile",
+      "body": "¡Viralicemos el gym! Por una módica inversión filmo un challenge de baile-boxeador. Tus pibes ganan más agilidad en cuerda/cardio y les dejo comida buena unos días. Sí, suena ridículo. Funciona."
+    },
+    {
+      "id": "obrero-muelle",
+      "tone": "serio",
+      "kind": "recruit",
+      "minGymSlots": 2,
+      "minGymPopularity": 25,
+      "requireFreeSlot": true,
+      "price": 0,
+      "excellentPrimary": "fuerza",
+      "sender": "Sindicato del Muelle",
+      "subject": "Un cargador que quiere pelear",
+      "body": "Hay un obrero del muelle que carga cajones desde los 16. Quiere boxear en serio. Si tienes cupo, entra gratis: su fuerza es excelente. No viene de farándula."
+    },
+    {
+      "id": "campamento-yunque",
+      "tone": "serio",
+      "kind": "buff",
+      "minGymSlots": 1,
+      "minGymPopularity": 30,
+      "requireFreeSlot": false,
+      "price": 350,
+      "durationDays": 12,
+      "sender": "Coach Hierro",
+      "subject": "Campamento del yunque",
+      "body": "Instalo un campamento corto de fuerza en tu gym. Cuesta, pero el trabajo de pesas rinde más y la comida premium va por mi cuenta unos días. Sin filtros: solo hierro y plato."
+    }
+  ],
+  "buffs": {
+    "baile-viral": {
+      "label": "Challenge PieLento",
+      "rules": [
+        { "sessions": ["cuerda", "cardio"], "channels": ["stat"], "gain": 0.35 }
+      ],
+      "food": { "quality": "buena", "discountPct": 1 }
+    },
+    "campamento-yunque": {
+      "label": "Campamento del yunque",
+      "rules": [
+        { "sessions": ["pesas", "sparring"], "channels": ["stat"], "gain": 0.4 }
+      ],
+      "food": { "quality": "premium", "discountPct": 1 }
+    }
+  },
+  "names": {
+    "pareja": {
+      "first": ["Camila", "Lucía", "Florencia", "Antonia", "Javiera", "Martina"],
+      "last": ["Rojas", "Soto", "Vargas", "Leiva", "Paredes", "Nuñez"],
+      "nicknames": ["La Pantera", "La Bruma", "La Estrella", "La Furia", "La Sombra"]
+    },
+    "gato-saltador": {
+      "first": ["Benja", "Tomi", "Lucho", "Kike", "Nico", "Fede"],
+      "last": ["Gato", "Salto", "Cuerda", "Piso", "Techo", "Patio"],
+      "nicknames": ["El Gato", "Saltarín", "Michi", "Cuerdita", "Patitas"]
+    },
+    "obrero-muelle": {
+      "first": ["Héctor", "Ramón", "Omar", "Víctor", "Sergio", "Raúl"],
+      "last": ["Mena", "Quintana", "Ibáñez", "Contreras", "Aguilera", "Salazar"],
+      "nicknames": ["El Yunque", "Cajón", "Muelle", "Grúa", "El Hierro"]
+    }
+  }
+}

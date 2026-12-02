@@ -40,6 +40,25 @@ function setCash(cash: number) {
   useManagerStore.setState({ gymState: { ...g, cash, weekBalanceStart: cash } });
 }
 
+/** Keep cash negative without triggering a new mafia loan (debt-system tests). */
+function holdMafiaDebt(date = START) {
+  useManagerStore.setState({
+    story: {
+      mafiaStatus: "active",
+      offeredIds: [],
+      buffs: [],
+      mafia: {
+        base: 600,
+        phase: "cobro1",
+        amountDue: 1200,
+        dueDate: "2026-03-05",
+        startedOn: date,
+        mailId: `mafia:test:${date}`,
+      },
+    },
+  });
+}
+
 function cash() {
   return useManagerStore.getState().gymState.cash;
 }
@@ -205,6 +224,7 @@ describe("costo de entrenamiento", () => {
     expect(cash()).toBe(10);
 
     setCash(-500);
+    holdMafiaDebt();
     const free = useManagerStore.getState().trainBoxer(b.id, [
       { sessions: [{ type: "saco", target: { kind: "move", id: "jab" } }, { type: "cuerda" }] },
       { sessions: [{ type: "sombra", target: { kind: "stance", id: "orthodox" } }, { type: "descanso" }] },
@@ -215,6 +235,7 @@ describe("costo de entrenamiento", () => {
 
   it("entrenar nunca deja la caja en negativo", () => {
     const b = setup();
+    holdMafiaDebt();
     const day = [{ sessions: [{ type: "sparring" as const }, { type: "defensivo" as const }] }];
     setCash(sessionCost({ type: "sparring" }) + sessionCost({ type: "defensivo" }));
     expect(useManagerStore.getState().trainBoxer(b.id, day).ok).toBe(true);
@@ -323,6 +344,8 @@ describe("cierre semanal", () => {
 
   it("con caja negativa avisa, da una semana de gracia y luego penaliza", () => {
     const b = setup();
+    // Active mafia loan: cash can stay negative without a new bailout.
+    holdMafiaDebt();
     setCash(20);
     useManagerStore.getState().trainBoxer(b.id, rest(7));
     expect(cash()).toBeLessThan(0);
@@ -335,6 +358,17 @@ describe("cierre semanal", () => {
     setCash(1e6);
     expect(useManagerStore.getState().upgradeGymLevel().ok).toBe(false);
     expect(useManagerStore.getState().buyGymSlot().ok).toBe(false);
+  });
+
+  it("el primer saldo negativo dispara el préstamo mafioso", () => {
+    const b = setup();
+    setCash(20);
+    useManagerStore.getState().trainBoxer(b.id, rest(7));
+    expect(useManagerStore.getState().story.mafiaStatus).toBe("active");
+    expect(cash()).toBe(500);
+    expect(
+      useManagerStore.getState().mailbox.items.some((m) => m.kind === "mafia"),
+    ).toBe(true);
   });
 
   it("un boxeador demasiado popular avisa antes de irse y se va con sus peleas pendientes", () => {

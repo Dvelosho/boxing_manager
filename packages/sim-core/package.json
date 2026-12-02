@@ -78,6 +78,10 @@
       "types": "./dist/scouting.d.ts",
       "import": "./dist/scouting.js"
     },
+    "./storyEvents": {
+      "types": "./dist/storyEvents.d.ts",
+      "import": "./dist/storyEvents.js"
+    },
     "./types": {
       "types": "./dist/types.d.ts",
       "import": "./dist/types.js"
