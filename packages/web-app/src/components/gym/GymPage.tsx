@@ -14,6 +14,7 @@ import { useManagerStore } from "../../stores/managerStore";
 import { SponsorsPage } from "../sponsors/SponsorsPage";
 import { FacilitiesSection } from "./FacilitiesSection";
 import { TrainersSection } from "./TrainersSection";
+import { LedgerSection } from "./LedgerSection";
 import { WeeklyReportCard } from "./WeeklyReportCard";
 
 const TABS = [
@@ -237,6 +238,11 @@ export function GymPage() {
               </p>
             </Card>
           )}
+
+          <LedgerSection
+            ledger={gymState.ledger}
+            historyLines={gymState.reports.flatMap((r) => r.lines)}
+          />
 
           <div className="flex flex-col gap-2" data-testid="gym-reports">
             <h2 className="font-display text-lg">Informe semanal</h2>

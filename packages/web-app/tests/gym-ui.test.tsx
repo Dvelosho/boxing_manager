@@ -1,4 +1,5 @@
 import { foodOf } from "./helpers/food";
+import { passDays } from "./helpers/time";
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -142,14 +143,24 @@ describe("Pantalla Finanzas", () => {
     expect(avisos.some((t) => /Penalizaciones por deuda/.test(t ?? ""))).toBe(true);
   });
 
+  it("lista tipos de movimiento, totales e historial en Finanzas", () => {
+    seed();
+    passDays(1);
+    renderAt("/finanzas");
+    expect(screen.getByTestId("ledger-section")).toBeInTheDocument();
+    expect(screen.getByTestId("ledger-kind-comida")).toBeInTheDocument();
+    expect(screen.getByTestId("ledger-kind-premio")).toBeInTheDocument();
+    expect(screen.getByTestId("ledger-total-comida")).toBeInTheDocument();
+    expect(screen.getAllByTestId("ledger-line").length).toBeGreaterThan(0);
+  });
+
   it("muestra el informe semanal después de un cierre", () => {
     const b = seed();
-    const res = useManagerStore.getState().trainBoxer(
-      b.id,
-      Array.from({ length: 7 }, () => ({ sessions: [] })),
-    );
-    if (!res.ok) throw new Error(res.reason);
-    const expenses = gymConfig.levels[0]!.upkeep + foodOf(res);
+    passDays(7);
+    const food = useManagerStore.getState().gymState.reports[0]?.lines
+      .filter((l) => l.kind === "comida")
+      .reduce((n, l) => n + Math.abs(l.amount), 0) ?? 0;
+    const expenses = gymConfig.levels[0]!.upkeep + food;
     renderAt("/finanzas");
     const report = screen.getByTestId("weekly-report");
     expect(within(report).getByTestId("report-expenses")).toHaveTextContent(`$${expenses}`);
@@ -166,7 +177,7 @@ describe("Pantalla Finanzas", () => {
         .boxers.map((x) => (x.id === b.id ? { ...x, popularity: 90 } : x)),
       gymState: { ...useManagerStore.getState().gymState, departureRisk: { [b.id]: 1 } },
     });
-    useManagerStore.getState().trainBoxer(b.id, [{ sessions: [] }]);
+    passDays(1);
     renderAt("/correo");
     expect(screen.getByTestId("mail-item-aviso")).toHaveTextContent(/Sofía Vega quiere irse/);
   });

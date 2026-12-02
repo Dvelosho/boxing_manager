@@ -1,4 +1,5 @@
 import { foodOf, foodSpent } from "./helpers/food";
+import { passDays } from "./helpers/time";
 import { beforeEach, describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -65,8 +66,7 @@ describe("Home", () => {
 
   it("avisa del préstamo mafioso al primer saldo negativo", () => {
     const b = seed(-120);
-    const res = useManagerStore.getState().trainBoxer(b.id, [{ sessions: [] }]);
-    if (!res.ok) throw new Error(res.reason);
+    passDays(1);
     renderAt("/");
     // Bailout leaves the cash buffer of the mafia loan (shown in header, not home body).
     expect(useManagerStore.getState().gymState.cash).toBe(500);
@@ -122,7 +122,7 @@ describe("Entrenamiento con costo", () => {
     await user.click(screen.getByTestId("confirm-training"));
     await user.click(screen.getByTestId("confirm-training-accept"));
     expect(await screen.findByTestId("training-summary")).toBeInTheDocument();
-    expect(useManagerStore.getState().gymState.cash).toBe(-foodSpent());
+    expect(useManagerStore.getState().gymState.cash).toBe(0);
   });
 
   it("el saldo ya comprometido en la agenda bloquea la siguiente sesión de pago", async () => {

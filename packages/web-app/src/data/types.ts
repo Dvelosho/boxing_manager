@@ -14,6 +14,7 @@ import type {
   BoxerInjury,
   StoryState,
 } from "@boxing-manager/sim-core/storyEvents";
+import type { TrainingDay } from "@boxing-manager/sim-core/training";
 import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
 
 export type ManagerGym = {
@@ -171,15 +172,49 @@ export type StoredWeighIn = WeighInResult & {
   date: string;
 };
 
-/** One past calendar day: training sessions or an empty day note. */
+/** What a gym boxer did (or did not do) on a calendar day. */
+export type DayLogBoxerStatus = "trained" | "idle" | "injured";
+
+export type DayLogDelta = {
+  id: string;
+  from: number;
+  to: number;
+};
+
+/** One boxer line inside a day report. */
+export type DayLogBoxerEntry = {
+  boxerId: string;
+  boxerName: string;
+  /** Defaults to "trained" when missing in older saves. */
+  status?: DayLogBoxerStatus;
+  /** Session labels (empty when idle / injured / descanso-only). */
+  sessions: string[];
+  /** Raw session type ids for nutrition burn (not shown in UI). */
+  sessionTypes?: string[];
+  skillDeltas?: DayLogDelta[];
+  statDeltas?: DayLogDelta[];
+  aptitudeDeltas?: DayLogDelta[];
+  /** Injury severity while status is injured. */
+  injurySeverity?: string;
+  /** Days of injury left at the start of this day. */
+  injuryDaysLeftBefore?: number;
+  /** Days of injury left after this day ends. */
+  injuryDaysLeftAfter?: number;
+};
+
+/** One calendar day report for the home strip. */
 export type DayLogEntry = {
   date: string;
-  /** Boxers who trained that day (empty → “nada que informar”). */
-  training: {
-    boxerId: string;
-    boxerName: string;
-    sessions: string[];
-  }[];
+  /** Per-boxer lines (trained / idle / injured). */
+  training: DayLogBoxerEntry[];
+};
+
+/** Remaining multi-day training plan waiting for future game dates. */
+export type PendingTrainingPlan = {
+  boxerId: string;
+  /** Remaining agenda days; index 0 applies on `nextDate`. */
+  days: TrainingDay[];
+  nextDate: string;
 };
 
 export type ManagerEvent = {
@@ -236,6 +271,8 @@ export type ManagerSnapshot = {
   gameTime?: string;
   /** Past-day training reports for the home calendar strip. */
   dayLog?: DayLogEntry[];
+  /** Multi-day training plans waiting for future dates. */
+  pendingTraining?: PendingTrainingPlan[];
   /**
    * Manager's cash, gym level, slots, popularity and weekly finances. `gym`
    * holds the gym's identity (name, city). Missing in saves made before it:

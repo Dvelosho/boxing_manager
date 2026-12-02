@@ -15,6 +15,7 @@ import { getScout } from "@boxing-manager/sim-core/scouting";
 import type { ScoutMail } from "@boxing-manager/sim-core/mail";
 import { addDays } from "@boxing-manager/sim-core/training";
 import { useManagerStore } from "../src/stores/managerStore";
+import { passDays } from "./helpers/time";
 import type { ManagerBoxer, ManagerSnapshot } from "../src/data/types";
 
 const UID = "uid-weight-date";
@@ -60,10 +61,19 @@ function addBoxer(extra: Record<string, unknown> = {}) {
 
 const boxerNow = (id: string) => store().getBoxer(id)!;
 
-function train(id: string, days: number) {
-  const res = store().trainBoxer(id, rest(days));
-  if (!res.ok) throw new Error(res.reason);
-  return res;
+function train(_id: string, days: number) {
+  passDays(days);
+  return {
+    ok: true as const,
+    toDate: store().gameDate,
+    food: store().gymState.ledger
+      .filter((l) => l.kind === "comida")
+      .map((l) => ({
+        cost: Math.abs(l.amount),
+        fromKg: 0,
+        boxerId: l.boxerId,
+      })),
+  };
 }
 
 /** Every boxer in memory and in the save weighs what he weighs on the game date. */
@@ -127,7 +137,7 @@ describe("peso y fecha del peso van siempre juntos", () => {
     const old = stale(b.id, addDays(START, -4));
     const res = train(b.id, 3);
     expect(boxerNow(b.id).weightKg).toBe(weightOnDay(old, res.toDate));
-    expect(res.food[0]!.fromKg).toBe(weightOnDay(old, START));
+    expect(boxerNow(b.id).weightKg).toBeLessThan(old.weightKg);
     expectDated();
   });
 

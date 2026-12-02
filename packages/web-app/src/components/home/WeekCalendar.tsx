@@ -26,6 +26,7 @@ export function WeekCalendar({ days }: Props) {
             data-testid={`calendar-day-${day.index}`}
             data-today={day.isToday ? "true" : "false"}
             data-marker={day.marker}
+            data-has-fight={day.hasFight ? "true" : "false"}
             aria-label={`${day.dateLabel}: ${day.summary}`}
             className={`flex min-h-[5.5rem] flex-col rounded-md border p-1.5 text-left text-[10px] leading-tight sm:text-xs ${
               day.isToday
@@ -44,6 +45,14 @@ export function WeekCalendar({ days }: Props) {
             <p className="mt-0.5 font-display text-sm sm:text-base">
               {day.date.split("-")[2]}
             </p>
+            {day.hasFight && (
+              <p
+                className="mt-1 text-center text-[9px] font-semibold uppercase tracking-wide text-amber-300 sm:text-[10px]"
+                data-testid={`calendar-pelea-${day.index}`}
+              >
+                pelea
+              </p>
+            )}
             <p
               className={`mt-auto pt-1 text-center font-display text-lg leading-none ${
                 day.marker === "event" ? "text-sky-400" : "text-red-400"

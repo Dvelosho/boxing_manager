@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useManagerStore } from "../src/stores/managerStore";
+import { passDays } from "./helpers/time";
 
 const START = "2026-03-02";
 
@@ -92,7 +93,7 @@ describe("trainBoxer", () => {
     setup();
   });
 
-  it("avanza la fecha, aplica sesiones y persiste por uid", () => {
+  it("aplica hoy sin avanzar el reloj y agenda el resto", () => {
     const boxer = useManagerStore.getState().roster()[0]!;
     const res = useManagerStore.getState().trainBoxer(boxer.id, [
       { sessions: [{ type: "saco", target: { kind: "move", id: "jab" } }] },
@@ -100,16 +101,25 @@ describe("trainBoxer", () => {
       { sessions: [] },
     ]);
     expect(res.ok).toBe(true);
+    if (!res.ok) return;
     const state = useManagerStore.getState();
-    expect(state.gameDate).toBe("2026-03-05");
+    expect(state.gameDate).toBe(START);
+    expect(res.scheduledDays).toBe(2);
+    expect(state.pendingTraining).toHaveLength(1);
     expect(state.getBoxer(boxer.id)!.skills.jab).toBeGreaterThan(20);
-    expect(state.getBoxer(boxer.id)!.careerDays).toBe(3);
+    expect(state.getBoxer(boxer.id)!.careerDays).toBe(1);
 
-    state.clear();
+    passDays(2);
+    const after = useManagerStore.getState();
+    expect(after.gameDate).toBe("2026-03-04");
+    expect(after.getBoxer(boxer.id)!.careerDays).toBe(3);
+    expect(after.pendingTraining).toHaveLength(0);
+
+    after.clear();
     useManagerStore.getState().loadForUid("uid-train");
-    expect(useManagerStore.getState().gameDate).toBe("2026-03-05");
+    expect(useManagerStore.getState().gameDate).toBe("2026-03-04");
     expect(useManagerStore.getState().getBoxer(boxer.id)!.skills.jab).toBe(
-      state.getBoxer(boxer.id)!.skills.jab,
+      after.getBoxer(boxer.id)!.skills.jab,
     );
   });
 
@@ -137,7 +147,8 @@ describe("trainBoxer", () => {
       { sessions: [{ type: "descanso" }] },
     ]);
     expect(ok.ok).toBe(true);
-    expect(useManagerStore.getState().gameDate).toBe("2026-03-04");
+    expect(useManagerStore.getState().gameDate).toBe(START);
+    expect(useManagerStore.getState().pendingTraining[0]?.days).toHaveLength(1);
   });
 
   it("no deja entrenar más allá de la fecha de la pelea", () => {
@@ -151,7 +162,7 @@ describe("trainBoxer", () => {
     expect(res.ok).toBe(false);
   });
 
-  it("envejece a los demás boxeadores del plantel al avanzar", () => {
+  it("envejece a los demás boxeadores del plantel al pasar el día", () => {
     const a = useManagerStore.getState().roster()[0]!;
     const b = useManagerStore.getState().addBoxer({
       name: "Otro",
@@ -166,6 +177,8 @@ describe("trainBoxer", () => {
       age: 25,
     });
     useManagerStore.getState().trainBoxer(a.id, [{ sessions: [] }]);
+    expect(useManagerStore.getState().getBoxer(b.id)!.careerDays).toBe(0);
+    passDays(1);
     expect(useManagerStore.getState().getBoxer(b.id)!.careerDays).toBe(1);
   });
 
@@ -193,5 +206,61 @@ describe("finishEvent y calendario", () => {
     expect(useManagerStore.getState().gameDate).toBe("2026-03-12");
     expect(useManagerStore.getState().getBoxer(boxer.id)!.careerDays).toBe(10);
     expect(useManagerStore.getState().getBoxer(boxer.id)!.wins).toBe(1);
+  });
+});
+
+describe("informes al pasar el día", () => {
+  it("lista entrenó / no hizo nada / lesionado con días restantes", () => {
+    const a = setup("uid-day-report");
+    // Level-1 gym has 2 slots: replace the second roster spot via setState.
+    const idleId = "b-idle";
+    const injuredId = "b-hurt";
+    useManagerStore.setState({
+      boxers: [
+        ...useManagerStore.getState().boxers.filter((x) => x.isRival || x.id === a.id),
+        {
+          ...a,
+          id: idleId,
+          name: "Idle",
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      gymState: {
+        ...useManagerStore.getState().gymState,
+        extraSlots: 1,
+      },
+    });
+    useManagerStore.setState({
+      boxers: [
+        ...useManagerStore.getState().boxers,
+        {
+          ...a,
+          id: injuredId,
+          name: "Herido",
+          createdAt: new Date().toISOString(),
+          injury: {
+            severity: "leve",
+            untilDate: "2026-03-09",
+            source: "test",
+          },
+        },
+      ],
+    });
+    useManagerStore.getState().trainBoxer(a.id, [
+      { sessions: [{ type: "saco", target: { kind: "move", id: "jab" } }] },
+    ]);
+    passDays(1);
+    const log = useManagerStore
+      .getState()
+      .dayLog.find((d) => d.date === START)!;
+    const trained = log.training.find((t) => t.boxerId === a.id)!;
+    const idle = log.training.find((t) => t.boxerId === idleId)!;
+    const hurt = log.training.find((t) => t.boxerId === injuredId)!;
+    expect(trained.status).toBe("trained");
+    expect(trained.sessions.length).toBeGreaterThan(0);
+    expect(idle.status).toBe("idle");
+    expect(hurt.status).toBe("injured");
+    expect(hurt.injuryDaysLeftBefore).toBe(7);
+    expect(hurt.injuryDaysLeftAfter).toBe(6);
   });
 });

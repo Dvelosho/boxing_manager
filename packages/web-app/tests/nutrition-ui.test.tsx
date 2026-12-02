@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "../src/components/layout/AppShell";
 import { NutritionPage } from "../src/components/nutrition/NutritionPage";
 import { useManagerStore } from "../src/stores/managerStore";
+import { passDays } from "./helpers/time";
 import { mailOffer } from "./helpers/sponsors";
 
 vi.mock("../src/auth/AuthContext", () => ({
@@ -133,7 +134,7 @@ describe("pantalla de nutrición", () => {
     expect(screen.getByTestId("class-progress")).toBeInTheDocument();
 
     const days = 30;
-    store().trainBoxer(b.id, Array.from({ length: days }, () => ({ sessions: [] })));
+    passDays(days);
     first.unmount();
     renderAt(`/nutricion?boxeador=${b.id}`);
     await user.click(screen.getByTestId("class-confirm-ligero"));

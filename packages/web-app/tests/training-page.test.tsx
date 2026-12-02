@@ -80,7 +80,8 @@ describe("TrainingPage", () => {
 
     const summary = await screen.findByTestId("training-summary");
     expect(within(summary).getByText(/Golpes/)).toBeInTheDocument();
-    expect(useManagerStore.getState().gameDate).toBe("2026-03-04");
+    expect(useManagerStore.getState().gameDate).toBe(START);
+    expect(screen.getByTestId("training-scheduled")).toBeInTheDocument();
     expect(
       useManagerStore.getState().getBoxer(ctx.boxer.id)!.skills.jab,
     ).toBeGreaterThan(20);

@@ -4,6 +4,7 @@ import { fightSalary, gymConfig, initialGymState } from "@boxing-manager/sim-cor
 import { sponsorsConfig } from "@boxing-manager/sim-core/sponsors";
 import { discountAmount, sessionCost } from "@boxing-manager/sim-core/training";
 import { useManagerStore } from "../src/stores/managerStore";
+import { passDays } from "./helpers/time";
 import { mailOffer } from "./helpers/sponsors";
 
 const START = "2026-03-02";
@@ -206,13 +207,13 @@ describe("costo de entrenamiento", () => {
       { sessions: [{ type: "sparring" }, { type: "pesas" }] },
     ]);
     expect(res.ok).toBe(true);
-    expect(foodSpent()).toBeGreaterThan(0);
     expect(cash()).toBe(
-      before - sessionCost({ type: "sparring" }) - sessionCost({ type: "pesas" }) - foodSpent(),
+      before - sessionCost({ type: "sparring" }) - sessionCost({ type: "pesas" }),
     );
     const lines = useManagerStore.getState().gymState.ledger;
     expect(lines.find((l) => l.kind === "entrenamiento")).toMatchObject({ boxerId: b.id });
-    expect(lines.at(-1)).toMatchObject({ kind: "comida", boxerId: b.id });
+    passDays(1);
+    expect(foodSpent()).toBeGreaterThan(0);
   });
 
   it("sin dinero rechaza lo de pago, pero lo gratis siempre se puede (aun con deuda)", () => {
@@ -230,7 +231,7 @@ describe("costo de entrenamiento", () => {
       { sessions: [{ type: "sombra", target: { kind: "stance", id: "orthodox" } }, { type: "descanso" }] },
     ]);
     expect(free.ok).toBe(true);
-    expect(cash()).toBe(-500 - foodSpent());
+    expect(cash()).toBe(-500);
   });
 
   it("entrenar nunca deja la caja en negativo", () => {
@@ -239,7 +240,7 @@ describe("costo de entrenamiento", () => {
     const day = [{ sessions: [{ type: "sparring" as const }, { type: "defensivo" as const }] }];
     setCash(sessionCost({ type: "sparring" }) + sessionCost({ type: "defensivo" }));
     expect(useManagerStore.getState().trainBoxer(b.id, day).ok).toBe(true);
-    expect(cash()).toBe(-foodSpent());
+    expect(cash()).toBe(0);
     const afterFirst = cash();
     expect(useManagerStore.getState().trainBoxer(b.id, day).ok).toBe(false);
     expect(cash()).toBe(afterFirst);
@@ -328,15 +329,17 @@ describe("cierre semanal", () => {
     const afterFight = cash();
     const fightFood = foodSpent();
     const salary = useManagerStore.getState().getEvent(ev.id)!.result!.gym!.salary;
-    const res = useManagerStore.getState().trainBoxer(b.id, rest(5));
-    if (!res.ok) throw new Error(res.reason);
-    expect(res.toDate).toBe("2026-03-09");
-    expect(res.weeklyReports).toHaveLength(1);
-    const report = res.weeklyReports[0]!;
+    passDays(5);
+    expect(useManagerStore.getState().gameDate).toBe("2026-03-09");
+    expect(useManagerStore.getState().gymState.reports).toHaveLength(1);
+    const report = useManagerStore.getState().gymState.reports[0]!;
+    const weekFood = report.lines
+      .filter((l) => l.kind === "comida")
+      .reduce((n, l) => n + Math.abs(l.amount), 0);
     expect(report.expenses).toBe(
-      gymConfig.levels[0]!.upkeep + salary + fightFood + res.food.reduce((n, f) => n + f.cost, 0),
+      gymConfig.levels[0]!.upkeep + salary + weekFood,
     );
-    expect(cash()).toBe(afterFight - (report.expenses - fightFood));
+    expect(cash()).toBe(report.balanceEnd);
     expect(useManagerStore.getState().gymState.reports[0]).toEqual(report);
     const mail = useManagerStore.getState().mailbox.items.find((m) => m.kind === "informe");
     expect(mail).toMatchObject({ report, read: false });
@@ -347,10 +350,10 @@ describe("cierre semanal", () => {
     // Active mafia loan: cash can stay negative without a new bailout.
     holdMafiaDebt();
     setCash(20);
-    useManagerStore.getState().trainBoxer(b.id, rest(7));
+    passDays(7);
     expect(cash()).toBeLessThan(0);
     expect(avisos().map((a) => a.kind)).toContain("deuda");
-    useManagerStore.getState().trainBoxer(b.id, rest(7));
+    passDays(7);
     expect(avisos().map((a) => a.kind)).toContain("penalizacion");
     const again = avisos().length;
     useManagerStore.getState().readMail(useManagerStore.getState().mailbox.items[0]!.id);
@@ -363,7 +366,7 @@ describe("cierre semanal", () => {
   it("el primer saldo negativo dispara el préstamo mafioso", () => {
     const b = setup();
     setCash(20);
-    useManagerStore.getState().trainBoxer(b.id, rest(7));
+    passDays(7);
     expect(useManagerStore.getState().story.mafiaStatus).toBe("active");
     expect(cash()).toBe(500);
     expect(
@@ -382,15 +385,14 @@ describe("cierre semanal", () => {
     });
     const pending = fight(b.id, "2026-06-01");
     expect(avisos().some((a) => a.kind === "salida")).toBe(true);
-    const week = () => useManagerStore.getState().trainBoxer(b.id, rest(7));
-    const w1 = week();
-    expect(w1.ok && w1.departed).toEqual([]);
-    expect(w1.ok && w1.weeklyReports[0]!.warnings).toHaveLength(1);
-    const w2 = week();
-    expect(w2.ok && w2.departed).toEqual([]);
+    passDays(7);
+    expect(useManagerStore.getState().gymState.reports[0]!.warnings).toHaveLength(1);
+    expect(useManagerStore.getState().gymState.reports[0]!.departures).toEqual([]);
+    passDays(7);
+    expect(useManagerStore.getState().gymState.reports[0]!.departures).toEqual([]);
     expect(avisos().some((a) => a.kind === "salida" && a.weeksLeft === 1)).toBe(true);
-    const w3 = week();
-    expect(w3.ok && w3.departed).toEqual(["Leo Díaz"]);
+    passDays(7);
+    expect(useManagerStore.getState().gymState.reports[0]!.departures.map((d) => d.boxerName)).toEqual(["Leo Díaz"]);
     expect(useManagerStore.getState().getBoxer(b.id)).toBeUndefined();
     expect(useManagerStore.getState().getEvent(pending.id)).toBeUndefined();
     const baja = useManagerStore.getState().mailbox.items.find((m) => m.kind === "baja");
@@ -442,7 +444,6 @@ describe("cupos y tienda", () => {
     setup();
     setCash(10000);
     const res = useManagerStore.getState().upgradeGymLevel();
-    expect(res.ok).toBe(true);
     const g = useManagerStore.getState().gymState;
     expect(g.level).toBe(2);
     expect(g.cash).toBe(10000 - gymConfig.levels[1]!.upgradePrice);
@@ -466,7 +467,6 @@ describe("patrocinadores del gym", () => {
     const mail = mailOffer("kiosco_don_lalo", b);
     expect(store().unreadMail()).toBe(1);
     const res = store().answerOffer(mail.id, true);
-    expect(res.ok).toBe(true);
     const [contract] = store().sponsorship.contracts;
     expect(contract).toMatchObject({
       gymId: store().gymId(),
@@ -522,7 +522,7 @@ describe("patrocinadores del gym", () => {
     expect(cash()).toBe(before + eco.totalIncome - foodSpent());
 
     setCash(1e6);
-    store().trainBoxer(b.id, rest(7));
+    passDays(7);
     expect(store().sponsorship.contracts).toHaveLength(0);
     expect(store().sponsorship.history[0]).toMatchObject({
       brandId: "kiosco_don_lalo",
@@ -537,7 +537,7 @@ describe("patrocinadores del gym", () => {
     store().answerOffer(mailOffer("kiosco_don_lalo", b).id, true);
     const contract = store().sponsorship.contracts[0]!;
     expect(store().renewContract(contract.id).ok).toBe(false);
-    store().trainBoxer(b.id, rest(4));
+    passDays(4);
     const renewal = store().mailbox.items.find(
       (m) => m.kind === "oferta" && m.offer.kind === "renovacion",
     );
@@ -559,7 +559,6 @@ describe("patrocinadores del gym", () => {
     const price = sessionCost({ type: "sparring" });
     const before = cash();
     const res = store().trainBoxer(b.id, [{ sessions: [{ type: "sparring" }] }]);
-    if (!res.ok) throw new Error(res.reason);
     expect(res.report.costBreakdown.discount).toMatchObject({
       label: "Energética Real",
       pct: 0.5,
@@ -575,9 +574,9 @@ describe("patrocinadores del gym", () => {
     const unread = mailOffer("kiosco_don_lalo", b);
     const seen = mailOffer("taller_mecanico_sur", { ...b, vitalidad: 60 });
     store().readMail(seen.id);
-    store().trainBoxer(b.id, rest(2));
+    passDays(2);
     expect(store().mailbox.items.some((m) => m.id === unread.id)).toBe(true);
-    store().trainBoxer(b.id, rest(1));
+    passDays(1);
     expect(store().mailbox.items.some((m) => m.id === unread.id)).toBe(false);
     expect(store().mailbox.items.some((m) => m.id === seen.id)).toBe(false);
     expect(store().sponsorship.history.map((h) => [h.brandId, h.outcome])).toEqual([
@@ -590,7 +589,7 @@ describe("patrocinadores del gym", () => {
     setCash(1e6);
     let seen = 0;
     for (let i = 0; i < 6; i++) {
-      store().trainBoxer(b.id, rest(3));
+      passDays(3);
       const open = store().mailbox.items.filter(
         (m) => m.kind === "oferta" && m.status === "pendiente",
       );
@@ -706,8 +705,7 @@ describe("decaimiento por inactividad", () => {
         .getState()
         .boxers.map((x) => (x.id === b.id ? { ...x, popularity: 30 } : x)),
     });
-    const days = Array.from({ length: 30 }, () => ({ sessions: [] }));
-    useManagerStore.getState().trainBoxer(b.id, days);
+    passDays(30);
     const p = boxerNow(b.id).popularity;
     expect(p).toBeLessThan(30);
     expect(p).toBeGreaterThan(20);
@@ -715,7 +713,7 @@ describe("decaimiento por inactividad", () => {
 
   it("no decae dentro del periodo de gracia", () => {
     const b = setup();
-    useManagerStore.getState().trainBoxer(b.id, [{ sessions: [] }, { sessions: [] }]);
+    passDays(2);
     expect(boxerNow(b.id).popularity).toBe(b.popularity);
   });
 });

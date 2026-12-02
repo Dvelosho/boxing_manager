@@ -11,6 +11,7 @@ import { TrainingPage } from "../src/components/training/TrainingPage";
 import { TrainersSection } from "../src/components/gym/TrainersSection";
 import { mailPath } from "../src/data/mailLabels";
 import { useManagerStore } from "../src/stores/managerStore";
+import { passDays } from "./helpers/time";
 import { mailOffer } from "./helpers/sponsors";
 
 vi.mock("../src/auth/AuthContext", () => ({
@@ -216,7 +217,7 @@ describe("Correo", () => {
   it("una oferta sin responder desaparece a los 3 días de juego", () => {
     const b = seed();
     const mail = mailOffer("energetica_real", b);
-    store().trainBoxer(b.id, rest(3));
+    passDays(3);
     expect(store().mailbox.items.some((m) => m.id === mail.id)).toBe(false);
     renderAt(mailPath(mail.id));
     expect(screen.getByTestId("mail-missing")).toBeInTheDocument();
@@ -230,7 +231,7 @@ describe("Correo", () => {
     expect(screen.getByTestId("renew-kiosco_don_lalo")).toBeDisabled();
     unmount();
 
-    store().trainBoxer(b.id, rest(4));
+    passDays(4);
     renderAt("/correo");
     expect(
       screen

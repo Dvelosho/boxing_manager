@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { facilitiesUpkeep } from "@boxing-manager/sim-core/staff";
 import { useManagerStore } from "../src/stores/managerStore";
+import { passDays } from "./helpers/time";
 
 const START = "2026-03-02";
 
@@ -66,8 +67,7 @@ describe("entrenadores en la tienda", () => {
     const b = useManagerStore.getState().roster()[0]!;
     useManagerStore.getState().hireTrainer("general_1");
     const before = gym().cash;
-    const res = useManagerStore.getState().trainBoxer(b.id, week());
-    expect(res.ok).toBe(true);
+    passDays(7);
     const report = gym().reports[0]!;
     const wage = report.lines.find((l) => l.kind === "sueldo");
     expect(wage?.amount).toBe(-60);
@@ -121,7 +121,7 @@ describe("prensa y popularidad", () => {
     const b = setup({ level: 2, popularity: 10 });
     useManagerStore.getState().upgradeFacility("prensa");
     const popBefore = useManagerStore.getState().getBoxer(b.id)!.popularity;
-    useManagerStore.getState().trainBoxer(b.id, week());
+    passDays(7);
     expect(gym().reports[0]!.press?.gym).toBeGreaterThan(0);
     expect(useManagerStore.getState().getBoxer(b.id)!.popularity).toBeGreaterThan(popBefore);
   });
