@@ -235,9 +235,11 @@ function applyDefensive(
       actor.state.guarding = true;
       break;
     case "esquiva":
+    case "esquiva_adelante":
       actor.state.evasion = Math.min(0.9, actor.state.evasion + 0.35);
       break;
     case "juegoPies":
+    case "juegoPies_atras":
       actor.state.evasion = Math.min(0.9, actor.state.evasion + 0.15);
       actor.state.energy = Math.min(
         actor.state.energyMax,

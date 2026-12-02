@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { actionPreview } from "../src/actionPreview.js";
+import { getCatalogAction } from "../src/catalog.js";
+import { createFighterProfile, isActionUnlocked, DEFAULT_SKILL_CONFIG } from "../src/unlocks.js";
+import { ENGINE_VERSION } from "../src/engineVersion.js";
+
+describe("strong / defense action variants", () => {
+  it("bakes +30% damage and +40% energy vs base; ritmoBonus 2", () => {
+    const jab = getCatalogAction("jab")!;
+    const fuerte = getCatalogAction("jab_fuerte")!;
+    expect(fuerte.variantOf).toBe("jab");
+    expect(fuerte.baseDamage).toBe(Math.round(jab.baseDamage! * 1.3));
+    expect(fuerte.baseEnergyCost).toBe(Math.round(jab.baseEnergyCost! * 1.4));
+    expect(fuerte.ritmoBonus).toBe(2);
+    expect(getCatalogAction("esquiva_adelante")?.distanceDelta).toBe(-1);
+  });
+
+  it("unlocks fuerte when parent skill ≥ 70 without own skill entry", () => {
+    const low = createFighterProfile({ skills: { jab: 69 } });
+    const high = createFighterProfile({ skills: { jab: 70 } });
+    expect(
+      isActionUnlocked("jab_fuerte", low, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("locked");
+    expect(
+      isActionUnlocked("jab_fuerte", high, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("learned");
+  });
+
+  it("defense basics and esquiva_adelante are plan-learned", () => {
+    const p = createFighterProfile({ skills: { jab: 30 } });
+    expect(isActionUnlocked("esquiva", p, DEFAULT_SKILL_CONFIG).status).toBe(
+      "learned",
+    );
+    expect(
+      isActionUnlocked("esquiva_adelante", p, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("learned");
+  });
+
+  it("actionPreview shows formula + damage/energy", () => {
+    const preview = actionPreview("jab_fuerte")!;
+    expect(preview.formula).toMatch(/daño/);
+    expect(preview.formula).toMatch(/energía/);
+    expect(preview.formula).toMatch(/ritmo \+2/);
+    expect(preview.damage).toBe(16);
+    expect(preview.energy).toBe(7);
+  });
+
+  it("does not require ENGINE_VERSION bump (new action ids only)", () => {
+    expect(ENGINE_VERSION).toBe(2);
+  });
+});

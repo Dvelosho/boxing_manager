@@ -71,23 +71,31 @@ function renderAt(path: string) {
 describe("formulario: altura, alcance y peso", () => {
   beforeEach(seed);
 
-  it("crea con altura y alcance elegidos, y muestra el peso derivado", async () => {
+  it("crea con altura (alcance derivado) y muestra el peso según complexión", async () => {
     const user = userEvent.setup();
     renderAt("/boxeadores/nuevo");
-    fireEvent.change(screen.getByLabelText(/^Altura/), { target: { value: "170" } });
+    const height = screen.getByLabelText(/^Altura/) as HTMLInputElement;
+    // Age 18: young height penalty caps ligero below the adult max.
+    const target = Number(height.max);
+    fireEvent.change(height, { target: { value: "170" } });
     await user.selectOptions(screen.getByLabelText("Complexión"), "ligera");
     const weight = screen.getByTestId("body-weight").textContent;
-    fireEvent.change(screen.getByLabelText(/^Altura/), { target: { value: "178" } });
-    expect(screen.getByTestId("boxer-height-value")).toHaveTextContent("178 cm");
-    const reach = screen.getByLabelText(/^Alcance/) as HTMLInputElement;
-    fireEvent.change(reach, { target: { value: String(Number(reach.max)) } });
+    fireEvent.change(height, { target: { value: String(target) } });
+    expect(screen.getByTestId("boxer-height-value")).toHaveTextContent(
+      `${target} cm`,
+    );
+    expect(screen.getByTestId("boxer-reach-readonly")).toHaveTextContent(
+      `${Math.round(target * 1.02)} cm`,
+    );
+    expect(screen.queryByLabelText(/^Alcance/)).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Complexión"), "robusta");
     expect(screen.getByTestId("body-weight").textContent).not.toBe(weight);
+    expect(screen.getByTestId("complexion-help")).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Nombre$/i), "Tomás");
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
     const b = store().roster()[0]!;
-    expect(b.heightCm).toBe(178);
-    expect(b.reachCm).toBe(Number(reach.max));
+    expect(b.heightCm).toBe(target);
+    expect(b.reachCm).toBe(Math.round(target * 1.02));
     expect(b.complexion).toBe("robusta");
     expect(b.weightClass).toBe("ligero");
   });

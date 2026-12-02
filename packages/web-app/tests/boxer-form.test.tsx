@@ -140,22 +140,23 @@ describe("BoxerFormPage create redesign", () => {
     expect(card.availableStyles).toEqual(["estilista"]);
   });
 
-  it("la edad es elegible entre 18 y 40 y se guarda", async () => {
+  it("la edad queda fija en 18 al crear (sin selector)", async () => {
     const user = userEvent.setup();
     renderForm();
-    const select = screen.getByLabelText(/^Edad/i) as HTMLSelectElement;
-    expect(select.value).toBe("22");
-    const values = Array.from(select.options).map((o) => Number(o.value));
-    expect(Math.min(...values)).toBe(18);
-    expect(Math.max(...values)).toBe(40);
+    expect(screen.getByTestId("boxer-age-fixed")).toHaveTextContent(/18 años/);
+    expect(screen.queryByLabelText(/^Edad$/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("boxer-reach-readonly")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Alcance$/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("complexion-help")).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/^Nombre$/i), "Vieja Guardia");
-    await user.selectOptions(select, "35");
+    await user.type(screen.getByLabelText(/^Nombre$/i), "Novato Fijo");
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
     await waitFor(() => {
-      expect(screen.getByTestId("roster")).toHaveTextContent("Vieja Guardia");
+      expect(screen.getByTestId("roster")).toHaveTextContent("Novato Fijo");
     });
-    expect(useManagerStore.getState().roster()[0]!.age).toBe(35);
+    const boxer = useManagerStore.getState().roster()[0]!;
+    expect(boxer.age).toBe(18);
+    expect(boxer.reachCm).toBe(Math.round(boxer.heightCm * 1.02));
   });
 
   it("Random rellena nombre y apodo", async () => {

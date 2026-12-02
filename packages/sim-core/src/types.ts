@@ -233,6 +233,8 @@ export const ActionSchema = z.object({
    * Shared bout distance moves for both fighters.
    */
   distanceDelta: z.number().int().min(-2).max(2).optional(),
+  /** Extra ritmo on a landed hit (catalog ritmoBonus; strong variants). */
+  ritmoBonus: z.number().nonnegative().optional(),
   /** Catalog tier for unlock scaffolding. */
   tier: z.enum(["basic", "intermediate", "advanced"]).optional(),
 });

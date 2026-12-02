@@ -11,7 +11,7 @@ import {
   baseWeight,
   canChangeClass,
   classGoalKg,
-  clampReach,
+  defaultReach,
   weightOnDay,
 } from "@boxing-manager/sim-core/body";
 import {
@@ -508,6 +508,8 @@ type ManagerState = {
         | "style"
         | "learnedGuards"
         | "skills"
+        | "movePresets"
+        | "primaryMovePresetId"
       >
     >,
   ) => void;
@@ -803,7 +805,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         patch.heightCm !== undefined || patch.complexion !== undefined;
       return bodyChanged
         ? withWeight(
-            { ...next, reachCm: clampReach(next.heightCm, next.reachCm) },
+            {
+              ...next,
+              // Continuous height → reach (manual create / edit no longer pick reach).
+              reachCm: defaultReach(next.heightCm),
+            },
             baseWeight(next.heightCm, next.complexion, next.weightClass),
             get().gameDate,
           )

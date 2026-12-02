@@ -188,9 +188,13 @@ export function reachRange(heightCm: number): { minCm: number; maxCm: number } {
   return { minCm: Math.round(heightCm * min), maxCm: Math.round(heightCm * max) };
 }
 
+/** Continuous height → reach formula (default ratio from data/body.json). */
 export function defaultReach(heightCm: number): number {
   return Math.round(heightCm * bodyConfig.reach.ratio.default);
 }
+
+/** Alias for the continuous reach formula used in manual creation. */
+export const reachFromHeight = defaultReach;
 
 export function clampReach(heightCm: number, reachCm: number): number {
   const { minCm, maxCm } = reachRange(heightCm);

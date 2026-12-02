@@ -40,6 +40,18 @@ export function complexionLabel(id: string): string {
   return bodyConfig.complexions.find((c) => c.id === id)?.label ?? id;
 }
 
+/** Short UI blurb: complexion sets BMI → weight at a given height. */
+export function complexionHelp(id: string): string {
+  const c = bodyConfig.complexions.find((x) => x.id === id);
+  if (!c) {
+    return "La complexión fija el índice de masa y con la altura determina el peso.";
+  }
+  const [lo, hi] = c.bmi;
+  return `${c.label}: IMC aprox. ${lo.toFixed(1).replace(".", ",")}–${hi
+    .toFixed(1)
+    .replace(".", ",")} kg/m². Con la altura define el peso de combate.`;
+}
+
 export function difficultyOptions(): { id: string; label: string }[] {
   return rivalsConfig.difficulties.map((d) => ({ id: d.id, label: d.label }));
 }

@@ -64,7 +64,7 @@ describe("RoundPreparation", () => {
     expect(usePreparationStore.getState().player.style).toBe("fajador");
   });
 
-  it("modal de golpes solo lista moves desbloqueados", async () => {
+  it("modal de golpes solo lista moves desbloqueados y muestra fórmula", async () => {
     const user = userEvent.setup();
     usePreparationStore.getState().configureMatch({
       matchId: "novice-1",
@@ -103,11 +103,117 @@ describe("RoundPreparation", () => {
 
     await user.click(screen.getByRole("button", { name: /Elegir golpe slot 1/i }));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: /Jab/i })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: /Gancho/i })).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /Cross/i })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /Uppercut/i })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /Overhand/i })).not.toBeInTheDocument();
+    expect(within(dialog).getByTestId("pick-jab")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("pick-hook")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("formula-jab")).toHaveTextContent(/daño|energía/i);
+    expect(within(dialog).queryByTestId("pick-cross")).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId("pick-uppercut")).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId("pick-overhand")).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId("pick-jab_fuerte")).not.toBeInTheDocument();
+    expect(within(dialog).getByTestId("pick-esquiva_adelante")).toBeInTheDocument();
+  });
+
+  it("impide repetir el mismo movimiento en el plan; jab y jab fuerte sí", async () => {
+    const user = userEvent.setup();
+    usePreparationStore.getState().configureMatch({
+      matchId: "uniq-1",
+      eventType: "friendly",
+      rounds: 3,
+      player: {
+        id: "p1",
+        name: "Pro",
+        imageUrl: null,
+        fuerza: 70,
+        agilidad: 70,
+        vitalidad: 70,
+        style: "estilista",
+        availableStyles: ["estilista"],
+        learnedStances: ["orthodox"],
+        learnedGuards: ["alta"],
+        skills: { jab: 75, cross: 40 },
+      },
+      rival: {
+        id: "r1",
+        name: "Rival",
+        imageUrl: null,
+        fuerza: 50,
+        agilidad: 50,
+        vitalidad: 50,
+        style: "fajador",
+        availableStyles: ["fajador"],
+        learnedStances: ["orthodox"],
+        learnedGuards: ["baja"],
+        skills: { jab: 40 },
+      },
+    });
+    render(<RoundPreparation />);
+
+    await user.click(screen.getByRole("button", { name: /Elegir golpe slot 1/i }));
+    await user.click(screen.getByTestId("pick-jab"));
+    expect(usePreparationStore.getState().plan.slot1).toBe("jab");
+
+    await user.click(screen.getByRole("button", { name: /Elegir golpe slot 2/i }));
+    expect(screen.getByTestId("pick-jab")).toBeDisabled();
+    await user.click(screen.getByTestId("pick-jab_fuerte"));
+    expect(usePreparationStore.getState().plan.slot2).toBe("jab_fuerte");
+
+    await user.click(screen.getByTestId("clear-slots"));
+    expect(usePreparationStore.getState().plan.slot1).toBeNull();
+    expect(usePreparationStore.getState().plan.slot2).toBeNull();
+  });
+
+  it("carga el preset principal en configureMatch", () => {
+    usePreparationStore.getState().configureMatch({
+      matchId: "preset-1",
+      eventType: "friendly",
+      rounds: 3,
+      player: {
+        id: "p1",
+        name: "Con preset",
+        imageUrl: null,
+        fuerza: 50,
+        agilidad: 50,
+        vitalidad: 50,
+        style: "estilista",
+        availableStyles: ["estilista"],
+        learnedStances: ["orthodox"],
+        learnedGuards: ["alta"],
+        skills: { jab: 40 },
+      },
+      rival: {
+        id: "r1",
+        name: "Rival",
+        imageUrl: null,
+        fuerza: 50,
+        agilidad: 50,
+        vitalidad: 50,
+        style: "fajador",
+        availableStyles: ["fajador"],
+        learnedStances: ["orthodox"],
+        learnedGuards: ["baja"],
+        skills: { jab: 40 },
+      },
+      primaryPreset: {
+        id: "pr1",
+        name: "Principal",
+        plan: {
+          postura: "southpaw",
+          guardia: "baja",
+          slot1: "jab",
+          slot2: "esquiva",
+          slot3: null,
+          slot4: null,
+          slot5: null,
+          slot6: null,
+          slot7: null,
+        },
+      },
+    });
+    const plan = usePreparationStore.getState().plan;
+    expect(plan.postura).toBe("southpaw");
+    expect(plan.guardia).toBe("baja");
+    expect(plan.slot1).toBe("jab");
+    expect(usePreparationStore.getState().plansByRound["3"]?.slot1).toBe("jab");
   });
 });
 

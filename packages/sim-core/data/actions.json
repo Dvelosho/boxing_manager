@@ -237,9 +237,90 @@
         "stat_fuerza": 65
       }
     },
+    "jab_fuerte": {
+      "id": "jab_fuerte",
+      "type": "offensive",
+      "tier": "intermediate",
+      "variantOf": "jab",
+      "baseDamage": 16,
+      "kFue": 0.15,
+      "baseEnergyCost": 7,
+      "baseTicks": 14,
+      "accuracy": 0.80,
+      "equilibriumDamage": 8,
+      "recoveryTicks": 3,
+      "category": "light",
+      "punchTarget": "head",
+      "validDistances": ["mid", "long"],
+      "ritmoBonus": 2,
+      "unlockRequirements": {
+        "jab": 70
+      }
+    },
+    "cross_fuerte": {
+      "id": "cross_fuerte",
+      "type": "offensive",
+      "tier": "intermediate",
+      "variantOf": "cross",
+      "baseDamage": 26,
+      "kFue": 0.35,
+      "baseEnergyCost": 13,
+      "baseTicks": 20,
+      "accuracy": 0.70,
+      "equilibriumDamage": 16,
+      "recoveryTicks": 6,
+      "category": "medium",
+      "punchTarget": "head",
+      "validDistances": ["mid", "long"],
+      "ritmoBonus": 2,
+      "unlockRequirements": {
+        "cross": 70
+      }
+    },
+    "hook_fuerte": {
+      "id": "hook_fuerte",
+      "type": "offensive",
+      "tier": "intermediate",
+      "variantOf": "hook",
+      "baseDamage": 31,
+      "kFue": 0.45,
+      "baseEnergyCost": 17,
+      "baseTicks": 22,
+      "accuracy": 0.62,
+      "equilibriumDamage": 23,
+      "recoveryTicks": 8,
+      "category": "heavy",
+      "punchTarget": "head",
+      "validDistances": ["close", "mid"],
+      "ritmoBonus": 2,
+      "unlockRequirements": {
+        "hook": 70
+      }
+    },
+    "uppercut_fuerte": {
+      "id": "uppercut_fuerte",
+      "type": "offensive",
+      "tier": "intermediate",
+      "variantOf": "uppercut",
+      "baseDamage": 39,
+      "kFue": 0.55,
+      "baseEnergyCost": 21,
+      "baseTicks": 26,
+      "accuracy": 0.55,
+      "equilibriumDamage": 31,
+      "recoveryTicks": 10,
+      "category": "heavy",
+      "punchTarget": "head",
+      "validDistances": ["close", "mid"],
+      "ritmoBonus": 2,
+      "unlockRequirements": {
+        "uppercut": 70
+      }
+    },
     "esquiva": {
       "id": "esquiva",
       "type": "defensive",
+      "tier": "basic",
       "baseEnergyCost": 6,
       "baseTicks": 12,
       "evasionBonus": 0.35,
@@ -247,9 +328,23 @@
       "category": "evasion",
       "validDistances": ["close", "mid", "long"]
     },
+    "esquiva_adelante": {
+      "id": "esquiva_adelante",
+      "type": "defensive",
+      "tier": "basic",
+      "variantOf": "esquiva",
+      "baseEnergyCost": 7,
+      "baseTicks": 12,
+      "evasionBonus": 0.35,
+      "recoveryTicks": 4,
+      "category": "evasion",
+      "validDistances": ["mid", "long"],
+      "distanceDelta": -1
+    },
     "juegoPies": {
       "id": "juegoPies",
       "type": "defensive",
+      "tier": "basic",
       "baseEnergyCost": 4,
       "baseTicks": 12,
       "evasionBonus": 0.15,
@@ -257,6 +352,20 @@
       "recoveryTicks": 3,
       "category": "movement",
       "validDistances": ["close", "mid", "long"]
+    },
+    "juegoPies_atras": {
+      "id": "juegoPies_atras",
+      "type": "defensive",
+      "tier": "basic",
+      "variantOf": "juegoPies",
+      "baseEnergyCost": 5,
+      "baseTicks": 12,
+      "evasionBonus": 0.15,
+      "energyRegenBonus": 0.5,
+      "recoveryTicks": 3,
+      "category": "movement",
+      "validDistances": ["close", "mid"],
+      "distanceDelta": 1
     },
     "footwork_in": {
       "id": "footwork_in",
@@ -283,6 +392,7 @@
     "clinch": {
       "id": "clinch",
       "type": "defensive",
+      "tier": "basic",
       "baseEnergyCost": 8,
       "baseTicks": 25,
       "rivalEnergyDrain": 0.4,
@@ -294,6 +404,7 @@
     "respiro": {
       "id": "respiro",
       "type": "defensive",
+      "tier": "basic",
       "baseEnergyCost": 0,
       "baseTicks": 20,
       "energyRegen": 12,
@@ -306,6 +417,7 @@
     "guardia": {
       "id": "guardia",
       "type": "defensive",
+      "tier": "basic",
       "baseEnergyCost": 1,
       "baseTicks": 10,
       "mitigationBonus": 0.30,

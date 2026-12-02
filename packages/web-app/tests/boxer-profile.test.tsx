@@ -73,6 +73,30 @@ function playFight(boxerId: string, date = "2026-03-05"): ManagerEvent {
   return state().getEvent(event.id)!;
 }
 
+describe("move presets on profile", () => {
+  afterEach(() => {
+    localStorage.clear();
+    state().clear();
+  });
+
+  it("guarda hasta 3 presets y marca principal", () => {
+    const boxer = setup();
+    renderProfile(boxer.id);
+    expect(screen.getByTestId("move-presets")).toBeInTheDocument();
+
+    const name = screen.getByTestId("preset-name") as HTMLInputElement;
+    act(() => {
+      fireEvent.change(name, { target: { value: "Apertura" } });
+      fireEvent.click(screen.getByTestId("save-primary-preset"));
+    });
+
+    const saved = state().getBoxer(boxer.id)!;
+    expect(saved.movePresets).toHaveLength(1);
+    expect(saved.movePresets![0]!.name).toBe("Apertura");
+    expect(saved.primaryMovePresetId).toBe(saved.movePresets![0]!.id);
+  });
+});
+
 function renderProfile(boxerId: string) {
   return render(
     <MemoryRouter initialEntries={[`/boxeadores/${boxerId}/perfil`]}>

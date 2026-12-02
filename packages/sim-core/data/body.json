@@ -124,7 +124,9 @@
   "combat": {
     "moves": [
       "jab",
+      "jab_fuerte",
       "cross",
+      "cross_fuerte",
       "directo"
     ],
     "referenceDiffCm": 15,

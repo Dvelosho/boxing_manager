@@ -50,6 +50,10 @@ export type CatalogAction = {
   distanceDelta?: number;
   tier?: "basic" | "intermediate" | "advanced";
   aliasOf?: string;
+  /** Parent move this is a strong/defense variant of (shares skill / unlock). */
+  variantOf?: string;
+  /** Extra ritmo applied on a successful hit (strong variants). */
+  ritmoBonus?: number;
   unlockRequirements?: Record<string, number | string>;
   evasionBonus?: number;
   energyRegenBonus?: number;

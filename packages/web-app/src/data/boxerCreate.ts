@@ -30,6 +30,9 @@ export const CREATE_GUARD_COUNT = 2;
 /** Novice skill level when a move is unlocked at creation. */
 export const NOVICE_MOVE_SKILL = 30;
 
+/** Fixed age for manual creation only (scouting / rivals keep their own ages). */
+export const MANUAL_CREATE_AGE = 18;
+
 /** Default internal style (UI picker removed for novices). */
 export const DEFAULT_BOXER_STYLE = "estilista";
 

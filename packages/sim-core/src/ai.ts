@@ -45,11 +45,17 @@ const OFFENSIVE_IDS = new Set([
   "clinch_work",
   "check_hook",
   "liver_shot",
+  "jab_fuerte",
+  "cross_fuerte",
+  "hook_fuerte",
+  "uppercut_fuerte",
 ]);
 const DEFENSIVE_IDS = new Set([
   "esquiva",
+  "esquiva_adelante",
   "guardia",
   "juegoPies",
+  "juegoPies_atras",
   "clinch",
   "respiro",
 ]);
@@ -104,6 +110,7 @@ function catalogToAction(entry: CatalogAction, skill = 50): Action {
     punchTarget: entry.punchTarget,
     validDistances: entry.validDistances,
     distanceDelta: entry.distanceDelta,
+    ...(entry.ritmoBonus !== undefined ? { ritmoBonus: entry.ritmoBonus } : {}),
     tier: entry.tier,
   };
 }

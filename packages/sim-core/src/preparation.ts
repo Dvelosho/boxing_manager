@@ -1,11 +1,53 @@
 import {
   FightScheduleSchema,
   PreparationSessionSchema,
+  ROUND_PLAN_SLOT_KEYS,
   RoundPlanSchema,
   type FightSchedule,
   type PreparationSession,
   type RoundPlan,
+  type RoundPlanSlotKey,
 } from "./types.js";
+
+/**
+ * Slot values in priority order. Uniqueness is a prep UI / plan rule only:
+ * DecisionEngine still accepts duplicates (they would bias scoring). Enforcing
+ * 1× per action id in the plan does not change fight determinism for a given
+ * RoundPlan — same slots → same choices — so ENGINE_VERSION stays put.
+ */
+export function roundPlanSlotValues(plan: RoundPlan): Array<string | null> {
+  return ROUND_PLAN_SLOT_KEYS.map((k) => plan[k] ?? null);
+}
+
+/** Action ids that appear more than once among filled slots. */
+export function duplicateSlotActionIds(plan: RoundPlan): string[] {
+  const seen = new Set<string>();
+  const dupes = new Set<string>();
+  for (const id of roundPlanSlotValues(plan)) {
+    if (!id) continue;
+    if (seen.has(id)) dupes.add(id);
+    else seen.add(id);
+  }
+  return [...dupes];
+}
+
+export function planHasUniqueSlots(plan: RoundPlan): boolean {
+  return duplicateSlotActionIds(plan).length === 0;
+}
+
+/** True when `actionId` can go in `slot` without duplicating another filled slot. */
+export function canPlaceActionInSlot(
+  plan: RoundPlan,
+  slot: RoundPlanSlotKey,
+  actionId: string | null,
+): boolean {
+  if (actionId === null) return true;
+  for (const key of ROUND_PLAN_SLOT_KEYS) {
+    if (key === slot) continue;
+    if (plan[key] === actionId) return false;
+  }
+  return true;
+}
 
 export type PreparationStorage = {
   get(matchId: string, fighterId: string): PreparationSession | null;
