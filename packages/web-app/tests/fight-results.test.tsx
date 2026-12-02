@@ -26,6 +26,7 @@ function setup(uid = "uid-fight") {
   useManagerStore.getState().loadForUid(uid);
   useManagerStore.setState({
     gameDate: START,
+    gameTime: "08:00",
     gymState: {
       ...useManagerStore.getState().gymState,
       asOf: START,
@@ -182,9 +183,44 @@ describe("páginas de prep y pelea con la simulación real", () => {
     expect(screen.getByText("pelea")).toBeInTheDocument();
   });
 
+  it("prep de pelea futura agenda el plan y no entra al combate", async () => {
+    const b = setup("uid-prep-future");
+    const rival = state().rivals()[0]!;
+    const future = "2026-03-10";
+    const event = state().createEvent({
+      date: future,
+      time: "21:00",
+      eventType: "friendly",
+      boxerId: b.id,
+      rivalId: rival.id,
+    });
+    render(
+      <MemoryRouter initialEntries={[`/evento/${event.id}/prep`]}>
+        <Routes>
+          <Route path="/" element={<p>inicio</p>} />
+          <Route path="/evento/:id/prep" element={<EventPrepPage />} />
+          <Route path="/evento/:id/pelea" element={<p>pelea</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("prep-training-cta")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Confirmar pelea" }));
+    const saved = state().getEvent(event.id)!;
+    expect(saved.status).toBe("prep");
+    expect(saved.preparation?.playerStyle).toBe("estilista");
+    expect(screen.getByText("inicio")).toBeInTheDocument();
+    expect(screen.queryByText("pelea")).not.toBeInTheDocument();
+    expect(state().gameDate).toBe(START);
+  });
+
   it("la pantalla de pelea termina el evento con el resultado simulado", () => {
     const b = setup("uid-page");
     const { event, summary } = simulatedEvent(b.id, koWin);
+    // Reach the scheduled fight date/time so the pelea route does not bounce to prep.
+    useManagerStore.setState({
+      gameDate: event.date,
+      gameTime: event.time ?? "08:00",
+    });
     const expectedNames = {
       a: boxerNow(b.id).name,
       b: state().getBoxer(event.rivalId)!.name,

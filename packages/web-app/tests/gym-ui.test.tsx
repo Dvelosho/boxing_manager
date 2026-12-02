@@ -88,15 +88,27 @@ describe("Pantalla Gym", () => {
 
   it("compra un cupo y sube de nivel desde la tienda", async () => {
     const user = userEvent.setup();
-    seed({ cash: 10000, weekBalanceStart: 10000 });
+    seed({
+      cash: 20000,
+      weekBalanceStart: 20000,
+      popularity: gymConfig.shop.extraSlot.fameUnlock,
+    });
     renderAt("/tienda");
+    const slotPrice = gymConfig.shop.extraSlot.priceStep * 1;
     await user.click(screen.getByTestId("buy-slot"));
     expect(useManagerStore.getState().gymState.extraSlots).toBe(1);
     await user.click(screen.getByTestId("upgrade-gym"));
     expect(useManagerStore.getState().gymState.level).toBe(2);
     expect(useManagerStore.getState().gymState.cash).toBe(
-      10000 - gymConfig.shop.extraSlot.price - gymConfig.levels[1]!.upgradePrice,
+      20000 - slotPrice - gymConfig.levels[1]!.upgradePrice,
     );
+  });
+
+  it("sin fama suficiente bloquea la compra de cupo", () => {
+    seed({ cash: 50000, weekBalanceStart: 50000, popularity: 10 });
+    renderAt("/tienda");
+    expect(screen.getByTestId("buy-slot")).toBeDisabled();
+    expect(screen.getByTestId("slot-block")).toHaveTextContent(/popularidad|fama/i);
   });
 
   it("sin dinero deshabilita la mejora y dice cuánto falta", () => {
@@ -109,7 +121,11 @@ describe("Pantalla Gym", () => {
   });
 
   it("con penalizaciones bloquea la tienda y lo avisa por correo", () => {
-    seed({ cash: 50000, debtWeeks: gymConfig.debt.graceWeeks + 1 });
+    seed({
+      cash: 50000,
+      debtWeeks: gymConfig.debt.graceWeeks + 1,
+      popularity: gymConfig.shop.extraSlot.fameUnlock,
+    });
     const { unmount } = renderAt("/tienda");
     expect(screen.getByTestId("buy-slot")).toBeDisabled();
     expect(screen.getByTestId("slot-block")).toHaveTextContent(/deuda/);

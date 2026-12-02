@@ -72,7 +72,12 @@ export function ShopPage() {
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-sm">
-              +1 boxeador · mantención +{formatMoney(gymConfig.upkeepPerExtraSlot)}/semana
+              +1 boxeador · fama ≥ {gymConfig.shop.extraSlot.fameUnlock} · tope{" "}
+              {gymConfig.shop.extraSlot.totalCap} · mantención +
+              {formatMoney(gymConfig.upkeepPerExtraSlot)}/semana
+            </p>
+            <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+              Cupo n.º {gymState.extraSlots + 1}: {formatMoney(extraSlotPrice(gymState))}
             </p>
           </div>
           <p className="font-display text-lg">{formatMoney(extraSlotPrice(gymState))}</p>

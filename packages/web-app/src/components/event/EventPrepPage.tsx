@@ -21,6 +21,7 @@ import {
   type PrepTutorialOpts,
 } from "../../stores/preparationStore";
 import type { ManagerBoxer } from "../../data/types";
+import { eventTime, isFightReady } from "../../data/fightClock";
 import { Button } from "../common/Button";
 
 function toPrepCard(
@@ -91,6 +92,7 @@ export function EventPrepPage() {
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
   const syncTutorialRivalStyle = useManagerStore((s) => s.syncTutorialRivalStyle);
   const gameDate = useManagerStore((s) => s.gameDate);
+  const gameTime = useManagerStore((s) => s.gameTime);
   const navigate = useNavigate();
   const configureMatch = usePreparationStore((s) => s.configureMatch);
   const configuredFor = useRef<string | null>(null);
@@ -99,6 +101,7 @@ export function EventPrepPage() {
   const player = event ? getBoxer(event.boxerId) : undefined;
   const rival = event ? getBoxer(event.rivalId) : undefined;
   const fightIndex = event ? fightIndexOfEvent(tutorial, event.id) : null;
+  const ready = event ? isFightReady(event, gameDate, gameTime) : false;
 
   const setAvailablePresets = usePreparationStore((s) => s.setAvailablePresets);
   const playerStyle = usePreparationStore((s) => s.player.style);
@@ -206,7 +209,7 @@ export function EventPrepPage() {
               Faltan {daysLeft} {daysLeft === 1 ? "día" : "días"} para la pelea
             </p>
             <p className="text-xs text-[var(--color-muted)]">
-              Planifica el entrenamiento hasta el {event.date}.
+              Planifica el entrenamiento hasta el {event.date} · {eventTime(event)}.
             </p>
           </div>
           <Link
@@ -215,6 +218,15 @@ export function EventPrepPage() {
           >
             Entrenar
           </Link>
+        </aside>
+      )}
+      {!ready && daysLeft <= 0 && (
+        <aside
+          className="mb-4 rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-sm"
+          data-testid="prep-waiting-time"
+        >
+          Pelea agendada a las {eventTime(event)}. Avanza el día (Dev) o espera
+          a esa hora para pelear.
         </aside>
       )}
       {weigh && weigh.limitKg !== null && (
@@ -240,13 +252,23 @@ export function EventPrepPage() {
           if (fightIndex === 3) {
             syncTutorialRivalStyle(confirmed.playerStyle);
           }
+          const preparation = {
+            playerStyle: confirmed.playerStyle,
+            plansByRound: confirmed.plansByRound,
+            comboSlot: confirmed.comboSlot ?? null,
+          };
+          if (!ready) {
+            // Future date/time: keep the plan scheduled; do not enter the fight.
+            updateEvent(event.id, {
+              status: "prep",
+              preparation,
+            });
+            navigate("/");
+            return;
+          }
           updateEvent(event.id, {
             status: "fight",
-            preparation: {
-              playerStyle: confirmed.playerStyle,
-              plansByRound: confirmed.plansByRound,
-              comboSlot: confirmed.comboSlot ?? null,
-            },
+            preparation,
           });
           navigate(
             `/evento/${event.id}/${event.weightLimit && !event.weighIn ? "pesaje" : "pelea"}`,

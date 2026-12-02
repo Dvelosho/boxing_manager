@@ -208,7 +208,18 @@ describe("fichar al prospecto", () => {
     if (!res.ok) expect(res.reason).toMatch(/cupos/i);
     expect(store().roster()).toHaveLength(before);
     expect(scoutMails()[0]!.status).toBe("abierto");
-    store().buyGymSlot();
+    useManagerStore.setState({
+      gymState: {
+        ...store().gymState,
+        popularity: Math.max(
+          store().gymState.popularity,
+          // fame unlock for buying an extra roster slot
+          80,
+        ),
+        cash: Math.max(store().gymState.cash, 5000),
+      },
+    });
+    expect(store().buyGymSlot().ok).toBe(true);
     expect(store().signProspect(mail.id).ok).toBe(true);
   });
 

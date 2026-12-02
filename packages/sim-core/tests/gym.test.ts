@@ -62,9 +62,12 @@ describe("gym level, slots and facilities", () => {
     expect(canAddBoxer(s, 2)).toBe(false);
   });
 
-  it("each level adds 2 slots and bought slots add on top", () => {
+  it("each level adds 2 slots and bought slots add on top, capped at totalCap", () => {
     expect(boxerSlots({ level: 2, extraSlots: 0 })).toBe(4);
-    expect(boxerSlots({ level: 3, extraSlots: 1 })).toBe(7);
+    expect(boxerSlots({ level: 3, extraSlots: 0 })).toBe(6);
+    expect(boxerSlots({ level: 3, extraSlots: 1 })).toBe(
+      gymConfig.shop.extraSlot.totalCap,
+    );
   });
 
   it("upkeep grows with the level and with bought slots", () => {
@@ -276,15 +279,22 @@ describe("boxers leaving the gym", () => {
 });
 
 describe("shop", () => {
-  it("buys boxer slots with a growing price", () => {
-    const s0 = withCash(10000);
+  it("buys boxer slots with a growing price when fame unlocks them", () => {
+    const s0 = { ...withCash(20000), popularity: gymConfig.shop.extraSlot.fameUnlock };
     const p1 = extraSlotPrice(s0);
+    expect(p1).toBe(gymConfig.shop.extraSlot.priceStep * 1);
     const r1 = buyExtraSlot(s0, D0);
     if (!r1.ok) throw new Error(r1.reason);
     expect(boxerSlots(r1.state)).toBe(3);
-    expect(r1.state.cash).toBe(10000 - p1);
-    expect(extraSlotPrice(r1.state)).toBeGreaterThan(p1);
+    expect(r1.state.cash).toBe(20000 - p1);
+    expect(extraSlotPrice(r1.state)).toBe(gymConfig.shop.extraSlot.priceStep * 2);
     expect(r1.state.ledger.at(-1)).toMatchObject({ kind: "compra", amount: -p1 });
+  });
+
+  it("blocks extra slots without enough gym fame", () => {
+    const s0 = { ...withCash(20000), popularity: gymConfig.shop.extraSlot.fameUnlock - 1 };
+    const r = buyExtraSlot(s0, D0);
+    expect(r.ok).toBe(false);
   });
 
   it("levels up the gym: +2 slots for its price", () => {
@@ -299,8 +309,17 @@ describe("shop", () => {
 
   it("rejects purchases without enough cash, beyond the slot limit or above the top level", () => {
     expect(upgradeGym(withCash(10), D0).ok).toBe(false);
-    expect(buyExtraSlot(withCash(10), D0).ok).toBe(false);
-    const maxed = { ...withCash(1e9), extraSlots: gymConfig.shop.extraSlot.max };
+    expect(
+      buyExtraSlot(
+        { ...withCash(10), popularity: gymConfig.shop.extraSlot.fameUnlock },
+        D0,
+      ).ok,
+    ).toBe(false);
+    const maxed = {
+      ...withCash(1e9),
+      popularity: gymConfig.shop.extraSlot.fameUnlock,
+      extraSlots: gymConfig.shop.extraSlot.max,
+    };
     expect(buyExtraSlot(maxed, D0).ok).toBe(false);
     const top = { ...withCash(1e9), level: gymConfig.levels.length };
     expect(nextLevelPrice(top)).toBeNull();

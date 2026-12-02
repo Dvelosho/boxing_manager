@@ -1,14 +1,24 @@
 /**
  * Build the 7-day home calendar strip: today is the 3rd day
  * (window = [today-2 … today+4]).
+ *
+ * Symbols: blue ● when there is a fight/scout/mafia/training; red − otherwise.
+ * Tap opens the day detail (past: training report or “nada que informar”).
  */
 import { addDays, daysBetween } from "@boxing-manager/sim-core/training";
 import type { ScoutMission } from "@boxing-manager/sim-core/scouting";
 import type { StoryState } from "@boxing-manager/sim-core/storyEvents";
-import type { ManagerEvent } from "./types";
+import type { DayLogEntry, ManagerEvent } from "./types";
 import { formatGameDate } from "./trainingLabels";
+import { eventTime } from "./fightClock";
 
-export type CalendarItemKind = "fight" | "scout" | "mafia" | "training-gap";
+export type CalendarItemKind =
+  | "fight"
+  | "scout"
+  | "mafia"
+  | "training"
+  | "training-gap"
+  | "empty";
 
 export type CalendarItem = {
   kind: CalendarItemKind;
@@ -22,9 +32,14 @@ export type CalendarDay = {
   /** Index in the 7-day window (0…6); today is always 2. */
   index: number;
   isToday: boolean;
+  isPast: boolean;
   weekdayLabel: string;
   dateLabel: string;
+  /** Blue ● when something is on; red − when empty / no training. */
+  marker: "event" | "empty";
   items: CalendarItem[];
+  /** Short line for the strip under the marker. */
+  summary: string;
 };
 
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -46,25 +61,48 @@ export type CalendarInput = {
   events: readonly ManagerEvent[];
   missions: readonly ScoutMission[];
   story: Pick<StoryState, "mafiaStatus" | "mafia">;
-  /** True when no fight/scout/mafia and the day has no planned training marker. */
-  trainingMissing?: (date: string) => boolean;
+  dayLog?: readonly DayLogEntry[];
 };
+
+function logFor(
+  dayLog: readonly DayLogEntry[] | undefined,
+  date: string,
+): DayLogEntry | undefined {
+  return dayLog?.find((d) => d.date === date);
+}
 
 /** Seven days with today as the third entry. */
 export function weekCalendar(input: CalendarInput): CalendarDay[] {
   const days: CalendarDay[] = [];
   for (let i = 0; i < 7; i++) {
     const date = addDays(input.gameDate, i - 2);
+    const isPast = daysBetween(date, input.gameDate) > 0;
+    const isToday = i === 2;
     const items: CalendarItem[] = [];
 
     for (const e of input.events) {
       if (e.date !== date) continue;
-      if (e.status === "done" || e.status === "withdrawn") continue;
+      if (e.status === "done" || e.status === "withdrawn") {
+        if (isPast) {
+          items.push({
+            kind: "fight",
+            label: `${fightLabel(e)} (hecha)`,
+            detail: `${eventTime(e)}${e.result ? ` · ${e.result.outcome}` : ""}`,
+            href: `/evento/${e.id}/resultado`,
+          });
+        }
+        continue;
+      }
+      const ready = e.preparation && date <= input.gameDate;
       items.push({
         kind: "fight",
-        label: fightLabel(e),
+        label: `${fightLabel(e)} · ${eventTime(e)}`,
         detail: e.eventType,
-        href: `/evento/${e.id}/prep`,
+        href: ready
+          ? e.weightLimit && !e.weighIn
+            ? `/evento/${e.id}/pesaje`
+            : `/evento/${e.id}/pelea`
+          : `/evento/${e.id}/prep`,
       });
     }
 
@@ -91,27 +129,62 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
       });
     }
 
-    if (items.length === 0) {
-      const missing = input.trainingMissing?.(date) ?? true;
-      if (missing && daysBetween(input.gameDate, date) >= 0) {
+    const log = logFor(input.dayLog, date);
+    if (log && log.training.length > 0) {
+      for (const t of log.training) {
+        items.push({
+          kind: "training",
+          label: `Ent. ${t.boxerName}`,
+          detail:
+            t.sessions.length > 0
+              ? t.sessions.join(", ")
+              : "Día de entrenamiento",
+          href: `/entrenamiento?boxeador=${t.boxerId}`,
+        });
+      }
+    }
+
+    const hasReal =
+      items.some((it) => it.kind !== "training-gap" && it.kind !== "empty");
+
+    if (!hasReal) {
+      if (isPast) {
+        items.push({
+          kind: "empty",
+          label: "Nada que informar",
+          detail: "Sin entrenamiento ni eventos ese día",
+        });
+      } else {
         items.push({
           kind: "training-gap",
           label: "Sin entrenamiento",
           detail: "No hay nada agendado",
           href: "/entrenamiento",
         });
-      } else if (items.length === 0 && daysBetween(date, input.gameDate) > 0) {
-        // Past empty days stay blank rather than shouting about training.
       }
     }
+
+    const marker: CalendarDay["marker"] = hasReal ? "event" : "empty";
+    const summary = hasReal
+      ? items
+          .filter((it) => it.kind !== "empty" && it.kind !== "training-gap")
+          .map((it) => it.label)
+          .slice(0, 2)
+          .join(" · ")
+      : isPast
+        ? "Nada que informar"
+        : "Sin ent.";
 
     days.push({
       date,
       index: i,
-      isToday: i === 2,
+      isToday,
+      isPast,
       weekdayLabel: weekdayOf(date),
       dateLabel: formatGameDate(date),
+      marker,
       items,
+      summary,
     });
   }
   return days;

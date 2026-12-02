@@ -145,6 +145,7 @@ import {
   addDays,
   daysBetween,
   runTrainingPlan,
+  trainingConfig,
   type TrainingDay,
   type TrainingRunReport,
 } from "@boxing-manager/sim-core/training";
@@ -166,6 +167,7 @@ import type {
   BoxerEconomyFields,
   BoxerNutritionFields,
   BoxerTrainingFields,
+  DayLogEntry,
   LegacyBoxer,
   ManagerBoxer,
   ManagerEvent,
@@ -173,6 +175,12 @@ import type {
   ManagerSnapshot,
   StoredWeighIn,
 } from "../data/types";
+import {
+  DAY_START_TIME,
+  DEFAULT_FIGHT_TIME,
+  eventTime,
+  isFightReady,
+} from "../data/fightClock";
 
 /**
  * Backfill unlocks, training and economy fields for snapshots saved by older
@@ -225,6 +233,8 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     boxers: seedRivals(gameDate, now),
     events: [],
     gameDate,
+    gameTime: DAY_START_TIME,
+    dayLog: [],
     gymState: initialGymState(gameDate),
     sponsorship: emptySponsorship(),
     mailbox: emptyMailbox(),
@@ -233,6 +243,47 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     tutorial: emptyTutorialState(),
     updatedAt: now,
   };
+}
+
+function mergeDayLog(
+  existing: readonly DayLogEntry[],
+  entries: readonly DayLogEntry[],
+): DayLogEntry[] {
+  const byDate = new Map<string, DayLogEntry>();
+  for (const e of existing) byDate.set(e.date, { ...e, training: [...e.training] });
+  for (const e of entries) {
+    const prev = byDate.get(e.date);
+    if (!prev) {
+      byDate.set(e.date, { date: e.date, training: [...e.training] });
+      continue;
+    }
+    const training = [...prev.training];
+    for (const t of e.training) {
+      const i = training.findIndex((x) => x.boxerId === t.boxerId);
+      if (i >= 0) training[i] = t;
+      else training.push(t);
+    }
+    byDate.set(e.date, { date: e.date, training });
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function sessionLabel(type: string): string {
+  return trainingConfig.sessions[type]?.label ?? type;
+}
+
+function openEventOnDate(
+  events: readonly ManagerEvent[],
+  date: string,
+): ManagerEvent | undefined {
+  return events
+    .filter(
+      (e) =>
+        e.date === date &&
+        e.status !== "done" &&
+        e.status !== "withdrawn",
+    )
+    .sort((a, b) => eventTime(a).localeCompare(eventTime(b)))[0];
 }
 
 function clearExpiredInjuries(boxers: ManagerBoxer[], date: string): ManagerBoxer[] {
@@ -614,6 +665,10 @@ type ManagerState = {
   events: ManagerEvent[];
   /** In-game calendar date (YYYY-MM-DD). */
   gameDate: string;
+  /** In-game clock `HH:MM`. */
+  gameTime: string;
+  /** Past-day training reports for the calendar strip. */
+  dayLog: DayLogEntry[];
   /** Manager's cash, gym level, slots, popularity and weekly finances. */
   gymState: GymState;
   /** Sponsor contracts and history of the gym. */
@@ -731,6 +786,8 @@ type ManagerState = {
   upgradeFacility: (id: string) => { ok: true } | { ok: false; reason: string };
   createEvent: (input: {
     date: string;
+    /** Fight clock `HH:MM`; defaults to 21:00. */
+    time?: string;
     eventType: MatchEventType;
     rounds?: number;
     boxerId: string;
@@ -744,6 +801,15 @@ type ManagerState = {
     id: string,
     result: NonNullable<ManagerEvent["result"]>,
   ) => void;
+  /**
+   * Dev: advance to the start of the next day. If that day has a scheduled
+   * fight, jumps the clock to the fight time and returns its id.
+   */
+  advanceToNextDay: () =>
+    | { ok: true; gameDate: string; gameTime: string; fightEventId?: string }
+    | { ok: false; reason: string };
+  /** True when the game clock has reached the event's date/time. */
+  isEventReady: (eventId: string) => boolean;
   /** Scheduled (not done) fight dates of a boxer after the current game date. */
   upcomingFightDates: (boxerId: string) => string[];
   /** Nearest upcoming scheduled event of a boxer (strictly after gameDate). */
@@ -831,6 +897,8 @@ function commit(
       | "boxers"
       | "events"
       | "gameDate"
+      | "gameTime"
+      | "dayLog"
       | "gymState"
       | "sponsorship"
       | "mailbox"
@@ -846,6 +914,8 @@ function commit(
     boxers,
     events,
     gameDate,
+    gameTime,
+    dayLog,
     gymState,
     sponsorship,
     mailbox,
@@ -867,6 +937,8 @@ function commit(
     boxers: nextBoxers,
     events: patch.events ?? events,
     gameDate: nextDate,
+    gameTime: patch.gameTime ?? gameTime,
+    dayLog: patch.dayLog ?? dayLog,
     gymState: nextGymState,
     sponsorship: patch.sponsorship ?? sponsorship,
     scouting: patch.scouting ?? scouting,
@@ -889,6 +961,8 @@ function commit(
     boxers: next.boxers,
     events: next.events,
     gameDate: next.gameDate,
+    gameTime: next.gameTime ?? DAY_START_TIME,
+    dayLog: next.dayLog ?? [],
     gymState: next.gymState,
     sponsorship: next.sponsorship,
     mailbox: next.mailbox,
@@ -905,6 +979,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   boxers: [],
   events: [],
   gameDate: todayIso(),
+  gameTime: DAY_START_TIME,
+  dayLog: [],
   gymState: initialGymState(todayIso()),
   sponsorship: emptySponsorship(),
   mailbox: emptyMailbox(),
@@ -916,12 +992,16 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   loadForUid: (uid) => {
     const snap = loadSnapshot(uid);
     const gameDate = snap.gameDate ?? todayIso();
+    const gameTime = snap.gameTime ?? DAY_START_TIME;
+    const dayLog = snap.dayLog ?? [];
     set({
       uid,
       gym: snap.gym,
       boxers: snap.boxers,
       events: snap.events,
       gameDate,
+      gameTime,
+      dayLog,
       gymState: snap.gymState ?? initialGymState(gameDate),
       sponsorship: snap.sponsorship ?? emptySponsorship(),
       mailbox: snap.mailbox ?? emptyMailbox(),
@@ -930,7 +1010,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       tutorial: normalizeTutorialState(snap.tutorial),
       hydrated: true,
     });
-    persist(snap);
+    persist({ ...snap, gameDate, gameTime, dayLog });
   },
 
   clear: () => {
@@ -940,6 +1020,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       boxers: [],
       events: [],
       gameDate: todayIso(),
+      gameTime: DAY_START_TIME,
+      dayLog: [],
       gymState: initialGymState(todayIso()),
       sponsorship: emptySponsorship(),
       mailbox: emptyMailbox(),
@@ -1428,9 +1510,15 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       ...(special ? { specialEventId: special.id } : {}),
       ...(input.weightClass ? { weightClass: input.weightClass } : {}),
     });
+    // Same-day fights default to "now" so prep can start immediately; future
+    // dates default to the evening card time (21:00).
+    const time =
+      input.time ??
+      (input.date <= get().gameDate ? get().gameTime : DEFAULT_FIGHT_TIME);
     const event: ManagerEvent = {
       id: newId("event"),
       date: input.date,
+      time,
       eventType,
       rounds,
       boxerId: input.boxerId,
@@ -1449,6 +1537,102 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       e.id === id ? { ...e, ...patch } : e,
     );
     commit(set, get, { events });
+  },
+
+  isEventReady: (eventId) => {
+    const event = get().events.find((e) => e.id === eventId);
+    if (!event) return false;
+    return isFightReady(event, get().gameDate, get().gameTime);
+  },
+
+  advanceToNextDay: () => {
+    if (get().story.mafiaStatus === "gameover") {
+      return { ok: false, reason: "La partida terminó" };
+    }
+    if (!get().uid) return { ok: false, reason: "Sin sesión activa" };
+    const fromDate = get().gameDate;
+    const toDate = addDays(fromDate, 1);
+    const gymId = gymIdOf(get().gym);
+    // Record an empty day log if nothing was trained today.
+    let dayLog = get().dayLog;
+    if (!dayLog.some((d) => d.date === fromDate)) {
+      dayLog = mergeDayLog(dayLog, [{ date: fromDate, training: [] }]);
+    }
+    const aged = get().boxers.map((b) => advanceBoxerCalendar(b, fromDate, 1));
+    const fed = eatDays({
+      boxers: aged,
+      gymState: get().gymState,
+      sponsorship: get().sponsorship,
+      gymId,
+      fromDate,
+      days: 1,
+      foodPerk: storyFoodPerk(get().story, fromDate),
+      efficiencyMult: nutritionistEfficiency(get().gymState, fromDate),
+    });
+    const week = advanceGym(fed.gymState, toDate, rosterEntries(fed.boxers));
+    const { boxers, events } = withoutDeparted(
+      withPressPopularity(fed.boxers, week.boxerPopularity),
+      get().events,
+      week.departures,
+    );
+    const advancedOffice = advanceOffice(
+      releaseAll(
+        {
+          sponsorship: get().sponsorship,
+          mailbox: addMail(
+            get().mailbox,
+            week.reports.map((r) => reportMail(r, gymId)),
+          ),
+        },
+        fed.boxers,
+        week.departures,
+        "salida",
+        toDate,
+        gymId,
+      ),
+      fromDate,
+      toDate,
+      officeContext(gymId, boxers, week.state),
+    );
+    const { office, scouting } = withScouts(
+      advancedOffice,
+      get().scouting,
+      toDate,
+      get().uid,
+      gymId,
+    );
+    const synced = syncStoryWorld({
+      story: get().story,
+      gymState: week.state,
+      mailbox: office.mailbox,
+      boxers,
+      gymId,
+      date: toDate,
+    });
+    const due = openEventOnDate(events, toDate);
+    const gameTime = due ? eventTime(due) : DAY_START_TIME;
+    if (
+      !commit(set, get, {
+        boxers: synced.boxers,
+        events,
+        gameDate: toDate,
+        gameTime,
+        dayLog,
+        gymState: synced.gymState,
+        sponsorship: office.sponsorship,
+        mailbox: synced.mailbox,
+        scouting,
+        story: synced.story,
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return {
+      ok: true,
+      gameDate: toDate,
+      gameTime,
+      ...(due ? { fightEventId: due.id } : {}),
+    };
   },
 
   finishEvent: (id, result) => {
@@ -1632,7 +1816,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       scouting: desk.scouting,
       story: synced.story,
       tutorial,
-      ...(elapsed > 0 ? { gameDate: fightDate } : {}),
+      ...(elapsed > 0
+        ? { gameDate: fightDate, gameTime: eventTime(event) }
+        : { gameTime: eventTime(event) }),
     });
   },
 
@@ -1763,6 +1949,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       return {
         id: newId("event"),
         date: dates[i]!,
+        // Day-start so arriving on the fight day (via train/Dev) can enter prep/pelea.
+        time: DAY_START_TIME,
         eventType: special?.eventType ?? tutorialConfig.eventType,
         rounds: special?.rounds ?? tutorialConfig.rounds,
         boxerId: boxer.id,
@@ -1935,11 +2123,13 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (!nextEventId) {
       return { ok: false, reason: "Falta la siguiente pelea del tutorial" };
     }
+    const dueFight = get().getEvent(nextEventId);
     if (
       !commit(set, get, {
         boxers: synced.boxers,
         events,
         gameDate: toDate,
+        gameTime: dueFight ? eventTime(dueFight) : DAY_START_TIME,
         gymState: synced.gymState,
         sponsorship: office.sponsorship,
         mailbox: synced.mailbox,
@@ -2145,11 +2335,27 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gymId,
       date: toDate,
     });
+    const trainedDays: DayLogEntry[] = res.report.days.map((d, i) => ({
+      date: d.date ?? addDays(fromDate, i),
+      training: [
+        {
+          boxerId,
+          boxerName: boxer.name,
+          sessions: d.sessions
+            .filter((s) => s.type !== "descanso")
+            .map((s) => sessionLabel(s.type)),
+        },
+      ],
+    }));
+    const dayLog = mergeDayLog(get().dayLog, trainedDays);
+    const due = openEventOnDate(events, toDate);
     if (
       !commit(set, get, {
         boxers: synced.boxers,
         events,
         gameDate: toDate,
+        gameTime: due ? eventTime(due) : DAY_START_TIME,
+        dayLog,
         gymState: synced.gymState,
         sponsorship: office.sponsorship,
         mailbox: synced.mailbox,

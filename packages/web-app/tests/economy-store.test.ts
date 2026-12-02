@@ -417,13 +417,22 @@ describe("cupos y tienda", () => {
   it("el gym nivel 1 admite 2 boxeadores; un cupo comprado permite un tercero", () => {
     setup();
     const store = () => useManagerStore.getState();
+    useManagerStore.setState({
+      gymState: {
+        ...store().gymState,
+        popularity: gymConfig.shop.extraSlot.fameUnlock,
+        cash: Math.max(store().gymState.cash, 5000),
+        weekBalanceStart: Math.max(store().gymState.cash, 5000),
+      },
+    });
     store().addBoxer({ ...extra, name: "Dos" });
     expect(store().rosterFull()).toBe(true);
     expect(() => store().addBoxer({ ...extra, name: "Tres" })).toThrow(/cupos/);
     const before = cash();
+    const slotPrice = gymConfig.shop.extraSlot.priceStep * 1;
     const bought = store().buyGymSlot();
     expect(bought.ok).toBe(true);
-    expect(cash()).toBe(before - gymConfig.shop.extraSlot.price);
+    expect(cash()).toBe(before - slotPrice);
     expect(store().rosterFull()).toBe(false);
     store().addBoxer({ ...extra, name: "Tres" });
     expect(store().roster()).toHaveLength(3);

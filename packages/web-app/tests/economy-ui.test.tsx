@@ -51,10 +51,11 @@ function renderAt(path: string) {
 }
 
 describe("Home", () => {
-  it("muestra la caja del manager y la popularidad y sueldo de cada boxeador", () => {
+  it("muestra popularidad y sueldo de cada boxeador (caja va al header)", () => {
     const b = seed(250);
     renderAt("/");
-    expect(screen.getByTestId("home-cash")).toHaveTextContent("$250");
+    expect(screen.queryByTestId("home-cash")).not.toBeInTheDocument();
+    expect(screen.getByTestId("dev-advance-day")).toBeInTheDocument();
     const row = screen.getByTestId(`home-economy-${b.id}`);
     expect(within(row).getByTestId("home-popularity")).toHaveTextContent("5");
     expect(within(row).getByTestId("home-salary")).toHaveTextContent(
@@ -67,8 +68,8 @@ describe("Home", () => {
     const res = useManagerStore.getState().trainBoxer(b.id, [{ sessions: [] }]);
     if (!res.ok) throw new Error(res.reason);
     renderAt("/");
-    // Bailout leaves the cash buffer of the mafia loan.
-    expect(screen.getByTestId("home-cash")).toHaveTextContent("$500");
+    // Bailout leaves the cash buffer of the mafia loan (shown in header, not home body).
+    expect(useManagerStore.getState().gymState.cash).toBe(500);
     expect(screen.getByTestId("home-mafia")).toHaveTextContent(/Préstamo mafioso/);
     expect(screen.getByTestId("home-mail")).toHaveTextContent(/\d sin leer/);
     expect(screen.getByTestId("home-mail")).toHaveTextContent(/favor entre amigos|Un favor/i);

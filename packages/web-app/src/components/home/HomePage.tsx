@@ -2,18 +2,17 @@ import { Link, useNavigate } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { formatGameDate } from "../../data/trainingLabels";
-import { boxerSlots, fightSalary } from "@boxing-manager/sim-core/gym";
+import { fightSalary } from "@boxing-manager/sim-core/gym";
 import { useManagerStore } from "../../stores/managerStore";
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
 import { openOffers } from "@boxing-manager/sim-core/mail";
 import { openReports } from "@boxing-manager/sim-core/scouting";
 import { mailPath, mailSubject } from "../../data/mailLabels";
 import { weekCalendar } from "../../data/calendarEvents";
+import { buildHomeNews } from "../../data/homeNews";
+import { eventTime } from "../../data/fightClock";
 import { Button } from "../common/Button";
 import { WeekCalendar } from "./WeekCalendar";
-
-const NEWS_PLACEHOLDER =
-  "Noticias del circuito: pronto verás aquí titulares reales. Por ahora este espacio es un placeholder fijo de la home v1.";
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -21,12 +20,15 @@ export function HomePage() {
   const roster = useManagerStore((s) => s.roster());
   const events = useManagerStore((s) => s.events);
   const gameDate = useManagerStore((s) => s.gameDate);
+  const gameTime = useManagerStore((s) => s.gameTime);
+  const dayLog = useManagerStore((s) => s.dayLog);
   const gymState = useManagerStore((s) => s.gymState);
   const mailbox = useManagerStore((s) => s.mailbox);
   const story = useManagerStore((s) => s.story);
   const tutorial = useManagerStore((s) => s.tutorial);
   const acknowledgeTutorialIntro = useManagerStore((s) => s.acknowledgeTutorialIntro);
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
+  const advanceToNextDay = useManagerStore((s) => s.advanceToNextDay);
   const gymId = useManagerStore((s) => s.gymId());
   const unreadMail = mailbox.items.filter((m) => m.gymId === gymId && !m.read);
   const tutorialMail = mailbox.items.find(
@@ -35,12 +37,15 @@ export function HomePage() {
   const pendingOffers = openOffers(mailbox, gymId).length;
   const scouting = useManagerStore((s) => s.scouting);
   const waitingProspects = openReports(mailbox, gymId).length;
-  const lastReport = gymState.reports[0];
   const nextFight = events
     .filter(
       (e) => e.status !== "done" && e.status !== "withdrawn" && e.date >= gameDate,
     )
-    .sort((a, b) => a.date.localeCompare(b.date))[0];
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        eventTime(a).localeCompare(eventTime(b)),
+    )[0];
   const daysToFight = nextFight ? daysBetween(gameDate, nextFight.date) : null;
   const gameOver = story.mafiaStatus === "gameover";
   const mafiaActive = story.mafiaStatus === "active" ? story.mafia : undefined;
@@ -49,17 +54,51 @@ export function HomePage() {
     events,
     missions: scouting.missions,
     story,
+    dayLog,
   });
+  const news = buildHomeNews({
+    gameDate,
+    gymId,
+    mailbox,
+    missions: scouting.missions,
+    story,
+    tutorial,
+    events,
+  });
+
+  function onDevAdvance() {
+    const res = advanceToNextDay();
+    if (!res.ok || !res.fightEventId) return;
+    const ev = useManagerStore.getState().getEvent(res.fightEventId);
+    if (!ev) return;
+    if (ev.preparation) {
+      navigate(
+        `/evento/${ev.id}/${ev.weightLimit && !ev.weighIn ? "pesaje" : "pelea"}`,
+      );
+    } else {
+      navigate(`/evento/${ev.id}/prep`);
+    }
+  }
 
   return (
     <section className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-display text-2xl">Inicio</h1>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">
-          {gym
-            ? `${gym.name} · ${gym.city}, ${gym.country}`
-            : "Sin gimnasio"}
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl">Inicio</h1>
+          <p className="mt-1 text-sm text-[var(--color-muted)]">
+            {gym
+              ? `${gym.name} · ${gym.city}, ${gym.country}`
+              : "Sin gimnasio"}
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          className="!min-h-touch shrink-0 text-xs"
+          onClick={onDevAdvance}
+          data-testid="dev-advance-day"
+        >
+          Dev · +1 día
+        </Button>
       </div>
 
       <article
@@ -71,12 +110,17 @@ export function HomePage() {
             <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
               Fecha del juego
             </p>
-            <p className="font-display text-xl">{formatGameDate(gameDate)}</p>
+            <p className="font-display text-xl">
+              {formatGameDate(gameDate)}{" "}
+              <span className="text-base text-[var(--color-muted)]" data-testid="home-game-time">
+                {gameTime}
+              </span>
+            </p>
             <p className="mt-1 text-xs text-[var(--color-muted)]">
               {nextFight && daysToFight !== null
                 ? daysToFight === 0
-                  ? "Hoy es la pelea"
-                  : `Pelea en ${daysToFight} ${daysToFight === 1 ? "día" : "días"} (${formatGameDate(nextFight.date)})`
+                  ? `Hoy es la pelea · ${eventTime(nextFight)}`
+                  : `Pelea en ${daysToFight} ${daysToFight === 1 ? "día" : "días"} (${formatGameDate(nextFight.date)} · ${eventTime(nextFight)})`
                 : "Sin peleas programadas"}
             </p>
           </div>
@@ -246,13 +290,10 @@ export function HomePage() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
-              Caja del manager
+              Gym
             </p>
-            <p
-              className={`font-display text-3xl leading-tight ${gymState.cash < 0 ? "text-red-300" : ""}`}
-              data-testid="home-cash"
-            >
-              {formatMoney(gymState.cash)}
+            <p className="font-display text-2xl leading-tight">
+              {gym?.name ?? "Tu gimnasio"}
             </p>
           </div>
           <div className="text-right text-xs text-[var(--color-muted)]">
@@ -260,23 +301,11 @@ export function HomePage() {
               Gym nivel <span className="text-white">{gymState.level}</span>
             </p>
             <p>
-              Cupos{" "}
-              <span className="text-white">
-                {roster.length}/{boxerSlots(gymState)}
-              </span>
-            </p>
-            <p>
               Popularidad{" "}
               <span className="text-white">{formatPopularity(gymState.popularity)}</span>
             </p>
           </div>
         </div>
-        {lastReport && (
-          <p className="mt-2 text-xs text-[var(--color-muted)]" data-testid="home-last-report">
-            Última semana: +{formatMoney(lastReport.income)} / −
-            {formatMoney(lastReport.expenses)}
-          </p>
-        )}
         <p className="mt-2 text-sm font-semibold text-brand-light">Ver gym y finanzas →</p>
       </Link>
 
@@ -302,19 +331,24 @@ export function HomePage() {
         data-testid="home-news"
       >
         <h2 className="font-display text-lg">Noticias</h2>
-        <p className="mt-2 text-sm text-[var(--color-muted)]">{NEWS_PLACEHOLDER}</p>
+        <ul className="mt-2 flex flex-col divide-y divide-white/10">
+          {news.map((n) => (
+            <li key={n.id} className="py-2" data-testid={`home-news-item-${n.id}`}>
+              {n.href ? (
+                <Link to={n.href} className="block">
+                  <p className="text-sm font-semibold">{n.title}</p>
+                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{n.detail}</p>
+                </Link>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold">{n.title}</p>
+                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{n.detail}</p>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
       </article>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-md border border-white/10 p-3">
-          <p className="text-xs text-[var(--color-muted)]">Plantilla</p>
-          <p className="font-display text-2xl">{roster.length}</p>
-        </div>
-        <div className="rounded-md border border-white/10 p-3">
-          <p className="text-xs text-[var(--color-muted)]">Eventos</p>
-          <p className="font-display text-2xl">{events.length}</p>
-        </div>
-      </div>
 
       {roster.length > 0 && (
         <article
@@ -374,7 +408,8 @@ export function HomePage() {
         <div>
           <h2 className="font-display text-lg">Último evento</h2>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
-            {events[0].date} · {events[0].eventType} · {events[0].status}
+            {events[0].date} · {eventTime(events[0])} · {events[0].eventType} ·{" "}
+            {events[0].status}
           </p>
           {events[0].status === "withdrawn" && (
             <Link

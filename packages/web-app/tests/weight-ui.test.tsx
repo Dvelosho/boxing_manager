@@ -29,7 +29,7 @@ function seed() {
   store().clear();
   store().loadForUid("uid-weight-ui");
   store().setGym({ name: "Gym", city: "Santiago", country: "Chile" });
-  useManagerStore.setState({ gameDate: START });
+  useManagerStore.setState({ gameDate: START, gameTime: "08:00" });
 }
 
 function addBoxer(weightClass = "ligero", extra: Record<string, unknown> = {}) {

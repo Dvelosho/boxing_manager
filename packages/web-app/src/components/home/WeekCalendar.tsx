@@ -1,70 +1,101 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { CalendarDay } from "../../data/calendarEvents";
+import { Modal } from "../common/Modal";
 
 type Props = {
   days: CalendarDay[];
 };
 
 export function WeekCalendar({ days }: Props) {
+  const [open, setOpen] = useState<CalendarDay | null>(null);
+
   return (
-    <div
-      className="grid grid-cols-7 gap-1 sm:gap-1.5"
-      data-testid="week-calendar"
-      role="list"
-      aria-label="Calendario de 7 días"
-    >
-      {days.map((day) => (
-        <article
-          key={day.date}
-          role="listitem"
-          data-testid={`calendar-day-${day.index}`}
-          data-today={day.isToday ? "true" : "false"}
-          className={`flex min-h-[5.5rem] flex-col rounded-md border p-1.5 text-[10px] leading-tight sm:text-xs ${
-            day.isToday
-              ? "border-brand bg-brand/15"
-              : "border-white/10 bg-black/20"
-          }`}
-        >
-          <p
-            className={`font-semibold uppercase tracking-wide ${
-              day.isToday ? "text-brand-light" : "text-[var(--color-muted)]"
+    <>
+      <div
+        className="grid grid-cols-7 gap-1 sm:gap-1.5"
+        data-testid="week-calendar"
+        role="list"
+        aria-label="Calendario de 7 días"
+      >
+        {days.map((day) => (
+          <button
+            key={day.date}
+            type="button"
+            role="listitem"
+            data-testid={`calendar-day-${day.index}`}
+            data-today={day.isToday ? "true" : "false"}
+            data-marker={day.marker}
+            aria-label={`${day.dateLabel}: ${day.summary}`}
+            className={`flex min-h-[5.5rem] flex-col rounded-md border p-1.5 text-left text-[10px] leading-tight sm:text-xs ${
+              day.isToday
+                ? "border-brand bg-brand/15"
+                : "border-white/10 bg-black/20"
             }`}
+            onClick={() => setOpen(day)}
           >
-            {day.weekdayLabel}
-          </p>
-          <p className="mt-0.5 font-display text-sm sm:text-base">
-            {day.date.split("-")[2]}
-          </p>
-          <ul className="mt-1 flex flex-1 flex-col gap-0.5">
-            {day.items.map((item, i) => {
-              const body = (
-                <span
-                  className={
-                    item.kind === "training-gap"
-                      ? "text-amber-200/90"
-                      : item.kind === "mafia"
-                        ? "text-red-200"
-                        : "text-white/90"
-                  }
-                >
-                  {item.label}
-                </span>
-              );
-              return (
-                <li key={`${item.kind}-${i}`} data-testid={`calendar-item-${item.kind}`}>
-                  {item.href ? (
-                    <Link to={item.href} className="underline-offset-2 hover:underline">
-                      {body}
-                    </Link>
-                  ) : (
-                    body
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </article>
-      ))}
-    </div>
+            <p
+              className={`font-semibold uppercase tracking-wide ${
+                day.isToday ? "text-brand-light" : "text-[var(--color-muted)]"
+              }`}
+            >
+              {day.weekdayLabel}
+            </p>
+            <p className="mt-0.5 font-display text-sm sm:text-base">
+              {day.date.split("-")[2]}
+            </p>
+            <p
+              className={`mt-auto pt-1 text-center font-display text-lg leading-none ${
+                day.marker === "event" ? "text-sky-400" : "text-red-400"
+              }`}
+              data-testid={`calendar-marker-${day.index}`}
+              aria-hidden
+            >
+              {day.marker === "event" ? "●" : "−"}
+            </p>
+          </button>
+        ))}
+      </div>
+
+      <Modal
+        open={open !== null}
+        title={open?.dateLabel ?? ""}
+        onClose={() => setOpen(null)}
+      >
+        <ul className="flex flex-col gap-2 text-sm" data-testid="calendar-detail-items">
+          {(open?.items ?? []).map((item, i) => {
+            const body = (
+              <span>
+                <span className="font-semibold">{item.label}</span>
+                {item.detail && (
+                  <span className="mt-0.5 block text-xs text-[var(--color-muted)]">
+                    {item.detail}
+                  </span>
+                )}
+              </span>
+            );
+            return (
+              <li
+                key={`${item.kind}-${i}`}
+                data-testid={`calendar-item-${item.kind}`}
+                className="rounded-md border border-white/10 bg-white/5 px-3 py-2"
+              >
+                {item.href ? (
+                  <Link
+                    to={item.href}
+                    className="block underline-offset-2 hover:underline"
+                    onClick={() => setOpen(null)}
+                  >
+                    {body}
+                  </Link>
+                ) : (
+                  body
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Modal>
+    </>
   );
 }

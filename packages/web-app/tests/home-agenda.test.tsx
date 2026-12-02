@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { addDays } from "@boxing-manager/sim-core/training";
+import { AppShell } from "../src/components/layout/AppShell";
+import { HomePage } from "../src/components/home/HomePage";
+import { EventPrepPage } from "../src/components/event/EventPrepPage";
+import { useManagerStore } from "../src/stores/managerStore";
+import { vi } from "vitest";
+
+vi.mock("../src/auth/AuthContext", () => ({
+  useAuth: () => ({
+    user: { uid: "uid-agenda", email: "a@a.com", displayName: "Agenda" },
+    loading: false,
+    configured: true,
+    error: null,
+    clearError: vi.fn(),
+    loginEmail: vi.fn(),
+    registerEmail: vi.fn(),
+    loginGoogle: vi.fn(),
+    logout: vi.fn(),
+  }),
+}));
+
+const START = "2026-03-02";
+
+function seed() {
+  localStorage.clear();
+  useManagerStore.getState().clear();
+  useManagerStore.getState().loadForUid("uid-agenda");
+  useManagerStore.setState({ gameDate: START, gameTime: "08:00" });
+  return useManagerStore.getState().addBoxer({
+    name: "Leo Díaz",
+    nickname: "",
+    weightClass: "Ligero",
+    fuerza: 50,
+    agilidad: 50,
+    vitalidad: 50,
+    style: "estilista",
+    learnedGuards: ["alta", "baja"],
+    skills: { jab: 20, cross: 30 },
+    age: 22,
+  });
+}
+
+describe("Inicio agenda / calendario / Dev", () => {
+  it("muestra caja en el header y calendario con marcadores", () => {
+    seed();
+    useManagerStore.setState({
+      gymState: { ...useManagerStore.getState().gymState, cash: 750 },
+    });
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route index element={<HomePage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("header-cash")).toHaveTextContent("$750");
+    expect(screen.queryByTestId("home-cash")).not.toBeInTheDocument();
+    expect(screen.getByTestId("week-calendar")).toBeInTheDocument();
+    expect(screen.getByTestId("calendar-marker-2")).toHaveTextContent("−");
+    expect(screen.getByTestId("dev-advance-day")).toBeInTheDocument();
+  });
+
+  it("Dev avanza un día y entra a prep si hay pelea ese día", async () => {
+    const user = userEvent.setup();
+    const b = seed();
+    const rival = useManagerStore.getState().rivals()[0]!;
+    const tomorrow = addDays(START, 1);
+    useManagerStore.getState().createEvent({
+      date: tomorrow,
+      time: "21:00",
+      eventType: "friendly",
+      boxerId: b.id,
+      rivalId: rival.id,
+    });
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route index element={<HomePage />} />
+            <Route path="/evento/:id/prep" element={<EventPrepPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByTestId("dev-advance-day"));
+    expect(useManagerStore.getState().gameDate).toBe(tomorrow);
+    expect(useManagerStore.getState().gameTime).toBe("21:00");
+    expect(screen.getByTestId("round-preparation")).toBeInTheDocument();
+  });
+
+  it("tap en un día pasado vacío dice nada que informar", async () => {
+    const user = userEvent.setup();
+    seed();
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByTestId("calendar-day-0"));
+    expect(screen.getByTestId("calendar-detail-items")).toHaveTextContent(
+      /Nada que informar/i,
+    );
+  });
+});
