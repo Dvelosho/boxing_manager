@@ -56,6 +56,7 @@ export function LoginPage() {
       submitting={submitting}
       error={error}
       submitLabel="Entrar"
+      googleLabel="Continuar con Google"
       footer={
         <>
           ¿No tienes cuenta?{" "}

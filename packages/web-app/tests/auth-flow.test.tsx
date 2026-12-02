@@ -50,7 +50,10 @@ describe("Auth screens", () => {
     expect(screen.getByRole("link", { name: /Regístrate/i })).toBeInTheDocument();
   });
 
-  it("register muestra campos de cuenta", () => {
+  it("register muestra campos de cuenta, confirmar contraseña y Google", async () => {
+    const user = await import("@testing-library/user-event").then((m) =>
+      m.default.setup(),
+    );
     render(
       <MemoryRouter>
         <RegisterPage />
@@ -58,7 +61,18 @@ describe("Auth screens", () => {
     );
     expect(screen.getByRole("heading", { name: /Crear cuenta/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Nombre de manager/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Registrarme/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Contraseña$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Confirmar contraseña/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Registrarme$/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Registrarme con Google/i }),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/^Contraseña$/i), "secret1");
+    await user.type(screen.getByLabelText(/Confirmar contraseña/i), "secret2");
+    await user.click(screen.getByRole("button", { name: /^Registrarme$/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/no coinciden/i);
+    expect(authState.registerEmail).not.toHaveBeenCalled();
   });
 });
 
