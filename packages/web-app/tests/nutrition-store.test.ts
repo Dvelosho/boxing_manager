@@ -206,7 +206,7 @@ describe("patrocinador de comida", () => {
 describe("cambio de categoría", () => {
   beforeEach(() => seed());
 
-  it("solo se puede pasar a una categoría de al lado", () => {
+  it("rechaza categorías inviables por altura y cambios sin llegar al peso", () => {
     const b = addBoxer();
     expect(store().startClassChange(b.id, "pesado").ok).toBe(false);
     expect(store().changeWeightClass(b.id, "welter").ok).toBe(false);
@@ -215,7 +215,7 @@ describe("cambio de categoría", () => {
   it("bajar de categoría: se llega por peso y recién entonces se confirma", () => {
     const b = addBoxer({ weightClass: "welter" });
     const start = store().startClassChange(b.id, "ligero");
-    if (!start.ok) throw new Error(start.reason);
+    if (!start.ok) throw new Error("reason" in start ? start.reason : start.message);
     expect(start.goalKg).toBeLessThan(classLimitKg("ligero")!);
     expect(boxerNow(b.id).nutrition).toMatchObject({ plan: "bajar", targetClass: "ligero" });
 
@@ -237,7 +237,7 @@ describe("cambio de categoría", () => {
   it("el plan se detiene al llegar a la meta y no sigue bajando", () => {
     const b = addBoxer({ weightClass: "welter" });
     const start = store().startClassChange(b.id, "ligero");
-    if (!start.ok) throw new Error(start.reason);
+    if (!start.ok) throw new Error("reason" in start ? start.reason : start.message);
     store().trainBoxer(b.id, rest(40));
     const kg = boxerNow(b.id).weightKg;
     expect(kg).toBeGreaterThanOrEqual(start.goalKg - 0.01);
@@ -256,7 +256,7 @@ describe("cambio de categoría", () => {
   it("subir de categoría llega a la meta", () => {
     const b = addBoxer();
     const start = store().startClassChange(b.id, "welter");
-    if (!start.ok) throw new Error(start.reason);
+    if (!start.ok) throw new Error("reason" in start ? start.reason : start.message);
     expect(start.days).toBeGreaterThan(0);
     store().trainBoxer(b.id, rest(start.days!));
     expect(weightClassOfWeight(boxerNow(b.id).weightKg)).toBe("welter");

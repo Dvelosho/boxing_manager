@@ -249,10 +249,13 @@ describe("pesaje", () => {
     expect(screen.queryByTestId("match-player")).not.toBeInTheDocument();
   });
 
-  it("una pelea sin límite va directo a pelear", () => {
+  it("una pelea sin límite va a la intro y luego a pelear", async () => {
+    const user = userEvent.setup();
     const b = addBoxer("ligero");
     const e = event(b.id);
     renderAt(`/evento/${e.id}/pesaje`);
+    expect(screen.getByTestId("fight-intro")).toBeInTheDocument();
+    await user.click(screen.getByTestId("fight-intro-skip"));
     expect(screen.getByTestId("match-player")).toBeInTheDocument();
   });
 });

@@ -51,6 +51,18 @@ const NutritionConfigSchema = z.object({
   }),
   goal: z.object({ marginKg: z.number().nonnegative() }),
   preview: z.object({ maxDays: z.number().int().positive() }),
+  nutritionist: z.object({
+    /** Gym fame needed to hire a day nutritionist. */
+    fameUnlock: z.number().nonnegative(),
+    costPerDay: z.number().int().nonnegative(),
+    /** Multiplies food efficiency while hired (speeds weight change). */
+    efficiencyMult: z.number().positive(),
+    maxHireDays: z.number().int().positive(),
+  }),
+  rankingLeave: z.object({
+    /** Boxer popularity lost when leaving a ranking to change weight class. */
+    popularityPenalty: z.number().positive(),
+  }),
 });
 
 export type NutritionConfig = z.infer<typeof NutritionConfigSchema>;
@@ -220,7 +232,34 @@ export type NutritionAdvanceInput = {
   days: readonly DaySessions[] | number;
   /** Share (0–1) of the food a sponsor pays on a game date. */
   discountOn?: (date: string) => number;
+  /**
+   * Extra efficiency multiplier (e.g. hired nutritionist). Applied on top of
+   * food quality; 1 = no change.
+   */
+  efficiencyMult?: number;
 };
+
+/** True when gym fame unlocks hiring a day nutritionist. */
+export function nutritionistUnlocked(gymPopularity: number): boolean {
+  return gymPopularity >= nutritionConfig.nutritionist.fameUnlock;
+}
+
+/** Cost to hire the nutritionist for `days` (clamped to the config max). */
+export function nutritionistHireCost(days: number): number {
+  const n = Math.min(
+    nutritionConfig.nutritionist.maxHireDays,
+    Math.max(0, Math.floor(days)),
+  );
+  return n * nutritionConfig.nutritionist.costPerDay;
+}
+
+/** Clamp requested hire days to the allowed range. */
+export function clampNutritionistDays(days: number): number {
+  return Math.min(
+    nutritionConfig.nutritionist.maxHireDays,
+    Math.max(1, Math.floor(days)),
+  );
+}
 
 /**
  * Let days pass: every day the weight moves by (calories eaten − calories
@@ -235,6 +274,8 @@ export function advanceNutrition(input: NutritionAdvanceInput): NutritionAdvance
       ? Array.from({ length: Math.max(0, Math.floor(input.days)) }, () => [])
       : input.days;
   const quality = getQuality(input.nutrition.quality);
+  const efficiency =
+    quality.efficiency * Math.max(0.1, input.efficiencyMult ?? 1);
   const bounds = weightBounds(input.body.heightCm);
   let nutrition = input.nutrition;
   let weight = input.body.weightKg;
@@ -249,7 +290,7 @@ export function advanceNutrition(input: NutritionAdvanceInput): NutritionAdvance
     discountRaw += quality.costPerDay * pct;
     let next = weight;
     if (plan.direction !== 0) {
-      const raw = ((kcal.targetKcal - kcal.maintenanceKcal) / kcalPerKg) * quality.efficiency;
+      const raw = ((kcal.targetKcal - kcal.maintenanceKcal) / kcalPerKg) * efficiency;
       next = weight + Math.max(-maxDailyChangeKg, Math.min(maxDailyChangeKg, raw));
       const goal = nutrition.goalKg;
       if (goal !== undefined && (plan.direction < 0 ? next <= goal : next >= goal)) {
@@ -396,6 +437,7 @@ export function daysToReach(
   body: NutritionBody,
   nutrition: Nutrition,
   goalKg: number,
+  efficiencyMult = 1,
 ): number | null {
   const direction = getPlan(nutrition.plan).direction;
   if (direction === 0) return Math.abs(body.weightKg - goalKg) < 0.05 ? 0 : null;
@@ -408,6 +450,7 @@ export function daysToReach(
     nutrition: { ...nutrition, goalKg },
     fromDate: "2000-01-01",
     days: maxDays,
+    efficiencyMult,
   });
   const hit = run.stopped?.reason === "meta" ? run.stopped.date : null;
   return hit ? daysBetween("2000-01-01", hit) : null;

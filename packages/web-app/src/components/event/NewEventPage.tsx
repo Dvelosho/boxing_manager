@@ -62,6 +62,7 @@ export function NewEventPage() {
   const roster = useManagerStore((s) => s.roster());
   const rivals = useManagerStore((s) => s.rivals());
   const createEvent = useManagerStore((s) => s.createEvent);
+  const rankingEntryBlock = useManagerStore((s) => s.rankingEntryBlock);
   const navigate = useNavigate();
 
   const gameDate = useManagerStore((s) => s.gameDate);
@@ -139,16 +140,28 @@ export function NewEventPage() {
         return;
       }
     }
-    const event = createEvent({
-      date,
-      eventType,
-      rounds,
-      boxerId,
-      rivalId,
-      ...(specialId ? { specialEventId: specialId } : {}),
-      ...(!specialId && limitClass ? { weightClass: limitClass } : {}),
-    });
-    navigate(`/evento/${event.id}/prep`);
+    const effectiveType = special?.eventType ?? eventType;
+    if (effectiveType === "ranking") {
+      const block = rankingEntryBlock(boxerId);
+      if (block) {
+        setError(block);
+        return;
+      }
+    }
+    try {
+      const event = createEvent({
+        date,
+        eventType,
+        rounds,
+        boxerId,
+        rivalId,
+        ...(specialId ? { specialEventId: specialId } : {}),
+        ...(!specialId && limitClass ? { weightClass: limitClass } : {}),
+      });
+      navigate(`/evento/${event.id}/prep`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo crear la pelea");
+    }
   }
 
   if (roster.length === 0) {

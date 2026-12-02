@@ -44,7 +44,7 @@ export type BoxerTrainingFields = {
  * contracts to the gym (`ManagerSnapshot.sponsorship`).
  */
 export type BoxerEconomyFields = {
-  /** 0–100; drives prizes, sponsor offers and the fight salary. */
+  /** 0–1000; drives prizes, sponsor offers and the fight salary. */
   popularity: number;
   /** Game date of the last fight (or of creation); popularity decays from it. */
   lastFightDate: string;

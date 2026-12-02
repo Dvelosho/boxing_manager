@@ -20,6 +20,7 @@ import {
   adjacentClasses,
   canChangeClass,
   classGoalKg,
+  feasibleClassChanges,
   classLimitKg,
   weightClassOfWeight,
   weightOnDay,
@@ -265,5 +266,21 @@ describe("class changes", () => {
     expect(canChangeClass(60, "ligero")).toBe(true);
     expect(canChangeClass(60, "pluma")).toBe(false);
     expect(canChangeClass(56.5, "pluma")).toBe(true);
+  });
+
+  it("lists feasible class changes by height and healthy BMI", () => {
+    const mid = feasibleClassChanges({
+      currentClass: "mediano",
+      heightCm: 185,
+      age: 24,
+    });
+    expect(mid.some((c) => c.id === "semipesado" && c.direction === "up")).toBe(true);
+    expect(mid.some((c) => c.id === "pesado")).toBe(true);
+    const short = feasibleClassChanges({
+      currentClass: "ligero",
+      heightCm: 166,
+      age: 22,
+    });
+    expect(short.some((c) => c.id === "pesado")).toBe(false);
   });
 });

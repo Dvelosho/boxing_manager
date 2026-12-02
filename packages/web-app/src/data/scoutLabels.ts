@@ -28,10 +28,15 @@ export function scoutSummary(scout: ScoutDef): string {
   return `${formatMoney(scout.fee)} · ${daysText(scout.days)} · rangos de ${scout.statRange} puntos`;
 }
 
-/** Age bracket of the prospects ("17 a 19 años"). */
+/** Prospect age range from config (kept for tests / future age-tier scouts). */
 export function prospectAgeText(): string {
   const [lo, hi] = scoutingConfig.age;
   return `${lo} a ${hi} años`;
+}
+
+/** Player-facing scout pitch without a fixed age range. */
+export function prospectTalentText(): string {
+  return "un boxeador con talento";
 }
 
 /** Gym fame as the cap needs it: a whole number, or one decimal when it matters (9,6). */

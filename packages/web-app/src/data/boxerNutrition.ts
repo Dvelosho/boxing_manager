@@ -54,6 +54,8 @@ export type EatInput = {
   days: number;
   /** Temporary story food perk (quality bump and/or discount). */
   foodPerk?: FoodPerk | null;
+  /** Extra efficiency while a day-nutritionist is hired (1 = none). */
+  efficiencyMult?: number;
 };
 
 /** Days of food for every boxer of the gym (rivals do not eat on the gym's account). */
@@ -62,6 +64,7 @@ export function eatDays(input: EatInput): FoodRun {
   const food: BoxerFood[] = [];
   const toDate = addDays(input.fromDate, input.days);
   const perk = input.foodPerk ?? null;
+  const efficiencyMult = input.efficiencyMult ?? 1;
   const discountOn = (date: string) => {
     const sponsorPct = foodSponsor(input.sponsorship, input.gymId, date)?.pct ?? 0;
     return Math.max(sponsorPct, perk?.discountPct ?? 0);
@@ -79,6 +82,7 @@ export function eatDays(input: EatInput): FoodRun {
       fromDate: input.fromDate,
       days: input.training?.[b.id] ?? input.days,
       discountOn,
+      efficiencyMult,
     });
     // Keep the boxer's saved quality; the perk only applies while it lasts.
     const savedNutrition = { ...run.nutrition, quality: b.nutrition.quality };

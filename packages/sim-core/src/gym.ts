@@ -121,6 +121,7 @@ export type LedgerKind =
   | "sueldo"
   | "multa"
   | "comida"
+  | "nutricionista"
   | "ojeador"
   | "transferencia"
   | "prestamo"
@@ -205,6 +206,11 @@ export type GymState = {
   debtWeeks: number;
   /** Consecutive at-risk weekly closes per boxer id. */
   departureRisk: Record<string, number>;
+  /**
+   * Exclusive end date of a hired day-nutritionist (`YYYY-MM-DD`). Null/missing
+   * means not hired. Speeds weight change while `gameDate < nutritionistUntil`.
+   */
+  nutritionistUntil?: string | null;
 };
 
 /** What the gym needs to know about each of its boxers. */

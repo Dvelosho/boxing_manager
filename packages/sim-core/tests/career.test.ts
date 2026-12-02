@@ -199,7 +199,7 @@ describe("popularity", () => {
 
   it("clamps to the configured range", () => {
     expect(clampPopularity(-5)).toBe(economyConfig.popularity.min);
-    expect(clampPopularity(500)).toBe(economyConfig.popularity.max);
+    expect(clampPopularity(5000)).toBe(economyConfig.popularity.max);
   });
 
   it("decays slowly only after the grace period", () => {
