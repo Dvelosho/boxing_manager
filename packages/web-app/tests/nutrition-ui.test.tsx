@@ -59,9 +59,11 @@ describe("pantalla de nutrición", () => {
     expect(screen.getByTestId("nutrition-empty")).toBeInTheDocument();
   });
 
-  it("la navegación tiene un acceso a Nutrición", () => {
+  it("la navegación ya no tiene Nutrición; vive en Entrenamiento", () => {
     renderAt("/nutricion");
-    expect(screen.getAllByRole("link", { name: /Nutrición/ }).length).toBeGreaterThan(0);
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    expect(nav).not.toHaveTextContent("Nutrición");
+    expect(nav).toHaveTextContent("Entrenamiento");
   });
 
   it("muestra el peso, las calorías del plan y elige plan y calidad", async () => {

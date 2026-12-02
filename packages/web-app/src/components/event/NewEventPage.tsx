@@ -304,7 +304,7 @@ export function NewEventPage() {
               {selectedBoxer.name} pesa {selectedBoxer.weightKg.toFixed(1).replace(".", ",")} kg hoy.{" "}
               {weighInText(weighPreview)}{" "}
               <Link
-                to={`/nutricion?boxeador=${selectedBoxer.id}`}
+                to={`/entrenamiento?tab=nutricion&boxeador=${selectedBoxer.id}`}
                 className="font-semibold underline"
                 data-testid="weight-nutrition-link"
               >

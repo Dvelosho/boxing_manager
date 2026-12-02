@@ -41,7 +41,7 @@ export function BonusCard({ sources }: { sources: readonly BonusSource[] }) {
           Los bonos pesan más en skills altos (60 o más), donde subir cuesta más.
         </p>
         <Link
-          to="/gym?tab=entrenadores"
+          to="/finanzas?tab=entrenadores"
           className="mt-1 inline-flex min-h-touch items-center text-sm text-brand-light underline"
         >
           Entrenadores e instalaciones

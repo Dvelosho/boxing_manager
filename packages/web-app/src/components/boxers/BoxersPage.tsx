@@ -34,8 +34,12 @@ export function BoxersPage() {
           </p>
           <p className="mt-1 text-xs" data-testid="roster-slots">
             Cupos {roster.length}/{slots} ·{" "}
-            <Link to="/gym" className="text-brand-light underline">
-              comprar más
+            <Link
+              to="/tienda"
+              className="text-brand-light underline"
+              data-testid="boxers-to-shop-slot"
+            >
+              comprar cupo en Tienda
             </Link>
           </p>
         </div>
@@ -45,6 +49,13 @@ export function BoxersPage() {
             className="touch-target rounded-md bg-brand px-3 py-2 text-center text-sm font-semibold text-white"
           >
             Nuevo
+          </Link>
+          <Link
+            to="/tienda"
+            className="touch-target rounded-md bg-white/10 px-3 py-2 text-center text-sm font-semibold"
+            data-testid="boxers-to-shop"
+          >
+            Comprar cupo
           </Link>
           <Link
             to="/ojeador"

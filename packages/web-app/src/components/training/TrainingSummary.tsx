@@ -159,7 +159,10 @@ export function TrainingSummary({
               : ""}
             .
           </p>
-          <Link to="/nutricion" className="mt-1 inline-block text-sm text-brand-light underline">
+          <Link
+            to="/entrenamiento?tab=nutricion"
+            className="mt-1 inline-block text-sm text-brand-light underline"
+          >
             Ver nutrición
           </Link>
         </div>
@@ -175,8 +178,8 @@ export function TrainingSummary({
           {weeklyReports.map((r) => (
             <WeeklyReportCard key={r.weekEnd} report={r} detailed={false} />
           ))}
-          <Link to="/gym" className="text-sm text-brand-light underline">
-            Ver finanzas del gym
+          <Link to="/finanzas" className="text-sm text-brand-light underline">
+            Ver finanzas
           </Link>
         </div>
       )}

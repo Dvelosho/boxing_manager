@@ -76,12 +76,19 @@ describe("App layout mobile-first", () => {
     expect(screen.getByRole("heading", { name: "Inicio" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Principal" });
     expect(nav).toHaveTextContent("Inicio");
-    expect(nav).toHaveTextContent("Gym");
-    expect(nav).toHaveTextContent("Nutrición");
+    expect(nav).toHaveTextContent("Entrenamiento");
+    expect(nav).toHaveTextContent("Boxeadores");
+    expect(nav).toHaveTextContent("Finanzas");
     expect(nav).toHaveTextContent("Tienda");
-    expect(nav).toHaveTextContent("Entrenar");
     expect(nav).toHaveTextContent("Pelea");
-    expect(nav).not.toHaveTextContent("Boxeadores");
+    expect(nav).not.toHaveTextContent("Gym");
+    expect(nav).not.toHaveTextContent("Nutrición");
+    const labels = [...nav.querySelectorAll("a")].map((a) => a.textContent);
+    expect(labels[0]).toMatch(/Inicio/);
+    expect(labels[1]).toMatch(/Entrenamiento/);
+    expect(labels[2]).toMatch(/Boxeadores/);
+    expect(labels[3]).toMatch(/Finanzas/);
+    expect(labels[4]).toMatch(/Tienda/);
   });
 
   it("botón confirmar prep tiene touch target ≥44px", () => {

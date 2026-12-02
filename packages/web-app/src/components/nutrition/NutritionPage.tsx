@@ -54,6 +54,11 @@ function Card({
   );
 }
 
+type NutritionPageProps = {
+  /** When true, hide the standalone page title (used inside Entrenamiento tabs). */
+  embedded?: boolean;
+};
+
 function Choice({
   selected,
   onClick,
@@ -83,7 +88,7 @@ function Choice({
   );
 }
 
-export function NutritionPage() {
+export function NutritionPage({ embedded = false }: NutritionPageProps) {
   const [params] = useSearchParams();
   const roster = useManagerStore((s) => s.roster());
   const events = useManagerStore((s) => s.events);
@@ -126,7 +131,7 @@ export function NutritionPage() {
   if (!boxer) {
     return (
       <section className="flex flex-col gap-4" data-testid="nutrition-empty">
-        <h1 className="font-display text-2xl">Nutrición</h1>
+        {!embedded && <h1 className="font-display text-2xl">Nutrición</h1>}
         <p className="text-sm text-[var(--color-muted)]">
           Primero crea un boxeador para planificar su comida.
         </p>
@@ -143,7 +148,7 @@ export function NutritionPage() {
   if (nutritionLocked) {
     return (
       <section className="flex flex-col gap-4" data-testid="nutrition-locked">
-        <h1 className="font-display text-2xl">Nutrición</h1>
+        {!embedded && <h1 className="font-display text-2xl">Nutrición</h1>}
         <aside className="rounded-md border border-amber-400/30 bg-amber-500/10 p-4 text-sm">
           {tutorialConfig.copy.nutritionLocked}
         </aside>
@@ -303,10 +308,13 @@ export function NutritionPage() {
   }
 
   return (
-    <section className="flex flex-col gap-4 pb-8" data-testid="nutrition-page">
+    <section
+      className={`flex flex-col gap-4 ${embedded ? "pb-2" : "pb-8"}`}
+      data-testid="nutrition-page"
+    >
       <header>
-        <h1 className="font-display text-2xl">Nutrición</h1>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">
+        {!embedded && <h1 className="font-display text-2xl">Nutrición</h1>}
+        <p className={`text-sm text-[var(--color-muted)] ${embedded ? "" : "mt-1"}`}>
           Lo que come tu boxeador mueve su peso día a día. La comida sale de la caja del gym.
         </p>
       </header>

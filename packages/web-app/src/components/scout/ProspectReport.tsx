@@ -126,8 +126,8 @@ export function ProspectReport({ mail }: { mail: ScoutMail }) {
               {full && (
                 <p className="text-xs text-brand-light" data-testid="prospect-full">
                   No quedan cupos:{" "}
-                  <Link to="/gym" className="underline">
-                    compra uno o sube de nivel el gym
+                  <Link to="/tienda" className="underline">
+                    compra un cupo en la tienda
                   </Link>{" "}
                   para fichar.
                 </p>

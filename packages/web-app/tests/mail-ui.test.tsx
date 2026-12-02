@@ -118,7 +118,8 @@ describe("Entrenamiento: orden y confirmación", () => {
     expect(screen.getByTestId("confirm-total")).toHaveTextContent("Gratis");
     await user.click(screen.getByTestId("confirm-training-accept"));
     expect(await screen.findByTestId("training-summary")).toBeInTheDocument();
-    expect(store().gymState.reports).toHaveLength(1);
+    // Plan de 2 días: el cierre semanal (7) aún no cae.
+    expect(store().gymState.reports).toHaveLength(0);
     expect(trainingLines()).toEqual([]);
   });
 
