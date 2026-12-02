@@ -148,6 +148,8 @@ const FacilityLevelSchema = z.object({
   /** Training bonuses at this level (not cumulative). */
   rules: z.array(BonusRuleSchema).default([]),
   press: PressSchema.optional(),
+  /** Session types that become free while this level is active. */
+  freeSessions: z.array(z.string()).default([]),
 });
 
 const FacilityDefSchema = z.object({
@@ -156,6 +158,18 @@ const FacilityDefSchema = z.object({
   description: z.string(),
   /** The gym starts with it at level 1. */
   starter: z.boolean().default(false),
+  /**
+   * Shop grouping: training gear (Finanzas), unlockable areas, or one-shot
+   * implementos (Tienda). Defaults to training.
+   */
+  category: z.enum(["training", "area", "implemento"]).default("training"),
+  /**
+   * Game weeks of construction for level N (N = target level). Areas use this;
+   * training / implementos apply instantly when omitted or 0.
+   */
+  buildWeeksPerLevel: z.number().int().nonnegative().default(0),
+  /** Staff role unlocked once the area is active (not under construction). */
+  unlocksHiring: z.enum(["kinesiologo", "nutricionista", "marketing"]).optional(),
   /** Effect reserved for a future system; the text says so. */
   comingSoon: z.string().optional(),
   levels: z.array(FacilityLevelSchema).min(1),
@@ -242,6 +256,47 @@ export function facilitiesUpkeep(levels: FacilityLevels): number {
     total += facilityLevelDef(def, levels[def.id] ?? 0)?.upkeep ?? 0;
   }
   return total;
+}
+
+/** Per-facility weekly upkeep lines (only owned facilities with upkeep > 0). */
+export function facilitiesUpkeepLines(
+  levels: FacilityLevels,
+): { id: string; label: string; upkeep: number }[] {
+  const out: { id: string; label: string; upkeep: number }[] = [];
+  for (const def of facilitiesConfig.facilities) {
+    const level = levels[def.id] ?? 0;
+    const upkeep = facilityLevelDef(def, level)?.upkeep ?? 0;
+    if (level > 0 && upkeep > 0) {
+      out.push({
+        id: def.id,
+        label: facilityDisplayName(def, level),
+        upkeep,
+      });
+    }
+  }
+  return out;
+}
+
+export function listFacilitiesByCategory(
+  category: FacilityDef["category"],
+): FacilityDef[] {
+  return facilitiesConfig.facilities.filter((f) => f.category === category);
+}
+
+/** Session types made free by owned facilities/implementos. */
+export function freeSessionsFromFacilities(levels: FacilityLevels): ReadonlySet<string> {
+  const free = new Set<string>();
+  for (const def of facilitiesConfig.facilities) {
+    const lvl = facilityLevelDef(def, levels[def.id] ?? 0);
+    for (const s of lvl?.freeSessions ?? []) free.add(s);
+  }
+  return free;
+}
+
+/** Weeks of construction for reaching `targetLevel` of a facility (0 = instant). */
+export function facilityBuildWeeks(def: FacilityDef, targetLevel: number): number {
+  if (def.buildWeeksPerLevel <= 0) return 0;
+  return def.buildWeeksPerLevel * Math.max(1, targetLevel);
 }
 
 export function facilityBonusSources(levels: FacilityLevels): BonusSource[] {

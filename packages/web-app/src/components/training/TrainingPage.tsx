@@ -17,6 +17,7 @@ import type { WeeklyReport } from "@boxing-manager/sim-core/gym";
 import { trainingBonusSources } from "@boxing-manager/sim-core/gymStaff";
 import { openOffers } from "@boxing-manager/sim-core/mail";
 import { trainingSponsor } from "@boxing-manager/sim-core/sponsors";
+import { freeSessionsFromFacilities } from "@boxing-manager/sim-core/staff";
 import { toProfile } from "../../data/boxerTraining";
 import {
   formatGameDate,
@@ -93,6 +94,10 @@ export function TrainingPage() {
   const gymId = useManagerStore((s) => s.gymId());
   const gymState = useManagerStore((s) => s.gymState);
   const bonusSources = useMemo(() => trainingBonusSources(gymState), [gymState]);
+  const freeSessions = useMemo(
+    () => freeSessionsFromFacilities(gymState.facilities),
+    [gymState.facilities],
+  );
 
   const tab: TabId =
     TABS.find((t) => t.id === params.get("tab"))?.id ?? "plan";
@@ -279,12 +284,12 @@ export function TrainingPage() {
   const discount = sponsor
     ? { pct: sponsor.pct, label: sponsor.brandName }
     : null;
-  const breakdown = planCostBreakdown(planDays, discount);
+  const breakdown = planCostBreakdown(planDays, discount, freeSessions);
   const totalCost = breakdown.net;
   const budget = Math.max(0, cash);
   const overBudget = totalCost > budget;
   const pickedSlot = picker ? plan[picker.day]?.[picker.slot] : null;
-  const pickedCost = pickedSlot ? sessionCost(pickedSlot) : 0;
+  const pickedCost = pickedSlot ? sessionCost(pickedSlot, freeSessions) : 0;
   const availableForPicker =
     budget -
     totalCost +
@@ -608,6 +613,7 @@ export function TrainingPage() {
             current={picker ? (plan[picker.day]?.[picker.slot] ?? null) : null}
             available={availableForPicker}
             discount={discount}
+            freeSessions={freeSessions}
             onClose={() => setPicker(null)}
             onPick={(session) => {
               if (picker) setSlot(picker.day, picker.slot, session);

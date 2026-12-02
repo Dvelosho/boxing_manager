@@ -6,11 +6,13 @@ import {
 } from "@boxing-manager/sim-core/gymStaff";
 import {
   facilitiesUpkeep,
+  facilitiesUpkeepLines,
   facilityDisplayName,
   facilityLevelDef,
-  listFacilities,
+  listFacilitiesByCategory,
   type FacilityDef,
 } from "@boxing-manager/sim-core/staff";
+import { facilityConstruction } from "@boxing-manager/sim-core/gymStaff";
 import { formatMoney } from "../../data/economyLabels";
 import { shopBlockText } from "../../data/gymLabels";
 import { facilityEffectText, upkeepText } from "../../data/staffLabels";
@@ -32,6 +34,7 @@ function FacilityCard({
   const next = nextFacilityLevel(gymState, def);
   const block = next ? facilityBlock(gymState, def.id) : null;
   const owned = level > 0;
+  const pending = facilityConstruction(gymState, def.id);
 
   return (
     <li
@@ -50,9 +53,23 @@ function FacilityCard({
           className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-xs"
           data-testid={`facility-level-${def.id}`}
         >
-          {owned ? `Nivel ${level}/${def.levels.length}` : "No comprada"}
+          {pending
+            ? "En obras"
+            : owned
+              ? `Nivel ${level}/${def.levels.length}`
+              : "No comprada"}
         </p>
       </div>
+
+      {pending && (
+        <p
+          className="mt-2 rounded-md border border-amber-400/40 bg-amber-400/10 p-2 text-xs text-amber-200"
+          data-testid={`facility-building-${def.id}`}
+        >
+          En obras hasta el {pending.readyOn}
+          {pending.kind === "facility" ? ` (nivel ${pending.targetLevel})` : ""}.
+        </p>
+      )}
 
       {def.comingSoon && (
         <p
@@ -68,7 +85,9 @@ function FacilityCard({
         <p className="mt-2 text-xs text-green-300" data-testid={`facility-effect-${def.id}`}>
           {facilityEffectText(current)}
           <span className="text-[var(--color-muted)]">
-            {current.rules.length > 0 || current.press ? " · " : ""}
+            {current.rules.length > 0 || current.press || current.freeSessions.length > 0
+              ? " · "
+              : ""}
             {upkeepText(current.upkeep)}
           </span>
         </p>
@@ -128,14 +147,23 @@ export function FacilitiesSection() {
   const gymState = useManagerStore((s) => s.gymState);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const upkeep = facilitiesUpkeep(gymState.facilities);
+  const lines = facilitiesUpkeepLines(gymState.facilities);
 
   return (
     <div className="flex flex-col gap-3" data-testid="gym-facilities">
       <p className="text-xs text-[var(--color-muted)]" data-testid="facilities-upkeep">
         Mantención de instalaciones: {formatMoney(upkeep)} por semana, se cobra en el cierre
-        semanal. Las mejoras se pagan con la caja del manager y algunas exigen más nivel de
-        gym.
+        semanal. Las áreas e implementos se compran en la Tienda.
       </p>
+      {lines.length > 0 && (
+        <ul className="text-xs text-[var(--color-muted)]" data-testid="facilities-upkeep-lines">
+          {lines.map((l) => (
+            <li key={l.id}>
+              Mantención por ampliación: {l.label} · {formatMoney(l.upkeep)}/semana
+            </li>
+          ))}
+        </ul>
+      )}
       {message && (
         <p
           className={`text-sm ${message.ok ? "text-green-400" : "text-brand-light"}`}
@@ -146,7 +174,7 @@ export function FacilitiesSection() {
         </p>
       )}
       <ul className="flex flex-col gap-2">
-        {listFacilities().map((def) => (
+        {listFacilitiesByCategory("training").map((def) => (
           <FacilityCard
             key={def.id}
             def={def}

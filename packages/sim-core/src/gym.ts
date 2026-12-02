@@ -11,8 +11,13 @@ import { z } from "zod";
 import gymJson from "../data/gym.json" with { type: "json" };
 import type { FightMethod, FightOutcome } from "./sponsors.js";
 import {
+  marketingFameWeek,
+  type MarketingContract,
+} from "./marketing.js";
+import {
   accruedWage,
   facilitiesUpkeep,
+  facilitiesUpkeepLines,
   getTrainer,
   getFacility,
   pressEffect,
@@ -235,6 +240,41 @@ export type PressReport = {
   boxers: { boxerId: string; boxerName: string; amount: number }[];
 };
 
+/** Facility or gym level waiting to finish construction. */
+export type ConstructionJob =
+  | {
+      kind: "facility";
+      facilityId: string;
+      targetLevel: number;
+      readyOn: string;
+      label: string;
+    }
+  | {
+      kind: "gym";
+      targetLevel: number;
+      readyOn: string;
+      label: string;
+    };
+
+export type AreaStaffRole = "kinesiologo" | "nutricionista";
+
+/** Permanent area staff unlocked by buying the matching area. */
+export type HiredAreaStaff = {
+  role: AreaStaffRole;
+  hiredOn: string;
+  paidUntil: string;
+};
+
+export const AREA_STAFF_WAGE: Record<AreaStaffRole, number> = {
+  kinesiologo: 70,
+  nutricionista: 65,
+};
+
+export const AREA_STAFF_LABEL: Record<AreaStaffRole, string> = {
+  kinesiologo: "Kinesiólogo",
+  nutricionista: "Nutricionista",
+};
+
 export type GymState = {
   /** Manager's cash; negative means debt. */
   cash: number;
@@ -247,6 +287,12 @@ export type GymState = {
   /** Level of every owned facility (a missing id is not owned). */
   facilities: FacilityLevels;
   trainers: HiredTrainer[];
+  /** Jobs under construction (areas / gym upgrades). */
+  construction: ConstructionJob[];
+  /** Active marketing contracts (fame buff). */
+  marketingContracts: MarketingContract[];
+  /** Hired kinesiólogo / nutricionista after unlocking their area. */
+  areaStaff: HiredAreaStaff[];
   /** Last game date processed by `advanceGym`. */
   asOf: string;
   weekStart: string;
@@ -281,6 +327,9 @@ export function initialGymState(
     lastActivityDate: date,
     facilities: startingFacilityLevels(),
     trainers: [],
+    construction: [],
+    marketingContracts: [],
+    areaStaff: [],
     asOf: date,
     weekStart: date,
     weekBalanceStart: cash,
@@ -364,9 +413,15 @@ export function boxerPopularityCap(level: number): number {
 }
 
 /** Gym state as saved before trainers and facility levels existed. */
-export type LegacyGymState = Omit<GymState, "facilities" | "trainers"> & {
+export type LegacyGymState = Omit<
+  GymState,
+  "facilities" | "trainers" | "construction" | "marketingContracts" | "areaStaff"
+> & {
   facilities?: readonly string[] | FacilityLevels;
   trainers?: readonly HiredTrainer[];
+  construction?: ConstructionJob[];
+  marketingContracts?: MarketingContract[];
+  areaStaff?: HiredAreaStaff[];
 };
 
 /**
@@ -388,7 +443,48 @@ export function normalizeGymState(state: LegacyGymState): GymState {
   const trainers = (state.trainers ?? [])
     .filter((t) => getTrainer(t.id) !== undefined)
     .map((t) => ({ ...t }));
-  return { ...state, facilities, trainers };
+  const construction = (state.construction ?? []).filter((job) => {
+    if (job.kind === "gym") return job.targetLevel > 1;
+    return getFacility(job.facilityId) !== undefined;
+  });
+  const marketingContracts = (state.marketingContracts ?? []).map((c) => ({ ...c }));
+  const areaStaff = (state.areaStaff ?? [])
+    .filter((s) => s.role === "kinesiologo" || s.role === "nutricionista")
+    .map((s) => ({ ...s }));
+  return {
+    ...state,
+    facilities,
+    trainers,
+    construction,
+    marketingContracts,
+    areaStaff,
+  };
+}
+
+/** Apply finished construction jobs as of `date`. */
+export function completeConstruction(state: GymState, date: string): GymState {
+  if (state.construction.length === 0) return state;
+  let level = state.level;
+  const facilities = { ...state.facilities };
+  const remaining: ConstructionJob[] = [];
+  for (const job of state.construction) {
+    if (job.readyOn > date) {
+      remaining.push(job);
+      continue;
+    }
+    if (job.kind === "gym") {
+      level = Math.max(level, job.targetLevel);
+    } else {
+      facilities[job.facilityId] = Math.max(
+        facilities[job.facilityId] ?? 0,
+        job.targetLevel,
+      );
+    }
+  }
+  if (remaining.length === state.construction.length && level === state.level) {
+    return state;
+  }
+  return { ...state, level, facilities, construction: remaining };
 }
 
 /* ------------------------------ money & salary ------------------------ */
@@ -577,10 +673,16 @@ export type WeekProjection = {
   upkeep: number;
   /** Upkeep of the facilities. */
   facilityUpkeep: number;
+  /** Per-facility upkeep breakdown for Finanzas. */
+  facilityUpkeepLines: { id: string; label: string; upkeep: number }[];
   /** Boxer salaries and wages owed to fired trainers. */
   wages: number;
   /** Wage of the hired trainers up to the close. */
   trainerWages: number;
+  /** Wage of hired area staff (kinesiólogo / nutricionista). */
+  areaStaffWages: number;
+  /** Weekly cost of active marketing contracts. */
+  marketingCost: number;
   total: number;
   cashAfter: number;
 };
@@ -588,6 +690,7 @@ export type WeekProjection = {
 /** What the next weekly close will charge with what is known today. */
 export function projectWeek(state: GymState): WeekProjection {
   const upkeep = weeklyUpkeep(state);
+  const facilityLines = facilitiesUpkeepLines(state.facilities);
   const facilityUpkeep = facilitiesUpkeep(state.facilities);
   const wages = state.owedWages.reduce((s, w) => s + w.amount, 0);
   const closesOn = nextWeekClose(state);
@@ -595,13 +698,22 @@ export function projectWeek(state: GymState): WeekProjection {
     (s, t) => s + accruedWage(t, closesOn, gymConfig.week.days),
     0,
   );
-  const total = upkeep + facilityUpkeep + wages + trainerWages;
+  const areaStaffWages = state.areaStaff.reduce((s, a) => {
+    const days = Math.max(0, daysBetween(a.paidUntil, closesOn));
+    return s + Math.round((AREA_STAFF_WAGE[a.role] * days) / gymConfig.week.days);
+  }, 0);
+  const marketingCost = marketingFameWeek(state.marketingContracts, closesOn).weeklyCost;
+  const total =
+    upkeep + facilityUpkeep + wages + trainerWages + areaStaffWages + marketingCost;
   return {
     closesOn,
     upkeep,
     facilityUpkeep,
+    facilityUpkeepLines: facilityLines,
     wages,
     trainerWages,
+    areaStaffWages,
+    marketingCost,
     total,
     cashAfter: state.cash - total,
   };
@@ -652,10 +764,11 @@ function settleWeek(
   roster: readonly RosterEntry[],
   departuresAllowed: ReadonlySet<string>,
 ): GymState {
-  const close = nextWeekClose(state);
-  const upkeep = weeklyUpkeep(state);
-  const facilityUpkeep = facilitiesUpkeep(state.facilities);
-  const trainerLines: LedgerLine[] = state.trainers.flatMap((t) => {
+  const ready = completeConstruction(state, nextWeekClose(state));
+  const close = nextWeekClose(ready);
+  const upkeep = weeklyUpkeep(ready);
+  const facilityLines = facilitiesUpkeepLines(ready.facilities);
+  const trainerLines: LedgerLine[] = ready.trainers.flatMap((t) => {
     const amount = accruedWage(t, close, gymConfig.week.days);
     return amount > 0
       ? [
@@ -668,13 +781,46 @@ function settleWeek(
         ]
       : [];
   });
+  const areaStaffLines: LedgerLine[] = ready.areaStaff.flatMap((a) => {
+    const days = Math.max(0, daysBetween(a.paidUntil, close));
+    const amount = Math.round((AREA_STAFF_WAGE[a.role] * days) / gymConfig.week.days);
+    return amount > 0
+      ? [
+          {
+            kind: "sueldo" as const,
+            label: `Sueldo de ${AREA_STAFF_LABEL[a.role]}`,
+            amount: -amount,
+            date: close,
+          },
+        ]
+      : [];
+  });
+  const marketing = marketingFameWeek(ready.marketingContracts, close);
+  const marketingCostLines: LedgerLine[] =
+    marketing.weeklyCost > 0
+      ? [
+          {
+            kind: "mantencion" as const,
+            label: "Contrato de marketing",
+            amount: -marketing.weeklyCost,
+            date: close,
+          },
+        ]
+      : [];
   const charges: LedgerLine[] = [
-    { kind: "mantencion", label: `Mantención gym nivel ${state.level}`, amount: -upkeep, date: close },
-    ...(facilityUpkeep > 0
-      ? [{ kind: "mantencion" as const, label: "Mantención de instalaciones", amount: -facilityUpkeep, date: close }]
-      : []),
+    { kind: "mantencion", label: `Mantención gym nivel ${ready.level}`, amount: -upkeep, date: close },
+    ...facilityLines.map(
+      (f): LedgerLine => ({
+        kind: "mantencion",
+        label: `Mantención por ampliación: ${f.label}`,
+        amount: -f.upkeep,
+        date: close,
+      }),
+    ),
+    ...marketingCostLines,
     ...trainerLines,
-    ...state.owedWages.map(
+    ...areaStaffLines,
+    ...ready.owedWages.map(
       (w): LedgerLine => ({
         kind: "sueldo",
         label: `Sueldo de ${w.boxerName}${w.trainerId ? " (entrenador)" : ""}`,
@@ -684,17 +830,21 @@ function settleWeek(
       }),
     ),
   ];
-  const cash = state.cash + charges.reduce((s, l) => s + l.amount, 0);
-  const debtWeeks = cash < 0 ? state.debtWeeks + 1 : 0;
+  const cash = ready.cash + charges.reduce((s, l) => s + l.amount, 0);
+  const debtWeeks = cash < 0 ? ready.debtWeeks + 1 : 0;
   const penalized = penaltiesActive({ debtWeeks });
   const popPenalty = penalized ? gymConfig.debt.penalties.gymPopularityPerWeek : 0;
-  const press = pressWeek(state, roster, popPenalty);
+  const press = pressWeek(ready, roster, popPenalty);
+  const marketingGym = marketing.gym;
   const after: GymState = {
-    ...state,
+    ...ready,
     cash,
     debtWeeks,
-    popularity: clampGymPopularity(state.popularity - popPenalty + (press?.gym ?? 0)),
-    trainers: state.trainers.map((t) => ({ ...t, paidUntil: close })),
+    popularity: clampGymPopularity(
+      ready.popularity - popPenalty + (press?.gym ?? 0) + marketingGym,
+    ),
+    trainers: ready.trainers.map((t) => ({ ...t, paidUntil: close })),
+    areaStaff: ready.areaStaff.map((a) => ({ ...a, paidUntil: close })),
   };
 
   const { warningWeeks } = gymConfig.departure;
@@ -722,16 +872,27 @@ function settleWeek(
     }
   }
 
-  const lines = [...state.ledger, ...charges];
+  const mergedPress: PressReport | null = (() => {
+    const gym = (press?.gym ?? 0) + marketingGym;
+    const boxers = [...(press?.boxers ?? [])];
+    for (const b of marketing.boxers) {
+      const existing = boxers.find((x) => x.boxerId === b.boxerId);
+      if (existing) existing.amount = round2(existing.amount + b.amount);
+      else boxers.push({ ...b });
+    }
+    return gym > 0 || boxers.length > 0 ? { gym, boxers } : null;
+  })();
+
+  const lines = [...ready.ledger, ...charges];
   const income = lines.filter((l) => l.amount > 0).reduce((s, l) => s + l.amount, 0);
   const expenses = -lines.filter((l) => l.amount < 0).reduce((s, l) => s + l.amount, 0);
   const report: WeeklyReport = {
-    weekStart: state.weekStart,
+    weekStart: ready.weekStart,
     weekEnd: close,
     income,
     expenses,
     net: income - expenses,
-    balanceStart: state.weekBalanceStart,
+    balanceStart: ready.weekBalanceStart,
     balanceEnd: cash,
     lines,
     debtWeeks,
@@ -739,7 +900,7 @@ function settleWeek(
     gymPopularityPenalty: popPenalty,
     warnings,
     departures,
-    ...(press ? { press } : {}),
+    ...(mergedPress ? { press: mergedPress } : {}),
   };
   return {
     ...after,
@@ -747,7 +908,7 @@ function settleWeek(
     weekBalanceStart: cash,
     ledger: [],
     owedWages: [],
-    reports: [report, ...state.reports].slice(0, gymConfig.week.reportHistory),
+    reports: [report, ...ready.reports].slice(0, gymConfig.week.reportHistory),
     departureRisk: risk,
   };
 }
@@ -803,7 +964,24 @@ export function advanceGym(
     }
     active = active.filter((b) => !departures.includes(b.id));
   }
-  return { state: decayTo(current, toDate), reports, departures, boxerPopularity };
+  let final = completeConstruction(decayTo(current, toDate), toDate);
+  // Construction may clear leave reasons mid-span after the last weekly settle.
+  if (Object.keys(final.departureRisk).length > 0) {
+    const risk: Record<string, number> = {};
+    for (const [id, weeks] of Object.entries(final.departureRisk)) {
+      const boxer = active.find((b) => b.id === id);
+      if (!boxer) continue;
+      if (departureReasons(final, boxer).length === 0) continue;
+      risk[id] = weeks;
+    }
+    final = { ...final, departureRisk: risk };
+  }
+  return {
+    state: final,
+    reports,
+    departures,
+    boxerPopularity,
+  };
 }
 
 /* ---------------------------------- alerts ---------------------------- */
@@ -886,7 +1064,9 @@ export type ShopBlock =
   | { kind: "popularidad"; needed: number; have: number }
   | { kind: "cupo-entrenador"; trainer: "general" | "specific" }
   | { kind: "contratado" }
-  | { kind: "especialidad" };
+  | { kind: "especialidad" }
+  | { kind: "en-obras"; readyOn: string }
+  | { kind: "area-requerida"; area: string };
 
 export function shopBlockReason(block: ShopBlock): string {
   switch (block.kind) {
@@ -913,6 +1093,10 @@ export function shopBlockReason(block: ShopBlock): string {
       return "Ya está contratado";
     case "especialidad":
       return "Ya tienes un entrenador de esa especialidad: reemplázalo o despídelo";
+    case "en-obras":
+      return `En obras hasta el ${block.readyOn}`;
+    case "area-requerida":
+      return `Primero compra y habilita el área de ${block.area}`;
   }
 }
 
@@ -943,9 +1127,16 @@ export function extraSlotBlock(state: GymState): ShopBlock | null {
 }
 
 export function upgradeBlock(state: GymState): ShopBlock | null {
+  const pending = state.construction.find((j) => j.kind === "gym");
+  if (pending) return { kind: "en-obras", readyOn: pending.readyOn };
   const price = nextLevelPrice(state);
   if (price === null) return { kind: "maximo", item: "nivel" };
   return purchaseBlock(state, price);
+}
+
+/** Game weeks of construction to reach gym level `targetLevel` (+1 week per level past 1). */
+export function gymBuildWeeks(targetLevel: number): number {
+  return Math.max(1, targetLevel - 1);
 }
 
 export function buyExtraSlot(state: GymState, date: string): SpendResult {
@@ -967,10 +1158,26 @@ export function upgradeGym(state: GymState, date: string): SpendResult {
   const level = state.level + 1;
   const paid = spendCash(state, {
     kind: "compra",
-    label: `Gym nivel ${level}`,
+    label: `Gym nivel ${level} (en obras)`,
     amount: levelDef(level).upgradePrice,
     date,
   });
   if (!paid.ok) return paid;
-  return { ok: true, state: { ...paid.state, level } };
+  const weeks = gymBuildWeeks(level);
+  const readyOn = addDays(date, weeks * gymConfig.week.days);
+  return {
+    ok: true,
+    state: {
+      ...paid.state,
+      construction: [
+        ...paid.state.construction,
+        {
+          kind: "gym",
+          targetLevel: level,
+          readyOn,
+          label: `Gym nivel ${level}`,
+        },
+      ],
+    },
+  };
 }

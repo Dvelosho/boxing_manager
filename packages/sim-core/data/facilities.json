@@ -300,25 +300,147 @@
     },
     {
       "id": "kinesiologia",
-      "label": "Kinesiología",
-      "description": "Sala de recuperación.",
-      "comingSoon": "Reducirá la fatiga y acelerará la recuperación de lesiones. Hoy no tiene ningún efecto ni costo de mantención.",
+      "label": "Área de kinesiología",
+      "description": "Compra única: desbloquea contratar kinesiólogos. Entra en obras 1 semana (más si mejoras).",
+      "category": "area",
+      "buildWeeksPerLevel": 1,
+      "unlocksHiring": "kinesiologo",
       "levels": [
         {
           "level": 1,
           "label": "Sala de masajes",
           "price": 1200,
-          "upkeep": 0,
-          "minGymLevel": 2,
+          "upkeep": 25,
+          "minGymLevel": 1,
           "rules": []
         },
         {
           "level": 2,
           "label": "Centro de kinesiología",
           "price": 2600,
-          "upkeep": 0,
-          "minGymLevel": 3,
+          "upkeep": 55,
+          "minGymLevel": 2,
           "rules": []
+        }
+      ]
+    },
+    {
+      "id": "nutricion",
+      "label": "Área de nutrición",
+      "description": "Compra única: desbloquea contratar nutricionistas. Entra en obras 1 semana (más si mejoras).",
+      "category": "area",
+      "buildWeeksPerLevel": 1,
+      "unlocksHiring": "nutricionista",
+      "levels": [
+        {
+          "level": 1,
+          "label": "Consultorio nutricional",
+          "price": 1000,
+          "upkeep": 20,
+          "minGymLevel": 1,
+          "rules": []
+        },
+        {
+          "level": 2,
+          "label": "Centro de nutrición",
+          "price": 2200,
+          "upkeep": 45,
+          "minGymLevel": 2,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "marketing",
+      "label": "Área de marketing",
+      "description": "Compra única: desbloquea contratos de marketing (fama semanal). Entra en obras 1 semana.",
+      "category": "area",
+      "buildWeeksPerLevel": 1,
+      "unlocksHiring": "marketing",
+      "levels": [
+        {
+          "level": 1,
+          "label": "Oficina de marketing",
+          "price": 1400,
+          "upkeep": 30,
+          "minGymLevel": 1,
+          "rules": []
+        },
+        {
+          "level": 2,
+          "label": "Departamento de marketing",
+          "price": 3000,
+          "upkeep": 70,
+          "minGymLevel": 2,
+          "rules": []
+        }
+      ]
+    },
+    {
+      "id": "implemento_pesas",
+      "label": "Implemento: pesas",
+      "description": "Compra única. El entrenamiento de fuerza (pesas) queda gratis.",
+      "category": "implemento",
+      "levels": [
+        {
+          "level": 1,
+          "label": "Set de pesas",
+          "price": 750,
+          "upkeep": 15,
+          "minGymLevel": 1,
+          "rules": [],
+          "freeSessions": ["pesas"]
+        }
+      ]
+    },
+    {
+      "id": "implemento_saco",
+      "label": "Implemento: saco",
+      "description": "Compra única. El entrenamiento de técnica (saco) queda gratis.",
+      "category": "implemento",
+      "levels": [
+        {
+          "level": 1,
+          "label": "Saco de técnica",
+          "price": 550,
+          "upkeep": 12,
+          "minGymLevel": 1,
+          "rules": [],
+          "freeSessions": ["saco"]
+        }
+      ]
+    },
+    {
+      "id": "implemento_cuerda",
+      "label": "Implemento: cuerda",
+      "description": "Compra única. El entrenamiento de resistencia (cardio) queda gratis.",
+      "category": "implemento",
+      "levels": [
+        {
+          "level": 1,
+          "label": "Cuerda de resistencia",
+          "price": 500,
+          "upkeep": 10,
+          "minGymLevel": 1,
+          "rules": [],
+          "freeSessions": ["cardio"]
+        }
+      ]
+    },
+    {
+      "id": "implemento_focus",
+      "label": "Implemento: focus pads",
+      "description": "Compra única. El entrenamiento de velocidad (drills defensivos) queda gratis.",
+      "category": "implemento",
+      "levels": [
+        {
+          "level": 1,
+          "label": "Focus pads",
+          "price": 650,
+          "upkeep": 14,
+          "minGymLevel": 1,
+          "rules": [],
+          "freeSessions": ["defensivo"]
         }
       ]
     }

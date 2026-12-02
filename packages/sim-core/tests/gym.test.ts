@@ -268,7 +268,9 @@ describe("boxers leaving the gym", () => {
     const up = upgradeGym(warned, addDays(D0, 8));
     if (!up.ok) throw new Error(up.reason);
     expect(boxerPopularityCap(2)).toBeGreaterThan(cap + 5);
-    const after = advanceGym(up.state, addDays(D0, 14), star).state;
+    const readyOn = up.state.construction.find((j) => j.kind === "gym")!.readyOn;
+    const after = advanceGym(up.state, readyOn, star).state;
+    expect(after.level).toBe(2);
     expect(after.departureRisk).toEqual({});
     expect(gymAlerts(after, star)).toEqual([]);
   });
@@ -299,14 +301,20 @@ describe("shop", () => {
     expect(r.ok).toBe(false);
   });
 
-  it("levels up the gym: +2 slots for its price", () => {
+  it("levels up the gym: +2 slots for its price (tras obras)", () => {
     const s0 = withCash(10000);
     const price = nextLevelPrice(s0)!;
     const r = upgradeGym(s0, D0);
     if (!r.ok) throw new Error(r.reason);
-    expect(r.state.level).toBe(2);
-    expect(boxerSlots(r.state)).toBe(4);
+    expect(r.state.level).toBe(1);
+    expect(r.state.construction).toHaveLength(1);
+    expect(r.state.construction[0]).toMatchObject({ kind: "gym", targetLevel: 2 });
     expect(r.state.cash).toBe(10000 - price);
+    const readyOn = r.state.construction[0]!.readyOn;
+    const done = advanceGym(r.state, readyOn, []).state;
+    expect(done.level).toBe(2);
+    expect(boxerSlots(done)).toBe(4);
+    expect(done.construction).toEqual([]);
   });
 
   it("rejects purchases without enough cash, beyond the slot limit or above the top level", () => {

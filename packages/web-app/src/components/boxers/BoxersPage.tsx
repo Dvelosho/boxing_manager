@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import { planLabel, qualityLabel } from "@boxing-manager/sim-core/nutrition";
+import { injuryBlocksTraining } from "@boxing-manager/sim-core/storyEvents";
 import { bodyLine, complexionLabel, difficultyLabel, weightClassLabel } from "../../data/bodyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -10,6 +11,7 @@ export function BoxersPage() {
   const roster = useManagerStore((s) => s.roster());
   const rivals = useManagerStore((s) => s.rivals());
   const deleteBoxer = useManagerStore((s) => s.deleteBoxer);
+  const gameDate = useManagerStore((s) => s.gameDate);
   const slots = useManagerStore((s) => boxerSlots(s.gymState));
   const [fired, setFired] = useState<string | null>(null);
 
@@ -87,14 +89,33 @@ export function BoxersPage() {
             Aún no tienes boxeadores. Crea el primero.
           </p>
         )}
-        {roster.map((b) => (
+        {roster.map((b) => {
+          const injured = injuryBlocksTraining(b.injury, gameDate);
+          return (
           <article
             key={b.id}
-            className="rounded-md border border-white/10 bg-white/5 p-3"
+            className={
+              injured
+                ? "rounded-md border border-red-400/25 bg-red-950/35 p-3"
+                : "rounded-md border border-white/10 bg-white/5 p-3"
+            }
+            data-injured={injured ? "true" : "false"}
+            data-testid={`roster-card-${b.id}`}
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="font-display text-lg">{b.name}</h2>
+                <h2 className="font-display text-lg">
+                  {injured && (
+                    <span
+                      className="mr-1.5 inline-block text-red-300/90"
+                      aria-label="Lesionado"
+                      data-testid={`roster-injury-mark-${b.id}`}
+                    >
+                      ✕
+                    </span>
+                  )}
+                  {b.name}
+                </h2>
                 {b.nickname && (
                   <p className="text-xs text-[var(--color-muted)]">
                     «{b.nickname}»
@@ -140,7 +161,8 @@ export function BoxersPage() {
               </div>
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
 
       <div>

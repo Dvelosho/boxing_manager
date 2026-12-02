@@ -54,6 +54,12 @@ export function facilityEffectText(level: FacilityLevelDef): string {
   const parts: string[] = [];
   if (level.rules.length > 0) parts.push(rulesText(level.rules));
   if (level.press) parts.push(pressText(level.press));
+  if (level.freeSessions.length > 0) {
+    const sessions = level.freeSessions
+      .map((s) => trainingConfig.sessions[s]?.label ?? s)
+      .join(", ");
+    parts.push(`Entrena gratis: ${sessions}`);
+  }
   return parts.join(" ");
 }
 

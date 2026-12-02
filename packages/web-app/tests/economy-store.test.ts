@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { economyConfig } from "@boxing-manager/sim-core/career";
-import { fightSalary, gymConfig, initialGymState } from "@boxing-manager/sim-core/gym";
+import {
+  completeConstruction,
+  fightSalary,
+  gymConfig,
+  initialGymState,
+} from "@boxing-manager/sim-core/gym";
 import { sponsorsConfig } from "@boxing-manager/sim-core/sponsors";
 import { discountAmount, sessionCost } from "@boxing-manager/sim-core/training";
 import { useManagerStore } from "../src/stores/managerStore";
@@ -444,9 +449,18 @@ describe("cupos y tienda", () => {
     setup();
     setCash(10000);
     const res = useManagerStore.getState().upgradeGymLevel();
+    expect(res).toEqual({ ok: true });
     const g = useManagerStore.getState().gymState;
-    expect(g.level).toBe(2);
+    expect(g.level).toBe(1);
+    expect(g.construction).toHaveLength(1);
+    expect(g.construction[0]).toMatchObject({ kind: "gym", targetLevel: 2 });
     expect(g.cash).toBe(10000 - gymConfig.levels[1]!.upgradePrice);
+    const readyOn = g.construction[0]!.readyOn;
+    useManagerStore.setState({
+      gymState: completeConstruction(g, readyOn),
+      gameDate: readyOn,
+    });
+    expect(useManagerStore.getState().gymState.level).toBe(2);
   });
 
   it("sin dinero la tienda explica qué falta", () => {

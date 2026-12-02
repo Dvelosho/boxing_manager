@@ -71,18 +71,30 @@ import {
   type WeeklyReport,
 } from "@boxing-manager/sim-core/gym";
 import {
+  fireAreaStaff as fireAreaStaffIn,
   fireTrainer as fireTrainerIn,
+  hireAreaStaff as hireAreaStaffIn,
   hireTrainer as hireTrainerIn,
   replaceTrainer as replaceTrainerIn,
   trainingBonusSources,
   upgradeFacility as upgradeFacilityIn,
 } from "@boxing-manager/sim-core/gymStaff";
 import {
+  acceptMarketingOffer,
+  buildMarketingHireOffer,
+  declineMarketingOffer,
+  dismissMarketingContract,
+  updateMarketingContracts,
+  type MarketingTarget,
+} from "@boxing-manager/sim-core/marketing";
+import { freeSessionsFromFacilities } from "@boxing-manager/sim-core/staff";
+import {
   addMail,
   advanceOffice,
   answerOffer as answerOfferIn,
   emptyMailbox,
   markRead,
+  marketingMail,
   openOffers,
   releaseBoxer,
   reportMail,
@@ -808,6 +820,22 @@ type ManagerState = {
   ) => { ok: true } | { ok: false; reason: string };
   /** Buy a facility or upgrade it by one level. */
   upgradeFacility: (id: string) => { ok: true } | { ok: false; reason: string };
+  hireAreaStaff: (
+    role: "kinesiologo" | "nutricionista",
+  ) => { ok: true } | { ok: false; reason: string };
+  fireAreaStaff: (
+    role: "kinesiologo" | "nutricionista",
+  ) => { ok: true } | { ok: false; reason: string };
+  /** Hire a playable marketing contract (requires marketing area active). */
+  hireMarketing: (
+    level: number,
+    target: MarketingTarget,
+  ) => { ok: true } | { ok: false; reason: string };
+  dismissMarketing: (contractId: string) => { ok: true } | { ok: false; reason: string };
+  answerMarketingOffer: (
+    mailId: string,
+    accept: boolean,
+  ) => { ok: true } | { ok: false; reason: string };
   createEvent: (input: {
     date: string;
     /** Fight clock `HH:MM`; defaults to 21:00. */
@@ -1432,6 +1460,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       return { ok: false, reason: tutorialConfig.copy.nutritionLocked };
     }
     const gymState = get().gymState;
+    if ((gymState.facilities.nutricion ?? 0) < 1) {
+      return {
+        ok: false,
+        reason: "Compra y habilita el área de nutrición en la Tienda",
+      };
+    }
     if (!nutritionistUnlocked(gymState.popularity)) {
       return {
         ok: false,
@@ -1525,6 +1559,125 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const res = upgradeFacilityIn(get().gymState, id, get().gameDate);
     if (!res.ok) return res;
     if (!commit(set, get, { gymState: res.state })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true };
+  },
+
+  hireAreaStaff: (role) => {
+    const res = hireAreaStaffIn(get().gymState, role, get().gameDate);
+    if (!res.ok) return res;
+    if (!commit(set, get, { gymState: res.state })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true };
+  },
+
+  fireAreaStaff: (role) => {
+    const res = fireAreaStaffIn(get().gymState, role, get().gameDate);
+    if (!res.ok) return res;
+    if (!commit(set, get, { gymState: res.state })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true };
+  },
+
+  hireMarketing: (level, target) => {
+    const gym = get().gymState;
+    if ((gym.facilities.marketing ?? 0) < 1) {
+      return { ok: false, reason: "Compra y habilita el área de marketing en la Tienda" };
+    }
+    if (gym.construction.some((j) => j.kind === "facility" && j.facilityId === "marketing" && j.targetLevel === 1)) {
+      return { ok: false, reason: "El área de marketing sigue en obras" };
+    }
+    const offer = buildMarketingHireOffer({ level, target, date: get().gameDate });
+    if (!offer) return { ok: false, reason: "Nivel de marketing no disponible" };
+    const conflict = gym.marketingContracts.find(
+      (c) =>
+        (target.kind === "gym" && c.target.kind === "gym") ||
+        (target.kind === "boxer" &&
+          c.target.kind === "boxer" &&
+          c.target.boxerId === target.boxerId),
+    );
+    if (conflict) {
+      return { ok: false, reason: "Ya hay un contrato de marketing sobre ese objetivo" };
+    }
+    const paid = spendCash(gym, {
+      kind: "compra",
+      label: `Contrato marketing: ${offer.label}`,
+      amount: offer.hireCost,
+      date: get().gameDate,
+    });
+    if (!paid.ok) return paid;
+    const accepted = acceptMarketingOffer(paid.state.marketingContracts, offer, get().gameDate);
+    if (!accepted.ok) return accepted;
+    if (
+      !commit(set, get, {
+        gymState: { ...paid.state, marketingContracts: accepted.contracts },
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true };
+  },
+
+  dismissMarketing: (contractId) => {
+    const gym = get().gymState;
+    if (!gym.marketingContracts.some((c) => c.id === contractId)) {
+      return { ok: false, reason: "Contrato no encontrado" };
+    }
+    if (
+      !commit(set, get, {
+        gymState: {
+          ...gym,
+          marketingContracts: dismissMarketingContract(gym.marketingContracts, contractId),
+        },
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true };
+  },
+
+  answerMarketingOffer: (mailId, accept) => {
+    const mail = get().mailbox.items.find((m) => m.id === mailId);
+    if (!mail || mail.kind !== "marketing") {
+      return { ok: false, reason: "Correo no encontrado" };
+    }
+    if (mail.status !== "pendiente") {
+      return { ok: false, reason: "La oferta ya fue respondida" };
+    }
+    const offer = mail.offer;
+    let gym = get().gymState;
+    if (accept) {
+      const paid = spendCash(gym, {
+        kind: "compra",
+        label: `Renovación marketing: ${offer.label}`,
+        amount: offer.hireCost,
+        date: get().gameDate,
+      });
+      if (!paid.ok) return paid;
+      const res = acceptMarketingOffer(paid.state.marketingContracts, offer, get().gameDate);
+      if (!res.ok) return res;
+      gym = { ...paid.state, marketingContracts: res.contracts };
+    } else {
+      gym = {
+        ...gym,
+        marketingContracts: declineMarketingOffer(gym.marketingContracts, offer),
+      };
+    }
+    const mailbox = {
+      items: get().mailbox.items.map((m) =>
+        m.id === mailId
+          ? {
+              ...mail,
+              status: (accept ? "aceptada" : "rechazada") as "aceptada" | "rechazada",
+              read: true,
+            }
+          : m,
+      ),
+    };
+    if (!commit(set, get, { gymState: gym, mailbox })) {
       return { ok: false, reason: "Sin sesión activa" };
     }
     return { ok: true };
@@ -1625,6 +1778,15 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       efficiencyMult: nutritionistEfficiency(get().gymState, fromDate),
     });
     const week = advanceGym(fed.gymState, toDate, rosterEntries(fed.boxers));
+    const marketingUpdate = updateMarketingContracts(
+      week.state.marketingContracts,
+      toDate,
+      new Set(fed.boxers.filter((b) => !b.isRival).map((b) => b.id)),
+    );
+    const weekState = {
+      ...week.state,
+      marketingContracts: marketingUpdate.contracts,
+    };
     let { boxers, events } = withoutDeparted(
       withPressPopularity(fed.boxers, week.boxerPopularity),
       get().events,
@@ -1635,8 +1797,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         {
           sponsorship: get().sponsorship,
           mailbox: addMail(
-            get().mailbox,
-            week.reports.map((r) => reportMail(r, gymId)),
+            addMail(
+              get().mailbox,
+              week.reports.map((r) => reportMail(r, gymId)),
+            ),
+            marketingUpdate.renewals.map((o) => marketingMail(o, gymId)),
           ),
         },
         fed.boxers,
@@ -1647,7 +1812,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       ),
       fromDate,
       toDate,
-      officeContext(gymId, boxers, week.state),
+      officeContext(gymId, boxers, weekState),
     );
     const { office, scouting } = withScouts(
       advancedOffice,
@@ -1658,7 +1823,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     );
     let synced = syncStoryWorld({
       story: get().story,
-      gymState: week.state,
+      gymState: weekState,
       mailbox: office.mailbox,
       boxers,
       gymId,
@@ -1688,6 +1853,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           ...trainingBonusSources(gymState),
           ...storyBonusSources(synced.story, toDate),
         ],
+        freeSessions: freeSessionsFromFacilities(gymState.facilities),
       });
       if (!res.ok) {
         pendingTraining = upsertPending(pendingTraining, null, plan.boxerId);
@@ -2396,7 +2562,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const discount = sponsor
       ? { pct: sponsor.pct, label: sponsor.brandName }
       : null;
-    const costBreakdown = planCostBreakdown(days, discount);
+    const freeSessions = freeSessionsFromFacilities(get().gymState.facilities);
+    const costBreakdown = planCostBreakdown(days, discount, freeSessions);
     if (costBreakdown.net > Math.max(0, get().gymState.cash)) {
       return {
         ok: false,
@@ -2414,6 +2581,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         ...storyBonusSources(get().story, fromDate),
       ],
       discount,
+      freeSessions,
     });
     if (!res.ok) return res;
 

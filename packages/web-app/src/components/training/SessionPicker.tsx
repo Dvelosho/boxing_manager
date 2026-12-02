@@ -38,6 +38,8 @@ type Props = {
   available: number;
   /** Sponsor share of paid sessions, if a contract covers training. */
   discount?: CostDiscount | null;
+  /** Session types made free by owned implementos. */
+  freeSessions?: ReadonlySet<string> | readonly string[];
   onClose: () => void;
   onPick: (session: TrainingSession | null) => void;
 };
@@ -129,6 +131,7 @@ export function SessionPicker({
   current,
   available,
   discount = null,
+  freeSessions,
   onClose,
   onPick,
 }: Props) {
@@ -173,7 +176,7 @@ export function SessionPicker({
             Saldo disponible: {formatMoney(Math.max(0, available))}
           </p>
           {types.map(({ id, def: d }) => {
-            const gross = sessionCost({ type: id });
+            const gross = sessionCost({ type: id }, freeSessions);
             const cost = gross - (discount ? discountAmount(gross, discount.pct) : 0);
             const blocked = cost > available;
             const bonusText = sessionBonusText(id, resolveSessionBonus(bonuses, id));

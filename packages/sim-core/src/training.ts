@@ -211,7 +211,15 @@ export function slotsPerDay(): number {
 }
 
 /** Money charged for one session (0 for free ones and unknown types). */
-export function sessionCost(session: Pick<TrainingSession, "type">): number {
+export function sessionCost(
+  session: Pick<TrainingSession, "type">,
+  freeSessions?: ReadonlySet<string> | readonly string[],
+): number {
+  if (freeSessions) {
+    const free =
+      freeSessions instanceof Set ? freeSessions : new Set(freeSessions);
+    if (free.has(session.type)) return 0;
+  }
   return trainingConfig.sessions[session.type]?.cost ?? 0;
 }
 
@@ -243,11 +251,12 @@ export function discountAmount(gross: number, pct: number): number {
 export function planCostBreakdown(
   days: readonly TrainingDay[],
   discount: CostDiscount | null = null,
+  freeSessions?: ReadonlySet<string> | readonly string[],
 ): PlanCostBreakdown {
   const counts = new Map<SessionTypeId, number>();
   for (const day of days) {
     for (const session of day.sessions) {
-      if (sessionCost(session) > 0) {
+      if (sessionCost(session, freeSessions) > 0) {
         counts.set(session.type, (counts.get(session.type) ?? 0) + 1);
       }
     }
@@ -260,7 +269,7 @@ export function planCostBreakdown(
     )
     .map((type) => {
       const count = counts.get(type)!;
-      const unitCost = sessionCost({ type });
+      const unitCost = sessionCost({ type }, freeSessions);
       return { type, count, unitCost, subtotal: unitCost * count };
     });
   const gross = lines.reduce((s, l) => s + l.subtotal, 0);
@@ -946,6 +955,8 @@ export type RunPlanOptions = {
   discount?: CostDiscount | null;
   /** Trainers and facilities that boost the sessions (see `trainingBonusSources`). */
   bonuses?: readonly BonusSource[];
+  /** Session types made free by owned implementos / facilities. */
+  freeSessions?: ReadonlySet<string> | readonly string[];
 };
 
 export type RunPlanResult =
@@ -984,7 +995,11 @@ export function runTrainingPlan(
     }
   }
 
-  const costBreakdown = planCostBreakdown(days, opts.discount ?? null);
+  const costBreakdown = planCostBreakdown(
+    days,
+    opts.discount ?? null,
+    opts.freeSessions,
+  );
   const cost = costBreakdown.net;
   if (opts.budget !== undefined && cost > opts.budget) {
     return {
