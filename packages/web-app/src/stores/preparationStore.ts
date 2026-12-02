@@ -35,6 +35,7 @@ export type ConfirmedPreparation = {
   rounds: number;
   playerStyle: string;
   plansByRound: Record<string, RoundPlan>;
+  comboSlot?: string | null;
   confirmedAt: string;
 };
 
@@ -105,6 +106,16 @@ const defaultRival = (): PrepFighterCard => ({
   },
 });
 
+export type PrepTutorialOpts = {
+  fightIndex: 1 | 2 | 3;
+  /** How many move slots are interactive (fight 2 → 3). */
+  activeSlotCount: number;
+  showComboSlot: boolean;
+  /** Restrict picker to these move ids (fight 2 basics). */
+  visibleMoveIds: string[] | null;
+  introHint: string | null;
+};
+
 type PreparationStore = {
   matchId: string;
   eventType: MatchEventType;
@@ -115,9 +126,12 @@ type PreparationStore = {
   rival: PrepFighterCard;
   modalOpen: boolean;
   activeSlot: number | null;
+  /** Tutorial-only: combo preview slot (not sent to the engine yet). */
+  comboSlot: string | null;
   actionFilter: string;
   search: string;
   confirmed: ConfirmedPreparation | null;
+  tutorial: PrepTutorialOpts | null;
   /** Current round's plan (derived convenience). */
   plan: RoundPlan;
   setEvent: (eventType: MatchEventType, matchId?: string) => void;
@@ -145,7 +159,9 @@ type PreparationStore = {
     rival: PrepFighterCard;
     /** Primary move preset applied to every round (postura/guardia + slots). */
     primaryPreset?: MovePreset | null;
+    tutorial?: PrepTutorialOpts | null;
   }) => void;
+  setComboSlot: (comboId: string | null) => void;
   /** Replace current round slots with a preset (keeps round; copies plan). */
   applyPreset: (preset: MovePreset) => void;
   /** Clear all move slots of the current round (postura/guardia kept). */
@@ -178,10 +194,14 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   rival: defaultRival(),
   modalOpen: false,
   activeSlot: null,
+  comboSlot: null,
   actionFilter: "all",
   search: "",
   confirmed: null,
+  tutorial: null,
   availablePresets: [],
+
+  setComboSlot: (comboSlot) => set({ comboSlot }),
 
   setEvent: (eventType, matchId) => {
     const totalRounds = roundsForEventType(eventType);
@@ -230,6 +250,8 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
 
   openSlotModal: (slot) => {
     if (slot < 1 || slot > ROUND_PLAN_SLOT_COUNT) return;
+    const limit = get().tutorial?.activeSlotCount ?? ROUND_PLAN_SLOT_COUNT;
+    if (slot > limit) return;
     set({ modalOpen: true, activeSlot: slot });
   },
 
@@ -270,20 +292,30 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   },
 
   confirmFight: () => {
-    const { matchId, eventType, totalRounds, plansByRound, player } = get();
+    const { matchId, eventType, totalRounds, plansByRound, player, comboSlot } =
+      get();
     const confirmed: ConfirmedPreparation = {
       matchId,
       eventType,
       rounds: totalRounds,
       playerStyle: player.style,
       plansByRound: { ...plansByRound },
+      comboSlot,
       confirmedAt: new Date().toISOString(),
     };
     set({ confirmed });
     return confirmed;
   },
 
-  configureMatch: ({ matchId, eventType, rounds, player, rival, primaryPreset }) => {
+  configureMatch: ({
+    matchId,
+    eventType,
+    rounds,
+    player,
+    rival,
+    primaryPreset,
+    tutorial = null,
+  }) => {
     const totalRounds = Math.min(12, Math.max(1, rounds));
     const postura =
       primaryPreset?.plan.postura ?? player.learnedStances[0] ?? "orthodox";
@@ -307,9 +339,11 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       rival,
       modalOpen: false,
       activeSlot: null,
+      comboSlot: null,
       actionFilter: "all",
       search: "",
       confirmed: null,
+      tutorial,
       availablePresets: [],
     });
   },
@@ -327,9 +361,11 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       rival: defaultRival(),
       modalOpen: false,
       activeSlot: null,
+      comboSlot: null,
       actionFilter: "all",
       search: "",
       confirmed: null,
+      tutorial: null,
       availablePresets: [],
     });
   },

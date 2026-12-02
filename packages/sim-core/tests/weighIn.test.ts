@@ -25,7 +25,11 @@ describe("weight limit of an event", () => {
         specialEventId: ev.id,
         weightClass: "pesado",
       });
-      expect(limit).toEqual({ classId: ev.weightClass, rule: "strict" });
+      // Special events without weightClass (e.g. tutorial) inherit the chosen class.
+      expect(limit).toEqual({
+        classId: ev.weightClass ?? "pesado",
+        rule: "strict",
+      });
     }
   });
 });

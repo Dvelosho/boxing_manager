@@ -14,6 +14,7 @@ import type {
   BoxerInjury,
   StoryState,
 } from "@boxing-manager/sim-core/storyEvents";
+import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
 
 export type ManagerGym = {
   id: string;
@@ -140,6 +141,11 @@ export type EventPreparation = {
   playerStyle: string;
   /** 1-based round → RoundPlan. */
   plansByRound: Record<string, RoundPlan>;
+  /**
+   * Special combo slot (tutorial / future learnable combos). Not consumed by
+   * the fight engine yet; stored so prep can round-trip the choice.
+   */
+  comboSlot?: string | null;
 };
 
 /** Thrown / landed punches of one boxer over the whole fight. */
@@ -233,7 +239,14 @@ export type ManagerSnapshot = {
    * made before story events.
    */
   story?: StoryState;
+  /**
+   * Skippable post-onboarding tutorial tournament. Missing in older saves:
+   * treated as inactive.
+   */
+  tutorial?: TutorialState;
   updatedAt: string;
 };
+
+export type { TutorialState };
 
 export const BOXER_STYLES = ["estilista", "fajador", "contragolpeador"] as const;

@@ -33,6 +33,23 @@ function StatusChip({ mail, gameDate }: { mail: MailItem; gameDate: string }) {
       </span>
     );
   }
+  if (mail.kind === "tutorial") {
+    if (mail.status === "pendiente") {
+      return (
+        <span
+          className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-200"
+          data-testid="mail-deadline"
+        >
+          Tutorial
+        </span>
+      );
+    }
+    return (
+      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-white/70">
+        {mail.status === "aceptada" ? "Aceptada" : "Saltada"}
+      </span>
+    );
+  }
   if (mail.kind !== "oferta") return null;
   if (mail.status === "pendiente") {
     return (

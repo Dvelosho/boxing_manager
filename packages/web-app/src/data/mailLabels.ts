@@ -34,6 +34,7 @@ export function mailSender(m: MailItem): string {
       return scoutLabel(m.report.scoutId);
     case "mafia":
     case "historia":
+    case "tutorial":
       return m.sender;
     default:
       return GYM_OFFICE;
@@ -68,6 +69,7 @@ export function mailSubject(m: MailItem): string {
           : `${m.entry.brandName} terminó el contrato: ${m.entry.boxerName} dejó el gym`;
     case "mafia":
     case "historia":
+    case "tutorial":
       return m.subject;
   }
 }
@@ -97,5 +99,7 @@ export function mailPreview(m: MailItem): string {
       return m.payload.price > 0
         ? `${m.payload.body.slice(0, 80)}… · ${formatMoney(m.payload.price)}`
         : m.payload.body.slice(0, 100);
+    case "tutorial":
+      return m.payload.tournamentLabel;
   }
 }

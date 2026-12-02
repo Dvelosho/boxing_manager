@@ -42,6 +42,8 @@ const STYLE_LABELS: Record<string, string> = {
   estilista: "Estilista",
   fajador: "Fajador",
   contragolpeador: "Contragolpeador",
+  presionador: "Presionador",
+  movil: "Móvil",
 };
 
 type Props = {
@@ -239,6 +241,11 @@ export function RoundPreparation({ onConfirm }: Props) {
   const availablePresets = usePreparationStore((s) => s.availablePresets);
   const applyPreset = usePreparationStore((s) => s.applyPreset);
   const clearMoveSlots = usePreparationStore((s) => s.clearMoveSlots);
+  const tutorial = usePreparationStore((s) => s.tutorial);
+  const comboSlot = usePreparationStore((s) => s.comboSlot);
+  const setComboSlot = usePreparationStore((s) => s.setComboSlot);
+  const activeSlotCount =
+    tutorial?.activeSlotCount ?? ROUND_PLAN_SLOT_COUNT;
 
   const profile = createFighterProfile({
     skills: player.skills,
@@ -257,10 +264,14 @@ export function RoundPreparation({ onConfirm }: Props) {
   const guardOptions = player.learnedGuards;
 
   const filtered = allPrepActions().filter((a) => {
+    if (tutorial?.visibleMoveIds && !tutorial.visibleMoveIds.includes(a.id)) {
+      return false;
+    }
     if (actionFilter !== "all" && a.tier !== actionFilter) return false;
     if (search && !a.label.toLowerCase().includes(search.toLowerCase())) {
       return false;
     }
+    if (tutorial?.visibleMoveIds) return true;
     const unlock = actionUnlock(a.id, profile, player.skills);
     return unlock.status === "learned";
   });
@@ -282,9 +293,19 @@ export function RoundPreparation({ onConfirm }: Props) {
           <h1 className="font-display text-2xl leading-none">Preparación</h1>
           <p className="mt-1 text-xs uppercase tracking-wide text-[var(--color-muted)]">
             {eventLabel} · {totalRounds} rounds
+            {tutorial ? ` · Tutorial pelea ${tutorial.fightIndex}` : ""}
           </p>
         </div>
       </header>
+
+      {tutorial?.introHint && (
+        <aside
+          className="rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-sm"
+          data-testid="tutorial-prep-hint"
+        >
+          {tutorial.introHint}
+        </aside>
+      )}
 
       <FighterStrip
         fighter={player}
@@ -385,23 +406,42 @@ export function RoundPreparation({ onConfirm }: Props) {
           {Array.from({ length: ROUND_PLAN_SLOT_COUNT }, (_, i) => i + 1).map(
             (n) => {
               const value = slotValue(plan, n);
+              const locked = n > activeSlotCount;
               return (
                 <button
                   key={n}
                   type="button"
-                  className="flex h-[72px] w-[64px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 text-xs font-semibold active:bg-white/10"
+                  disabled={locked}
+                  className="flex h-[72px] w-[64px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 text-xs font-semibold active:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35"
                   onClick={() => openSlotModal(n)}
                   aria-label={`Elegir golpe slot ${n}`}
+                  data-testid={locked ? `slot-locked-${n}` : undefined}
                 >
                   <span className="text-[10px] text-[var(--color-muted)]">
                     {n}
                   </span>
                   <span className="mt-1 max-w-full truncate px-1 capitalize">
-                    {value ? actionLabel(value) : "—"}
+                    {locked ? "Bloq." : value ? actionLabel(value) : "—"}
                   </span>
                 </button>
               );
             },
+          )}
+          {tutorial?.showComboSlot && (
+            <button
+              type="button"
+              className="flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center rounded-md border border-dashed border-amber-300/50 bg-amber-500/10 text-xs font-semibold"
+              onClick={() =>
+                setComboSlot(comboSlot ? null : "preview_combo")
+              }
+              aria-label="Slot especial de combo"
+              data-testid="combo-slot"
+            >
+              <span className="text-[10px] text-amber-200/80">Combo</span>
+              <span className="mt-1 max-w-full truncate px-1 text-[10px]">
+                {comboSlot ? "Reservado" : "Futuro"}
+              </span>
+            </button>
           )}
         </div>
       </div>

@@ -2,20 +2,31 @@ import { useEffect, useRef } from "react";
 import { weighStatus, weighStatusText } from "../../data/nutritionLabels";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
+import { fightIndexOfEvent } from "@boxing-manager/sim-core/tutorial";
 import { RoundPreparation } from "../preparation/RoundPreparation";
 import {
   DEFAULT_BOXER_STYLE,
   NOVICE_MOVE_SKILL,
   skillsFromMoves,
 } from "../../data/boxerCreate";
+import {
+  rivalStyleWeakTo,
+  tutorialConfig,
+  tutorialSelectableStyles,
+} from "../../data/tutorialFlow";
 import { useManagerStore } from "../../stores/managerStore";
 import {
   usePreparationStore,
   type PrepFighterCard,
+  type PrepTutorialOpts,
 } from "../../stores/preparationStore";
 import type { ManagerBoxer } from "../../data/types";
+import { Button } from "../common/Button";
 
-function toPrepCard(b: ManagerBoxer): PrepFighterCard {
+function toPrepCard(
+  b: ManagerBoxer,
+  availableStyles?: string[],
+): PrepFighterCard {
   const style = b.style || DEFAULT_BOXER_STYLE;
   const learnedGuards =
     b.learnedGuards?.length > 0 ? b.learnedGuards : ["alta", "baja"];
@@ -33,11 +44,41 @@ function toPrepCard(b: ManagerBoxer): PrepFighterCard {
     vitalidad: b.vitalidad,
     style,
     // Novice: single style only (no create-time style picker).
-    availableStyles: [style],
+    availableStyles: availableStyles ?? [style],
     learnedStances:
       b.learnedStances?.length > 0 ? b.learnedStances : ["orthodox", "southpaw"],
     learnedGuards,
     skills,
+  };
+}
+
+function tutorialOptsFor(
+  index: 1 | 2 | 3,
+): PrepTutorialOpts {
+  if (index === 1) {
+    return {
+      fightIndex: 1,
+      activeSlotCount: 7,
+      showComboSlot: true,
+      visibleMoveIds: null,
+      introHint: tutorialConfig.intro,
+    };
+  }
+  if (index === 2) {
+    return {
+      fightIndex: 2,
+      activeSlotCount: tutorialConfig.fight2ActiveSlots,
+      showComboSlot: true,
+      visibleMoveIds: [...tutorialConfig.basicMoves],
+      introHint: tutorialConfig.copy.fight2SlotsHint,
+    };
+  }
+  return {
+    fightIndex: 3,
+    activeSlotCount: 7,
+    showComboSlot: true,
+    visibleMoveIds: null,
+    introHint: tutorialConfig.copy.stylePickHint,
   };
 }
 
@@ -46,6 +87,9 @@ export function EventPrepPage() {
   const getEvent = useManagerStore((s) => s.getEvent);
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const updateEvent = useManagerStore((s) => s.updateEvent);
+  const tutorial = useManagerStore((s) => s.tutorial);
+  const skipTutorial = useManagerStore((s) => s.skipTutorial);
+  const syncTutorialRivalStyle = useManagerStore((s) => s.syncTutorialRivalStyle);
   const gameDate = useManagerStore((s) => s.gameDate);
   const navigate = useNavigate();
   const configureMatch = usePreparationStore((s) => s.configureMatch);
@@ -54,8 +98,10 @@ export function EventPrepPage() {
   const event = id ? getEvent(id) : undefined;
   const player = event ? getBoxer(event.boxerId) : undefined;
   const rival = event ? getBoxer(event.rivalId) : undefined;
+  const fightIndex = event ? fightIndexOfEvent(tutorial, event.id) : null;
 
   const setAvailablePresets = usePreparationStore((s) => s.setAvailablePresets);
+  const playerStyle = usePreparationStore((s) => s.player.style);
 
   useEffect(() => {
     if (!event || !player || !rival) return;
@@ -64,19 +110,60 @@ export function EventPrepPage() {
     const presets = player.movePresets ?? [];
     const primary =
       presets.find((p) => p.id === player.primaryMovePresetId) ?? null;
+    const styles =
+      fightIndex === 3
+        ? tutorialSelectableStyles()
+        : undefined;
+    const playerCard = toPrepCard(player, styles);
+    if (fightIndex === 3 && styles && styles.length > 0) {
+      playerCard.style = styles.includes(player.style)
+        ? player.style
+        : styles[0]!;
+      playerCard.availableStyles = styles;
+    }
+    // Fight 2: surface the 4 basics even if not all are learned yet.
+    if (fightIndex === 2) {
+      const skills = { ...playerCard.skills };
+      for (const move of tutorialConfig.basicMoves) {
+        if (!(move in skills)) skills[move] = NOVICE_MOVE_SKILL;
+      }
+      playerCard.skills = skills;
+    }
     configureMatch({
       matchId: event.id,
       eventType: event.eventType,
       rounds: event.rounds,
-      player: toPrepCard(player),
+      player: playerCard,
       rival: toPrepCard(rival),
       primaryPreset: primary,
+      tutorial: fightIndex ? tutorialOptsFor(fightIndex) : null,
     });
     setAvailablePresets(presets);
     if (event.status === "scheduled") {
       updateEvent(event.id, { status: "prep" });
     }
-  }, [event, player, rival, configureMatch, updateEvent, setAvailablePresets]);
+    if (fightIndex === 3) {
+      syncTutorialRivalStyle(playerCard.style);
+    }
+  }, [
+    event,
+    player,
+    rival,
+    configureMatch,
+    updateEvent,
+    setAvailablePresets,
+    fightIndex,
+    syncTutorialRivalStyle,
+  ]);
+
+  useEffect(() => {
+    if (fightIndex !== 3) return;
+    syncTutorialRivalStyle(playerStyle);
+    const rivalStore = usePreparationStore.getState().rival;
+    usePreparationStore.setState({
+      rival: { ...rivalStore, style: rivalStyleWeakTo(playerStyle) },
+    });
+  }, [fightIndex, playerStyle, syncTutorialRivalStyle]);
 
   if (!event || !player || !rival) {
     return <Navigate to="/evento/nuevo" replace />;
@@ -94,6 +181,21 @@ export function EventPrepPage() {
 
   return (
     <>
+      {fightIndex && tutorial.status === "active" && (
+        <div className="mb-3 flex justify-end">
+          <Button
+            variant="secondary"
+            className="!min-h-touch text-xs"
+            onClick={() => {
+              skipTutorial();
+              navigate("/");
+            }}
+            data-testid="tutorial-skip"
+          >
+            Saltar tutorial
+          </Button>
+        </div>
+      )}
       {daysLeft > 0 && (
         <aside
           className="mb-4 flex items-center justify-between gap-3 rounded-md border border-white/10 bg-white/5 p-3"
@@ -135,11 +237,15 @@ export function EventPrepPage() {
       )}
       <RoundPreparation
         onConfirm={(confirmed) => {
+          if (fightIndex === 3) {
+            syncTutorialRivalStyle(confirmed.playerStyle);
+          }
           updateEvent(event.id, {
             status: "fight",
             preparation: {
               playerStyle: confirmed.playerStyle,
               plansByRound: confirmed.plansByRound,
+              comboSlot: confirmed.comboSlot ?? null,
             },
           });
           navigate(

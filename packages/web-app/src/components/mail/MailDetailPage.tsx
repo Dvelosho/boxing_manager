@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
   MafiaMail,
   OfferMail,
   StoryOfferMail,
+  TutorialMail,
 } from "@boxing-manager/sim-core/mail";
+import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import {
   daysToAnswer,
   gymContracts,
@@ -257,6 +259,82 @@ function MafiaBody({ mail }: { mail: MafiaMail }) {
   );
 }
 
+function TutorialBody({ mail }: { mail: TutorialMail }) {
+  const acceptTutorial = useManagerStore((s) => s.acceptTutorial);
+  const skipTutorial = useManagerStore((s) => s.skipTutorial);
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const pending = mail.status === "pendiente";
+  const prizes = tutorialConfig.prizes;
+
+  function accept() {
+    const res = acceptTutorial(mail.id);
+    if (!res.ok) {
+      setError(res.reason);
+      return;
+    }
+    navigate("/");
+  }
+
+  function skip() {
+    const res = skipTutorial();
+    if (!res.ok) {
+      setError(res.reason);
+      return;
+    }
+    navigate("/");
+  }
+
+  return (
+    <>
+      <p className="text-sm leading-relaxed" data-testid="mail-body">
+        {mail.payload.body}
+      </p>
+      <div
+        className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+        data-testid="tutorial-terms"
+      >
+        <p className="font-display text-base">{mail.payload.tournamentLabel}</p>
+        <p className="mt-1 text-xs text-[var(--color-muted)]">
+          3 peleas · premios fijos ${prizes.fight1} / ${prizes.fight2} / $
+          {prizes.fight3} (igual ganes o pierdas) · bonus torneo $
+          {prizes.tournamentBonus}
+        </p>
+      </div>
+      {pending ? (
+        <>
+          {error && (
+            <p className="text-sm text-brand-light" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={accept} data-testid="tutorial-accept">
+              Aceptar
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={skip}
+              data-testid="tutorial-decline"
+            >
+              Saltar tutorial
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p
+          className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+          data-testid="tutorial-status"
+        >
+          {mail.status === "aceptada"
+            ? "Aceptaste el torneo tutorial."
+            : "Saltaste el tutorial."}
+        </p>
+      )}
+    </>
+  );
+}
+
 function StoryOfferBody({ mail }: { mail: StoryOfferMail }) {
   const answerStoryMail = useManagerStore((s) => s.answerStoryMail);
   const cash = useManagerStore((s) => s.gymState.cash);
@@ -394,6 +472,8 @@ export function MailDetailPage() {
           {mail.kind === "mafia" && <MafiaBody mail={mail} />}
 
           {mail.kind === "historia" && <StoryOfferBody mail={mail} />}
+
+          {mail.kind === "tutorial" && <TutorialBody mail={mail} />}
 
           {mail.kind === "ojeador" && <ProspectReport mail={mail} />}
 
