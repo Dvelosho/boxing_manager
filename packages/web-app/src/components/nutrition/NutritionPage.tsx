@@ -29,6 +29,7 @@ import {
   weighStatus,
   weighStatusText,
 } from "../../data/nutritionLabels";
+import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -92,6 +93,7 @@ export function NutritionPage() {
   const startClassChange = useManagerStore((s) => s.startClassChange);
   const cancelClassChange = useManagerStore((s) => s.cancelClassChange);
   const changeWeightClass = useManagerStore((s) => s.changeWeightClass);
+  const nutritionLocked = useManagerStore((s) => s.tutorial.nutritionLocked);
 
   const [boxerId, setBoxerId] = useState(params.get("boxeador") ?? roster[0]?.id ?? "");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -123,6 +125,23 @@ export function NutritionPage() {
           className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
         >
           Crear boxeador
+        </Link>
+      </section>
+    );
+  }
+
+  if (nutritionLocked) {
+    return (
+      <section className="flex flex-col gap-4" data-testid="nutrition-locked">
+        <h1 className="font-display text-2xl">Nutrición</h1>
+        <aside className="rounded-md border border-amber-400/30 bg-amber-500/10 p-4 text-sm">
+          {tutorialConfig.copy.nutritionLocked}
+        </aside>
+        <Link
+          to={`/entrenamiento?boxeador=${boxer.id}&tutorial=1`}
+          className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+        >
+          Volver al entrenamiento del tutorial
         </Link>
       </section>
     );

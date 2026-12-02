@@ -122,6 +122,37 @@
         "distancePreference": "mid",
         "breatheAtEnergy": 0.30
       }
+    },
+    "movil": {
+      "id": "movil",
+      "name": "Móvil",
+      "secondaryMods": {
+        "daño": -0.02,
+        "defensa": 0.04,
+        "velocidad": 0.14,
+        "equilibrio": 0.06,
+        "resistencia": -0.02,
+        "energia": 0.06
+      },
+      "actionMods": {
+        "jab": { "accuracy": 0.08, "energyCost": -0.06 },
+        "cross": { "accuracy": 0.05 },
+        "directo": { "accuracy": 0.05 },
+        "esquiva": { "evasion": 0.12, "energyCost": -0.08 },
+        "juegoPies": { "energyCost": -0.10 },
+        "footwork_out": { "energyCost": -0.10 },
+        "footwork_in": { "energyCost": -0.04 },
+        "gancho": { "damage": -0.06 },
+        "hook": { "damage": -0.06 },
+        "uppercut": { "damage": -0.08 },
+        "respiro": { "regen": 0.08 }
+      },
+      "aiBehavior": {
+        "preferredActions": ["jab", "esquiva", "juegoPies", "footwork_out", "respiro"],
+        "aggressionThreshold": 0.45,
+        "distancePreference": "long",
+        "breatheAtEnergy": 0.35
+      }
     }
   }
 }

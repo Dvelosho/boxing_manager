@@ -150,6 +150,8 @@ export function generateRival(input: {
   difficulty: DifficultyId;
   /** Replaces numbers of the difficulty (the scout's prospects are younger and fresher). */
   profile?: RivalProfile;
+  /** Force a fighting style (tutorial matchups). */
+  style?: string;
   idPrefix?: string;
 }): GeneratedRival {
   const base = getDifficulty(input.difficulty);
@@ -166,7 +168,7 @@ export function generateRival(input: {
   for (const move of pickMany(rng, rivalsConfig.moves, diff.moveCount)) {
     skills[move] = int(rng, diff.moveSkill);
   }
-  const style = pick(rng, rivalsConfig.styles);
+  const style = input.style ?? pick(rng, rivalsConfig.styles);
   const combosSkill = int(rng, diff.combosSkill);
   const fights = int(rng, diff.fights);
   const wins = Math.round(fights * float(rng, diff.winRate));

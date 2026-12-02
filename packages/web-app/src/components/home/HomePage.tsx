@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
+import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { formatGameDate } from "../../data/trainingLabels";
 import { boxerSlots, fightSalary } from "@boxing-manager/sim-core/gym";
 import { useManagerStore } from "../../stores/managerStore";
@@ -7,11 +8,13 @@ import { formatMoney, formatPopularity } from "../../data/economyLabels";
 import { openOffers } from "@boxing-manager/sim-core/mail";
 import { openReports } from "@boxing-manager/sim-core/scouting";
 import { mailPath, mailSubject } from "../../data/mailLabels";
+import { Button } from "../common/Button";
 
 const NEWS_PLACEHOLDER =
   "Noticias del circuito: pronto verás aquí titulares reales. Por ahora este espacio es un placeholder fijo de la home v1.";
 
 export function HomePage() {
+  const navigate = useNavigate();
   const gym = useManagerStore((s) => s.gym);
   const roster = useManagerStore((s) => s.roster());
   const events = useManagerStore((s) => s.events);
@@ -19,8 +22,14 @@ export function HomePage() {
   const gymState = useManagerStore((s) => s.gymState);
   const mailbox = useManagerStore((s) => s.mailbox);
   const story = useManagerStore((s) => s.story);
+  const tutorial = useManagerStore((s) => s.tutorial);
+  const acknowledgeTutorialIntro = useManagerStore((s) => s.acknowledgeTutorialIntro);
+  const skipTutorial = useManagerStore((s) => s.skipTutorial);
   const gymId = useManagerStore((s) => s.gymId());
   const unreadMail = mailbox.items.filter((m) => m.gymId === gymId && !m.read);
+  const tutorialMail = mailbox.items.find(
+    (m) => m.kind === "tutorial" && m.status === "pendiente",
+  );
   const pendingOffers = openOffers(mailbox, gymId).length;
   const scouting = useManagerStore((s) => s.scouting);
   const waitingProspects = openReports(mailbox, gymId).length;
@@ -71,6 +80,97 @@ export function HomePage() {
           <p className="mt-0.5 text-xs text-white/80">
             Cobro {formatMoney(mafiaActive.amountDue)} · vence{" "}
             {formatGameDate(mafiaActive.dueDate)} · paga o pelea desde el correo
+          </p>
+        </Link>
+      )}
+
+      {tutorialMail && (
+        <Link
+          to={mailPath(tutorialMail.id)}
+          className="block rounded-md border border-brand/40 bg-brand/10 p-3"
+          data-testid="home-tutorial-mail"
+        >
+          <p className="font-semibold">Torneo tutorial disponible</p>
+          <p className="mt-0.5 text-xs text-white/80">
+            {mailSubject(tutorialMail)} · ábrelo para aceptar o saltar
+          </p>
+        </Link>
+      )}
+
+      {tutorial.status === "active" && tutorial.phase === "intro" && (
+        <article
+          className="rounded-md border border-brand/40 bg-brand/10 p-4"
+          data-testid="home-tutorial-intro"
+        >
+          <h2 className="font-display text-lg">Tutorial: primera pelea</h2>
+          <p className="mt-2 text-sm">{tutorialConfig.intro}</p>
+          <div className="mt-3 flex flex-col gap-2">
+            <Button
+              onClick={() => {
+                const res = acknowledgeTutorialIntro();
+                if (res.ok) navigate(`/evento/${res.eventId}/prep`);
+              }}
+              data-testid="tutorial-intro-continue"
+            >
+              Preparar pelea 1
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => skipTutorial()}
+              data-testid="tutorial-intro-skip"
+            >
+              Saltar tutorial
+            </Button>
+          </div>
+        </article>
+      )}
+
+      {tutorial.status === "active" &&
+        (tutorial.phase === "fight1" ||
+          tutorial.phase === "fight2" ||
+          tutorial.phase === "fight3") &&
+        tutorial.fightIds[
+          tutorial.phase === "fight1" ? 0 : tutorial.phase === "fight2" ? 1 : 2
+        ] && (
+          <Link
+            to={`/evento/${tutorial.fightIds[tutorial.phase === "fight1" ? 0 : tutorial.phase === "fight2" ? 1 : 2]}/prep`}
+            className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
+            data-testid="home-tutorial-fight"
+          >
+            <p className="font-semibold">
+              Tutorial: pelea{" "}
+              {tutorial.phase === "fight1"
+                ? "1"
+                : tutorial.phase === "fight2"
+                  ? "2"
+                  : "3"}
+            </p>
+            <p className="mt-0.5 text-xs text-white/80">Continúa la preparación</p>
+          </Link>
+        )}
+
+      {tutorial.status === "active" && tutorial.phase === "train1" && tutorial.boxerId && (
+        <Link
+          to={`/entrenamiento?boxeador=${tutorial.boxerId}&tutorial=1`}
+          className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
+          data-testid="home-tutorial-train"
+        >
+          <p className="font-semibold">Tutorial: entrena antes de la pelea 2</p>
+          <p className="mt-0.5 text-xs text-white/80">
+            Avanza 2 días con mejoras de skills
+          </p>
+        </Link>
+      )}
+
+      {tutorial.status === "active" && tutorial.phase === "train2" && tutorial.boxerId && (
+        <Link
+          to={`/entrenamiento?boxeador=${tutorial.boxerId}&tutorial=1`}
+          className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
+          data-testid="home-tutorial-train-2"
+        >
+          <p className="font-semibold">Tutorial: descanso antes de la final</p>
+          <p className="mt-0.5 text-xs text-white/80">
+            Avanza 2 días hacia la pelea 3
           </p>
         </Link>
       )}

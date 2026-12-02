@@ -504,6 +504,27 @@ export {
 } from "./storyEvents.js";
 
 export {
+  tutorialConfig,
+  TUTORIAL_STYLES,
+  emptyTutorialState,
+  normalizeTutorialState,
+  tutorialMailId,
+  buildTutorialInviteMail,
+  rivalStyleWeakTo,
+  specialEventIdForFight,
+  fightDateForIndex,
+  fightIndexOfEvent,
+  isTutorialEvent,
+  tutorialActive,
+  tournamentBonusAmount,
+  tutorialPrizeNotes,
+  type TutorialConfig,
+  type TutorialStatus,
+  type TutorialPhase,
+  type TutorialState,
+} from "./tutorial.js";
+
+export {
   gymConfig,
   initialGymState,
   migratedCash,

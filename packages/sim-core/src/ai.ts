@@ -452,6 +452,13 @@ export class DecisionEngine {
           2,
         );
         break;
+      case "movil":
+        pool = this.biasPool(
+          pool,
+          ["jab", "esquiva", "juegoPies", "footwork_out", "respiro"],
+          2,
+        );
+        break;
       default:
         break;
     }

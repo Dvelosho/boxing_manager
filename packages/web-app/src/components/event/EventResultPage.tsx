@@ -1,12 +1,18 @@
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { tournamentBonusAmount, tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { useManagerStore } from "../../stores/managerStore";
 import { FightEconomySummary } from "../economy/FightEconomySummary";
 import { METHOD_LABEL } from "../../data/fightHistory";
+import { formatMoney } from "../../data/economyLabels";
+import { Button } from "../common/Button";
 
 export function EventResultPage() {
   const { id } = useParams<{ id: string }>();
   const getEvent = useManagerStore((s) => s.getEvent);
   const getBoxer = useManagerStore((s) => s.getBoxer);
+  const tutorial = useManagerStore((s) => s.tutorial);
+  const skipTutorial = useManagerStore((s) => s.skipTutorial);
+  const navigate = useNavigate();
 
   const event = id ? getEvent(id) : undefined;
   if (!event) {
@@ -16,6 +22,30 @@ export function EventResultPage() {
   const player = getBoxer(event.boxerId);
   const rival = getBoxer(event.rivalId);
   const result = event.result;
+  const last = tutorial.lastFinishedFight;
+  const isTutorialFight =
+    Boolean(id) && tutorial.fightIds.includes(id!) && last != null;
+
+  let tutorialCopy: string | null = null;
+  let tutorialCta: { to: string; label: string } | null = null;
+  if (isTutorialFight && last === 1) {
+    tutorialCopy = tutorialConfig.copy.afterFight1;
+    tutorialCta = {
+      to: `/entrenamiento?boxeador=${event.boxerId}&tutorial=1`,
+      label: "Ir a entrenar",
+    };
+  } else if (isTutorialFight && last === 2) {
+    tutorialCopy = tutorialConfig.copy.afterFight2;
+    tutorialCta = {
+      to: `/entrenamiento?boxeador=${event.boxerId}&tutorial=1`,
+      label: "Avanzar 2 días",
+    };
+  } else if (isTutorialFight && last === 3) {
+    tutorialCopy =
+      result?.outcome === "win"
+        ? tutorialConfig.copy.afterFight3Win
+        : tutorialConfig.copy.afterFight3Loss;
+  }
 
   return (
     <section className="flex flex-col gap-6" data-testid="fight-result">
@@ -45,6 +75,42 @@ export function EventResultPage() {
           </p>
         )}
       </div>
+
+      {tutorialCopy && (
+        <aside
+          className="rounded-md border border-amber-400/30 bg-amber-500/10 p-4 text-sm"
+          data-testid="tutorial-result-hint"
+        >
+          <p>{tutorialCopy}</p>
+          {last === 3 && tutorial.tournamentBonusPaid && (
+            <p className="mt-2 text-xs text-[var(--color-muted)]">
+              Bonus de torneo: {formatMoney(tournamentBonusAmount())}
+            </p>
+          )}
+          {tutorialCta && (
+            <Link
+              to={tutorialCta.to}
+              className="mt-3 touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+              data-testid="tutorial-result-cta"
+            >
+              {tutorialCta.label}
+            </Link>
+          )}
+          {tutorial.status === "active" && (
+            <Button
+              variant="secondary"
+              className="mt-2 !min-h-touch text-xs"
+              onClick={() => {
+                skipTutorial();
+                navigate("/");
+              }}
+              data-testid="tutorial-skip-result"
+            >
+              Saltar tutorial
+            </Button>
+          )}
+        </aside>
+      )}
 
       {result?.punches && (
         <dl
@@ -92,12 +158,14 @@ export function EventResultPage() {
       )}
 
       <div className="flex flex-col gap-2">
-        <Link
-          to="/evento/nuevo"
-          className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
-        >
-          Otra pelea
-        </Link>
+        {!tutorialCta && (
+          <Link
+            to="/evento/nuevo"
+            className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+          >
+            Otra pelea
+          </Link>
+        )}
         {player && !player.isRival && (
           <Link
             to={`/boxeadores/${player.id}/perfil#historial`}

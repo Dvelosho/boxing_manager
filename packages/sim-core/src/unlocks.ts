@@ -151,6 +151,7 @@ export const ALL_STYLE_IDS = [
   "fajador",
   "contragolpeador",
   "presionador",
+  "movil",
 ] as const;
 
 /** Stance skill keys stored in FighterProfile.skills. */

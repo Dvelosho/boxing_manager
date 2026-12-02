@@ -133,6 +133,21 @@ export type StoryOfferMail = MailBase & {
   payload: StoryOfferPayload;
 };
 
+export type TutorialMailPayload = {
+  body: string;
+  tournamentLabel: string;
+  boxerId: string;
+};
+
+/** Invitation to the skippable post-onboarding tutorial tournament. */
+export type TutorialMail = MailBase & {
+  kind: "tutorial";
+  sender: string;
+  subject: string;
+  status: "pendiente" | "aceptada" | "saltada";
+  payload: TutorialMailPayload;
+};
+
 export type MailItem =
   | OfferMail
   | ReportMail
@@ -141,7 +156,8 @@ export type MailItem =
   | DepartureMail
   | ScoutMail
   | MafiaMail
-  | StoryOfferMail;
+  | StoryOfferMail
+  | TutorialMail;
 
 /** Newest first. */
 export type Mailbox = { items: MailItem[] };
@@ -160,7 +176,8 @@ function isOpenMail(m: MailItem): boolean {
     isOpenOffer(m) ||
     (m.kind === "ojeador" && m.status === "abierto") ||
     (m.kind === "mafia" && m.status === "pendiente") ||
-    (m.kind === "historia" && m.status === "pendiente")
+    (m.kind === "historia" && m.status === "pendiente") ||
+    (m.kind === "tutorial" && m.status === "pendiente")
   );
 }
 

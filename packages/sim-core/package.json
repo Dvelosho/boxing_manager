@@ -82,6 +82,10 @@
       "types": "./dist/storyEvents.d.ts",
       "import": "./dist/storyEvents.js"
     },
+    "./tutorial": {
+      "types": "./dist/tutorial.d.ts",
+      "import": "./dist/tutorial.js"
+    },
     "./types": {
       "types": "./dist/types.d.ts",
       "import": "./dist/types.js"

@@ -1,0 +1,56 @@
+{
+  "version": "1.0",
+  "tournamentLabel": "Torneo Tutorial de Novatos",
+  "mail": {
+    "sender": "Comisión de Novatos",
+    "subject": "Invitación: Torneo Tutorial de Novatos",
+    "body": "Bienvenido al circuito. Te invitamos a un torneo de tres peleas fijas para aprender el oficio: preparación, entrenamiento y estilos. Puedes aceptar o saltar el tutorial cuando quieras."
+  },
+  "intro": "En cada pelea eliges postura, guardia y golpes por asalto. El entrenamiento desbloquea más movimientos. El slot de combo quedará para combos aprendibles más adelante.",
+  "prizes": {
+    "fight1": 120,
+    "fight2": 150,
+    "fight3": 180,
+    "tournamentBonus": 400,
+    "notes": "Premio de pelea idéntico si ganas o pierdes (fixedPrize = loserPrize). Al completar las 3 peleas se paga el bonus de torneo una sola vez, sin importar el resultado de la final."
+  },
+  "specialEventIds": {
+    "fight1": "tutorial_pelea_1",
+    "fight2": "tutorial_pelea_2",
+    "fight3": "tutorial_pelea_3"
+  },
+  "rounds": 3,
+  "eventType": "friendly",
+  "daysBetweenFights": 2,
+  "selectableStyles": ["estilista", "fajador", "presionador", "movil"],
+  "styleBeats": {
+    "estilista": "fajador",
+    "fajador": "movil",
+    "movil": "presionador",
+    "presionador": "estilista"
+  },
+  "basicMoves": ["jab", "cross", "hook", "uppercut"],
+  "fight2ActiveSlots": 3,
+  "trainingSkillGain": {
+    "jab": 4,
+    "cross": 4,
+    "hook": 3,
+    "uppercut": 2
+  },
+  "trainingPrimaryGain": {
+    "fuerza": 1,
+    "agilidad": 2,
+    "vitalidad": 1
+  },
+  "copy": {
+    "afterFight1": "Buena pelea. La siguiente es en 2 días: ve a entrenar para llegar listo.",
+    "trainingExplain": "El entrenamiento avanza el calendario y sube skills. En el tutorial la nutrición está bloqueada: solo te preocupas de las sesiones.",
+    "afterFight2": "Queda la final en 2 días. Descansa y elige bien tu estilo.",
+    "afterFight3Win": "Completaste el torneo tutorial. Premio de pelea cobrado y bonus de torneo en caja.",
+    "afterFight3Loss": "Completaste el torneo tutorial aunque perdiste la final. El premio de pelea es el mismo y cobras el bonus de torneo.",
+    "nutritionLocked": "Nutrición bloqueada durante el tutorial.",
+    "comboSlotHint": "Slot especial de combo: más adelante aprenderás combos aquí. Por ahora es solo una vista previa.",
+    "fight2SlotsHint": "Ves 4 golpes básicos, pero solo 3 slots activos en esta pelea.",
+    "stylePickHint": "Elige un estilo. El rival llega débil contra el tuyo (como fuego a planta), pero la pelea está empatada en nivel."
+  }
+}
