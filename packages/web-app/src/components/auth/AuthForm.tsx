@@ -11,6 +11,8 @@ type Props = {
   children: ReactNode;
   footer: ReactNode;
   submitLabel: string;
+  /** Label for the Google OAuth button (default: Continuar con Google). */
+  googleLabel?: string;
 };
 
 export function AuthForm({
@@ -23,6 +25,7 @@ export function AuthForm({
   children,
   footer,
   submitLabel,
+  googleLabel = "Continuar con Google",
 }: Props) {
   return (
     <div className="auth-screen mx-auto flex min-h-dvh max-w-lg flex-col px-4 py-8">
@@ -58,8 +61,9 @@ export function AuthForm({
         className="w-full"
         disabled={submitting}
         onClick={onGoogle}
+        data-testid="auth-google"
       >
-        Continuar con Google
+        {googleLabel}
       </Button>
 
       <p className="mt-8 text-center text-sm text-[var(--color-muted)]">

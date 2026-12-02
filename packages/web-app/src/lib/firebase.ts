@@ -17,14 +17,67 @@ export type FirebaseWebConfig = {
   appId: string;
 };
 
+/**
+ * Normalize a Vite/Firebase env value.
+ * GitHub Actions secrets are sometimes pasted as whole `.env` lines
+ * (`VITE_FIREBASE_API_KEY=AIza…`); strip that accidental prefix.
+ */
+export function sanitizeFirebaseEnvValue(
+  raw: string | undefined,
+  envName: string,
+): string | undefined {
+  if (raw == null) return undefined;
+  let value = raw.trim();
+  if (!value) return undefined;
+
+  const exactPrefix = `${envName}=`;
+  if (value.startsWith(exactPrefix)) {
+    value = value.slice(exactPrefix.length).trim();
+  } else if (/^VITE_FIREBASE_[A-Z0-9_]+=/.test(value)) {
+    value = value.slice(value.indexOf("=") + 1).trim();
+  }
+
+  return value || undefined;
+}
+
+function looksLikeApiKey(value: string): boolean {
+  return /^AIza[0-9A-Za-z_-]{20,}$/.test(value);
+}
+
+function looksLikeAuthDomain(value: string): boolean {
+  return (
+    !value.includes("://") &&
+    !value.includes("=") &&
+    !value.includes("/") &&
+    value.includes(".")
+  );
+}
+
 function readConfig(): FirebaseWebConfig | null {
-  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim();
-  const authDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim();
-  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim();
-  const storageBucket = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET?.trim();
-  const messagingSenderId =
-    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim();
-  const appId = import.meta.env.VITE_FIREBASE_APP_ID?.trim();
+  const apiKey = sanitizeFirebaseEnvValue(
+    import.meta.env.VITE_FIREBASE_API_KEY,
+    "VITE_FIREBASE_API_KEY",
+  );
+  const authDomain = sanitizeFirebaseEnvValue(
+    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+    "VITE_FIREBASE_AUTH_DOMAIN",
+  );
+  const projectId = sanitizeFirebaseEnvValue(
+    import.meta.env.VITE_FIREBASE_PROJECT_ID,
+    "VITE_FIREBASE_PROJECT_ID",
+  );
+  const storageBucket = sanitizeFirebaseEnvValue(
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+    "VITE_FIREBASE_STORAGE_BUCKET",
+  );
+  const messagingSenderId = sanitizeFirebaseEnvValue(
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    "VITE_FIREBASE_MESSAGING_SENDER_ID",
+  );
+  const appId = sanitizeFirebaseEnvValue(
+    import.meta.env.VITE_FIREBASE_APP_ID,
+    "VITE_FIREBASE_APP_ID",
+  );
 
   if (
     !apiKey ||
@@ -34,6 +87,12 @@ function readConfig(): FirebaseWebConfig | null {
     !messagingSenderId ||
     !appId
   ) {
+    return null;
+  }
+
+  // Reject clearly broken values so the UI shows "Firebase no configurado"
+  // instead of a cryptic auth/api-key-not-valid from Identity Toolkit.
+  if (!looksLikeApiKey(apiKey) || !looksLikeAuthDomain(authDomain)) {
     return null;
   }
 
@@ -74,3 +133,5 @@ export function getFirebaseAuth(): Auth {
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
+googleProvider.addScope("profile");
+googleProvider.addScope("email");

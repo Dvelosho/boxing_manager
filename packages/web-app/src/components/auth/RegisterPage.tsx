@@ -11,6 +11,8 @@ export function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [localError, setLocalError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (!loading && user) {
@@ -20,6 +22,17 @@ export function RegisterPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     clearError();
+    setLocalError(null);
+
+    if (password !== confirmPassword) {
+      setLocalError("Las contraseñas no coinciden.");
+      return;
+    }
+    if (password.length < 6) {
+      setLocalError("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       await registerEmail(email.trim(), password, name);
@@ -33,6 +46,7 @@ export function RegisterPage() {
 
   async function onGoogle() {
     clearError();
+    setLocalError(null);
     setSubmitting(true);
     try {
       await loginGoogle();
@@ -51,8 +65,9 @@ export function RegisterPage() {
       onSubmit={(e) => void onSubmit(e)}
       onGoogle={() => void onGoogle()}
       submitting={submitting}
-      error={error}
+      error={localError ?? error}
       submitLabel="Registrarme"
+      googleLabel="Registrarme con Google"
       footer={
         <>
           ¿Ya tienes cuenta?{" "}
@@ -87,6 +102,15 @@ export function RegisterPage() {
         value={password}
         onChange={setPassword}
         placeholder="Mínimo 6 caracteres"
+      />
+      <AuthField
+        id="reg-confirm-password"
+        label="Confirmar contraseña"
+        type="password"
+        autoComplete="new-password"
+        value={confirmPassword}
+        onChange={setConfirmPassword}
+        placeholder="Repite la contraseña"
       />
     </AuthForm>
   );

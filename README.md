@@ -47,6 +47,8 @@ cp packages/web-app/.env.example packages/web-app/.env
 
 Email/Password and Google providers must be enabled in the Firebase console, with `localhost` and the deploy host as authorized domains.
 
+For GitHub Actions deploy secrets, paste **only the value** (e.g. `AIza…`), never a whole `.env` line like `VITE_FIREBASE_API_KEY=AIza…`. Do not set `VITE_DEMO_AUTH` in production.
+
 ## Run
 
 ```bash

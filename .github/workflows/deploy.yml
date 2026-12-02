@@ -39,29 +39,83 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
+          set -euo pipefail
           missing=0
-          for name in VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID \
-            VITE_FIREBASE_STORAGE_BUCKET VITE_FIREBASE_MESSAGING_SENDER_ID VITE_FIREBASE_APP_ID \
-            FIREBASE_SERVICE_ACCOUNT; do
-            if [ -z "${!name}" ]; then
+
+          if [ -z "${FIREBASE_SERVICE_ACCOUNT}" ]; then
+            echo "::error::Missing repository secret: FIREBASE_SERVICE_ACCOUNT"
+            missing=1
+          fi
+
+          # Sanitize VITE_* secrets into GITHUB_ENV. People often paste a whole
+          # `.env` line (`VITE_FIREBASE_API_KEY=AIza…`) into the secret *value*.
+          sanitize_vite() {
+            local name="$1"
+            local val="${!name-}"
+            local original="$val"
+
+            if [ -z "$val" ]; then
               echo "::error::Missing repository secret: $name"
               missing=1
+              return
             fi
+
+            if [[ "$val" == "$name="* ]]; then
+              val="${val#"$name="}"
+            elif [[ "$val" =~ ^VITE_FIREBASE_[A-Z0-9_]+= ]]; then
+              val="${val#*=}"
+            fi
+            # trim
+            val="$(printf '%s' "$val" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+
+            if [ "$val" != "$original" ]; then
+              echo "::warning::Secret $name looked like KEY=value (or had whitespace). Sanitized for this build. Update the GitHub secret to the raw value only — no '${name}=' prefix."
+            fi
+
+            if [ -z "$val" ]; then
+              echo "::error::Secret $name is empty after sanitization"
+              missing=1
+              return
+            fi
+
+            case "$name" in
+              VITE_FIREBASE_API_KEY)
+                if [[ "$val" != AIza* ]]; then
+                  echo "::error::$name must start with AIza (got invalid shape). Paste only the apiKey value."
+                  missing=1
+                  return
+                fi
+                ;;
+              VITE_FIREBASE_AUTH_DOMAIN)
+                if [[ "$val" == *://* || "$val" == *=* || "$val" != *.* ]]; then
+                  echo "::error::$name must be a bare domain like boxingmanager-9334e.firebaseapp.com"
+                  missing=1
+                  return
+                fi
+                ;;
+            esac
+
+            {
+              echo "${name}<<EOF"
+              echo "$val"
+              echo "EOF"
+            } >> "$GITHUB_ENV"
+          }
+
+          for name in VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID \
+            VITE_FIREBASE_STORAGE_BUCKET VITE_FIREBASE_MESSAGING_SENDER_ID VITE_FIREBASE_APP_ID; do
+            sanitize_vite "$name"
           done
+
           [ "$missing" -eq 0 ] || exit 1
+
           if [ -n "${VITE_DEMO_AUTH:-}" ]; then
             echo "::error::VITE_DEMO_AUTH must not be set for production builds"
             exit 1
           fi
 
       - name: Build web-app
-        env:
-          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        # VITE_FIREBASE_* come from GITHUB_ENV (sanitized in the previous step).
         run: pnpm --filter @boxing-manager/web-app build
 
       - uses: FirebaseExtended/action-hosting-deploy@v0.11.0
