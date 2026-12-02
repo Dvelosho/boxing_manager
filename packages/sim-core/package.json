@@ -81,6 +81,14 @@
     "./types": {
       "types": "./dist/types.d.ts",
       "import": "./dist/types.js"
+    },
+    "./preparation": {
+      "types": "./dist/preparation.d.ts",
+      "import": "./dist/preparation.js"
+    },
+    "./actionPreview": {
+      "types": "./dist/actionPreview.d.ts",
+      "import": "./dist/actionPreview.js"
     }
   },
   "files": [

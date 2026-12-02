@@ -13,7 +13,11 @@ import {
 } from "./knockdown.js";
 import type { ComboModifiers } from "./combos.js";
 import type { Phase } from "./phase.js";
-import { registerRitmoReceived, registerRitmoSuccess } from "./ritmo.js";
+import {
+  applyRitmoDelta,
+  registerRitmoReceived,
+  registerRitmoSuccess,
+} from "./ritmo.js";
 import type { RNG } from "./rng.js";
 import { skillMultipliers } from "./skills.js";
 import { resolveGuardIntercept } from "./targets.js";
@@ -252,6 +256,10 @@ export function resolveHit(
   } else {
     registerRitmoSuccess(attacker, "hitLanded");
     registerRitmoReceived(defender, action.punchTarget === "body" ? "body" : "head");
+  }
+  // Strong variants only: extra ritmo on contact. New action ids → no ENGINE_VERSION bump.
+  if (action.ritmoBonus && action.ritmoBonus > 0) {
+    applyRitmoDelta(attacker, action.ritmoBonus);
   }
 
   const blocked = Boolean(defender.guarding) || intercept.intercepted;

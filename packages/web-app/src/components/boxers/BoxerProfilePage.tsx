@@ -11,6 +11,7 @@ import {
 } from "../../data/fightHistory";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { MovePresetsSection } from "./MovePresetsSection";
 import { StatRadar } from "./StatRadar";
 
 const OUTCOME_TONE: Record<FightHistoryEntry["outcome"], string> = {
@@ -191,6 +192,8 @@ export function BoxerProfilePage() {
           ))}
         </ul>
       </section>
+
+      {!boxer.isRival && <MovePresetsSection boxer={boxer} />}
 
       {!boxer.isRival && (
         <section aria-labelledby="history-title" id="historial" className="scroll-mt-16">

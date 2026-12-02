@@ -3,10 +3,16 @@ import {
   DEFAULT_SKILL_CONFIG,
   isActionUnlocked,
 } from "@boxing-manager/sim-core/unlocks";
+import { canPlaceActionInSlot } from "@boxing-manager/sim-core/preparation";
 import type { RoundPlanSlotKey } from "@boxing-manager/sim-core/types";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 import { usePreparation } from "../../hooks/usePreparation";
+import {
+  allPrepActions,
+  actionLabel,
+  type PrepActionOption,
+} from "../../data/prepActions";
 import {
   ROUND_PLAN_SLOT_COUNT,
   ROUND_PLAN_SLOT_KEYS,
@@ -38,25 +44,6 @@ const STYLE_LABELS: Record<string, string> = {
   contragolpeador: "Contragolpeador",
 };
 
-const ACTIONS = [
-  { id: "jab", label: "Jab", tier: "basic" as const },
-  { id: "cross", label: "Cross", tier: "basic" as const },
-  { id: "hook", label: "Gancho", tier: "basic" as const },
-  { id: "uppercut", label: "Uppercut", tier: "basic" as const },
-  { id: "directo", label: "Directo", tier: "basic" as const },
-  { id: "gancho", label: "Gancho izq.", tier: "basic" as const },
-  { id: "overhand", label: "Overhand", tier: "intermediate" as const },
-  { id: "esquiva", label: "Esquiva", tier: "basic" as const },
-  { id: "guardia", label: "Guardia", tier: "basic" as const },
-  { id: "juegoPies", label: "Juego de pies", tier: "basic" as const },
-  { id: "clinch", label: "Clinch", tier: "basic" as const },
-  { id: "respiro", label: "Respiro", tier: "basic" as const },
-];
-
-const ACTION_LABEL: Record<string, string> = Object.fromEntries(
-  ACTIONS.map((a) => [a.id, a.label]),
-);
-
 type Props = {
   onConfirm?: (confirmed: ConfirmedPreparation) => void;
 };
@@ -69,7 +56,6 @@ function actionUnlock(
   if (DEFAULT_SKILL_CONFIG.actions[actionId]) {
     return isActionUnlocked(actionId, profile, DEFAULT_SKILL_CONFIG);
   }
-  // Non-catalog actions: only if present on the boxer's skill map.
   if (actionId in skills) {
     return {
       status: "learned" as const,
@@ -184,10 +170,7 @@ function FighterStrip({
 }) {
   const multiStyle = fighter.availableStyles.length > 1;
   return (
-    <div
-      className="flex gap-3"
-      data-testid={`${side}-ficha`}
-    >
+    <div className="flex gap-3" data-testid={`${side}-ficha`}>
       <FighterPlaceholder name={fighter.name} side={side} />
       <div className="min-w-0 flex-1">
         <div className="font-display text-lg leading-tight">{fighter.name}</div>
@@ -253,6 +236,9 @@ export function RoundPreparation({ onConfirm }: Props) {
   const search = usePreparationStore((s) => s.search);
   const setActionFilter = usePreparationStore((s) => s.setActionFilter);
   const setSearch = usePreparationStore((s) => s.setSearch);
+  const availablePresets = usePreparationStore((s) => s.availablePresets);
+  const applyPreset = usePreparationStore((s) => s.applyPreset);
+  const clearMoveSlots = usePreparationStore((s) => s.clearMoveSlots);
 
   const profile = createFighterProfile({
     skills: player.skills,
@@ -270,15 +256,19 @@ export function RoundPreparation({ onConfirm }: Props) {
   const stanceOptions = player.learnedStances;
   const guardOptions = player.learnedGuards;
 
-  const filtered = ACTIONS.filter((a) => {
+  const filtered = allPrepActions().filter((a) => {
     if (actionFilter !== "all" && a.tier !== actionFilter) return false;
     if (search && !a.label.toLowerCase().includes(search.toLowerCase())) {
       return false;
     }
-    // Prep only offers unlocked (learned) moves for this boxer.
     const unlock = actionUnlock(a.id, profile, player.skills);
     return unlock.status === "learned";
   });
+
+  const activeKey =
+    activeSlot != null
+      ? (ROUND_PLAN_SLOT_KEYS[activeSlot - 1] as RoundPlanSlotKey)
+      : null;
 
   const eventLabel = eventType === "friendly" ? "Amistoso" : "Ranking";
 
@@ -359,10 +349,35 @@ export function RoundPreparation({ onConfirm }: Props) {
         />
       </div>
 
+      <div className="flex flex-wrap gap-2" data-testid="preset-actions">
+        {availablePresets.map((p) => (
+          <Button
+            key={p.id}
+            variant="secondary"
+            className="!min-h-touch text-xs"
+            onClick={() => applyPreset(p)}
+          >
+            Usar {p.name}
+          </Button>
+        ))}
+        <Button
+          variant="secondary"
+          className="!min-h-touch text-xs"
+          onClick={clearMoveSlots}
+          data-testid="clear-slots"
+        >
+          Reiniciar a vacío
+        </Button>
+      </div>
+
       <div>
         <h2 className="mb-2 font-display text-base tracking-wide">
           Golpes o Movimientos
         </h2>
+        <p className="mb-2 text-xs text-[var(--color-muted)]">
+          Cada movimiento (incl. variantes) como máximo una vez. Jab y jab
+          fuerte sí pueden ir juntos.
+        </p>
         <div
           className="flex gap-2 overflow-x-auto pb-1"
           data-testid="move-slots"
@@ -382,7 +397,7 @@ export function RoundPreparation({ onConfirm }: Props) {
                     {n}
                   </span>
                   <span className="mt-1 max-w-full truncate px-1 capitalize">
-                    {value ? (ACTION_LABEL[value] ?? value) : "—"}
+                    {value ? actionLabel(value) : "—"}
                   </span>
                 </button>
               );
@@ -444,21 +459,53 @@ export function RoundPreparation({ onConfirm }: Props) {
             </button>
           </li>
           {filtered.map((a) => (
-            <li key={a.id}>
-              <button
-                type="button"
-                className="flex min-h-touch w-full items-center justify-between rounded-md bg-white/5 px-3 py-3 text-left"
-                onClick={() => assignSlot(a.id)}
-              >
-                <span className="font-semibold">{a.label}</span>
-                <span className="text-xs uppercase text-[var(--color-muted)]">
-                  learned
-                </span>
-              </button>
-            </li>
+            <ActionPickRow
+              key={a.id}
+              action={a}
+              disabled={
+                activeKey != null &&
+                !canPlaceActionInSlot(plan, activeKey, a.id)
+              }
+              onPick={() => assignSlot(a.id)}
+            />
           ))}
         </ul>
       </Modal>
     </section>
+  );
+}
+
+function ActionPickRow({
+  action,
+  disabled,
+  onPick,
+}: {
+  action: PrepActionOption;
+  disabled: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        disabled={disabled}
+        className="flex min-h-touch w-full flex-col items-start gap-0.5 rounded-md bg-white/5 px-3 py-3 text-left disabled:opacity-40"
+        onClick={onPick}
+        data-testid={`pick-${action.id}`}
+      >
+        <span className="flex w-full items-center justify-between gap-2">
+          <span className="font-semibold">{action.label}</span>
+          <span className="text-xs uppercase text-[var(--color-muted)]">
+            {disabled ? "en plan" : "learned"}
+          </span>
+        </span>
+        <span className="text-xs text-[var(--color-muted)]" data-testid={`formula-${action.id}`}>
+          {action.formula}
+          {action.damage != null
+            ? ` · dmg ${action.damage} / ene ${action.energy}`
+            : ` · ene ${action.energy}`}
+        </span>
+      </button>
+    </li>
   );
 }

@@ -69,6 +69,13 @@ export type BoxerNutritionFields = {
   weightDate: string;
 };
 
+/** Named round plan saved on a boxer's profile (max 3; one may be primary). */
+export type MovePreset = {
+  id: string;
+  name: string;
+  plan: RoundPlan;
+};
+
 export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyFields & BoxerNutritionFields & {
   id: string;
   name: string;
@@ -88,6 +95,10 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
   combosSkill?: number;
   /** Learned combo ids (sim-core data/ritmoCombos.json); backfilled on load. */
   learnedCombos?: string[];
+  /** Up to 3 named move presets (prep-style plans). */
+  movePresets?: MovePreset[];
+  /** Id of the primary preset loaded automatically in fight prep. */
+  primaryMovePresetId?: string | null;
   wins: number;
   losses: number;
   draws: number;

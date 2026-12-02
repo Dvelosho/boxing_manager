@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { canPlaceActionInSlot } from "@boxing-manager/sim-core/preparation";
 import type {
   MatchEventType,
   RoundPlan,
@@ -9,6 +10,7 @@ import {
   ROUND_PLAN_SLOT_KEYS,
   roundsForEventType,
 } from "@boxing-manager/sim-core/types";
+import type { MovePreset } from "../data/types";
 
 export type PrepFighterCard = {
   id: string;
@@ -141,7 +143,16 @@ type PreparationStore = {
     rounds: number;
     player: PrepFighterCard;
     rival: PrepFighterCard;
+    /** Primary move preset applied to every round (postura/guardia + slots). */
+    primaryPreset?: MovePreset | null;
   }) => void;
+  /** Replace current round slots with a preset (keeps round; copies plan). */
+  applyPreset: (preset: MovePreset) => void;
+  /** Clear all move slots of the current round (postura/guardia kept). */
+  clearMoveSlots: () => void;
+  /** Named presets available for "usar preset" (from the boxer profile). */
+  availablePresets: MovePreset[];
+  setAvailablePresets: (presets: MovePreset[]) => void;
   reset: () => void;
 };
 
@@ -170,6 +181,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   actionFilter: "all",
   search: "",
   confirmed: null,
+  availablePresets: [],
 
   setEvent: (eventType, matchId) => {
     const totalRounds = roundsForEventType(eventType);
@@ -224,15 +236,38 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   closeModal: () => set({ modalOpen: false, activeSlot: null }),
 
   assignSlot: (actionId) => {
-    const { activeSlot, patchCurrentPlan, closeModal } = get();
+    const { activeSlot, plan, patchCurrentPlan, closeModal } = get();
     if (!activeSlot) return;
     const key = ROUND_PLAN_SLOT_KEYS[activeSlot - 1] as RoundPlanSlotKey;
+    if (!canPlaceActionInSlot(plan, key, actionId)) return;
     patchCurrentPlan({ [key]: actionId });
     closeModal();
   },
 
   setActionFilter: (actionFilter) => set({ actionFilter }),
   setSearch: (search) => set({ search }),
+  setAvailablePresets: (availablePresets) => set({ availablePresets }),
+
+  applyPreset: (preset) => {
+    const { round, plansByRound, totalRounds } = get();
+    const nextMap = { ...plansByRound };
+    // Apply to the current round only when picking "usar preset"; primary loads all.
+    nextMap[String(round)] = { ...preset.plan };
+    set({
+      plansByRound: nextMap,
+      plan: nextMap[String(round)]!,
+      totalRounds,
+    });
+  },
+
+  clearMoveSlots: () => {
+    const { patchCurrentPlan } = get();
+    const cleared: Partial<RoundPlan> = {};
+    for (const key of ROUND_PLAN_SLOT_KEYS) {
+      cleared[key] = null;
+    }
+    patchCurrentPlan(cleared);
+  },
 
   confirmFight: () => {
     const { matchId, eventType, totalRounds, plansByRound, player } = get();
@@ -248,11 +283,19 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
     return confirmed;
   },
 
-  configureMatch: ({ matchId, eventType, rounds, player, rival }) => {
+  configureMatch: ({ matchId, eventType, rounds, player, rival, primaryPreset }) => {
     const totalRounds = Math.min(12, Math.max(1, rounds));
-    const postura = player.learnedStances[0] ?? "orthodox";
-    const guardia = player.learnedGuards[0] ?? "alta";
-    const plansByRound = buildPlans(totalRounds, postura, guardia);
+    const postura =
+      primaryPreset?.plan.postura ?? player.learnedStances[0] ?? "orthodox";
+    const guardia =
+      primaryPreset?.plan.guardia ?? player.learnedGuards[0] ?? "alta";
+    let plansByRound = buildPlans(totalRounds, postura, guardia);
+    if (primaryPreset) {
+      plansByRound = {};
+      for (let r = 1; r <= totalRounds; r++) {
+        plansByRound[String(r)] = { ...primaryPreset.plan };
+      }
+    }
     set({
       matchId,
       eventType,
@@ -267,6 +310,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       actionFilter: "all",
       search: "",
       confirmed: null,
+      availablePresets: [],
     });
   },
 
@@ -286,6 +330,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       actionFilter: "all",
       search: "",
       confirmed: null,
+      availablePresets: [],
     });
   },
 }));

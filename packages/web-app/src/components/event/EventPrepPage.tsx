@@ -55,21 +55,28 @@ export function EventPrepPage() {
   const player = event ? getBoxer(event.boxerId) : undefined;
   const rival = event ? getBoxer(event.rivalId) : undefined;
 
+  const setAvailablePresets = usePreparationStore((s) => s.setAvailablePresets);
+
   useEffect(() => {
     if (!event || !player || !rival) return;
     if (configuredFor.current === event.id) return;
     configuredFor.current = event.id;
+    const presets = player.movePresets ?? [];
+    const primary =
+      presets.find((p) => p.id === player.primaryMovePresetId) ?? null;
     configureMatch({
       matchId: event.id,
       eventType: event.eventType,
       rounds: event.rounds,
       player: toPrepCard(player),
       rival: toPrepCard(rival),
+      primaryPreset: primary,
     });
+    setAvailablePresets(presets);
     if (event.status === "scheduled") {
       updateEvent(event.id, { status: "prep" });
     }
-  }, [event, player, rival, configureMatch, updateEvent]);
+  }, [event, player, rival, configureMatch, updateEvent, setAvailablePresets]);
 
   if (!event || !player || !rival) {
     return <Navigate to="/evento/nuevo" replace />;

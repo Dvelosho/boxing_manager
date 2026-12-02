@@ -6,6 +6,7 @@ import {
   CREATE_MOVE_COUNT,
   CREATE_MOVES,
   DEFAULT_BOXER_STYLE,
+  MANUAL_CREATE_AGE,
   NOVICE_MOVE_SKILL,
   pickRandom,
   RANDOM_MALE_NAMES,
@@ -14,20 +15,17 @@ import {
   STAT_INFO,
   togglePick,
 } from "../../data/boxerCreate";
-import { DEFAULT_BOXER_AGE } from "../../data/boxerTraining";
 import { targetLabel, formatLevel } from "../../data/trainingLabels";
-import { trainingConfig } from "@boxing-manager/sim-core/training";
 import {
   baseWeight,
   bodyConfig,
   classLimitKg,
-  defaultReach,
-  clampReach,
   heightRange,
-  reachRange,
+  reachFromHeight,
 } from "@boxing-manager/sim-core/body";
 import {
   classLimitText,
+  complexionHelp,
   complexionOptions,
   formatCm,
   formatKg,
@@ -67,12 +65,10 @@ export function BoxerFormPage() {
   const [weightClass, setWeightClass] = useState(
     existing?.weightClass ?? DEFAULT_WEIGHT_CLASS,
   );
-  const [age, setAge] = useState(existing?.age ?? DEFAULT_BOXER_AGE);
+  // Manual creation always starts at 18; edit keeps the saved age (calendar).
+  const age = isNew ? MANUAL_CREATE_AGE : (existing?.age ?? MANUAL_CREATE_AGE);
   const [heightCm, setHeightCm] = useState(
-    existing?.heightCm ?? defaultHeight(DEFAULT_WEIGHT_CLASS, DEFAULT_BOXER_AGE),
-  );
-  const [reachCm, setReachCm] = useState(
-    existing?.reachCm ?? defaultReach(defaultHeight(DEFAULT_WEIGHT_CLASS, DEFAULT_BOXER_AGE)),
+    existing?.heightCm ?? defaultHeight(DEFAULT_WEIGHT_CLASS, age),
   );
   const [complexion, setComplexion] = useState(
     existing?.complexion ?? bodyConfig.defaultComplexion,
@@ -121,26 +117,18 @@ export function BoxerFormPage() {
   const spent = fuerza + agilidad + vitalidad - PRIMARY_BASE * 3;
   const remaining = PRIMARY_POOL - spent;
   const heights = heightRange(weightClass, age);
-  const reaches = reachRange(heightCm);
+  const reachCm = reachFromHeight(heightCm);
   const weightKg = baseWeight(heightCm, complexion, weightClass);
 
-  function pickClass(next: string, nextAge = age) {
+  function pickClass(next: string) {
     setWeightClass(next);
-    const range = heightRange(next, nextAge);
+    const range = heightRange(next, age);
     const h = Math.min(range.maxCm, Math.max(range.minCm, heightCm));
     setHeightCm(h);
-    setReachCm(clampReach(h, reachCm));
-  }
-
-  function pickAge(next: number) {
-    setAge(next);
-    pickClass(weightClass, next);
   }
 
   function pickHeight(h: number) {
-    const keepsGap = reachCm - heightCm;
     setHeightCm(h);
-    setReachCm(clampReach(h, h + keepsGap));
   }
 
   function onSubmit(e: FormEvent) {
@@ -151,16 +139,6 @@ export function BoxerFormPage() {
     }
     if (isNew && remaining < 0) {
       setError(`Te pasaste del pool de ${PRIMARY_POOL} puntos.`);
-      return;
-    }
-    if (
-      isNew &&
-      (age < trainingConfig.calendar.minAge ||
-        age > trainingConfig.calendar.maxAge)
-    ) {
-      setError(
-        `La edad debe estar entre ${trainingConfig.calendar.minAge} y ${trainingConfig.calendar.maxAge}.`,
-      );
       return;
     }
     if (isNew && moves.length !== CREATE_MOVE_COUNT) {
@@ -307,18 +285,14 @@ export function BoxerFormPage() {
             display={formatCm(heightCm)}
             onChange={pickHeight}
           />
-          <RangeField
-            id="boxer-reach"
-            label="Alcance"
-            value={reachCm}
-            min={reaches.minCm}
-            max={reaches.maxCm}
-            display={formatCm(reachCm)}
-            onChange={setReachCm}
-          />
-          <p className="-mt-1 text-xs text-[var(--color-muted)]">
-            Más alcance que el rival ayuda con jab y cross desde lejos.
+          <p className="-mt-1 text-xs text-[var(--color-muted)]" data-testid="height-reach-help">
+            La altura fija el alcance ({formatCm(reachCm)}) y, con la complexión,
+            el peso. Más alcance ayuda con jab y cross desde lejos.
           </p>
+          <div className="text-sm" data-testid="boxer-reach-readonly">
+            <span className="font-semibold">Alcance</span>
+            <p className="text-[var(--color-muted)]">{formatCm(reachCm)}</p>
+          </div>
           <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-complexion">
             <span className="font-semibold">Complexión</span>
             <select
@@ -334,6 +308,9 @@ export function BoxerFormPage() {
               ))}
             </select>
           </label>
+          <p className="-mt-2 text-xs text-[var(--color-muted)]" data-testid="complexion-help">
+            {complexionHelp(complexion)}
+          </p>
           <p className="text-sm" data-testid="body-weight">
             Peso: <span className="font-semibold">{formatKg(weightKg)}</span>
             <span className="text-xs text-[var(--color-muted)]">
@@ -345,35 +322,13 @@ export function BoxerFormPage() {
         </div>
 
         {isNew ? (
-          <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-age">
+          <div className="text-sm" data-testid="boxer-age-fixed">
             <span className="font-semibold">Edad</span>
-            <select
-              id="boxer-age"
-              className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
-              value={age}
-              onChange={(e) => pickAge(Number(e.target.value))}
-            >
-              {Array.from(
-                {
-                  length:
-                    trainingConfig.calendar.maxAge -
-                    trainingConfig.calendar.minAge +
-                    1,
-                },
-                (_, i) => trainingConfig.calendar.minAge + i,
-              ).map((n) => (
-                <option key={n} value={n}>
-                  {n} años
-                </option>
-              ))}
-            </select>
-            <span className="text-xs text-[var(--color-muted)]">
-              Entre {trainingConfig.calendar.minAge} y{" "}
-              {trainingConfig.calendar.maxAge}. Cada{" "}
-              {trainingConfig.calendar.daysPerYear} días de carrera cumple un
-              año; la edad cambia cómo progresa.
-            </span>
-          </label>
+            <p className="text-[var(--color-muted)]">
+              {MANUAL_CREATE_AGE} años al crear. Luego avanza con el calendario
+              de carrera.
+            </p>
+          </div>
         ) : (
           <div className="text-sm" data-testid="boxer-age-readonly">
             <span className="font-semibold">Edad</span>

@@ -89,8 +89,17 @@ export {
 export {
   PreparationService,
   InMemoryPreparationStorage,
+  roundPlanSlotValues,
+  duplicateSlotActionIds,
+  planHasUniqueSlots,
+  canPlaceActionInSlot,
   type PreparationStorage,
 } from "./preparation.js";
+
+export {
+  actionPreview,
+  type ActionPreview,
+} from "./actionPreview.js";
 
 export {
   simulateRound,

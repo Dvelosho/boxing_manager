@@ -3,9 +3,13 @@ import type { TrainingTarget } from "@boxing-manager/sim-core/training";
 
 export const MOVE_LABELS: Record<string, string> = {
   jab: "Jab",
+  jab_fuerte: "Jab fuerte",
   cross: "Cross (recto)",
+  cross_fuerte: "Cross fuerte",
   hook: "Hook (gancho)",
+  hook_fuerte: "Hook fuerte",
   uppercut: "Uppercut",
+  uppercut_fuerte: "Uppercut fuerte",
   jab_body: "Jab al cuerpo",
   hook_body: "Gancho al cuerpo",
   overhand: "Overhand",
@@ -14,6 +18,8 @@ export const MOVE_LABELS: Record<string, string> = {
   clinch_work: "Trabajo de clinch",
   check_hook: "Gancho de contra",
   liver_shot: "Golpe al hígado",
+  esquiva_adelante: "Esquiva adelante",
+  juegoPies_atras: "Juego de pies atrás",
 };
 
 export const STANCE_LABELS: Record<string, string> = {

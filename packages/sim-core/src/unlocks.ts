@@ -24,6 +24,8 @@ export type SkillActionDef = {
   id: string;
   tier: "basic" | "intermediate" | "advanced";
   unlockRequirements?: UnlockRequirements;
+  /** Parent move id; variants unlock via parent skill, not a separate skill entry. */
+  variantOf?: string;
 };
 
 export type SkillSystemConfig = {
@@ -53,6 +55,7 @@ function skillDefsFromCatalog(): Record<string, SkillActionDef> {
     out[id] = {
       id,
       tier: entry.tier,
+      ...(entry.variantOf ? { variantOf: entry.variantOf } : {}),
       ...(entry.unlockRequirements
         ? {
             unlockRequirements: entry.unlockRequirements as UnlockRequirements,
@@ -293,6 +296,41 @@ export function isActionUnlocked(
       reason: null,
       status: "learned",
       currentSkill,
+    };
+  }
+
+  // Strong / defense variants: no own skill entry; unlockRequirements already passed.
+  if (action.variantOf) {
+    const parentSkill = fighter.skills[action.variantOf] ?? 0;
+    const parentCatalog = actionsCatalog.actions[action.variantOf];
+    const parentOffensive = parentCatalog?.type === "offensive";
+    if (parentOffensive && !(action.variantOf in fighter.skills)) {
+      return {
+        unlocked: false,
+        reason: `Requiere aprender ${action.variantOf}`,
+        status: "locked",
+      };
+    }
+    return {
+      unlocked: true,
+      reason: null,
+      status: "learned",
+      currentSkill: parentSkill,
+    };
+  }
+
+  // Defensive / movement basics are always plan-eligible (not trained as skills).
+  const catalog = actionsCatalog.actions[actionId];
+  if (
+    catalog &&
+    (catalog.type === "defensive" || catalog.type === "movement") &&
+    !catalog.unlockRequirements
+  ) {
+    return {
+      unlocked: true,
+      reason: null,
+      status: "learned",
+      currentSkill: 0,
     };
   }
 
