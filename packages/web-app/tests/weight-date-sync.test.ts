@@ -166,7 +166,7 @@ describe("peso y fecha del peso van siempre juntos", () => {
     const b = addBoxer({ weightClass: "welter" });
     const target = adjacentClasses("welter").down!;
     const start = store().startClassChange(b.id, target);
-    if (!start.ok) throw new Error(start.reason);
+    if (!start.ok) throw new Error("reason" in start ? start.reason : start.message);
     expectDated();
     for (let i = 0; i < 20 && !canChangeClass(boxerNow(b.id).weightKg, target); i++) train(b.id, 7);
     const ready = boxerNow(b.id);

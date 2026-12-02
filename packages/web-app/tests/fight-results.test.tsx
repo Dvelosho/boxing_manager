@@ -203,6 +203,9 @@ describe("páginas de prep y pelea con la simulación real", () => {
         </Routes>
       </MemoryRouter>,
     );
+    act(() => {
+      screen.getByTestId("fight-intro-skip").click();
+    });
     expect(screen.getByTestId("hud-side-blue")).toHaveTextContent("Leo Díaz");
     const log = useMatchStore.getState().eventLog;
     expect(log[log.length - 1]?.type).toBe("match_end");

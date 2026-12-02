@@ -16,7 +16,7 @@ import {
   formatFame,
   missionDaysLeft,
   missionTarget,
-  prospectAgeText,
+  prospectTalentText,
   scoutLabel,
   scoutSummary,
 } from "../../data/scoutLabels";
@@ -61,7 +61,7 @@ export function OjeadorPage() {
       <header>
         <h1 className="font-display text-2xl">Ojeador</h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          Paga una tarifa y el ojeador sale a buscar un chico de {prospectAgeText()}. Tarda unos días de
+          Paga una tarifa y el ojeador sale a buscar {prospectTalentText()}. Tarda unos días de
           juego y su informe llega al Correo, con una descripción y rangos aproximados. La ficha completa
           se ve al fichar. Con más fama del gym se desbloquean ojeadores mejores y prospectos mejores.
         </p>

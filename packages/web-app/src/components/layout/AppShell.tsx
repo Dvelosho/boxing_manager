@@ -5,10 +5,10 @@ import { Button } from "../common/Button";
 
 const NAV: { to: string; label: string; mark: string; end?: boolean }[] = [
   { to: "/", label: "Inicio", mark: "I", end: true },
-  { to: "/boxeadores", label: "Boxeadores", mark: "B" },
+  { to: "/gym", label: "Gym", mark: "G" },
+  { to: "/nutricion", label: "Nutrición", mark: "N" },
+  { to: "/tienda", label: "Tienda", mark: "T" },
   { to: "/entrenamiento", label: "Entrenar", mark: "E" },
-  { to: "/nutricion", label: "Comida", mark: "N" },
-  { to: "/gym", label: "Gym", mark: "$" },
   { to: "/evento/nuevo", label: "Pelea", mark: "P" },
 ];
 

@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { gymConfig, type GymState } from "@boxing-manager/sim-core/gym";
 import { GymPage } from "../src/components/gym/GymPage";
+import { ShopPage } from "../src/components/gym/ShopPage";
 import { BoxerFormPage } from "../src/components/boxers/BoxerFormPage";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { MailPage } from "../src/components/mail/MailPage";
@@ -47,6 +48,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/gym" element={<GymPage />} />
+        <Route path="/tienda" element={<ShopPage />} />
         <Route path="/boxeadores/nuevo" element={<BoxerFormPage />} />
         <Route path="/entrenamiento" element={<TrainingPage />} />
         <Route path="/correo" element={<MailPage />} />
@@ -77,15 +79,21 @@ describe("Pantalla Gym", () => {
     }
   });
 
+  it("desde el gym enlaza a boxeadores y a la tienda", () => {
+    seed();
+    renderAt("/gym");
+    expect(screen.getByTestId("gym-boxers")).toHaveAttribute("href", "/boxeadores");
+    expect(screen.getByTestId("gym-shop-link")).toHaveAttribute("href", "/tienda");
+  });
+
   it("compra un cupo y sube de nivel desde la tienda", async () => {
     const user = userEvent.setup();
     seed({ cash: 10000, weekBalanceStart: 10000 });
-    renderAt("/gym");
+    renderAt("/tienda");
     await user.click(screen.getByTestId("buy-slot"));
-    expect(screen.getByTestId("gym-slots")).toHaveTextContent("1 / 3");
+    expect(useManagerStore.getState().gymState.extraSlots).toBe(1);
     await user.click(screen.getByTestId("upgrade-gym"));
-    expect(screen.getByTestId("gym-level")).toHaveTextContent("2");
-    expect(screen.getByTestId("gym-slots")).toHaveTextContent("1 / 5");
+    expect(useManagerStore.getState().gymState.level).toBe(2);
     expect(useManagerStore.getState().gymState.cash).toBe(
       10000 - gymConfig.shop.extraSlot.price - gymConfig.levels[1]!.upgradePrice,
     );
@@ -93,7 +101,7 @@ describe("Pantalla Gym", () => {
 
   it("sin dinero deshabilita la mejora y dice cuánto falta", () => {
     seed({ cash: 100, weekBalanceStart: 100 });
-    renderAt("/gym");
+    renderAt("/tienda");
     expect(screen.getByTestId("upgrade-gym")).toBeDisabled();
     expect(screen.getByTestId("upgrade-block")).toHaveTextContent(
       `Te faltan ${formatMoney(gymConfig.levels[1]!.upgradePrice - 100)}`,
@@ -102,7 +110,7 @@ describe("Pantalla Gym", () => {
 
   it("con penalizaciones bloquea la tienda y lo avisa por correo", () => {
     seed({ cash: 50000, debtWeeks: gymConfig.debt.graceWeeks + 1 });
-    const { unmount } = renderAt("/gym");
+    const { unmount } = renderAt("/tienda");
     expect(screen.getByTestId("buy-slot")).toBeDisabled();
     expect(screen.getByTestId("slot-block")).toHaveTextContent(/deuda/);
     unmount();

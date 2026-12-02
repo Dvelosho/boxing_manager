@@ -8,7 +8,9 @@ import { formatMoney, formatPopularity } from "../../data/economyLabels";
 import { openOffers } from "@boxing-manager/sim-core/mail";
 import { openReports } from "@boxing-manager/sim-core/scouting";
 import { mailPath, mailSubject } from "../../data/mailLabels";
+import { weekCalendar } from "../../data/calendarEvents";
 import { Button } from "../common/Button";
+import { WeekCalendar } from "./WeekCalendar";
 
 const NEWS_PLACEHOLDER =
   "Noticias del circuito: pronto verás aquí titulares reales. Por ahora este espacio es un placeholder fijo de la home v1.";
@@ -42,6 +44,12 @@ export function HomePage() {
   const daysToFight = nextFight ? daysBetween(gameDate, nextFight.date) : null;
   const gameOver = story.mafiaStatus === "gameover";
   const mafiaActive = story.mafiaStatus === "active" ? story.mafia : undefined;
+  const calendarDays = weekCalendar({
+    gameDate,
+    events,
+    missions: scouting.missions,
+    story,
+  });
 
   return (
     <section className="flex flex-col gap-6">
@@ -53,6 +61,41 @@ export function HomePage() {
             : "Sin gimnasio"}
         </p>
       </div>
+
+      <article
+        className="rounded-md border border-white/10 bg-gradient-to-br from-white/10 to-transparent p-4"
+        data-testid="home-calendar"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+              Fecha del juego
+            </p>
+            <p className="font-display text-xl">{formatGameDate(gameDate)}</p>
+            <p className="mt-1 text-xs text-[var(--color-muted)]">
+              {nextFight && daysToFight !== null
+                ? daysToFight === 0
+                  ? "Hoy es la pelea"
+                  : `Pelea en ${daysToFight} ${daysToFight === 1 ? "día" : "días"} (${formatGameDate(nextFight.date)})`
+                : "Sin peleas programadas"}
+            </p>
+          </div>
+          <Link
+            to={
+              nextFight
+                ? `/entrenamiento?boxeador=${nextFight.boxerId}&evento=${nextFight.id}`
+                : "/entrenamiento"
+            }
+            className="touch-target inline-flex shrink-0 items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+            data-testid="home-train"
+          >
+            Entrenar
+          </Link>
+        </div>
+        <div className="mt-3">
+          <WeekCalendar days={calendarDays} />
+        </div>
+      </article>
 
       {gameOver && (
         <article
@@ -246,7 +289,7 @@ export function HomePage() {
         <p className="mt-0.5 text-xs text-[var(--color-muted)]">
           {scouting.missions.length > 0
             ? `${scouting.missions.length} ${scouting.missions.length === 1 ? "ojeador buscando" : "ojeadores buscando"}`
-            : "Manda a buscar un chico con talento"}
+            : "Manda a buscar un boxeador con talento"}
           {waitingProspects > 0
             ? ` · ${waitingProspects} ${waitingProspects === 1 ? "prospecto por fichar" : "prospectos por fichar"}`
             : ""}
@@ -311,38 +354,6 @@ export function HomePage() {
           </ul>
         </article>
       )}
-
-      <article
-        className="rounded-md border border-white/10 p-3"
-        data-testid="home-calendar"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
-              Fecha del juego
-            </p>
-            <p className="font-display text-xl">{formatGameDate(gameDate)}</p>
-            <p className="mt-1 text-xs text-[var(--color-muted)]">
-              {nextFight && daysToFight !== null
-                ? daysToFight === 0
-                  ? "Hoy es la pelea"
-                  : `Pelea en ${daysToFight} ${daysToFight === 1 ? "día" : "días"} (${formatGameDate(nextFight.date)})`
-                : "Sin peleas programadas"}
-            </p>
-          </div>
-          <Link
-            to={
-              nextFight
-                ? `/entrenamiento?boxeador=${nextFight.boxerId}&evento=${nextFight.id}`
-                : "/entrenamiento"
-            }
-            className="touch-target inline-flex shrink-0 items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
-            data-testid="home-train"
-          >
-            Entrenar
-          </Link>
-        </div>
-      </article>
 
       <div className="flex flex-col gap-2">
         <Link

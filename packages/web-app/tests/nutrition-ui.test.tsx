@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "../src/components/layout/AppShell";
@@ -59,9 +59,9 @@ describe("pantalla de nutrición", () => {
     expect(screen.getByTestId("nutrition-empty")).toBeInTheDocument();
   });
 
-  it("la navegación tiene un acceso a Comida", () => {
+  it("la navegación tiene un acceso a Nutrición", () => {
     renderAt("/nutricion");
-    expect(screen.getAllByRole("link", { name: /Comida/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: /Nutrición/ }).length).toBeGreaterThan(0);
   });
 
   it("muestra el peso, las calorías del plan y elige plan y calidad", async () => {
@@ -125,8 +125,7 @@ describe("pantalla de nutrición", () => {
     const user = userEvent.setup();
     const b = addBoxer("welter");
     const first = renderAt(`/nutricion?boxeador=${b.id}`);
-    const down = screen.getByTestId("class-down");
-    await user.click(within(down).getByTestId("class-start-down"));
+    await user.click(screen.getByTestId("class-start-ligero"));
     expect(store().getBoxer(b.id)!.nutrition).toMatchObject({ plan: "bajar", targetClass: "ligero" });
     expect(screen.getByTestId("nutrition-message")).toHaveTextContent(/Plan listo/);
     expect(screen.getByTestId("class-progress")).toBeInTheDocument();
@@ -135,7 +134,7 @@ describe("pantalla de nutrición", () => {
     store().trainBoxer(b.id, Array.from({ length: days }, () => ({ sessions: [] })));
     first.unmount();
     renderAt(`/nutricion?boxeador=${b.id}`);
-    await user.click(screen.getByTestId("class-confirm-down"));
+    await user.click(screen.getByTestId("class-confirm-ligero"));
     expect(store().getBoxer(b.id)!.weightClass).toBe("ligero");
     expect(screen.getByTestId("class-changed")).toHaveTextContent(/ahora pelea en Ligero/i);
   });

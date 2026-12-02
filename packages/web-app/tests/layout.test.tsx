@@ -76,10 +76,12 @@ describe("App layout mobile-first", () => {
     expect(screen.getByRole("heading", { name: "Inicio" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Principal" });
     expect(nav).toHaveTextContent("Inicio");
-    expect(nav).toHaveTextContent("Boxeadores");
+    expect(nav).toHaveTextContent("Gym");
+    expect(nav).toHaveTextContent("Nutrición");
+    expect(nav).toHaveTextContent("Tienda");
     expect(nav).toHaveTextContent("Entrenar");
     expect(nav).toHaveTextContent("Pelea");
-    expect(nav).toHaveTextContent("Gym");
+    expect(nav).not.toHaveTextContent("Boxeadores");
   });
 
   it("botón confirmar prep tiene touch target ≥44px", () => {

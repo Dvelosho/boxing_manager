@@ -67,5 +67,14 @@
   },
   "preview": {
     "maxDays": 120
+  },
+  "nutritionist": {
+    "fameUnlock": 40,
+    "costPerDay": 20,
+    "efficiencyMult": 1.4,
+    "maxHireDays": 14
+  },
+  "rankingLeave": {
+    "popularityPenalty": 8
   }
 }

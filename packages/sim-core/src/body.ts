@@ -11,7 +11,12 @@
 import { z } from "zod";
 import bodyJson from "../data/body.json" with { type: "json" };
 import { normalizeDistance, type DistanceInput } from "./distance.js";
-import { goalMarginKg, projectWeight, type WeightedBoxer } from "./nutrition.js";
+import {
+  goalMarginKg,
+  projectWeight,
+  weightBounds,
+  type WeightedBoxer,
+} from "./nutrition.js";
 import { createRng, fightSeed, type RNG } from "./rng.js";
 
 const RangeSchema = z
@@ -265,6 +270,43 @@ export function classGoalKg(targetId: string, direction: "down" | "up"): number 
 /** A boxer can move to a class when his weight is already inside it. */
 export function canChangeClass(weightKg: number, targetId: string): boolean {
   return weightClassOfWeight(weightKg) === targetId;
+}
+
+export type FeasibleClassChange = {
+  id: WeightClassId;
+  direction: "down" | "up";
+  goalKg: number;
+};
+
+/**
+ * Weight classes a boxer may head to given height/age and healthy BMI bounds.
+ * Adjacent classes only need a reachable goal weight (previous behaviour).
+ * Non-adjacent jumps also require the boxer's height to fit the target class
+ * (e.g. tall middleweight → heavy).
+ */
+export function feasibleClassChanges(input: {
+  currentClass: string;
+  heightCm: number;
+  age: number;
+}): FeasibleClassChange[] {
+  const current = bodyConfig.weightClasses.findIndex((c) => c.id === input.currentClass);
+  if (current < 0) return [];
+  const { minKg, maxKg } = weightBounds(input.heightCm);
+  const out: FeasibleClassChange[] = [];
+  for (let i = 0; i < bodyConfig.weightClasses.length; i++) {
+    if (i === current) continue;
+    const def = bodyConfig.weightClasses[i]!;
+    const direction: "down" | "up" = i < current ? "down" : "up";
+    const steps = Math.abs(i - current);
+    if (steps > 1) {
+      const height = heightRange(def.id, input.age);
+      if (input.heightCm < height.minCm || input.heightCm > height.maxCm) continue;
+    }
+    const goalKg = classGoalKg(def.id, direction);
+    if (goalKg < minKg || goalKg > maxKg) continue;
+    out.push({ id: def.id, direction, goalKg });
+  }
+  return out;
 }
 
 /* ------------------------------- generation --------------------------- */

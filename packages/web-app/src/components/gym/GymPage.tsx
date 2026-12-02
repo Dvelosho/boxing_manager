@@ -1,24 +1,16 @@
-import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   boxerPopularityCap,
   boxerSlots,
-  extraSlotBlock,
-  extraSlotPrice,
   fightSalary,
   gymConfig,
-  levelDef,
   levelSlots,
   maxGymLevel,
-  nextLevelPrice,
   projectWeek,
-  upgradeBlock,
 } from "@boxing-manager/sim-core/gym";
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
-import { shopBlockText } from "../../data/gymLabels";
 import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
-import { Button } from "../common/Button";
 import { FacilitiesSection } from "./FacilitiesSection";
 import { TrainersSection } from "./TrainersSection";
 import { WeeklyReportCard } from "./WeeklyReportCard";
@@ -55,11 +47,6 @@ export function GymPage() {
   const gym = useManagerStore((s) => s.gym);
   const gymState = useManagerStore((s) => s.gymState);
   const roster = useManagerStore((s) => s.roster());
-  const buyGymSlot = useManagerStore((s) => s.buyGymSlot);
-  const upgradeGymLevel = useManagerStore((s) => s.upgradeGymLevel);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
-    null,
-  );
   const [params, setParams] = useSearchParams();
   const tab: TabId =
     TABS.find((t) => t.id === params.get("tab"))?.id ?? "resumen";
@@ -67,10 +54,6 @@ export function GymPage() {
   const slots = boxerSlots(gymState);
   const week = projectWeek(gymState);
   const [latest, ...older] = gymState.reports;
-  const slotBlock = extraSlotBlock(gymState);
-  const levelBlock = upgradeBlock(gymState);
-  const levelPrice = nextLevelPrice(gymState);
-  const next = levelPrice !== null ? levelDef(gymState.level + 1) : null;
 
   return (
     <section className="flex flex-col gap-4 pb-8" data-testid="gym-page">
@@ -277,109 +260,29 @@ export function GymPage() {
             )}
           </div>
 
-          <Card title="Tienda" testId="gym-shop">
-            {message && (
-              <p
-                className={`mb-2 text-sm ${message.ok ? "text-green-400" : "text-brand-light"}`}
-                role="alert"
-                data-testid="shop-message"
-              >
-                {message.text}
-              </p>
-            )}
-            <div className="flex flex-col gap-3">
-              <div className="rounded-md border border-white/10 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold">Cupo de boxeador</p>
-                    <p className="text-xs text-[var(--color-muted)]">
-                      +1 boxeador · mantención +
-                      {formatMoney(gymConfig.upkeepPerExtraSlot)}/semana
-                    </p>
-                  </div>
-                  <p className="font-display text-lg">
-                    {formatMoney(extraSlotPrice(gymState))}
-                  </p>
-                </div>
-                {slotBlock && (
-                  <p
-                    className="mt-1 text-xs text-brand-light"
-                    data-testid="slot-block"
-                  >
-                    {shopBlockText(slotBlock)}
-                  </p>
-                )}
-                <Button
-                  className="mt-2 w-full"
-                  variant="secondary"
-                  disabled={slotBlock !== null}
-                  data-testid="buy-slot"
-                  onClick={() => {
-                    const res = buyGymSlot();
-                    setMessage(
-                      res.ok
-                        ? { ok: true, text: "Compraste un cupo de boxeador." }
-                        : { ok: false, text: res.reason },
-                    );
-                  }}
-                >
-                  Comprar cupo
-                </Button>
-              </div>
+          <Link
+            to="/boxeadores"
+            className="block rounded-md border border-white/10 bg-white/5 p-3"
+            data-testid="gym-boxers"
+          >
+            <p className="font-display text-lg">Boxeadores</p>
+            <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+              Plantilla {roster.length}/{slots} · ficha, rivales y creación
+            </p>
+            <p className="mt-1 text-sm font-semibold text-brand-light">Ver plantilla →</p>
+          </Link>
 
-              <div className="rounded-md border border-white/10 p-3">
-                {next && levelPrice !== null ? (
-                  <>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold">
-                          Subir a nivel {next.level}
-                        </p>
-                        <p className="text-xs text-[var(--color-muted)]">
-                          +{gymConfig.slots.perLevel} cupos · tope de fama{" "}
-                          {next.boxerPopularityCap} · mantención{" "}
-                          {formatMoney(next.upkeep)}/semana
-                        </p>
-                      </div>
-                      <p className="font-display text-lg">
-                        {formatMoney(levelPrice)}
-                      </p>
-                    </div>
-                    {levelBlock && (
-                      <p
-                        className="mt-1 text-xs text-brand-light"
-                        data-testid="upgrade-block"
-                      >
-                        {shopBlockText(levelBlock)}
-                      </p>
-                    )}
-                    <Button
-                      className="mt-2 w-full"
-                      disabled={levelBlock !== null}
-                      data-testid="upgrade-gym"
-                      onClick={() => {
-                        const res = upgradeGymLevel();
-                        setMessage(
-                          res.ok
-                            ? {
-                                ok: true,
-                                text: `El gym subió a nivel ${next.level}.`,
-                              }
-                            : { ok: false, text: res.reason },
-                        );
-                      }}
-                    >
-                      Mejorar gym
-                    </Button>
-                  </>
-                ) : (
-                  <p className="text-sm text-[var(--color-muted)]">
-                    El gym está en el nivel máximo.
-                  </p>
-                )}
-              </div>
-            </div>
-          </Card>
+          <Link
+            to="/tienda"
+            className="block rounded-md border border-white/10 bg-white/5 p-3"
+            data-testid="gym-shop-link"
+          >
+            <p className="font-display text-lg">Tienda</p>
+            <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+              Cupos extra y mejoras de nivel del gym
+            </p>
+            <p className="mt-1 text-sm font-semibold text-brand-light">Ir a la tienda →</p>
+          </Link>
 
           <Link
             to="/patrocinadores"

@@ -1,7 +1,9 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { simulateBout } from "@boxing-manager/sim-core/bout";
+import { weightClassLabel } from "@boxing-manager/sim-core/body";
 import { MatchPlayer } from "../match/MatchPlayer";
+import { FightIntro } from "../match/FightIntro";
 import { useManagerStore } from "../../stores/managerStore";
 import { boutInputFor, fightEventResult } from "../../data/fightSetup";
 import { buildFightPlayback } from "../../utils/fightPlayback";
@@ -12,6 +14,7 @@ export function EventFightPage() {
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const finishEvent = useManagerStore((s) => s.finishEvent);
   const navigate = useNavigate();
+  const [introDone, setIntroDone] = useState(false);
 
   const event = id ? getEvent(id) : undefined;
   const player = event ? getBoxer(event.boxerId) : undefined;
@@ -47,6 +50,8 @@ export function EventFightPage() {
     navigate(`/evento/${event.id}/resultado`);
   }, [event, fight, finishEvent, navigate]);
 
+  const onIntroDone = useCallback(() => setIntroDone(true), []);
+
   if (!event || !player || !rival || !fight) {
     return <Navigate to="/evento/nuevo" replace />;
   }
@@ -56,6 +61,33 @@ export function EventFightPage() {
   }
   if (event.weightLimit && (!event.weighIn || event.status === "withdrawn")) {
     return <Navigate to={`/evento/${event.id}/pesaje`} replace />;
+  }
+
+  if (!introDone) {
+    const rankingLabel =
+      event.eventType === "ranking"
+        ? `ranking ${weightClassLabel(player.weightClass)}`
+        : null;
+    return (
+      <FightIntro
+        player={{
+          name: player.name,
+          nickname: player.nickname,
+          ranking: rankingLabel,
+          corner: "azul",
+        }}
+        rival={{
+          name: rival.name,
+          nickname: rival.nickname,
+          ranking: rival.isRival ? "circuito" : null,
+          corner: "roja",
+        }}
+        eventLabel={
+          event.eventType === "ranking" ? "una pelea de ranking" : "una pelea amistosa"
+        }
+        onDone={onIntroDone}
+      />
+    );
   }
 
   return (
