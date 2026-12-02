@@ -15,7 +15,6 @@ import { MailDetailPage } from "./components/mail/MailDetailPage";
 import { GymPage } from "./components/gym/GymPage";
 import { ShopPage } from "./components/gym/ShopPage";
 import { OjeadorPage } from "./components/scout/OjeadorPage";
-import { NutritionPage } from "./components/nutrition/NutritionPage";
 import { TrainingPage } from "./components/training/TrainingPage";
 import { NewEventPage } from "./components/event/NewEventPage";
 import { EventPrepPage } from "./components/event/EventPrepPage";
@@ -44,12 +43,16 @@ export function App() {
               <Route path="boxeadores/:id" element={<BoxerFormPage />} />
               <Route path="boxeadores/:id/perfil" element={<BoxerProfilePage />} />
               <Route path="entrenamiento" element={<TrainingPage />} />
-              <Route path="nutricion" element={<NutritionPage />} />
+              <Route
+                path="nutricion"
+                element={<Navigate to="/entrenamiento?tab=nutricion" replace />}
+              />
               <Route path="ojeador" element={<OjeadorPage />} />
               <Route path="patrocinadores" element={<SponsorsPage />} />
               <Route path="correo" element={<MailPage />} />
               <Route path="correo/:id" element={<MailDetailPage />} />
-              <Route path="gym" element={<GymPage />} />
+              <Route path="finanzas" element={<GymPage />} />
+              <Route path="gym" element={<Navigate to="/finanzas" replace />} />
               <Route path="tienda" element={<ShopPage />} />
               <Route path="evento/nuevo" element={<NewEventPage />} />
               <Route path="evento/:id/prep" element={<EventPrepPage />} />

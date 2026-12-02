@@ -240,7 +240,7 @@ export function EventPrepPage() {
         >
           <p className="min-w-0 text-sm">{weighStatusText(weigh)}</p>
           <Link
-            to={`/nutricion?boxeador=${player.id}`}
+            to={`/entrenamiento?tab=nutricion&boxeador=${player.id}`}
             className="touch-target inline-flex shrink-0 items-center justify-center rounded-md bg-white/10 px-3 py-2 text-sm font-semibold"
           >
             Nutrición

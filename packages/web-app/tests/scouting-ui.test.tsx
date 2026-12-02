@@ -73,7 +73,9 @@ function renderAt(path: string) {
           <Route path="/boxeadores/:id" element={<div data-testid="boxer-form" />} />
           <Route path="/correo" element={<MailPage />} />
           <Route path="/correo/:id" element={<MailDetailPage />} />
+          <Route path="/tienda" element={<div data-testid="shop-page" />} />
           <Route path="/gym" element={<div data-testid="gym-page" />} />
+          <Route path="/finanzas" element={<div data-testid="gym-page" />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -247,7 +249,7 @@ describe("informe del ojeador en el Correo", () => {
     expect(screen.getByTestId("prospect-sign")).toBeDisabled();
     expect(screen.getByTestId("prospect-full")).toHaveTextContent(/No quedan cupos/);
     await user.click(within(screen.getByTestId("prospect-full")).getByRole("link"));
-    expect(screen.getByTestId("gym-page")).toBeInTheDocument();
+    expect(screen.getByTestId("shop-page")).toBeInTheDocument();
   });
 
   it("un informe vencido dice que llegaste tarde", () => {

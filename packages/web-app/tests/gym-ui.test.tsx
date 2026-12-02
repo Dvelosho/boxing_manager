@@ -47,6 +47,7 @@ function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
+        <Route path="/finanzas" element={<GymPage />} />
         <Route path="/gym" element={<GymPage />} />
         <Route path="/tienda" element={<ShopPage />} />
         <Route path="/boxeadores/nuevo" element={<BoxerFormPage />} />
@@ -57,11 +58,12 @@ function renderAt(path: string) {
   );
 }
 
-describe("Pantalla Gym", () => {
+describe("Pantalla Finanzas", () => {
   it("muestra caja, nivel, cupos, popularidad, instalaciones y el próximo cierre", async () => {
     const user = userEvent.setup();
     seed();
-    renderAt("/gym");
+    renderAt("/finanzas");
+    expect(screen.getByRole("heading", { name: "Finanzas" })).toBeInTheDocument();
     expect(screen.getByTestId("cash")).toHaveTextContent("$1.000");
     expect(screen.getByTestId("gym-level")).toHaveTextContent("1");
     expect(screen.getByTestId("gym-slots")).toHaveTextContent("1 / 2");
@@ -72,6 +74,9 @@ describe("Pantalla Gym", () => {
       `$${gymConfig.levels[0]!.upkeep}`,
     );
     expect(screen.getByTestId("no-reports")).toBeInTheDocument();
+    expect(screen.queryByTestId("gym-roster")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("gym-buy-slot")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("gym-shop-link")).not.toBeInTheDocument();
     await user.click(screen.getByTestId("gym-tab-instalaciones"));
     const facilities = screen.getByTestId("gym-facilities");
     for (const f of ["Sacos de boxeo", "Ring pequeño", "Cuerdas para saltar"]) {
@@ -79,11 +84,13 @@ describe("Pantalla Gym", () => {
     }
   });
 
-  it("desde el gym enlaza a boxeadores y a la tienda", () => {
+  it("desde finanzas enlaza a la plantilla y tiene tab de patrocinios", async () => {
+    const user = userEvent.setup();
     seed();
-    renderAt("/gym");
-    expect(screen.getByTestId("gym-boxers")).toHaveAttribute("href", "/boxeadores");
-    expect(screen.getByTestId("gym-shop-link")).toHaveAttribute("href", "/tienda");
+    renderAt("/finanzas");
+    expect(screen.getByTestId("finanzas-to-boxers")).toHaveAttribute("href", "/boxeadores");
+    await user.click(screen.getByTestId("gym-tab-patrocinios"));
+    expect(screen.getByTestId("sponsors-page")).toBeInTheDocument();
   });
 
   it("compra un cupo y sube de nivel desde la tienda", async () => {
@@ -143,7 +150,7 @@ describe("Pantalla Gym", () => {
     );
     if (!res.ok) throw new Error(res.reason);
     const expenses = gymConfig.levels[0]!.upkeep + foodOf(res);
-    renderAt("/gym");
+    renderAt("/finanzas");
     const report = screen.getByTestId("weekly-report");
     expect(within(report).getByTestId("report-expenses")).toHaveTextContent(`$${expenses}`);
     expect(within(report).getByTestId("report-balance")).toHaveTextContent(
@@ -181,7 +188,10 @@ describe("Cupos al crear boxeador", () => {
     });
     renderAt("/boxeadores/nuevo");
     expect(screen.getByTestId("roster-full")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /tienda del gym/ })).toHaveAttribute("href", "/gym");
+    expect(screen.getByRole("link", { name: /Ir a la tienda/ })).toHaveAttribute(
+      "href",
+      "/tienda",
+    );
   });
 });
 

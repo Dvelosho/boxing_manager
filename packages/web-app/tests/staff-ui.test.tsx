@@ -43,6 +43,7 @@ function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
+        <Route path="/finanzas" element={<GymPage />} />
         <Route path="/gym" element={<GymPage />} />
         <Route path="/entrenamiento" element={<TrainingPage />} />
       </Routes>
@@ -55,7 +56,7 @@ describe("Entrenadores", () => {
 
   it("lista disponibles con requisitos, contrata y despide con confirmación", async () => {
     const user = userEvent.setup();
-    renderAt("/gym?tab=entrenadores");
+    renderAt("/finanzas?tab=entrenadores");
     expect(screen.getByTestId("trainer-slots")).toHaveTextContent("General 0/1");
     expect(screen.getByTestId("trainer-slots")).toHaveTextContent("Específicos 0/1");
     expect(screen.getByTestId("no-trainers")).toBeInTheDocument();
@@ -87,7 +88,7 @@ describe("Instalaciones", () => {
 
   it("compra, mejora y explica por qué no se puede", async () => {
     const user = userEvent.setup();
-    renderAt("/gym?tab=instalaciones");
+    renderAt("/finanzas?tab=instalaciones");
     expect(screen.getByTestId("facility-level-pesas")).toHaveTextContent("No comprada");
     await user.click(screen.getByTestId("facility-buy-pesas"));
     expect(screen.getByTestId("facility-level-pesas")).toHaveTextContent("Nivel 1/3");
@@ -98,7 +99,7 @@ describe("Instalaciones", () => {
   });
 
   it("kinesiología está marcada como próximamente y sin efecto", () => {
-    renderAt("/gym?tab=instalaciones");
+    renderAt("/finanzas?tab=instalaciones");
     const card = screen.getByTestId("facility-kinesiologia");
     expect(within(card).getByTestId("facility-soon-kinesiologia")).toHaveTextContent(
       /Próximamente/,

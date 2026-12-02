@@ -59,8 +59,11 @@ describe("TrainingPage", () => {
     expect(screen.getByTestId("day-1-slot-1")).toBeInTheDocument();
     expect(screen.getByTestId("day-1-slot-2")).toBeInTheDocument();
     expect(screen.queryByTestId("day-1-slot-3")).not.toBeInTheDocument();
-    expect(screen.getByTestId("day-3-forced-rest")).toBeInTheDocument();
-    expect(screen.queryByTestId("day-3-slot-1")).not.toBeInTheDocument();
+    // pelea en 3 días → plan hoy+mañana (2 días); víspera es día 3, fuera del plan
+    expect(screen.getByTestId("day-2")).toBeInTheDocument();
+    expect(screen.queryByTestId("day-3")).not.toBeInTheDocument();
+    expect(screen.getByTestId("train-stat-radar")).toBeInTheDocument();
+    expect(screen.getByTestId("stat-radar")).toBeInTheDocument();
   });
 
   it("elige sesión con objetivo, confirma, avanza los días y muestra el resumen", async () => {
@@ -77,21 +80,45 @@ describe("TrainingPage", () => {
 
     const summary = await screen.findByTestId("training-summary");
     expect(within(summary).getByText(/Golpes/)).toBeInTheDocument();
-    expect(useManagerStore.getState().gameDate).toBe("2026-03-05");
+    expect(useManagerStore.getState().gameDate).toBe("2026-03-04");
     expect(
       useManagerStore.getState().getBoxer(ctx.boxer.id)!.skills.jab,
     ).toBeGreaterThan(20);
   });
 
-  it("sin pelea permite elegir cuántos días planificar", async () => {
-    const user = userEvent.setup();
+  it("sin pelea solo muestra hoy y mañana, sin botones 7/14/30", () => {
     seed(null);
     const b = useManagerStore.getState().roster()[0]!;
     renderPage(`/entrenamiento?boxeador=${b.id}`);
-    expect(screen.getByTestId("horizon-picker")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "14 días" }));
-    expect(screen.getByTestId("day-14")).toBeInTheDocument();
-    expect(screen.queryByTestId("day-15")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("day-14-forced-rest")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("horizon-picker")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "14 días" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "7 días" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("day-1")).toBeInTheDocument();
+    expect(screen.getByTestId("day-2")).toBeInTheDocument();
+    expect(screen.queryByTestId("day-3")).not.toBeInTheDocument();
+    expect(screen.getByTestId("training-tab-plan")).toBeInTheDocument();
+    expect(screen.getByTestId("training-tab-nutricion")).toBeInTheDocument();
+  });
+
+  it("bloquea agregar sesiones si ya hay entrenamiento en curso hoy", async () => {
+    const user = userEvent.setup();
+    seed(null);
+    const b = useManagerStore.getState().roster()[0]!;
+    useManagerStore.setState({
+      dayLog: [
+        {
+          date: START,
+          training: [
+            { boxerId: b.id, boxerName: b.name, sessions: ["Saco"] },
+          ],
+        },
+      ],
+    });
+    renderPage(`/entrenamiento?boxeador=${b.id}`);
+    expect(screen.getByTestId("training-in-progress")).toBeInTheDocument();
+    expect(screen.getByTestId("day-1-slot-1")).toBeDisabled();
+    expect(screen.queryByTestId("confirm-training")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("day-1-slot-1"));
+    expect(screen.queryByTestId("session-saco")).not.toBeInTheDocument();
   });
 });

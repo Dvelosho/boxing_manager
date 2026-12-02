@@ -100,7 +100,7 @@ function ContractCard({
   );
 }
 
-export function SponsorsPage() {
+export function SponsorsPage({ embedded = false }: { embedded?: boolean }) {
   const gym = useManagerStore((s) => s.gym);
   const gameDate = useManagerStore((s) => s.gameDate);
   const sponsorship = useManagerStore((s) => s.sponsorship);
@@ -127,10 +127,17 @@ export function SponsorsPage() {
   );
 
   return (
-    <section className="flex flex-col gap-4 pb-8" data-testid="sponsors-page">
+    <section
+      className={`flex flex-col gap-4 ${embedded ? "pb-2" : "pb-8"}`}
+      data-testid="sponsors-page"
+    >
       <header>
-        <h1 className="font-display text-2xl">Patrocinadores del gym</h1>
-        <p className="mt-1 text-sm text-[var(--color-muted)]">
+        {!embedded && (
+          <h1 className="font-display text-2xl">Patrocinadores del gym</h1>
+        )}
+        <p
+          className={`text-sm text-[var(--color-muted)] ${embedded ? "" : "mt-1"}`}
+        >
           Los contratos son de {gym ? gym.name : "tu gym"} y pagan a la caja del
           manager. Cada marca llega atraída por un boxeador y mide sus
           condiciones con las peleas de ese boxeador. Las ofertas llegan al{" "}

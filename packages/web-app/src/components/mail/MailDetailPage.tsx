@@ -480,8 +480,8 @@ export function MailDetailPage() {
           {mail.kind === "informe" && (
             <>
               <WeeklyReportCard report={mail.report} showWarnings={false} />
-              <Link to="/gym" className={LINK}>
-                Ver finanzas del gym
+              <Link to="/finanzas" className={LINK}>
+                Ver finanzas
               </Link>
             </>
           )}
@@ -491,8 +491,8 @@ export function MailDetailPage() {
               <p className="text-sm leading-relaxed" data-testid="mail-body">
                 {gymAlertText(mail.alert)}
               </p>
-              <Link to="/gym" className={LINK}>
-                Ir al gym
+              <Link to="/finanzas" className={LINK}>
+                Ir a finanzas
               </Link>
             </>
           )}

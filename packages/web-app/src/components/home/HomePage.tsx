@@ -283,14 +283,14 @@ export function HomePage() {
       )}
 
       <Link
-        to="/gym"
+        to="/finanzas"
         className="block rounded-md border border-white/10 bg-gradient-to-br from-brand/25 to-transparent p-4"
         data-testid="home-gym"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
-              Gym
+              Finanzas
             </p>
             <p className="font-display text-2xl leading-tight">
               {gym?.name ?? "Tu gimnasio"}
@@ -306,7 +306,7 @@ export function HomePage() {
             </p>
           </div>
         </div>
-        <p className="mt-2 text-sm font-semibold text-brand-light">Ver gym y finanzas →</p>
+        <p className="mt-2 text-sm font-semibold text-brand-light">Ver finanzas →</p>
       </Link>
 
       <Link
