@@ -7,6 +7,8 @@ import {
 import {
   availableCombos,
   comboModifiers,
+  getCombo,
+  isComboAvailable,
   isComboValidAtDistance,
   isExclusiveCombo,
   type ComboDef,
@@ -243,6 +245,34 @@ export class DecisionEngine {
     const mods = getPhaseModifiers(resolvePhase(context));
     const distance = normalizeDistance(context.distance ?? "mid");
 
+    const comboEnergyOk = (combo: ComboDef): boolean => {
+      const { energyFactor } = comboModifiers(combo, f.combosSkill);
+      let energy = 0;
+      for (const id of combo.punches) {
+        const action = this.resolveId(id);
+        if (!action) return false;
+        energy += calculateEnergyCost(action, f, {
+          phaseEnergyCostMod: mods.energyCostMod,
+          energyCostFactor: energyFactor,
+        });
+      }
+      return energy <= f.energy;
+    };
+
+    // Prep combo slot: prefer the planned combo when it is still usable.
+    const plannedId = this.plan.combo ?? null;
+    if (plannedId && isComboAvailable(plannedId, f)) {
+      const planned = getCombo(plannedId);
+      if (
+        planned &&
+        planned.ritmoCost <= f.ritmo &&
+        isComboValidAtDistance(planned, distance) &&
+        comboEnergyOk(planned)
+      ) {
+        return planned;
+      }
+    }
+
     let best: ComboDef | null = null;
     let bestScore = -1;
     for (const combo of availableCombos(f)) {
@@ -250,20 +280,7 @@ export class DecisionEngine {
       const exclusive = isExclusiveCombo(combo);
       if (exclusive ? !windowOpen(combo.window) : !commonOpen) continue;
       if (!isComboValidAtDistance(combo, distance)) continue;
-      const { energyFactor } = comboModifiers(combo, f.combosSkill);
-      let energy = 0;
-      for (const id of combo.punches) {
-        const action = this.resolveId(id);
-        if (!action) {
-          energy = Number.POSITIVE_INFINITY;
-          break;
-        }
-        energy += calculateEnergyCost(action, f, {
-          phaseEnergyCostMod: mods.energyCostMod,
-          energyCostFactor: energyFactor,
-        });
-      }
-      if (energy > f.energy) continue;
+      if (!comboEnergyOk(combo)) continue;
       const affinity = combo.punches.filter((p) => preferred.has(p)).length;
       if (!exclusive && preferred.size > 0 && affinity === 0) continue;
       const score =

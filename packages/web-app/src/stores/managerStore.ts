@@ -136,7 +136,9 @@ import {
 } from "@boxing-manager/sim-core/tutorial";
 import {
   applyTutorialSkillGains,
+  clearTutorialCombos,
   defaultRivalStyleForTutorial,
+  grantTutorialCombos,
   makeTutorialRival,
   rivalStyleWeakTo,
   specialIds,
@@ -940,7 +942,13 @@ type ManagerState = {
    * Schedules fight 2 on the same frozen date and sends a training report mail.
    */
   runTutorialTraining: (trainedMoves?: string[]) =>
-    | { ok: true; fromDate: string; toDate: string; nextEventId: string }
+    | {
+        ok: true;
+        fromDate: string;
+        toDate: string;
+        nextEventId: string;
+        grantedCombos?: string[];
+      }
     | { ok: false; reason: string };
   /** Player tapped the calendar T marker — completes the tutorial bubble. */
   discoverTutorialCalendar: () => { ok: true } | { ok: false; reason: string };
@@ -2341,7 +2349,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           cash: fightPrizes + (bonusPaid ? bonus : 0),
           fightPrizes,
           bonus: bonusPaid ? bonus : 0,
-          skillsNote: "4 básicos desbloqueados + gains de entrenamiento",
+          skillsNote:
+            "4 básicos + combos desbloqueados en la pelea final + gains de entrenamiento",
         },
       });
       synced = {
@@ -2542,9 +2551,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       calendarDiscovered: false,
       tutorialDay: 0,
     };
+    const boxersCleared = get().boxers.map((b) =>
+      b.id === boxer.id && !b.isRival ? clearTutorialCombos(b) : b,
+    );
     if (
       !commit(set, get, {
-        boxers: [...get().boxers, rival],
+        boxers: [...boxersCleared, rival],
         events: [event, ...get().events],
         mailbox,
         tutorial,
@@ -2660,31 +2672,31 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const boxer = get().boxers.find((b) => b.id === boxerId && !b.isRival);
     if (!boxer) return { ok: false, reason: "Sin boxeador de tutorial" };
 
-    // Isolated bubble: apply skill gains only — do not advance gameDate.
+    // Isolated bubble: skill gains + last-fight combo grant — do not advance gameDate.
+    const trained = applyTutorialSkillGains(
+      {
+        ...boxer,
+        skills: {
+          ...boxer.skills,
+          ...Object.fromEntries(
+            needed.map((m) => [m, boxer.skills[m] ?? NOVICE_MOVE_SKILL]),
+          ),
+        },
+      },
+      needed,
+    );
+    const { boxer: withCombos, granted } = grantTutorialCombos(trained);
     const boxers = get().boxers.map((b) =>
-      b.id === boxerId && !b.isRival
-        ? applyTutorialSkillGains(
-            {
-              ...b,
-              skills: {
-                ...b.skills,
-                ...Object.fromEntries(
-                  needed.map((m) => [m, b.skills[m] ?? NOVICE_MOVE_SKILL]),
-                ),
-              },
-            },
-            needed,
-          )
-        : b,
+      b.id === boxerId && !b.isRival ? withCombos : b,
     );
 
     const key = `${get().uid ?? ""}:${gymId}`;
-    const wc = tutorialWeightClass(boxer);
+    const wc = tutorialWeightClass(withCombos);
     const rivalSheet = makeTutorialRival({
       key,
       index: 2,
       weightClass: wc,
-      player: boxers.find((b) => b.id === boxerId)!,
+      player: withCombos,
       style: defaultRivalStyleForTutorial(),
     });
     const rival = rivalToBoxer(rivalSheet, fromDate, now);
@@ -2702,13 +2714,17 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       status: "scheduled",
       createdAt: now,
     };
+    const comboNote =
+      granted.length > 0
+        ? ` Combos desbloqueados: ${granted.join(", ")}.`
+        : "";
     const trainMail = buildTutorialInfoMail({
       gymId,
       boxerId,
       date: fromDate,
       variant: "training_report",
       subject: tutorialConfig.copy.trainingReportSubject,
-      body: tutorialConfig.copy.trainingReportBody,
+      body: `${tutorialConfig.copy.trainingReportBody}${comboNote}`,
     });
     if (
       !commit(set, get, {
@@ -2733,6 +2749,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       fromDate,
       toDate: fromDate,
       nextEventId: event2.id,
+      grantedCombos: granted,
     };
   },
 

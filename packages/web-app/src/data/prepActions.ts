@@ -1,91 +1,79 @@
 /**
  * Catalog of actions offered in fight prep / move-preset editors.
+ * Lote 3: offense/defense lists come from skill trees; only learned moves show.
  */
 import { actionPreview } from "@boxing-manager/sim-core/actionPreview";
+import {
+  skillTreeKind,
+  skillTreeMoveIdsByKind,
+} from "@boxing-manager/sim-core/skillTrees";
 import {
   createFighterProfile,
   DEFAULT_SKILL_CONFIG,
   isActionUnlocked,
 } from "@boxing-manager/sim-core/unlocks";
+import { MOVE_LABELS } from "./trainingLabels";
 
 export type PrepActionOption = {
   id: string;
   label: string;
   tier: "basic" | "intermediate" | "advanced";
+  kind: "offense" | "defense";
   formula: string;
   damage: number | null;
   energy: number;
 };
 
-const LABELS: Record<string, string> = {
-  jab: "Jab",
-  jab_fuerte: "Jab fuerte",
-  cross: "Cross",
-  cross_fuerte: "Cross fuerte",
-  hook: "Gancho",
-  hook_fuerte: "Gancho fuerte",
-  uppercut: "Uppercut",
-  uppercut_fuerte: "Uppercut fuerte",
-  directo: "Directo",
-  gancho: "Gancho izq.",
-  overhand: "Overhand",
-  esquiva: "Esquivar",
-  esquiva_adelante: "Evasión con movimiento",
-  guardia: "Guardia",
-  juegoPies: "Evasión",
-  juegoPies_atras: "Evasión atrás",
-  clinch: "Clinch",
-  respiro: "Respiro",
-  footwork_in: "Entrar",
-  footwork_out: "Salir",
-  jab_body: "Jab al cuerpo",
-  hook_body: "Gancho al cuerpo",
-};
-
-/** Ordered list shown in the slot picker. */
-export const PREP_ACTION_IDS = [
-  "jab",
+const INTERMEDIATE_IDS = new Set([
   "jab_fuerte",
-  "cross",
+  "jab_doble",
+  "jab_body",
   "cross_fuerte",
-  "hook",
+  "cross_body",
   "hook_fuerte",
-  "uppercut",
+  "hook_body",
   "uppercut_fuerte",
-  "directo",
-  "gancho",
+  "uppercut_body",
+  "uppercut_short",
   "overhand",
-  "esquiva",
   "esquiva_adelante",
-  "guardia",
-  "juegoPies",
   "juegoPies_atras",
   "footwork_in",
-  "footwork_out",
-  "clinch",
-  "respiro",
+  "footwork_pivot",
+  "footwork_circle",
+  "footwork_reset",
+  "clinch_work",
+  "clinch_break",
+  "clinch_dirty",
+]);
+
+/** Ordered offense ids from skill trees (roots first, then branches). */
+export const PREP_OFFENSE_IDS = skillTreeMoveIdsByKind("offense");
+
+/** Ordered defense ids from skill trees. */
+export const PREP_DEFENSE_IDS = skillTreeMoveIdsByKind("defense");
+
+/** All action ids offered in prep (offense + defense trees). */
+export const PREP_ACTION_IDS = [
+  ...PREP_OFFENSE_IDS,
+  ...PREP_DEFENSE_IDS,
 ] as const;
 
 export function actionLabel(id: string): string {
-  return LABELS[id] ?? id;
+  return MOVE_LABELS[id] ?? id;
 }
-
-const INTERMEDIATE_IDS = new Set([
-  "jab_fuerte",
-  "cross_fuerte",
-  "hook_fuerte",
-  "uppercut_fuerte",
-  "overhand",
-]);
 
 export function prepActionOption(id: string): PrepActionOption | null {
   const preview = actionPreview(id);
   if (!preview) return null;
+  const kind = skillTreeKind(id);
+  if (!kind) return null;
   const tier = INTERMEDIATE_IDS.has(id) ? "intermediate" : "basic";
   return {
     id,
     label: actionLabel(id),
     tier,
+    kind,
     formula: preview.formula,
     damage: preview.damage,
     energy: preview.energy,
@@ -96,6 +84,12 @@ export function allPrepActions(): PrepActionOption[] {
   return PREP_ACTION_IDS.map(prepActionOption).filter(
     (a): a is PrepActionOption => a !== null,
   );
+}
+
+export function prepActionsByKind(
+  kind: "offense" | "defense",
+): PrepActionOption[] {
+  return allPrepActions().filter((a) => a.kind === kind);
 }
 
 export function isPrepActionAvailable(

@@ -2,6 +2,7 @@
  * Helpers for tutorial v2 (store + UI).
  */
 import { normalizeWeightClassId } from "@boxing-manager/sim-core/body";
+import { starterCombos } from "@boxing-manager/sim-core/combos";
 import { generateRival, rivalSeed } from "@boxing-manager/sim-core/rivals";
 import {
   fightDateForIndex,
@@ -13,6 +14,14 @@ import {
   type TutorialState,
 } from "@boxing-manager/sim-core/tutorial";
 import type { ManagerBoxer, ManagerEvent } from "./types";
+
+/** Prefer these common combos when granting on the last tutorial fight. */
+const TUTORIAL_COMBO_PRIORITY = [
+  "jab_cross",
+  "jab_jab",
+  "jab_hook",
+  "hook_uppercut",
+] as const;
 
 const FALLBACK_CLASS = "welter";
 
@@ -85,6 +94,47 @@ export function applyTutorialSkillGains(
     fuerza: Math.min(100, boxer.fuerza + g.fuerza),
     agilidad: Math.min(100, boxer.agilidad + g.agilidad),
     vitalidad: Math.min(100, boxer.vitalidad + g.vitalidad),
+  };
+}
+
+/**
+ * Clear learned combos while the tutorial bubble is active (grant comes later).
+ */
+export function clearTutorialCombos(boxer: ManagerBoxer): ManagerBoxer {
+  return { ...boxer, learnedCombos: [] };
+}
+
+/**
+ * Grant starter / priority combos so the prep combo slot is usable on fight 2.
+ */
+export function grantTutorialCombos(boxer: ManagerBoxer): {
+  boxer: ManagerBoxer;
+  granted: string[];
+} {
+  const combosSkill = Math.max(boxer.combosSkill ?? 0, 15);
+  const skills = { ...boxer.skills };
+  for (const move of tutorialConfig.basicMoves) {
+    if (!(move in skills)) skills[move] = 30;
+  }
+  const starters = starterCombos(skills, combosSkill, boxer.style);
+  const priority = TUTORIAL_COMBO_PRIORITY.filter((id) =>
+    starters.includes(id),
+  );
+  const granted =
+    priority.length > 0
+      ? priority
+      : starters.length > 0
+        ? [starters[0]!]
+        : ["jab_jab"];
+  const learned = [...new Set([...(boxer.learnedCombos ?? []), ...granted])];
+  return {
+    boxer: {
+      ...boxer,
+      skills,
+      combosSkill,
+      learnedCombos: learned,
+    },
+    granted,
   };
 }
 

@@ -1,21 +1,28 @@
 import {
+  availableCombos,
+  getCombo,
+} from "@boxing-manager/sim-core/combos";
+import {
   createFighterProfile,
   DEFAULT_SKILL_CONFIG,
   isActionUnlocked,
 } from "@boxing-manager/sim-core/unlocks";
 import { canPlaceActionInSlot } from "@boxing-manager/sim-core/preparation";
 import type { RoundPlanSlotKey } from "@boxing-manager/sim-core/types";
+import {
+  DEFENSE_SLOT_KEYS,
+  OFFENSE_SLOT_KEYS,
+} from "@boxing-manager/sim-core/types";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 import { usePreparation } from "../../hooks/usePreparation";
 import {
-  allPrepActions,
   actionLabel,
+  prepActionsByKind,
   type PrepActionOption,
 } from "../../data/prepActions";
 import {
-  ROUND_PLAN_SLOT_COUNT,
-  ROUND_PLAN_SLOT_KEYS,
+  isSlotInteractive,
   usePreparationStore,
   type ConfirmedPreparation,
   type PrepFighterCard,
@@ -277,15 +284,39 @@ function FighterStrip({
   );
 }
 
-function slotValue(
-  plan: ReturnType<typeof usePreparationStore.getState>["plan"],
-  n: number,
-): string | null {
-  const key = ROUND_PLAN_SLOT_KEYS[n - 1] as RoundPlanSlotKey;
-  return plan[key] ?? null;
+function SlotButton({
+  label,
+  value,
+  locked,
+  onClick,
+  testId,
+  ariaLabel,
+}: {
+  label: string;
+  value: string | null;
+  locked?: boolean;
+  onClick: () => void;
+  testId?: string;
+  ariaLabel: string;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={locked}
+      className="flex h-[72px] w-[64px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 text-xs font-semibold active:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      data-testid={testId}
+    >
+      <span className="text-[10px] text-[var(--color-muted)]">{label}</span>
+      <span className="mt-1 max-w-full truncate px-1 capitalize">
+        {locked ? "Bloq." : value ? actionLabel(value) : "—"}
+      </span>
+    </button>
+  );
 }
 
-/** Mobile fight-prep ficha: dual profiles + per-round stance/guard + 7 slots. */
+/** Mobile fight-prep ficha: dual profiles + per-round stance/guard + 4+2+combo. */
 export function RoundPreparation({ onConfirm }: Props) {
   const {
     plan,
@@ -302,6 +333,8 @@ export function RoundPreparation({ onConfirm }: Props) {
     confirm,
   } = usePreparation((confirmed) => onConfirm?.(confirmed));
   const patchCurrentPlan = usePreparationStore((s) => s.patchCurrentPlan);
+  const openComboModal = usePreparationStore((s) => s.openComboModal);
+  const activeSlotKind = usePreparationStore((s) => s.activeSlotKind);
 
   const player = usePreparationStore((s) => s.player);
   const rival = usePreparationStore((s) => s.rival);
@@ -314,10 +347,6 @@ export function RoundPreparation({ onConfirm }: Props) {
   const applyPreset = usePreparationStore((s) => s.applyPreset);
   const clearMoveSlots = usePreparationStore((s) => s.clearMoveSlots);
   const tutorial = usePreparationStore((s) => s.tutorial);
-  const comboSlot = usePreparationStore((s) => s.comboSlot);
-  const setComboSlot = usePreparationStore((s) => s.setComboSlot);
-  const activeSlotCount =
-    tutorial?.activeSlotCount ?? ROUND_PLAN_SLOT_COUNT;
 
   const profile = createFighterProfile({
     skills: player.skills,
@@ -330,34 +359,64 @@ export function RoundPreparation({ onConfirm }: Props) {
     availableStyles: player.availableStyles,
     learnedStances: player.learnedStances,
     learnedGuards: player.learnedGuards,
+    combosSkill: player.combosSkill,
+    learnedCombos: player.learnedCombos,
   });
 
   const stanceAllow = new Set(CREATE_STANCES.map((s) => s.id));
   const guardAllow = new Set(CREATE_GUARDS.map((g) => g.id));
-  const stanceOptions = player.learnedStances.filter((id) => stanceAllow.has(id as typeof CREATE_STANCES[number]["id"]));
-  const guardOptions = player.learnedGuards.filter((id) => guardAllow.has(id as typeof CREATE_GUARDS[number]["id"]));
-  const stanceList = stanceOptions.length > 0 ? stanceOptions : player.learnedStances;
-  const guardList = guardOptions.length > 0 ? guardOptions : player.learnedGuards;
+  const stanceOptions = player.learnedStances.filter((id) =>
+    stanceAllow.has(id as (typeof CREATE_STANCES)[number]["id"]),
+  );
+  const guardOptions = player.learnedGuards.filter((id) =>
+    guardAllow.has(id as (typeof CREATE_GUARDS)[number]["id"]),
+  );
+  const stanceList =
+    stanceOptions.length > 0 ? stanceOptions : player.learnedStances;
+  const guardList =
+    guardOptions.length > 0 ? guardOptions : player.learnedGuards;
 
-  const filtered = allPrepActions().filter((a) => {
-    if (tutorial?.visibleMoveIds && !tutorial.visibleMoveIds.includes(a.id)) {
-      return false;
-    }
-    if (actionFilter !== "all" && a.tier !== actionFilter) return false;
-    if (search && !a.label.toLowerCase().includes(search.toLowerCase())) {
-      return false;
-    }
-    if (tutorial?.visibleMoveIds) return true;
-    const unlock = actionUnlock(a.id, profile, player.skills);
-    return unlock.status === "learned";
+  const pickerKind =
+    activeSlotKind === "defense"
+      ? "defense"
+      : activeSlotKind === "offense"
+        ? "offense"
+        : null;
+
+  const filteredMoves = (pickerKind ? prepActionsByKind(pickerKind) : []).filter(
+    (a) => {
+      if (tutorial?.visibleMoveIds && pickerKind === "offense") {
+        if (!tutorial.visibleMoveIds.includes(a.id)) return false;
+      }
+      if (actionFilter !== "all" && a.tier !== actionFilter) return false;
+      if (search && !a.label.toLowerCase().includes(search.toLowerCase())) {
+        return false;
+      }
+      if (tutorial?.visibleMoveIds && pickerKind === "offense") return true;
+      const unlock = actionUnlock(a.id, profile, player.skills);
+      return unlock.status === "learned";
+    },
+  );
+
+  const unlockedCombos = availableCombos({
+    skills: player.skills,
+    combosSkill: player.combosSkill,
+    learnedCombos: player.learnedCombos,
+    style: player.style,
   });
 
   const activeKey =
     activeSlot != null
-      ? (ROUND_PLAN_SLOT_KEYS[activeSlot - 1] as RoundPlanSlotKey)
+      ? (["slot1", "slot2", "slot3", "slot4", "slot5", "slot6", "slot7"][
+          activeSlot - 1
+        ] as RoundPlanSlotKey)
       : null;
 
   const eventLabel = eventType === "friendly" ? "Amistoso" : "Ranking";
+  const comboEnabled = !tutorial || tutorial.comboSlotEnabled;
+  const comboName = plan.combo
+    ? (getCombo(plan.combo)?.name ?? plan.combo)
+    : null;
 
   return (
     <section
@@ -389,6 +448,15 @@ export function RoundPreparation({ onConfirm }: Props) {
           data-testid="tutorial-guard-stance-hint"
         >
           {tutorial.guardStanceHint}
+        </aside>
+      )}
+
+      {tutorial?.comboHint && (
+        <aside
+          className="rounded-md border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm"
+          data-testid="tutorial-combo-hint"
+        >
+          {tutorial.comboHint}
         </aside>
       )}
 
@@ -483,57 +551,87 @@ export function RoundPreparation({ onConfirm }: Props) {
       </div>
 
       <div>
-        <h2 className="mb-2 font-display text-base tracking-wide">
-          Golpes o Movimientos
-        </h2>
+        <h2 className="mb-2 font-display text-base tracking-wide">Ofensivos</h2>
         <p className="mb-2 text-xs text-[var(--color-muted)]">
-          Cada movimiento (incl. variantes) como máximo una vez. Jab y jab
-          fuerte sí pueden ir juntos.
+          4 slots de golpes aprendidos. Cada movimiento como máximo una vez.
         </p>
         <div
           className="flex gap-2 overflow-x-auto pb-1"
-          data-testid="move-slots"
+          data-testid="offense-slots"
         >
-          {Array.from({ length: ROUND_PLAN_SLOT_COUNT }, (_, i) => i + 1).map(
-            (n) => {
-              const value = slotValue(plan, n);
-              const locked = n > activeSlotCount;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  disabled={locked}
-                  className="flex h-[72px] w-[64px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 text-xs font-semibold active:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35"
-                  onClick={() => openSlotModal(n)}
-                  aria-label={`Elegir golpe slot ${n}`}
-                  data-testid={locked ? `slot-locked-${n}` : undefined}
-                >
-                  <span className="text-[10px] text-[var(--color-muted)]">
-                    {n}
-                  </span>
-                  <span className="mt-1 max-w-full truncate px-1 capitalize">
-                    {locked ? "Bloq." : value ? actionLabel(value) : "—"}
-                  </span>
-                </button>
-              );
-            },
-          )}
-          {tutorial?.showComboSlot && (
-            <button
-              type="button"
-              className="flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center rounded-md border border-dashed border-amber-300/50 bg-amber-500/10 text-xs font-semibold"
-              onClick={() =>
-                setComboSlot(comboSlot ? null : "preview_combo")
-              }
-              aria-label="Slot especial de combo"
-              data-testid="combo-slot"
-            >
-              <span className="text-[10px] text-amber-200/80">Combo</span>
-              <span className="mt-1 max-w-full truncate px-1 text-[10px]">
-                {comboSlot ? "Reservado" : "Futuro"}
-              </span>
-            </button>
-          )}
+          {OFFENSE_SLOT_KEYS.map((key, i) => {
+            const n = i + 1;
+            const locked = !isSlotInteractive(key, tutorial);
+            return (
+              <SlotButton
+                key={key}
+                label={`O${n}`}
+                value={plan[key]}
+                locked={locked}
+                onClick={() => openSlotModal(n, "offense")}
+                ariaLabel={`Elegir golpe ofensivo slot ${n}`}
+                testId={locked ? `slot-locked-offense-${n}` : `offense-slot-${n}`}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <h2 className="mb-2 font-display text-base tracking-wide">Defensivos</h2>
+        <p className="mb-2 text-xs text-[var(--color-muted)]">
+          2 slots de evasión / clinch / juego de pies aprendidos.
+        </p>
+        <div
+          className="flex gap-2 overflow-x-auto pb-1"
+          data-testid="defense-slots"
+        >
+          {DEFENSE_SLOT_KEYS.map((key, i) => {
+            const n = i + 1;
+            const slotNumber = 5 + i;
+            const locked = !isSlotInteractive(key, tutorial);
+            return (
+              <SlotButton
+                key={key}
+                label={`D${n}`}
+                value={plan[key]}
+                locked={locked}
+                onClick={() => openSlotModal(slotNumber, "defense")}
+                ariaLabel={`Elegir movimiento defensivo slot ${n}`}
+                testId={
+                  locked ? `slot-locked-defense-${n}` : `defense-slot-${n}`
+                }
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <h2 className="mb-2 font-display text-base tracking-wide">Combo</h2>
+        <p className="mb-2 text-xs text-[var(--color-muted)]">
+          Elige un combo desbloqueado (no se arma a mano).
+        </p>
+        <div className="flex gap-2 overflow-x-auto pb-1" data-testid="combo-slot-row">
+          <button
+            type="button"
+            disabled={!comboEnabled}
+            className="flex h-[72px] min-w-[88px] shrink-0 flex-col items-center justify-center rounded-md border border-dashed border-amber-300/50 bg-amber-500/10 px-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
+            onClick={() => openComboModal()}
+            aria-label="Elegir combo"
+            data-testid="combo-slot"
+          >
+            <span className="text-[10px] text-amber-200/80">Combo</span>
+            <span className="mt-1 max-w-full truncate px-1 text-[10px]">
+              {!comboEnabled
+                ? "Bloq."
+                : comboName
+                  ? comboName
+                  : unlockedCombos.length === 0
+                    ? "Sin combos"
+                    : "—"}
+            </span>
+          </button>
         </div>
       </div>
 
@@ -548,35 +646,49 @@ export function RoundPreparation({ onConfirm }: Props) {
 
       <Modal
         open={modalOpen}
-        title={activeSlot ? `Slot ${activeSlot}` : "Golpes"}
+        title={
+          activeSlotKind === "combo"
+            ? "Combo"
+            : activeSlotKind === "defense"
+              ? activeSlot
+                ? `Defensa ${activeSlot - 4}`
+                : "Defensa"
+              : activeSlot
+                ? `Ofensa ${activeSlot}`
+                : "Golpes"
+        }
         onClose={closeModal}
       >
-        <div className="mb-3 flex flex-wrap gap-2">
-          {[
-            ["all", "Todos"],
-            ["basic", "Básicos"],
-            ["intermediate", "Intermedios"],
-          ].map(([id, label]) => (
-            <Button
-              key={id}
-              variant={actionFilter === id ? "primary" : "secondary"}
-              className="!min-h-touch text-xs"
-              onClick={() => setActionFilter(id!)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-        <label className="mb-3 block text-sm">
-          Buscar
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="mt-1 min-h-touch w-full rounded-md border border-white/20 bg-black/30 px-3 text-base"
-            placeholder="Nombre del golpe…"
-          />
-        </label>
+        {activeSlotKind !== "combo" && (
+          <>
+            <div className="mb-3 flex flex-wrap gap-2">
+              {[
+                ["all", "Todos"],
+                ["basic", "Básicos"],
+                ["intermediate", "Intermedios"],
+              ].map(([id, label]) => (
+                <Button
+                  key={id}
+                  variant={actionFilter === id ? "primary" : "secondary"}
+                  className="!min-h-touch text-xs"
+                  onClick={() => setActionFilter(id!)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <label className="mb-3 block text-sm">
+              Buscar
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="mt-1 min-h-touch w-full rounded-md border border-white/20 bg-black/30 px-3 text-base"
+                placeholder="Nombre del golpe…"
+              />
+            </label>
+          </>
+        )}
         <ul className="flex flex-col gap-2">
           <li>
             <button
@@ -589,17 +701,33 @@ export function RoundPreparation({ onConfirm }: Props) {
               </span>
             </button>
           </li>
-          {filtered.map((a) => (
-            <ActionPickRow
-              key={a.id}
-              action={a}
-              disabled={
-                activeKey != null &&
-                !canPlaceActionInSlot(plan, activeKey, a.id)
-              }
-              onPick={() => assignSlot(a.id)}
-            />
-          ))}
+          {activeSlotKind === "combo"
+            ? unlockedCombos.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    className="flex min-h-touch w-full flex-col items-start gap-0.5 rounded-md bg-white/5 px-3 py-3 text-left"
+                    onClick={() => assignSlot(c.id)}
+                    data-testid={`pick-combo-${c.id}`}
+                  >
+                    <span className="font-semibold">{c.name}</span>
+                    <span className="text-xs text-[var(--color-muted)]">
+                      {c.punches.map(actionLabel).join(" → ")}
+                    </span>
+                  </button>
+                </li>
+              ))
+            : filteredMoves.map((a) => (
+                <ActionPickRow
+                  key={a.id}
+                  action={a}
+                  disabled={
+                    activeKey != null &&
+                    !canPlaceActionInSlot(plan, activeKey, a.id)
+                  }
+                  onPick={() => assignSlot(a.id)}
+                />
+              ))}
         </ul>
       </Modal>
     </section>
@@ -630,7 +758,10 @@ function ActionPickRow({
             {disabled ? "en plan" : "learned"}
           </span>
         </span>
-        <span className="text-xs text-[var(--color-muted)]" data-testid={`formula-${action.id}`}>
+        <span
+          className="text-xs text-[var(--color-muted)]"
+          data-testid={`formula-${action.id}`}
+        >
           {action.formula}
           {action.damage != null
             ? ` · dmg ${action.damage} / ene ${action.energy}`

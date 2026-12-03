@@ -6,6 +6,9 @@ import type {
   RoundPlanSlotKey,
 } from "@boxing-manager/sim-core/types";
 import {
+  DEFENSE_SLOT_KEYS,
+  OFFENSE_SLOT_KEYS,
+  PREP_ACTION_SLOT_KEYS,
   ROUND_PLAN_SLOT_COUNT,
   ROUND_PLAN_SLOT_KEYS,
   roundsForEventType,
@@ -27,6 +30,8 @@ export type PrepFighterCard = {
   learnedStances: string[];
   learnedGuards: string[];
   skills: Record<string, number>;
+  combosSkill: number;
+  learnedCombos: string[];
 };
 
 export type ConfirmedPreparation = {
@@ -35,11 +40,12 @@ export type ConfirmedPreparation = {
   rounds: number;
   playerStyle: string;
   plansByRound: Record<string, RoundPlan>;
+  /** Preferred combo id (mirrors round plans / EventPreparation). */
   comboSlot?: string | null;
   confirmedAt: string;
 };
 
-/** Empty round plan: postura/guardia defaults; all 7 slots null → AI fallback. */
+/** Empty round plan: postura/guardia defaults; action slots + combo null → AI. */
 export function emptyRoundPlan(
   postura = "orthodox",
   guardia = "alta",
@@ -54,6 +60,7 @@ export function emptyRoundPlan(
     slot5: null,
     slot6: null,
     slot7: null,
+    combo: null,
   };
 }
 
@@ -86,7 +93,13 @@ const defaultPlayer = (): PrepFighterCard => ({
     cross: 35,
     hook: 30,
     uppercut: 25,
+    esquiva: 20,
+    juegoPies: 20,
+    clinch: 20,
+    footwork_out: 20,
   },
+  combosSkill: 15,
+  learnedCombos: ["jab_jab", "jab_cross"],
 });
 
 const defaultRival = (): PrepFighterCard => ({
@@ -104,23 +117,32 @@ const defaultRival = (): PrepFighterCard => ({
     jab: 35,
     cross: 30,
   },
+  combosSkill: 10,
+  learnedCombos: [],
 });
 
 export type PrepTutorialOpts = {
   fightIndex: 1 | 2 | 3;
-  /** How many move slots are interactive (fight 2 → 3). */
-  activeSlotCount: number;
-  showComboSlot: boolean;
-  /** Restrict picker to these move ids (fight 1 chosen / fight 2 basics). */
+  /** How many offense slots (1–4) are interactive. */
+  activeOffenseSlots: number;
+  /** How many defense slots (0–2) are interactive. */
+  activeDefenseSlots: number;
+  /** Real combo picker (false = locked preview / disabled). */
+  comboSlotEnabled: boolean;
+  /** Restrict offense picker to these move ids (fight 1 chosen / fight 2 basics). */
   visibleMoveIds: string[] | null;
   introHint: string | null;
   /** Short copy explaining how guard/stance affect the sim. */
   guardStanceHint: string | null;
+  /** Combo slot tutorial hint. */
+  comboHint: string | null;
   /** Lock stance/guard to the tutorial defaults (fight 1). */
   lockStanceGuard: boolean;
   defaultStance: string;
   defaultGuard: string;
 };
+
+export type PrepSlotKind = "offense" | "defense" | "combo";
 
 type PreparationStore = {
   matchId: string;
@@ -131,9 +153,10 @@ type PreparationStore = {
   player: PrepFighterCard;
   rival: PrepFighterCard;
   modalOpen: boolean;
+  /** 1-based offense/defense slot index within ROUND_PLAN_SLOT_KEYS, or null. */
   activeSlot: number | null;
-  /** Tutorial-only: combo preview slot (not sent to the engine yet). */
-  comboSlot: string | null;
+  /** Which picker modal is open. */
+  activeSlotKind: PrepSlotKind | null;
   actionFilter: string;
   search: string;
   confirmed: ConfirmedPreparation | null;
@@ -146,9 +169,11 @@ type PreparationStore = {
   prevRound: () => void;
   patchCurrentPlan: (patch: Partial<RoundPlan>) => void;
   setPlayerStyle: (style: string) => void;
-  openSlotModal: (slot: number) => void;
+  openSlotModal: (slot: number, kind: "offense" | "defense") => void;
+  openComboModal: () => void;
   closeModal: () => void;
   assignSlot: (actionId: string | null) => void;
+  setComboSlot: (comboId: string | null) => void;
   setActionFilter: (filter: string) => void;
   setSearch: (search: string) => void;
   /**
@@ -167,10 +192,9 @@ type PreparationStore = {
     primaryPreset?: MovePreset | null;
     tutorial?: PrepTutorialOpts | null;
   }) => void;
-  setComboSlot: (comboId: string | null) => void;
   /** Replace current round slots with a preset (keeps round; copies plan). */
   applyPreset: (preset: MovePreset) => void;
-  /** Clear all move slots of the current round (postura/guardia kept). */
+  /** Clear all move slots + combo of the current round (postura/guardia kept). */
   clearMoveSlots: () => void;
   /** Named presets available for "usar preset" (from the boxer profile). */
   availablePresets: MovePreset[];
@@ -183,6 +207,18 @@ function currentPlan(
   round: number,
 ): RoundPlan {
   return plansByRound[String(round)] ?? emptyRoundPlan();
+}
+
+function isSlotInteractive(
+  slotKey: RoundPlanSlotKey,
+  tutorial: PrepTutorialOpts | null,
+): boolean {
+  if (!tutorial) return PREP_ACTION_SLOT_KEYS.includes(slotKey as (typeof PREP_ACTION_SLOT_KEYS)[number]);
+  const offenseIdx = (OFFENSE_SLOT_KEYS as readonly string[]).indexOf(slotKey);
+  if (offenseIdx >= 0) return offenseIdx < tutorial.activeOffenseSlots;
+  const defenseIdx = (DEFENSE_SLOT_KEYS as readonly string[]).indexOf(slotKey);
+  if (defenseIdx >= 0) return defenseIdx < tutorial.activeDefenseSlots;
+  return false;
 }
 
 const initialEvent: MatchEventType = "friendly";
@@ -200,14 +236,26 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   rival: defaultRival(),
   modalOpen: false,
   activeSlot: null,
-  comboSlot: null,
+  activeSlotKind: null,
   actionFilter: "all",
   search: "",
   confirmed: null,
   tutorial: null,
   availablePresets: [],
 
-  setComboSlot: (comboSlot) => set({ comboSlot }),
+  setComboSlot: (comboId) => {
+    const { tutorial, plansByRound, round } = get();
+    if (tutorial && !tutorial.comboSlotEnabled) return;
+    // Apply preferred combo to every round so the bout uses it consistently.
+    const nextMap: Record<string, RoundPlan> = {};
+    for (const [k, plan] of Object.entries(plansByRound)) {
+      nextMap[k] = { ...plan, combo: comboId };
+    }
+    set({
+      plansByRound: nextMap,
+      plan: nextMap[String(round)] ?? emptyRoundPlan(),
+    });
+  },
 
   setEvent: (eventType, matchId) => {
     const totalRounds = roundsForEventType(eventType);
@@ -254,18 +302,43 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
     set({ player: { ...player, style } });
   },
 
-  openSlotModal: (slot) => {
+  openSlotModal: (slot, kind) => {
     if (slot < 1 || slot > ROUND_PLAN_SLOT_COUNT) return;
-    const limit = get().tutorial?.activeSlotCount ?? ROUND_PLAN_SLOT_COUNT;
-    if (slot > limit) return;
-    set({ modalOpen: true, activeSlot: slot });
+    const key = ROUND_PLAN_SLOT_KEYS[slot - 1] as RoundPlanSlotKey;
+    if (!isSlotInteractive(key, get().tutorial)) return;
+    if (kind === "offense" && !(OFFENSE_SLOT_KEYS as readonly string[]).includes(key)) {
+      return;
+    }
+    if (kind === "defense" && !(DEFENSE_SLOT_KEYS as readonly string[]).includes(key)) {
+      return;
+    }
+    set({ modalOpen: true, activeSlot: slot, activeSlotKind: kind });
   },
 
-  closeModal: () => set({ modalOpen: false, activeSlot: null }),
+  openComboModal: () => {
+    const { tutorial } = get();
+    if (tutorial && !tutorial.comboSlotEnabled) return;
+    set({ modalOpen: true, activeSlot: null, activeSlotKind: "combo" });
+  },
+
+  closeModal: () =>
+    set({ modalOpen: false, activeSlot: null, activeSlotKind: null }),
 
   assignSlot: (actionId) => {
-    const { activeSlot, plan, patchCurrentPlan, closeModal } = get();
-    if (!activeSlot) return;
+    const {
+      activeSlot,
+      activeSlotKind,
+      plan,
+      patchCurrentPlan,
+      closeModal,
+      setComboSlot,
+    } = get();
+    if (activeSlotKind === "combo") {
+      setComboSlot(actionId);
+      closeModal();
+      return;
+    }
+    if (!activeSlot || !activeSlotKind) return;
     const key = ROUND_PLAN_SLOT_KEYS[activeSlot - 1] as RoundPlanSlotKey;
     if (!canPlaceActionInSlot(plan, key, actionId)) return;
     patchCurrentPlan({ [key]: actionId });
@@ -279,8 +352,11 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   applyPreset: (preset) => {
     const { round, plansByRound, totalRounds } = get();
     const nextMap = { ...plansByRound };
-    // Apply to the current round only when picking "usar preset"; primary loads all.
-    nextMap[String(round)] = { ...preset.plan };
+    nextMap[String(round)] = {
+      ...emptyRoundPlan(),
+      ...preset.plan,
+      combo: preset.plan.combo ?? null,
+    };
     set({
       plansByRound: nextMap,
       plan: nextMap[String(round)]!,
@@ -290,7 +366,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
 
   clearMoveSlots: () => {
     const { patchCurrentPlan } = get();
-    const cleared: Partial<RoundPlan> = {};
+    const cleared: Partial<RoundPlan> = { combo: null };
     for (const key of ROUND_PLAN_SLOT_KEYS) {
       cleared[key] = null;
     }
@@ -298,15 +374,15 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   },
 
   confirmFight: () => {
-    const { matchId, eventType, totalRounds, plansByRound, player, comboSlot } =
-      get();
+    const { matchId, eventType, totalRounds, plansByRound, player } = get();
+    const first = plansByRound["1"];
     const confirmed: ConfirmedPreparation = {
       matchId,
       eventType,
       rounds: totalRounds,
       playerStyle: player.style,
       plansByRound: { ...plansByRound },
-      comboSlot,
+      comboSlot: first?.combo ?? null,
       confirmedAt: new Date().toISOString(),
     };
     set({ confirmed });
@@ -337,15 +413,21 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
     if (primaryPreset && !tutorial?.lockStanceGuard) {
       plansByRound = {};
       for (let r = 1; r <= totalRounds; r++) {
-        plansByRound[String(r)] = { ...primaryPreset.plan };
+        plansByRound[String(r)] = {
+          ...emptyRoundPlan(),
+          ...primaryPreset.plan,
+          combo: primaryPreset.plan.combo ?? null,
+        };
       }
     } else if (primaryPreset && tutorial?.lockStanceGuard) {
       plansByRound = {};
       for (let r = 1; r <= totalRounds; r++) {
         plansByRound[String(r)] = {
+          ...emptyRoundPlan(),
           ...primaryPreset.plan,
           postura,
           guardia,
+          combo: primaryPreset.plan.combo ?? null,
         };
       }
     }
@@ -360,7 +442,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       rival,
       modalOpen: false,
       activeSlot: null,
-      comboSlot: null,
+      activeSlotKind: null,
       actionFilter: "all",
       search: "",
       confirmed: null,
@@ -382,7 +464,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       rival: defaultRival(),
       modalOpen: false,
       activeSlot: null,
-      comboSlot: null,
+      activeSlotKind: null,
       actionFilter: "all",
       search: "",
       confirmed: null,
@@ -392,4 +474,11 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   },
 }));
 
-export { ROUND_PLAN_SLOT_COUNT, ROUND_PLAN_SLOT_KEYS };
+export {
+  DEFENSE_SLOT_KEYS,
+  OFFENSE_SLOT_KEYS,
+  PREP_ACTION_SLOT_KEYS,
+  ROUND_PLAN_SLOT_COUNT,
+  ROUND_PLAN_SLOT_KEYS,
+  isSlotInteractive,
+};

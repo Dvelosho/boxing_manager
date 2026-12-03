@@ -169,8 +169,8 @@ export type EventPreparation = {
   /** 1-based round → RoundPlan. */
   plansByRound: Record<string, RoundPlan>;
   /**
-   * Special combo slot (tutorial / future learnable combos). Not consumed by
-   * the fight engine yet; stored so prep can round-trip the choice.
+   * Preferred combo id from prep (also mirrored on each RoundPlan.combo).
+   * DecisionEngine prefers this when the combo is still available in-fight.
    */
   comboSlot?: string | null;
 };

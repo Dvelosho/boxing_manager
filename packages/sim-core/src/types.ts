@@ -326,13 +326,21 @@ export const MatchConfigSchema = z.object({
 });
 export type MatchConfig = z.infer<typeof MatchConfigSchema>;
 
-/** Max move/golpe slots per round in preparation UI and RoundPlan. */
+/** Max action slots per round in RoundPlan schema (legacy flat layout). */
 export const ROUND_PLAN_SLOT_COUNT = 7 as const;
 
 /**
- * Per-round plan: postura, guardia, and up to 7 action slots
- * (slot1…slot7 = preferred golpes / movimientos; null = vacío → AI fallback).
- * Slots 4–7 default to null so legacy 3-slot plans still parse.
+ * Prep UI layout (Lote 3): 4 offense + 2 defense action slots.
+ * slot7 remains in the schema for legacy plans but is unused in the UI.
+ */
+export const OFFENSE_SLOT_COUNT = 4 as const;
+export const DEFENSE_SLOT_COUNT = 2 as const;
+
+/**
+ * Per-round plan: postura, guardia, up to 7 action slots, and optional combo.
+ * slot1…slot4 = offense; slot5…slot6 = defense; slot7 = unused (legacy).
+ * `combo` = preferred combo id from unlocked learnedCombos (null → AI chooses).
+ * Slots 4–7 and combo default to null so legacy 3-slot plans still parse.
  */
 export const RoundPlanSchema = z.object({
   postura: z.string().min(1),
@@ -344,6 +352,7 @@ export const RoundPlanSchema = z.object({
   slot5: z.string().min(1).nullable().default(null),
   slot6: z.string().min(1).nullable().default(null),
   slot7: z.string().min(1).nullable().default(null),
+  combo: z.string().min(1).nullable().default(null),
 });
 export type RoundPlan = z.infer<typeof RoundPlanSchema>;
 
@@ -358,6 +367,26 @@ export const ROUND_PLAN_SLOT_KEYS = [
   "slot7",
 ] as const;
 export type RoundPlanSlotKey = (typeof ROUND_PLAN_SLOT_KEYS)[number];
+
+/** Offense action slots in prep UI (Lote 3). */
+export const OFFENSE_SLOT_KEYS = [
+  "slot1",
+  "slot2",
+  "slot3",
+  "slot4",
+] as const satisfies readonly RoundPlanSlotKey[];
+
+/** Defense action slots in prep UI (Lote 3). */
+export const DEFENSE_SLOT_KEYS = [
+  "slot5",
+  "slot6",
+] as const satisfies readonly RoundPlanSlotKey[];
+
+/** Action slots shown in prep (excludes unused slot7). */
+export const PREP_ACTION_SLOT_KEYS = [
+  ...OFFENSE_SLOT_KEYS,
+  ...DEFENSE_SLOT_KEYS,
+] as const;
 
 /** Bout kind for schedule round counts (web-app prep / mock events). */
 export const MatchEventTypeSchema = z.enum(["friendly", "ranking"]);

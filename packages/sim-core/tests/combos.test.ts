@@ -50,6 +50,7 @@ const plan: RoundPlan = {
   slot5: null,
   slot6: null,
   slot7: null,
+  combo: null,
 };
 const plans: MatchRoundPlans[] = [1, 2, 3].map(() => ({ plan1: plan, plan2: plan }));
 
@@ -344,6 +345,30 @@ describe("combos exclusivos: disponibilidad y aprendizaje", () => {
       skills: { liver_shot: 40, hook: 40 },
     });
     expect(wrong.learnedCombos).not.toContain("fajador_higado_gancho");
+  });
+});
+
+describe("prep combo slot en la IA", () => {
+  it("elige el combo del plan cuando está disponible", () => {
+    const me = initFighterState(BASE, "estilista", "orthodox", "media", "me", {
+      skills: { jab: 40, cross: 40 },
+      combosSkill: 20,
+      learnedCombos: ["jab_jab", "jab_cross"],
+    });
+    me.ritmo = 12;
+    const rival = initFighterState(BASE, "fajador", "orthodox", "media", "rival");
+    const engine = new DecisionEngine(
+      me,
+      { ...plan, combo: "jab_cross" },
+      createRng(1),
+    );
+    const pick = engine.chooseCombo({
+      opponent: rival,
+      tick: 100,
+      ticksPerRound: 300,
+      distance: "mid",
+    });
+    expect(pick?.id).toBe("jab_cross");
   });
 });
 

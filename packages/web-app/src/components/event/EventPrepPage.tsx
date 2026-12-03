@@ -50,6 +50,8 @@ export function toPrepCard(
       b.learnedStances?.length > 0 ? b.learnedStances : ["orthodox", "southpaw"],
     learnedGuards,
     skills,
+    combosSkill: b.combosSkill ?? 0,
+    learnedCombos: [...(b.learnedCombos ?? [])],
   };
 }
 
@@ -65,21 +67,27 @@ function tutorialOptsFor(
   if (index === 1) {
     return {
       fightIndex: 1,
-      activeSlotCount: 7,
-      showComboSlot: true,
+      activeOffenseSlots: 4,
+      activeDefenseSlots: 0,
+      comboSlotEnabled: false,
       visibleMoveIds:
-        chosenMoves.length > 0 ? [...chosenMoves] : [...tutorialConfig.basicMoves].slice(0, 2),
+        chosenMoves.length > 0
+          ? [...chosenMoves]
+          : [...tutorialConfig.basicMoves].slice(0, 2),
       introHint: tutorialConfig.intro,
+      comboHint: tutorialConfig.copy.comboSlotHint,
       lockStanceGuard: true,
       ...defaults,
     };
   }
   return {
     fightIndex: 2,
-    activeSlotCount: tutorialConfig.fight2ActiveSlots,
-    showComboSlot: true,
+    activeOffenseSlots: tutorialConfig.fight2ActiveSlots,
+    activeDefenseSlots: 2,
+    comboSlotEnabled: true,
     visibleMoveIds: [...tutorialConfig.basicMoves],
     introHint: `${tutorialConfig.copy.fight2SlotsHint} ${tutorialConfig.copy.stylePickHint}`,
+    comboHint: tutorialConfig.copy.comboUnlockedHint,
     lockStanceGuard: false,
     ...defaults,
   };

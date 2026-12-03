@@ -10,7 +10,7 @@ beforeEach(() => {
 });
 
 describe("RoundPreparation", () => {
-  it("muestra fichas jugador/rival, 7 slots y confirma pelea", async () => {
+  it("muestra fichas, 4 ofensivos + 2 defensivos + combo y confirma pelea", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
     render(<RoundPreparation onConfirm={onConfirm} />);
@@ -22,12 +22,19 @@ describe("RoundPreparation", () => {
     expect(screen.getAllByText("Fuerza").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByTestId("round-nav")).toHaveTextContent(/Round 1/);
 
-    const slots = within(screen.getByTestId("move-slots")).getAllByRole(
+    const offense = within(screen.getByTestId("offense-slots")).getAllByRole(
       "button",
     );
-    expect(slots).toHaveLength(7);
+    const defense = within(screen.getByTestId("defense-slots")).getAllByRole(
+      "button",
+    );
+    expect(offense).toHaveLength(4);
+    expect(defense).toHaveLength(2);
+    expect(screen.getByTestId("combo-slot")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Elegir golpe slot 1/i }));
+    await user.click(
+      screen.getByRole("button", { name: /Elegir golpe ofensivo slot 1/i }),
+    );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Cerrar/i }));
 
@@ -64,7 +71,7 @@ describe("RoundPreparation", () => {
     expect(usePreparationStore.getState().player.style).toBe("fajador");
   });
 
-  it("modal de golpes solo lista moves desbloqueados y muestra fórmula", async () => {
+  it("modal ofensivo solo lista moves ofensivos learned; defensivos aparte", async () => {
     const user = userEvent.setup();
     usePreparationStore.getState().configureMatch({
       matchId: "novice-1",
@@ -88,6 +95,8 @@ describe("RoundPreparation", () => {
           juegoPies: 20,
           clinch: 20,
         },
+        combosSkill: 10,
+        learnedCombos: [],
       },
       rival: {
         id: "r1",
@@ -101,29 +110,53 @@ describe("RoundPreparation", () => {
         learnedStances: ["orthodox"],
         learnedGuards: ["baja"],
         skills: { jab: 40, cross: 40 },
+        combosSkill: 10,
+        learnedCombos: [],
       },
     });
     render(<RoundPreparation />);
 
     expect(usePreparationStore.getState().plan.guardia).toBe("alta");
 
-    await user.click(screen.getByRole("button", { name: /Elegir golpe slot 1/i }));
+    await user.click(
+      screen.getByRole("button", { name: /Elegir golpe ofensivo slot 1/i }),
+    );
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByTestId("pick-jab")).toBeInTheDocument();
     expect(within(dialog).getByTestId("pick-hook")).toBeInTheDocument();
-    expect(within(dialog).getByTestId("formula-jab")).toHaveTextContent(/daño|energía/i);
+    expect(within(dialog).getByTestId("formula-jab")).toHaveTextContent(
+      /daño|energía/i,
+    );
     expect(within(dialog).queryByTestId("pick-cross")).not.toBeInTheDocument();
-    expect(within(dialog).queryByTestId("pick-uppercut")).not.toBeInTheDocument();
-    expect(within(dialog).queryByTestId("pick-overhand")).not.toBeInTheDocument();
-    expect(within(dialog).queryByTestId("pick-jab_fuerte")).not.toBeInTheDocument();
-    // Defensas en skills (raíces del árbol); ramas siguen bloqueadas.
-    expect(within(dialog).getByTestId("pick-esquiva")).toBeInTheDocument();
-    expect(within(dialog).getByTestId("pick-juegoPies")).toBeInTheDocument();
-    expect(within(dialog).getByTestId("pick-clinch")).toBeInTheDocument();
-    expect(within(dialog).queryByTestId("pick-esquiva_adelante")).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByTestId("pick-uppercut"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByTestId("pick-overhand"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByTestId("pick-jab_fuerte"),
+    ).not.toBeInTheDocument();
+    // Defenses belong in the defense picker, not offense.
+    expect(within(dialog).queryByTestId("pick-esquiva")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Cerrar/i }));
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /Elegir movimiento defensivo slot 1/i,
+      }),
+    );
+    const defDialog = screen.getByRole("dialog");
+    expect(within(defDialog).getByTestId("pick-esquiva")).toBeInTheDocument();
+    expect(within(defDialog).getByTestId("pick-juegoPies")).toBeInTheDocument();
+    expect(within(defDialog).getByTestId("pick-clinch")).toBeInTheDocument();
+    expect(
+      within(defDialog).queryByTestId("pick-esquiva_adelante"),
+    ).not.toBeInTheDocument();
+    expect(within(defDialog).queryByTestId("pick-jab")).not.toBeInTheDocument();
   });
 
-  it("impide repetir el mismo movimiento en el plan; jab y jab fuerte sí", async () => {
+  it("impide repetir el mismo movimiento; jab y jab fuerte sí; combo de desbloqueados", async () => {
     const user = userEvent.setup();
     usePreparationStore.getState().configureMatch({
       matchId: "uniq-1",
@@ -141,6 +174,8 @@ describe("RoundPreparation", () => {
         learnedStances: ["orthodox"],
         learnedGuards: ["alta"],
         skills: { jab: 100, jab_fuerte: 40, cross: 40 },
+        combosSkill: 15,
+        learnedCombos: ["jab_jab", "jab_cross"],
       },
       rival: {
         id: "r1",
@@ -154,22 +189,37 @@ describe("RoundPreparation", () => {
         learnedStances: ["orthodox"],
         learnedGuards: ["baja"],
         skills: { jab: 40 },
+        combosSkill: 10,
+        learnedCombos: [],
       },
     });
     render(<RoundPreparation />);
 
-    await user.click(screen.getByRole("button", { name: /Elegir golpe slot 1/i }));
+    await user.click(
+      screen.getByRole("button", { name: /Elegir golpe ofensivo slot 1/i }),
+    );
     await user.click(screen.getByTestId("pick-jab"));
     expect(usePreparationStore.getState().plan.slot1).toBe("jab");
 
-    await user.click(screen.getByRole("button", { name: /Elegir golpe slot 2/i }));
+    await user.click(
+      screen.getByRole("button", { name: /Elegir golpe ofensivo slot 2/i }),
+    );
     expect(screen.getByTestId("pick-jab")).toBeDisabled();
     await user.click(screen.getByTestId("pick-jab_fuerte"));
     expect(usePreparationStore.getState().plan.slot2).toBe("jab_fuerte");
 
+    await user.click(screen.getByTestId("combo-slot"));
+    expect(screen.getByTestId("pick-combo-jab_cross")).toBeInTheDocument();
+    await user.click(screen.getByTestId("pick-combo-jab_cross"));
+    expect(usePreparationStore.getState().plan.combo).toBe("jab_cross");
+    expect(usePreparationStore.getState().plansByRound["2"]?.combo).toBe(
+      "jab_cross",
+    );
+
     await user.click(screen.getByTestId("clear-slots"));
     expect(usePreparationStore.getState().plan.slot1).toBeNull();
     expect(usePreparationStore.getState().plan.slot2).toBeNull();
+    expect(usePreparationStore.getState().plan.combo).toBeNull();
   });
 
   it("carga el preset principal en configureMatch", () => {
@@ -189,6 +239,8 @@ describe("RoundPreparation", () => {
         learnedStances: ["orthodox"],
         learnedGuards: ["alta"],
         skills: { jab: 40 },
+        combosSkill: 10,
+        learnedCombos: [],
       },
       rival: {
         id: "r1",
@@ -202,6 +254,8 @@ describe("RoundPreparation", () => {
         learnedStances: ["orthodox"],
         learnedGuards: ["baja"],
         skills: { jab: 40 },
+        combosSkill: 10,
+        learnedCombos: [],
       },
       primaryPreset: {
         id: "pr1",
@@ -210,12 +264,13 @@ describe("RoundPreparation", () => {
           postura: "southpaw",
           guardia: "baja",
           slot1: "jab",
-          slot2: "esquiva",
+          slot2: null,
           slot3: null,
           slot4: null,
-          slot5: null,
+          slot5: "esquiva",
           slot6: null,
           slot7: null,
+          combo: "jab_jab",
         },
       },
     });
@@ -223,6 +278,8 @@ describe("RoundPreparation", () => {
     expect(plan.postura).toBe("southpaw");
     expect(plan.guardia).toBe("baja");
     expect(plan.slot1).toBe("jab");
+    expect(plan.slot5).toBe("esquiva");
+    expect(plan.combo).toBe("jab_jab");
     expect(usePreparationStore.getState().plansByRound["3"]?.slot1).toBe("jab");
   });
 });
