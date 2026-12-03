@@ -24,7 +24,7 @@ function seed() {
 }
 
 function addBoxer(weightClass = "welter") {
-  return store().addBoxer({
+  const boxer = store().addBoxer({
     name: "Sofía Vega",
     nickname: "La Flecha",
     weightClass,
@@ -36,6 +36,13 @@ function addBoxer(weightClass = "welter") {
     skills: { jab: 20, cross: 30 },
     age: 22,
   });
+  if (
+    store().tutorial.status === "offered" ||
+    store().tutorial.status === "active"
+  ) {
+    store().skipTutorial();
+  }
+  return boxer;
 }
 
 function renderAt(path: string) {

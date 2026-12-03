@@ -61,7 +61,7 @@ describe("tutorial v2 post-onboarding", () => {
     expect(tutorial.status).toBe("offered");
     expect(tutorial.boxerId).toBe(boxer.id);
     expect(tutorial.chosenMoves).toEqual(["jab", "cross"]);
-    expect(tutorial.nutritionLocked).toBe(true);
+    expect(tutorial.nutritionLocked).toBe(false);
     const mail = store().mailbox.items.find((m) => m.kind === "tutorial");
     expect(mail?.status).toBe("pendiente");
     expect(mail?.payload.boxerId).toBe(boxer.id);

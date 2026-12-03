@@ -1239,7 +1239,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           boxerId: boxer.id,
           mailId: mail.id,
           chosenMoves: chosen,
-          nutritionLocked: true,
+          // Lock nutrition only after the player starts the active bubble.
+          nutritionLocked: false,
         },
       });
     } else {

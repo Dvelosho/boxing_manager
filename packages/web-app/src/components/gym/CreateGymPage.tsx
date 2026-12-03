@@ -38,8 +38,12 @@ export function CreateGymPage() {
     e.preventDefault();
     setError(null);
 
-    if (!name.trim() || !countryId || !cityId) {
-      setError("Nombre, país y ciudad son obligatorios.");
+    if (!name.trim()) {
+      setError("El nombre del gimnasio es obligatorio.");
+      return;
+    }
+    if (!countryId || !cityId) {
+      setError("País y ciudad son obligatorios.");
       return;
     }
 

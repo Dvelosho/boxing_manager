@@ -42,7 +42,7 @@ function seed(cash = 5000, popularity = 5) {
 }
 
 function addBoxer(name = "Sofía Vega") {
-  return store().addBoxer({
+  const boxer = store().addBoxer({
     name,
     nickname: "La Flecha",
     weightClass: "ligero",
@@ -54,6 +54,13 @@ function addBoxer(name = "Sofía Vega") {
     skills: { jab: 20, cross: 30 },
     age: 22,
   });
+  if (
+    store().tutorial.status === "offered" ||
+    store().tutorial.status === "active"
+  ) {
+    store().skipTutorial();
+  }
+  return boxer;
 }
 
 function reportMail(): ScoutMail {

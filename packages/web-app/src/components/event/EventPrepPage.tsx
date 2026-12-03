@@ -24,7 +24,7 @@ import type { ManagerBoxer } from "../../data/types";
 import { eventTime, isFightReady } from "../../data/fightClock";
 import { Button } from "../common/Button";
 
-function toPrepCard(
+export function toPrepCard(
   b: ManagerBoxer,
   availableStyles?: string[],
 ): PrepFighterCard {
@@ -280,5 +280,3 @@ export function EventPrepPage() {
     </>
   );
 }
-
-export { toPrepCard };

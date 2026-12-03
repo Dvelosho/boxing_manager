@@ -33,7 +33,7 @@ function seed() {
 }
 
 function addBoxer(weightClass = "ligero", extra: Record<string, unknown> = {}) {
-  return store().addBoxer({
+  const boxer = store().addBoxer({
     name: "Sofía Vega",
     nickname: "La Flecha",
     weightClass,
@@ -46,6 +46,14 @@ function addBoxer(weightClass = "ligero", extra: Record<string, unknown> = {}) {
     age: 22,
     ...extra,
   });
+  // Non-tutorial suites: dismiss the onboarding bubble so AppShell doesn't redirect.
+  if (
+    store().tutorial.status === "offered" ||
+    store().tutorial.status === "active"
+  ) {
+    store().skipTutorial();
+  }
+  return boxer;
 }
 
 function renderAt(path: string) {
@@ -78,7 +86,7 @@ describe("formulario: altura, alcance y peso", () => {
     // Age 18: young height penalty caps ligero below the adult max.
     const target = Number(height.max);
     fireEvent.change(height, { target: { value: "170" } });
-    await user.selectOptions(screen.getByLabelText("Complexión"), "ligera");
+    await user.selectOptions(screen.getByTestId("boxer-complexion"), "ligera");
     const weight = screen.getByTestId("body-weight").textContent;
     fireEvent.change(height, { target: { value: String(target) } });
     expect(screen.getByTestId("boxer-height-value")).toHaveTextContent(
@@ -88,7 +96,7 @@ describe("formulario: altura, alcance y peso", () => {
       `${Math.round(target * 1.02)} cm`,
     );
     expect(screen.queryByLabelText(/^Alcance/)).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Complexión"), "robusta");
+    await user.selectOptions(screen.getByTestId("boxer-complexion"), "robusta");
     expect(screen.getByTestId("body-weight").textContent).not.toBe(weight);
     expect(screen.getByTestId("complexion-help")).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Nombre$/i), "Tomás");

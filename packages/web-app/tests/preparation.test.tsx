@@ -43,7 +43,7 @@ describe("RoundPreparation", () => {
     const user = userEvent.setup();
     render(<RoundPreparation />);
 
-    await user.click(screen.getByRole("button", { name: /Postura siguiente/i }));
+    await user.click(screen.getByTestId("stance-picker-southpaw"));
     expect(usePreparationStore.getState().plan.postura).toBe("southpaw");
 
     await user.click(screen.getByRole("button", { name: /Round siguiente/i }));
