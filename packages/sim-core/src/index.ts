@@ -225,6 +225,23 @@ export {
 } from "./unlocks.js";
 
 export {
+  TREE_UNLOCK_THRESHOLD,
+  SKILL_TREES,
+  SKILL_TREE_ROOT_IDS,
+  skillTreeMoveIds,
+  isSkillTreeRoot,
+  isSkillTreeNode,
+  skillTreeParent,
+  skillTreeUnlockAt,
+  skillTreeChildren,
+  skillTreeNodeView,
+  skillTreeParentTable,
+  type SkillTreeNodeDef,
+  type SkillTreeDef,
+  type SkillTreeNodeView,
+} from "./skillTrees.js";
+
+export {
   PrimaryStatsSchema,
   FighterStatsSchema,
   FighterStateSchema,

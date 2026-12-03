@@ -172,7 +172,7 @@ describe("tipos de sesión", () => {
     expect(validateSession(p, { type: "sparring" })).toBeNull();
     expect(validateSession(p, { type: "saco", target: { kind: "move", id: "hook" } })).toBeNull();
     expect(validateSession(p, { type: "saco", target: { kind: "move", id: "overhand" } })).toMatch(
-      /cross a 70/,
+      /cross a 100/,
     );
   });
 });
@@ -198,7 +198,10 @@ describe("aprendizaje", () => {
   });
 
   it("los golpes intermedios exigen los requisitos de skill del catálogo", () => {
-    const p = boxer({ skills: { jab: 20, cross: 70 }, baseStats: { fuerza: 60, agilidad: 50, vitalidad: 50 } });
+    const p = boxer({
+      skills: { jab: 20, cross: 100 },
+      baseStats: { fuerza: 60, agilidad: 50, vitalidad: 50 },
+    });
     const opt = sessionTargetOptions(p, "saco").find((o) => o.id === "overhand");
     expect(opt?.status).toBe("learnable");
     const locked = sessionTargetOptions(boxer(), "saco").find((o) => o.id === "overhand");

@@ -15,27 +15,37 @@ describe("strong / defense action variants", () => {
     expect(getCatalogAction("esquiva_adelante")?.distanceDelta).toBe(-1);
   });
 
-  it("unlocks fuerte when parent skill ≥ 70 without own skill entry", () => {
-    const low = createFighterProfile({ skills: { jab: 69 } });
-    const high = createFighterProfile({ skills: { jab: 70 } });
+  it("unlocks fuerte when parent skill ≥ 100; still needs own skill entry", () => {
+    const low = createFighterProfile({ skills: { jab: 99 } });
+    const high = createFighterProfile({ skills: { jab: 100 } });
     expect(
       isActionUnlocked("jab_fuerte", low, DEFAULT_SKILL_CONFIG).status,
     ).toBe("locked");
     expect(
       isActionUnlocked("jab_fuerte", high, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("notLearned");
+    const learned = createFighterProfile({
+      skills: { jab: 100, jab_fuerte: 15 },
+    });
+    expect(
+      isActionUnlocked("jab_fuerte", learned, DEFAULT_SKILL_CONFIG).status,
     ).toBe("learned");
   });
 
-  it("defense basics free; evasión con movimiento se aprende", () => {
+  it("defense tree roots need skills; branches unlock at parent 100", () => {
     const p = createFighterProfile({ skills: { jab: 30 } });
     expect(isActionUnlocked("esquiva", p, DEFAULT_SKILL_CONFIG).status).toBe(
-      "learned",
+      "notLearned",
     );
     expect(
       isActionUnlocked("esquiva_adelante", p, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("locked");
+    const withRoot = createFighterProfile({ skills: { esquiva: 100 } });
+    expect(
+      isActionUnlocked("esquiva_adelante", withRoot, DEFAULT_SKILL_CONFIG).status,
     ).toBe("notLearned");
     const trained = createFighterProfile({
-      skills: { jab: 30, esquiva_adelante: 20 },
+      skills: { esquiva: 100, esquiva_adelante: 20 },
     });
     expect(
       isActionUnlocked("esquiva_adelante", trained, DEFAULT_SKILL_CONFIG).status,

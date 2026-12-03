@@ -6,6 +6,7 @@
 import { actionsCatalog } from "./catalog.js";
 import { starterCombos } from "./combos.js";
 import { ritmoCombosConfig } from "./ritmo.js";
+import { isSkillTreeRoot } from "./skillTrees.js";
 import type { FighterProfile, SkillMap } from "./types.js";
 
 export type { FighterProfile, SkillMap };
@@ -78,47 +79,41 @@ export const DEFAULT_SKILL_ACTIONS: Record<string, SkillActionDef> = {
     id: "overhand",
     tier: "intermediate",
     unlockRequirements: {
-      cross: 70,
+      cross: 100,
       stat_fuerza: 60,
     },
   },
   long_guard_play: {
     id: "long_guard_play",
     tier: "intermediate",
-    unlockRequirements: { jab: 70 },
+    unlockRequirements: { jab: 100 },
   },
   peek_pressure: {
     id: "peek_pressure",
     tier: "intermediate",
-    unlockRequirements: { hook: 70 },
+    unlockRequirements: { hook: 100 },
   },
   clinch_work: {
     id: "clinch_work",
     tier: "intermediate",
-    unlockRequirements: { hook: 70, uppercut: 50 },
+    unlockRequirements: { clinch: 100 },
   },
-  /** Learnable evasion-with-movement (acercarse); not free at create. */
+  /** Learnable; unlocks from esquiva tree at parent 100. */
   esquiva_adelante: {
     id: "esquiva_adelante",
     tier: "intermediate",
-    // jab:0 → prerequisites always met; still needs learning sessions.
-    unlockRequirements: { jab: 0 },
+    unlockRequirements: { esquiva: 100 },
   },
   check_hook: {
     id: "check_hook",
     tier: "advanced",
-    unlockRequirements: {
-      hook: 70,
-      jab: 70,
-      basicCount: 3,
-      basicMinSkill: 70,
-    },
+    unlockRequirements: { hook: 100 },
   },
   liver_shot: {
     id: "liver_shot",
     tier: "advanced",
     unlockRequirements: {
-      hook_body: 70,
+      hook_body: 100,
       stat_fuerza: 65,
     },
   },
@@ -307,27 +302,37 @@ export function isActionUnlocked(
     };
   }
 
-  // Strong / defense variants: no own skill entry; unlockRequirements already passed.
-  if (action.variantOf) {
-    const parentSkill = fighter.skills[action.variantOf] ?? 0;
-    const parentCatalog = actionsCatalog.actions[action.variantOf];
-    const parentOffensive = parentCatalog?.type === "offensive";
-    if (parentOffensive && !(action.variantOf in fighter.skills)) {
-      return {
-        unlocked: false,
-        reason: `Requiere aprender ${action.variantOf}`,
-        status: "locked",
-      };
+  // Tree variants / gated variants: unlockRequirements already passed above.
+  // They need their own skill entry for independent 0–100 progress.
+  if (action.variantOf || action.unlockRequirements) {
+    if (action.variantOf) {
+      const parentCatalog = actionsCatalog.actions[action.variantOf];
+      const parentOffensive = parentCatalog?.type === "offensive";
+      if (parentOffensive && !(action.variantOf in fighter.skills)) {
+        return {
+          unlocked: false,
+          reason: `Requiere aprender ${action.variantOf}`,
+          status: "locked",
+        };
+      }
     }
     return {
-      unlocked: true,
-      reason: null,
-      status: "learned",
-      currentSkill: parentSkill,
+      unlocked: false,
+      reason: "Golpe no aprendido",
+      status: "notLearned",
     };
   }
 
-  // Defensive / movement basics are always plan-eligible (not trained as skills).
+  // Skill-tree roots (offense + create defenses): learnable until in skills.
+  if (isSkillTreeRoot(actionId)) {
+    return {
+      unlocked: false,
+      reason: "Golpe no aprendido",
+      status: "notLearned",
+    };
+  }
+
+  // Non-tree defensive / movement basics stay plan-eligible without training.
   const catalog = actionsCatalog.actions[actionId];
   if (
     catalog &&
@@ -342,8 +347,8 @@ export function isActionUnlocked(
     };
   }
 
-  // Basics without skill, or gated actions whose requirements already passed.
-  if (action.tier === "basic" || action.unlockRequirements) {
+  // Other basics without skill.
+  if (action.tier === "basic") {
     return {
       unlocked: false,
       reason: "Golpe no aprendido",

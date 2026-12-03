@@ -182,8 +182,14 @@
       "cost": 40,
       "costLabel": "Drills con sparring partner",
       "label": "Drills defensivos",
-      "description": "Sube esquiva, bloqueo, juego de pies y guardia.",
-      "target": "none",
+      "description": "Entrena movimientos defensivos del árbol, aptitudes y guardia.",
+      "target": "optional",
+      "targetKinds": [
+        "move",
+        "guard"
+      ],
+      "learnProgress": 1,
+      "focusMult": 0.8,
       "aptitudes": {
         "defense_esquiva": 0.6,
         "defense_bloqueo": 0.6,
