@@ -1,12 +1,11 @@
 /**
- * Post-onboarding skippable tutorial: 3 fixed fights, mail invite, training
- * gap and style pick. Numbers and copy live in data/tutorial.json.
+ * Tutorial v2: isolated time bubble, 2 forced-win fights, mail-guided flow.
+ * Numbers and copy live in data/tutorial.json.
  */
 
 import { z } from "zod";
 import tutorialJson from "../data/tutorial.json" with { type: "json" };
 import type { TutorialMail } from "./mail.js";
-import { addDays } from "./training.js";
 
 const TutorialConfigSchema = z.object({
   version: z.string(),
@@ -17,17 +16,17 @@ const TutorialConfigSchema = z.object({
     body: z.string(),
   }),
   intro: z.string(),
+  managerTalk: z.string(),
+  postFight1: z.string(),
   prizes: z.object({
     fight1: z.number().int().nonnegative(),
     fight2: z.number().int().nonnegative(),
-    fight3: z.number().int().nonnegative(),
     tournamentBonus: z.number().int().nonnegative(),
     notes: z.string(),
   }),
   specialEventIds: z.object({
     fight1: z.string(),
     fight2: z.string(),
-    fight3: z.string(),
   }),
   rounds: z.number().int().positive(),
   eventType: z.enum(["friendly", "ranking"]),
@@ -35,7 +34,16 @@ const TutorialConfigSchema = z.object({
   selectableStyles: z.array(z.string()).min(4),
   styleBeats: z.record(z.string(), z.string()),
   basicMoves: z.array(z.string()).min(1),
+  uiGuards: z.array(z.string()).length(4),
+  uiStances: z.array(z.string()).length(2),
+  defaultGuard: z.string(),
+  defaultStance: z.string(),
   fight2ActiveSlots: z.number().int().positive(),
+  firstBoxer: z.object({
+    age: z.number().int().positive(),
+    heightCm: z.number().int().positive(),
+    weightClass: z.string(),
+  }),
   trainingSkillGain: z.record(z.string(), z.number()),
   trainingPrimaryGain: z.object({
     fuerza: z.number(),
@@ -43,15 +51,23 @@ const TutorialConfigSchema = z.object({
     vitalidad: z.number(),
   }),
   copy: z.object({
+    headerMailTip: z.string(),
+    inboxExplain: z.string(),
     afterFight1: z.string(),
     trainingExplain: z.string(),
-    afterFight2: z.string(),
-    afterFight3Win: z.string(),
-    afterFight3Loss: z.string(),
+    trainingReportSubject: z.string(),
+    trainingReportBody: z.string(),
+    fightReportSubject: z.string(),
+    prizeSubject: z.string(),
+    prizeBody: z.string(),
+    calendarDiscover: z.string(),
     nutritionLocked: z.string(),
+    navLocked: z.string(),
+    guardStanceExplain: z.string(),
     comboSlotHint: z.string(),
     fight2SlotsHint: z.string(),
     stylePickHint: z.string(),
+    trainAnimPlaceholder: z.string(),
   }),
 });
 
@@ -60,40 +76,74 @@ export type TutorialConfig = z.infer<typeof TutorialConfigSchema>;
 export const tutorialConfig: TutorialConfig =
   TutorialConfigSchema.parse(tutorialJson);
 
-/** Styles offered in fight 3 (excludes contragolpeador / contraataque). */
+/** Styles offered in fight 2 (excludes contragolpeador / contraataque). */
 export const TUTORIAL_STYLES = tutorialConfig.selectableStyles;
 
-export type TutorialStatus = "inactive" | "offered" | "active" | "completed" | "skipped";
+/** 4 guards exposed in tutorial / prep UX. */
+export const TUTORIAL_GUARDS = tutorialConfig.uiGuards;
+
+/** 2 stances exposed in tutorial / prep UX. */
+export const TUTORIAL_STANCES = tutorialConfig.uiStances;
+
+export type TutorialStatus =
+  | "inactive"
+  | "offered"
+  | "active"
+  | "completed"
+  | "skipped";
 
 /**
- * offered → mail waiting
- * intro → short tip before fight 1 prep
- * fight1 | fight2 | fight3 → that fight is the current gate
- * train1 | train2 → between fights (nutrition locked, +2 days)
+ * offered → mail tip / inbox
+ * manager_talk → pep talk before fight 1
+ * fight1 → prep / pelea 1
+ * post_fight1 → charla post pelea
+ * train1 → entrenar 2 básicos restantes
+ * fight2 → prep / pelea 2 (+ estilo)
+ * calendar_discover → forzar tap en calendario T
+ * done → terminado
  */
 export type TutorialPhase =
   | "offered"
-  | "intro"
+  | "manager_talk"
   | "fight1"
+  | "post_fight1"
   | "train1"
   | "fight2"
+  | "calendar_discover"
+  | "done"
+  // Legacy v1 phases kept for normalize / old saves
+  | "intro"
   | "train2"
-  | "fight3"
-  | "done";
+  | "fight3";
+
+export type TutorialMailVariant =
+  | "intro"
+  | "training_report"
+  | "fight_report"
+  | "prize";
 
 export type TutorialState = {
   status: TutorialStatus;
   phase: TutorialPhase | null;
   boxerId: string | null;
   mailId: string | null;
-  /** Event ids for fights 1–3 (fixed once accepted). */
+  /** Event ids for fights 1–2 (fight 2 may be appended after training). */
   fightIds: string[];
   rivalIds: string[];
   nutritionLocked: boolean;
-  /** True after the lump-sum tournament bonus was paid. */
+  /** True after the single prize mail / bonus was paid. */
   tournamentBonusPaid: boolean;
-  /** Fight index (1–3) just finished, for result copy. */
+  /** Fight index (1–2) just finished, for result copy. */
   lastFinishedFight: 1 | 2 | 3 | null;
+  /** Moves picked at first-boxer create (2 of 4). */
+  chosenMoves: string[];
+  /** Player tapped the T calendar day. */
+  calendarDiscovered: boolean;
+  /**
+   * Internal tutorial day counter (0 at start). Advances on train without
+   * touching the save's normal `gameDate`.
+   */
+  tutorialDay: number;
 };
 
 export function emptyTutorialState(): TutorialState {
@@ -107,33 +157,56 @@ export function emptyTutorialState(): TutorialState {
     nutritionLocked: false,
     tournamentBonusPaid: false,
     lastFinishedFight: null,
+    chosenMoves: [],
+    calendarDiscovered: false,
+    tutorialDay: 0,
   };
+}
+
+function migratePhase(phase: TutorialPhase | null): TutorialPhase | null {
+  if (phase === "intro") return "manager_talk";
+  if (phase === "train2" || phase === "fight3") return "fight2";
+  return phase;
 }
 
 export function normalizeTutorialState(
   raw: TutorialState | undefined | null,
 ): TutorialState {
   if (!raw || typeof raw !== "object") return emptyTutorialState();
+  const last =
+    raw.lastFinishedFight === 1 ||
+    raw.lastFinishedFight === 2 ||
+    raw.lastFinishedFight === 3
+      ? raw.lastFinishedFight
+      : null;
   return {
     status: raw.status ?? "inactive",
-    phase: raw.phase ?? null,
+    phase: migratePhase(raw.phase ?? null),
     boxerId: raw.boxerId ?? null,
     mailId: raw.mailId ?? null,
     fightIds: Array.isArray(raw.fightIds) ? raw.fightIds.filter(Boolean) : [],
     rivalIds: Array.isArray(raw.rivalIds) ? raw.rivalIds.filter(Boolean) : [],
     nutritionLocked: Boolean(raw.nutritionLocked),
     tournamentBonusPaid: Boolean(raw.tournamentBonusPaid),
-    lastFinishedFight:
-      raw.lastFinishedFight === 1 ||
-      raw.lastFinishedFight === 2 ||
-      raw.lastFinishedFight === 3
-        ? raw.lastFinishedFight
-        : null,
+    lastFinishedFight: last,
+    chosenMoves: Array.isArray(raw.chosenMoves)
+      ? raw.chosenMoves.filter(Boolean)
+      : [],
+    calendarDiscovered: Boolean(raw.calendarDiscovered),
+    tutorialDay:
+      typeof raw.tutorialDay === "number" && raw.tutorialDay >= 0
+        ? Math.floor(raw.tutorialDay)
+        : 0,
   };
 }
 
-export function tutorialMailId(gymId: string, boxerId: string): string {
-  return `tutorial:${gymId}:${boxerId}`;
+export function tutorialMailId(
+  gymId: string,
+  boxerId: string,
+  variant: TutorialMailVariant = "intro",
+): string {
+  if (variant === "intro") return `tutorial:${gymId}:${boxerId}`;
+  return `tutorial:${variant}:${gymId}:${boxerId}`;
 }
 
 export function buildTutorialInviteMail(input: {
@@ -141,7 +214,7 @@ export function buildTutorialInviteMail(input: {
   boxerId: string;
   date: string;
 }): TutorialMail {
-  const id = tutorialMailId(input.gymId, input.boxerId);
+  const id = tutorialMailId(input.gymId, input.boxerId, "intro");
   return {
     id,
     gymId: input.gymId,
@@ -155,6 +228,39 @@ export function buildTutorialInviteMail(input: {
       body: tutorialConfig.mail.body,
       tournamentLabel: tutorialConfig.tournamentLabel,
       boxerId: input.boxerId,
+      variant: "intro",
+    },
+  };
+}
+
+export function buildTutorialInfoMail(input: {
+  gymId: string;
+  boxerId: string;
+  date: string;
+  variant: Exclude<TutorialMailVariant, "intro">;
+  subject: string;
+  body: string;
+  fightIndex?: 1 | 2;
+  report?: TutorialMail["payload"]["report"];
+  rewards?: TutorialMail["payload"]["rewards"];
+}): TutorialMail {
+  return {
+    id: tutorialMailId(input.gymId, input.boxerId, input.variant),
+    gymId: input.gymId,
+    date: input.date,
+    read: false,
+    kind: "tutorial",
+    sender: tutorialConfig.mail.sender,
+    subject: input.subject,
+    status: "aceptada",
+    payload: {
+      body: input.body,
+      tournamentLabel: tutorialConfig.tournamentLabel,
+      boxerId: input.boxerId,
+      variant: input.variant,
+      ...(input.fightIndex ? { fightIndex: input.fightIndex } : {}),
+      ...(input.report ? { report: input.report } : {}),
+      ...(input.rewards ? { rewards: input.rewards } : {}),
     },
   };
 }
@@ -169,18 +275,18 @@ export function rivalStyleWeakTo(playerStyle: string): string {
 
 export function specialEventIdForFight(index: 1 | 2 | 3): string {
   if (index === 1) return tutorialConfig.specialEventIds.fight1;
-  if (index === 2) return tutorialConfig.specialEventIds.fight2;
-  return tutorialConfig.specialEventIds.fight3;
+  return tutorialConfig.specialEventIds.fight2;
 }
 
+/**
+ * Tutorial fights share the save's frozen gameDate (isolated bubble).
+ * Index is kept for API compat; both map to `startDate`.
+ */
 export function fightDateForIndex(
   startDate: string,
-  index: 1 | 2 | 3,
+  _index: 1 | 2 | 3,
 ): string {
-  const gap = tutorialConfig.daysBetweenFights;
-  if (index === 1) return startDate;
-  if (index === 2) return addDays(startDate, gap);
-  return addDays(startDate, gap * 2);
+  return startDate;
 }
 
 export function fightIndexOfEvent(
@@ -211,4 +317,101 @@ export function tournamentBonusAmount(): number {
 
 export function tutorialPrizeNotes(): string {
   return tutorialConfig.prizes.notes;
+}
+
+export function remainingBasicMoves(chosen: readonly string[]): string[] {
+  const set = new Set(chosen);
+  return tutorialConfig.basicMoves.filter((m) => !set.has(m));
+}
+
+/**
+ * Routes allowed while the tutorial bubble is active.
+ * Prep/fight event paths are always allowed when the fight exists.
+ */
+export function tutorialRouteAllowed(
+  tutorial: TutorialState,
+  pathname: string,
+): boolean {
+  if (!tutorialActive(tutorial) || tutorial.status === "completed") {
+    return true;
+  }
+  if (tutorial.status === "skipped") return true;
+
+  const path = pathname.split("?")[0] ?? pathname;
+  if (path.startsWith("/correo")) return true;
+  if (path.startsWith("/evento/")) return true;
+
+  if (tutorial.status === "offered" || tutorial.phase === "offered") {
+    return path === "/" || path.startsWith("/correo");
+  }
+
+  const phase = tutorial.phase;
+  if (phase === "train1") {
+    return (
+      path === "/" ||
+      path.startsWith("/correo") ||
+      path.startsWith("/entrenamiento") ||
+      path.startsWith("/boxeadores")
+    );
+  }
+
+  // manager_talk, fight*, post_fight1, calendar_discover, …
+  return (
+    path === "/" ||
+    path.startsWith("/correo") ||
+    path.startsWith("/entrenamiento") ||
+    path.startsWith("/boxeadores")
+  );
+}
+
+export function tutorialNavItems(): {
+  to: string;
+  label: string;
+  mark: string;
+  end?: boolean;
+  unlockWhen: "always" | "after_mail" | "train" | "never";
+}[] {
+  return [
+    { to: "/", label: "Inicio", mark: "I", end: true, unlockWhen: "always" },
+    {
+      to: "/entrenamiento",
+      label: "Entrenamiento",
+      mark: "E",
+      unlockWhen: "train",
+    },
+    {
+      to: "/boxeadores",
+      label: "Boxeadores",
+      mark: "B",
+      unlockWhen: "after_mail",
+    },
+    { to: "/finanzas", label: "Finanzas", mark: "F", unlockWhen: "never" },
+    { to: "/tienda", label: "Tienda", mark: "T", unlockWhen: "never" },
+    {
+      to: "/evento/nuevo",
+      label: "Pelea",
+      mark: "P",
+      unlockWhen: "never",
+    },
+  ];
+}
+
+export function isTutorialNavUnlocked(
+  tutorial: TutorialState,
+  unlockWhen: "always" | "after_mail" | "train" | "never",
+): boolean {
+  if (!tutorialActive(tutorial)) return true;
+  if (unlockWhen === "always") return true;
+  if (unlockWhen === "never") return false;
+  if (tutorial.status === "offered" || tutorial.phase === "offered") {
+    return false;
+  }
+  if (unlockWhen === "after_mail") return true;
+  // train
+  return (
+    tutorial.phase === "train1" ||
+    tutorial.phase === "fight2" ||
+    tutorial.phase === "calendar_discover" ||
+    tutorial.phase === "post_fight1"
+  );
 }

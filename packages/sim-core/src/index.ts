@@ -550,10 +550,13 @@ export {
 export {
   tutorialConfig,
   TUTORIAL_STYLES,
+  TUTORIAL_GUARDS,
+  TUTORIAL_STANCES,
   emptyTutorialState,
   normalizeTutorialState,
   tutorialMailId,
   buildTutorialInviteMail,
+  buildTutorialInfoMail,
   rivalStyleWeakTo,
   specialEventIdForFight,
   fightDateForIndex,
@@ -562,10 +565,15 @@ export {
   tutorialActive,
   tournamentBonusAmount,
   tutorialPrizeNotes,
+  remainingBasicMoves,
+  tutorialRouteAllowed,
+  tutorialNavItems,
+  isTutorialNavUnlocked,
   type TutorialConfig,
   type TutorialStatus,
   type TutorialPhase,
   type TutorialState,
+  type TutorialMailVariant,
 } from "./tutorial.js";
 
 export {

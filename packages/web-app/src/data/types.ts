@@ -17,13 +17,31 @@ import type {
 import type { TrainingDay } from "@boxing-manager/sim-core/training";
 import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
 
+/** 3-layer gym logo (silhouette / upload + size/color on layers 1–2). */
+export type ManagerGymLogoLayer = {
+  sourceId: string;
+  imageUrl: string | null;
+  scale: number;
+  color: string;
+};
+
+export type ManagerGymLogo = {
+  layers: [ManagerGymLogoLayer, ManagerGymLogoLayer, ManagerGymLogoLayer];
+};
+
 export type ManagerGym = {
   id: string;
   name: string;
   city: string;
   country: string;
-  /** Placeholder path or remote URL; optional. */
+  /** Country catalog id when created via dropdowns. */
+  countryId?: string | null;
+  /** City catalog id when created via dropdowns. */
+  cityId?: string | null;
+  /** Placeholder path, remote URL, or flattened preview; optional. */
   logoUrl: string | null;
+  /** Layered logo composer state. */
+  logo?: ManagerGymLogo | null;
   createdAt: string;
 };
 

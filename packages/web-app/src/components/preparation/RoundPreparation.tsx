@@ -20,11 +20,18 @@ import {
   type ConfirmedPreparation,
   type PrepFighterCard,
 } from "../../stores/preparationStore";
+import { CREATE_GUARDS, CREATE_STANCES } from "../../data/boxerCreate";
 
 const STANCE_LABELS: Record<string, string> = {
   orthodox: "Orthodox",
   southpaw: "Southpaw",
   peekaboo: "Peek-a-boo",
+};
+
+const STANCE_BLURBS: Record<string, string> = {
+  orthodox: "Derecho adelante · más alcance / defensa de cabeza",
+  southpaw: "Zurdo adelante · sesgo al cuerpo, un poco menos velocidad",
+  peekaboo: "Manos altas · defensa de cabeza alta, menos alcance",
 };
 
 const GUARD_LABELS: Record<string, string> = {
@@ -36,6 +43,17 @@ const GUARD_LABELS: Record<string, string> = {
   peek_a_boo: "Peek-a-Boo",
   cruzada: "Guardia cruzada",
   larga: "Guardia larga",
+};
+
+const GUARD_BLURBS: Record<string, string> = {
+  alta: "Cubre cabeza · más mitigación, menos visión",
+  philly_shell: "Shell clásico · cabeza y cuerpo, visión media",
+  peek_a_boo: "Manos altas agresivas · mucha cobertura de cabeza",
+  cruzada: "Brazos cruzados · cobertura de cabeza equilibrada",
+  media: "Cabeza y cuerpo",
+  baja: "Cubre cuerpo · más visión",
+  flexible: "Equilibrada",
+  larga: "Alcance / visión",
 };
 
 const STYLE_LABELS: Record<string, string> = {
@@ -157,6 +175,61 @@ function CycleControl({
   );
 }
 
+function OptionGrid({
+  label,
+  options,
+  value,
+  labels,
+  blurbs,
+  onPick,
+  locked,
+  testId,
+}: {
+  label: string;
+  options: string[];
+  value: string;
+  labels: Record<string, string>;
+  blurbs: Record<string, string>;
+  onPick: (id: string) => void;
+  locked?: boolean;
+  testId?: string;
+}) {
+  return (
+    <div data-testid={testId}>
+      <p className="mb-2 text-xs uppercase tracking-wide text-[var(--color-muted)]">
+        {label}
+        {locked ? " · fija (tutorial)" : ""}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {options.map((id) => {
+          const selected = id === value;
+          return (
+            <button
+              key={id}
+              type="button"
+              disabled={locked && !selected}
+              onClick={() => onPick(id)}
+              className={`min-h-touch rounded-md border px-3 py-2 text-left ${
+                selected
+                  ? "border-brand bg-brand/20"
+                  : "border-white/15 bg-black/20"
+              } ${locked && !selected ? "opacity-40" : ""}`}
+              data-testid={`${testId}-${id}`}
+            >
+              <span className="block text-sm font-semibold">
+                {labelOf(labels, id)}
+              </span>
+              <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-muted)]">
+                {blurbs[id] ?? ""}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function FighterStrip({
   fighter,
   side,
@@ -220,8 +293,6 @@ export function RoundPreparation({ onConfirm }: Props) {
     totalRounds,
     modalOpen,
     activeSlot,
-    cycleStance,
-    cycleGuard,
     cycleStyle,
     openSlotModal,
     closeModal,
@@ -230,6 +301,7 @@ export function RoundPreparation({ onConfirm }: Props) {
     goPrevRound,
     confirm,
   } = usePreparation((confirmed) => onConfirm?.(confirmed));
+  const patchCurrentPlan = usePreparationStore((s) => s.patchCurrentPlan);
 
   const player = usePreparationStore((s) => s.player);
   const rival = usePreparationStore((s) => s.rival);
@@ -260,8 +332,12 @@ export function RoundPreparation({ onConfirm }: Props) {
     learnedGuards: player.learnedGuards,
   });
 
-  const stanceOptions = player.learnedStances;
-  const guardOptions = player.learnedGuards;
+  const stanceAllow = new Set(CREATE_STANCES.map((s) => s.id));
+  const guardAllow = new Set(CREATE_GUARDS.map((g) => g.id));
+  const stanceOptions = player.learnedStances.filter((id) => stanceAllow.has(id as typeof CREATE_STANCES[number]["id"]));
+  const guardOptions = player.learnedGuards.filter((id) => guardAllow.has(id as typeof CREATE_GUARDS[number]["id"]));
+  const stanceList = stanceOptions.length > 0 ? stanceOptions : player.learnedStances;
+  const guardList = guardOptions.length > 0 ? guardOptions : player.learnedGuards;
 
   const filtered = allPrepActions().filter((a) => {
     if (tutorial?.visibleMoveIds && !tutorial.visibleMoveIds.includes(a.id)) {
@@ -307,10 +383,19 @@ export function RoundPreparation({ onConfirm }: Props) {
         </aside>
       )}
 
+      {tutorial?.guardStanceHint && (
+        <aside
+          className="rounded-md border border-sky-400/30 bg-sky-500/10 p-3 text-sm"
+          data-testid="tutorial-guard-stance-hint"
+        >
+          {tutorial.guardStanceHint}
+        </aside>
+      )}
+
       <FighterStrip
         fighter={player}
         side="player"
-        styleEditable
+        styleEditable={!tutorial || tutorial.fightIndex >= 2}
         onStylePrev={() =>
           cycleStyle(-1, player.availableStyles, player.style)
         }
@@ -353,19 +438,25 @@ export function RoundPreparation({ onConfirm }: Props) {
         </button>
       </div>
 
-      <div className="flex flex-col gap-3">
-        <CycleControl
+      <div className="flex flex-col gap-4">
+        <OptionGrid
           label="Postura"
-          value={labelOf(STANCE_LABELS, plan.postura)}
-          onPrev={() => cycleStance(-1, stanceOptions)}
-          onNext={() => cycleStance(1, stanceOptions)}
+          options={stanceList}
+          value={plan.postura}
+          labels={STANCE_LABELS}
+          blurbs={STANCE_BLURBS}
+          locked={Boolean(tutorial?.lockStanceGuard)}
+          onPick={(id) => patchCurrentPlan({ postura: id })}
           testId="stance-picker"
         />
-        <CycleControl
+        <OptionGrid
           label="Guardia"
-          value={labelOf(GUARD_LABELS, plan.guardia)}
-          onPrev={() => cycleGuard(-1, guardOptions)}
-          onNext={() => cycleGuard(1, guardOptions)}
+          options={guardList}
+          value={plan.guardia}
+          labels={GUARD_LABELS}
+          blurbs={GUARD_BLURBS}
+          locked={Boolean(tutorial?.lockStanceGuard)}
+          onPick={(id) => patchCurrentPlan({ guardia: id })}
           testId="guard-picker"
         />
       </div>

@@ -1,9 +1,17 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
+import {
+  cityLabel,
+  countryLabel,
+  GYM_COUNTRIES,
+  citiesForCountry,
+} from "../../data/gymLocations";
+import { emptyGymLogo, logoPreviewUrl, type GymLogoSpec } from "../../data/gymLogo";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
+import { GymLogoComposer } from "./GymLogoComposer";
 
 const PLACEHOLDER_LOGO = "/sprites/icon-192.png";
 
@@ -14,17 +22,24 @@ export function CreateGymPage() {
   const navigate = useNavigate();
 
   const [name, setName] = useState("");
-  const [city, setCity] = useState("");
-  const [country, setCountry] = useState("");
-  const [logoUrl, setLogoUrl] = useState("");
+  const [countryId, setCountryId] = useState(GYM_COUNTRIES[0]?.id ?? "CL");
+  const cities = useMemo(() => citiesForCountry(countryId), [countryId]);
+  const [cityId, setCityId] = useState(cities[0]?.id ?? "");
+  const [logo, setLogo] = useState<GymLogoSpec>(() => emptyGymLogo());
   const [error, setError] = useState<string | null>(null);
+
+  function onCountry(next: string) {
+    setCountryId(next);
+    const list = citiesForCountry(next);
+    setCityId(list[0]?.id ?? "");
+  }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
 
-    if (!name.trim() || !city.trim() || !country.trim()) {
-      setError("Nombre, ciudad y país son obligatorios.");
+    if (!name.trim() || !countryId || !cityId) {
+      setError("Nombre, país y ciudad son obligatorios.");
       return;
     }
 
@@ -34,17 +49,19 @@ export function CreateGymPage() {
     }
 
     try {
-      // Ensure store is keyed to the auth uid (avoids silent no-op in commit).
       if (!useManagerStore.getState().uid) {
         loadForUid(user.uid);
       }
 
-      // Logo URL is optional — empty uses app icon placeholder.
+      const preview = logoPreviewUrl(logo) || PLACEHOLDER_LOGO;
       const saved = setGym({
         name,
-        city,
-        country,
-        logoUrl: logoUrl.trim() || PLACEHOLDER_LOGO,
+        city: cityLabel(countryId, cityId),
+        country: countryLabel(countryId),
+        countryId,
+        cityId,
+        logoUrl: preview,
+        logo,
       });
 
       if (!saved) {
@@ -52,10 +69,9 @@ export function CreateGymPage() {
         return;
       }
 
-      // Crear gym → directo a crear el primer (y único gratis) boxeador.
+      // Crear gym → directo a crear el primer boxeador.
       navigate("/boxeadores/nuevo?primer=1", { replace: true });
     } catch {
-      // Persist / id generation must never look like a dead button.
       setError("No se pudo guardar el gimnasio. Intenta de nuevo.");
     }
   }
@@ -67,7 +83,7 @@ export function CreateGymPage() {
       </p>
       <h1 className="mt-4 font-display text-2xl">Tu primer gimnasio</h1>
       <p className="mt-1 text-sm text-[var(--color-muted)]">
-        Nombre, ciudad, país y un logo (URL opcional o placeholder).
+        País y ciudad, nombre, y un logo de 3 capas.
       </p>
 
       <form
@@ -82,41 +98,44 @@ export function CreateGymPage() {
           onChange={setName}
           placeholder="Gimnasio Centro"
         />
-        <AuthField
-          id="gym-city"
-          label="Ciudad"
-          value={city}
-          onChange={setCity}
-          placeholder="Santiago"
-        />
-        <AuthField
-          id="gym-country"
-          label="País"
-          value={country}
-          onChange={setCountry}
-          placeholder="Chile"
-        />
-        <AuthField
-          id="gym-logo"
-          label="Logo (URL opcional)"
-          value={logoUrl}
-          onChange={setLogoUrl}
-          required={false}
-          placeholder="https://… o vacío para placeholder"
-        />
 
-        <div className="flex items-center gap-3 rounded-md border border-white/10 bg-white/5 p-3">
-          <img
-            src={logoUrl.trim() || PLACEHOLDER_LOGO}
-            alt=""
-            className="h-14 w-14 rounded-md object-cover bg-black/40"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = PLACEHOLDER_LOGO;
-            }}
-          />
-          <p className="text-xs text-[var(--color-muted)]">
-            Vista previa del logo. Si la URL falla, usamos el icono de la app.
-          </p>
+        <label className="flex flex-col gap-1 text-sm" htmlFor="gym-country">
+          <span className="text-[var(--color-muted)]">País</span>
+          <select
+            id="gym-country"
+            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+            value={countryId}
+            onChange={(e) => onCountry(e.target.value)}
+            data-testid="gym-country"
+          >
+            {GYM_COUNTRIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm" htmlFor="gym-city">
+          <span className="text-[var(--color-muted)]">Ciudad</span>
+          <select
+            id="gym-city"
+            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+            value={cityId}
+            onChange={(e) => setCityId(e.target.value)}
+            data-testid="gym-city"
+          >
+            {cities.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div>
+          <p className="mb-2 text-sm text-[var(--color-muted)]">Logo (3 capas)</p>
+          <GymLogoComposer value={logo} onChange={setLogo} />
         </div>
 
         {error && (
@@ -125,7 +144,7 @@ export function CreateGymPage() {
           </p>
         )}
 
-        <Button type="submit" className="w-full">
+        <Button type="submit" className="w-full" data-testid="gym-create-submit">
           Crear gimnasio
         </Button>
       </form>

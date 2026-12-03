@@ -5,10 +5,17 @@ import { Modal } from "../common/Modal";
 
 type Props = {
   days: CalendarDay[];
+  /** Called when the player opens a day marked with tutorial T. */
+  onTutorialDayOpen?: (day: CalendarDay) => void;
 };
 
-export function WeekCalendar({ days }: Props) {
+export function WeekCalendar({ days, onTutorialDayOpen }: Props) {
   const [open, setOpen] = useState<CalendarDay | null>(null);
+
+  function openDay(day: CalendarDay) {
+    setOpen(day);
+    if (day.hasTutorial) onTutorialDayOpen?.(day);
+  }
 
   return (
     <>
@@ -27,13 +34,14 @@ export function WeekCalendar({ days }: Props) {
             data-today={day.isToday ? "true" : "false"}
             data-marker={day.marker}
             data-has-fight={day.hasFight ? "true" : "false"}
+            data-tutorial={day.hasTutorial ? "true" : "false"}
             aria-label={`${day.dateLabel}: ${day.summary}`}
             className={`flex min-h-[5.5rem] flex-col rounded-md border p-1.5 text-left text-[10px] leading-tight sm:text-xs ${
               day.isToday
                 ? "border-brand bg-brand/15"
                 : "border-white/10 bg-black/20"
             }`}
-            onClick={() => setOpen(day)}
+            onClick={() => openDay(day)}
           >
             <p
               className={`font-semibold uppercase tracking-wide ${
@@ -45,7 +53,15 @@ export function WeekCalendar({ days }: Props) {
             <p className="mt-0.5 font-display text-sm sm:text-base">
               {day.date.split("-")[2]}
             </p>
-            {day.hasFight && (
+            {day.hasTutorial && (
+              <p
+                className="mt-1 text-center font-display text-lg leading-none text-amber-300"
+                data-testid={`calendar-tutorial-${day.index}`}
+              >
+                T
+              </p>
+            )}
+            {day.hasFight && !day.hasTutorial && (
               <p
                 className="mt-1 text-center text-[9px] font-semibold uppercase tracking-wide text-amber-300 sm:text-[10px]"
                 data-testid={`calendar-pelea-${day.index}`}
@@ -63,15 +79,17 @@ export function WeekCalendar({ days }: Props) {
                 ?
               </p>
             )}
-            <p
-              className={`mt-auto pt-1 text-center font-display text-lg leading-none ${
-                day.marker === "event" ? "text-sky-400" : "text-red-400"
-              }`}
-              data-testid={`calendar-marker-${day.index}`}
-              aria-hidden
-            >
-              {day.marker === "event" ? "●" : "−"}
-            </p>
+            {!day.hasTutorial && (
+              <p
+                className={`mt-auto pt-1 text-center font-display text-lg leading-none ${
+                  day.marker === "event" ? "text-sky-400" : "text-red-400"
+                }`}
+                data-testid={`calendar-marker-${day.index}`}
+                aria-hidden
+              >
+                {day.marker === "event" ? "●" : "−"}
+              </p>
+            )}
           </button>
         ))}
       </div>

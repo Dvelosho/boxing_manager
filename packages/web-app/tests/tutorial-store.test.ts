@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getSpecialEvent } from "@boxing-manager/sim-core/career";
 import {
-  TUTORIAL_STYLES,
+  remainingBasicMoves,
   tutorialConfig,
 } from "@boxing-manager/sim-core/tutorial";
 import { useManagerStore } from "../src/stores/managerStore";
@@ -16,6 +16,8 @@ function seedGym() {
     name: "Gym Tutorial",
     city: "Santiago",
     country: "Chile",
+    countryId: "CL",
+    cityId: "santiago",
   });
   useManagerStore.setState({
     gameDate: "2026-04-01",
@@ -34,54 +36,53 @@ function firstBoxer() {
   return store().addBoxer({
     name: "Nico Rojas",
     nickname: "El Novato",
-    weightClass: "ligero",
+    weightClass: "welter",
     fuerza: 50,
     agilidad: 55,
     vitalidad: 48,
     style: "estilista",
-    learnedGuards: ["alta", "baja"],
-    skills: { jab: 35, cross: 32, hook: 28, uppercut: 25 },
+    learnedGuards: ["alta", "philly_shell", "peek_a_boo", "cruzada"],
+    learnedStances: ["orthodox", "southpaw"],
+    skills: { jab: 35, cross: 32 },
     age: 20,
+    heightCm: 175,
+    tutorialChosenMoves: ["jab", "cross"],
   });
 }
 
-describe("tutorial torneo post-onboarding", () => {
+describe("tutorial v2 post-onboarding", () => {
   beforeEach(() => {
     seedGym();
   });
 
-  it("al crear el primer boxeador llega el correo de invitación", () => {
+  it("al crear el primer boxeador llega el correo de intro", () => {
     const boxer = firstBoxer();
     const tutorial = store().tutorial;
     expect(tutorial.status).toBe("offered");
     expect(tutorial.boxerId).toBe(boxer.id);
+    expect(tutorial.chosenMoves).toEqual(["jab", "cross"]);
+    expect(tutorial.nutritionLocked).toBe(true);
     const mail = store().mailbox.items.find((m) => m.kind === "tutorial");
     expect(mail?.status).toBe("pendiente");
     expect(mail?.payload.boxerId).toBe(boxer.id);
   });
 
-  it("aceptar agenda 3 peleas fijas con premios iguales gane/pierda", () => {
+  it("aceptar agenda pelea 1 sin avanzar gameDate; pelea 2 después del train", () => {
     firstBoxer();
     const mail = store().mailbox.items.find((m) => m.kind === "tutorial")!;
     const res = store().acceptTutorial(mail.id);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.fightIds).toHaveLength(3);
+    expect(res.fightIds).toHaveLength(1);
     expect(store().tutorial.status).toBe("active");
-    expect(store().tutorial.phase).toBe("intro");
+    expect(store().tutorial.phase).toBe("manager_talk");
     expect(store().tutorial.nutritionLocked).toBe(true);
+    expect(store().gameDate).toBe("2026-04-01");
 
-    const events = res.fightIds.map((id) => store().getEvent(id)!);
-    expect(events.map((e) => e.date)).toEqual([
-      "2026-04-01",
-      "2026-04-03",
-      "2026-04-05",
-    ]);
-    for (const e of events) {
-      const special = getSpecialEvent(e.specialEventId!);
-      expect(special?.fixedPrize).toBe(special?.loserPrize);
-    }
-    expect(store().tutorial.rivalIds).toHaveLength(3);
+    const event = store().getEvent(res.fightIds[0]!)!;
+    expect(event.date).toBe("2026-04-01");
+    const special = getSpecialEvent(event.specialEventId!);
+    expect(special?.fixedPrize).toBe(special?.loserPrize);
   });
 
   it("skip cancela el tutorial desde offered o active", () => {
@@ -96,13 +97,9 @@ describe("tutorial torneo post-onboarding", () => {
     store().acceptTutorial(mail.id);
     expect(store().skipTutorial().ok).toBe(true);
     expect(store().tutorial.status).toBe("skipped");
-    for (const id of store().tutorial.fightIds) {
-      const e = store().getEvent(id);
-      expect(e?.status === "withdrawn" || e?.status === "done").toBe(true);
-    }
   });
 
-  it("intro → pelea 1 → train +2 días → pelea 2; nutrición bloqueada", () => {
+  it("flujo: charla → pelea 1 → train (sin gameDate) → pelea 2 → premio → calendario", () => {
     const boxer = firstBoxer();
     const mail = store().mailbox.items.find((m) => m.kind === "tutorial")!;
     store().acceptTutorial(mail.id);
@@ -119,65 +116,58 @@ describe("tutorial torneo post-onboarding", () => {
       outcome: "win",
       method: "decision",
       summary: "Victoria tutorial",
+      punches: { player: 40, rival: 28 },
+      knockdowns: { player: 1, rival: 0 },
       finishedAt: new Date().toISOString(),
     });
+    expect(store().tutorial.phase).toBe("post_fight1");
+    expect(store().gameDate).toBe("2026-04-01");
+
+    expect(store().acknowledgeTutorialPostFight1().ok).toBe(true);
     expect(store().tutorial.phase).toBe("train1");
 
+    const needed = remainingBasicMoves(["jab", "cross"]);
+    expect(needed).toEqual(["hook", "uppercut"]);
     const before = store().getBoxer(boxer.id)!;
-    const train = store().runTutorialTraining();
+    const train = store().runTutorialTraining(needed);
     expect(train.ok).toBe(true);
     if (!train.ok) return;
-    expect(store().gameDate).toBe("2026-04-03");
+    expect(store().gameDate).toBe("2026-04-01");
     expect(store().tutorial.phase).toBe("fight2");
+    expect(store().tutorial.fightIds).toHaveLength(2);
     const after = store().getBoxer(boxer.id)!;
     expect(after.agilidad).toBe(
       before.agilidad + tutorialConfig.trainingPrimaryGain.agilidad,
     );
-    expect(train.nextEventId).toBe(store().tutorial.fightIds[1]);
-  });
+    expect(after.skills.hook).toBeGreaterThan(0);
+    expect(after.skills.uppercut).toBeGreaterThan(0);
+    expect(
+      store().mailbox.items.some(
+        (m) => m.kind === "tutorial" && m.payload.variant === "training_report",
+      ),
+    ).toBe(true);
 
-  it("pelea 3 paga bonus de torneo gane o pierda y desbloquea nutrición", () => {
-    firstBoxer();
-    const mail = store().mailbox.items.find((m) => m.kind === "tutorial")!;
-    store().acceptTutorial(mail.id);
-    store().acknowledgeTutorialIntro();
-    const fightIds = store().tutorial.fightIds;
-    for (const id of fightIds.slice(0, 2)) {
-      store().finishEvent(id!, {
-        outcome: "win",
-        method: "decision",
-        summary: "ok",
-        finishedAt: new Date().toISOString(),
-      });
-      store().runTutorialTraining();
-    }
-    expect(store().tutorial.phase).toBe("fight3");
-    expect(TUTORIAL_STYLES.length).toBeGreaterThanOrEqual(4);
-
-    const cashBefore = store().gymState.cash;
-    store().finishEvent(fightIds[2]!, {
-      outcome: "loss",
+    const event2 = store().getEvent(train.nextEventId)!;
+    store().finishEvent(event2.id, {
+      outcome: "win",
       method: "decision",
-      summary: "derrota final",
+      summary: "Victoria tutorial 2",
+      punches: { player: 55, rival: 40 },
+      knockdowns: { player: 0, rival: 1 },
       finishedAt: new Date().toISOString(),
     });
-    expect(store().tutorial.status).toBe("completed");
+    expect(store().tutorial.phase).toBe("calendar_discover");
     expect(store().tutorial.tournamentBonusPaid).toBe(true);
-    expect(store().tutorial.nutritionLocked).toBe(false);
-    expect(store().gymState.cash).toBeGreaterThanOrEqual(
-      cashBefore + tutorialConfig.prizes.tournamentBonus,
-    );
-  });
+    expect(store().gameDate).toBe("2026-04-01");
+    expect(
+      store().mailbox.items.some(
+        (m) => m.kind === "tutorial" && m.payload.variant === "prize",
+      ),
+    ).toBe(true);
 
-  it("syncTutorialRivalStyle aplica el matchup fuego/planta", () => {
-    firstBoxer();
-    const mail = store().mailbox.items.find((m) => m.kind === "tutorial")!;
-    store().acceptTutorial(mail.id);
-    useManagerStore.setState({
-      tutorial: { ...store().tutorial, phase: "fight3" },
-    });
-    expect(store().syncTutorialRivalStyle("estilista").ok).toBe(true);
-    const rivalId = store().tutorial.rivalIds[2]!;
-    expect(store().getBoxer(rivalId)?.style).toBe("fajador");
+    expect(store().discoverTutorialCalendar().ok).toBe(true);
+    expect(store().tutorial.status).toBe("completed");
+    expect(store().tutorial.nutritionLocked).toBe(false);
+    expect(store().tutorial.calendarDiscovered).toBe(true);
   });
 });

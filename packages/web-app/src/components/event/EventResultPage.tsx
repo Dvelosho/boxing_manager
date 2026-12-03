@@ -29,22 +29,17 @@ export function EventResultPage() {
   let tutorialCopy: string | null = null;
   let tutorialCta: { to: string; label: string } | null = null;
   if (isTutorialFight && last === 1) {
-    tutorialCopy = tutorialConfig.copy.afterFight1;
+    tutorialCopy = tutorialConfig.postFight1;
     tutorialCta = {
-      to: `/entrenamiento?boxeador=${event.boxerId}&tutorial=1`,
-      label: "Ir a entrenar",
+      to: "/",
+      label: "Continuar",
     };
   } else if (isTutorialFight && last === 2) {
-    tutorialCopy = tutorialConfig.copy.afterFight2;
+    tutorialCopy = tutorialConfig.copy.prizeBody;
     tutorialCta = {
-      to: `/entrenamiento?boxeador=${event.boxerId}&tutorial=1`,
-      label: "Avanzar 2 días",
+      to: "/",
+      label: "Ver calendario (T)",
     };
-  } else if (isTutorialFight && last === 3) {
-    tutorialCopy =
-      result?.outcome === "win"
-        ? tutorialConfig.copy.afterFight3Win
-        : tutorialConfig.copy.afterFight3Loss;
   }
 
   return (
@@ -82,9 +77,10 @@ export function EventResultPage() {
           data-testid="tutorial-result-hint"
         >
           <p>{tutorialCopy}</p>
-          {last === 3 && tutorial.tournamentBonusPaid && (
+          {last === 2 && tutorial.tournamentBonusPaid && (
             <p className="mt-2 text-xs text-[var(--color-muted)]">
-              Bonus de torneo: {formatMoney(tournamentBonusAmount())}
+              Bonus tutorial: {formatMoney(tournamentBonusAmount())} · revisá el
+              correo-premio
             </p>
           )}
           {tutorialCta && (

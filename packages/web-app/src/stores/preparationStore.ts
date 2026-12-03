@@ -80,7 +80,7 @@ const defaultPlayer = (): PrepFighterCard => ({
   // New boxers start with one style; demo allows two to exercise the selector.
   availableStyles: ["estilista", "fajador"],
   learnedStances: ["orthodox", "southpaw"],
-  learnedGuards: ["alta", "baja", "philly_shell", "flexible"],
+  learnedGuards: ["alta", "philly_shell", "peek_a_boo", "cruzada"],
   skills: {
     jab: 40,
     cross: 35,
@@ -99,7 +99,7 @@ const defaultRival = (): PrepFighterCard => ({
   style: "contragolpeador",
   availableStyles: ["contragolpeador"],
   learnedStances: ["orthodox", "southpaw"],
-  learnedGuards: ["alta", "baja"],
+  learnedGuards: ["alta", "philly_shell"],
   skills: {
     jab: 35,
     cross: 30,
@@ -111,9 +111,15 @@ export type PrepTutorialOpts = {
   /** How many move slots are interactive (fight 2 → 3). */
   activeSlotCount: number;
   showComboSlot: boolean;
-  /** Restrict picker to these move ids (fight 2 basics). */
+  /** Restrict picker to these move ids (fight 1 chosen / fight 2 basics). */
   visibleMoveIds: string[] | null;
   introHint: string | null;
+  /** Short copy explaining how guard/stance affect the sim. */
+  guardStanceHint: string | null;
+  /** Lock stance/guard to the tutorial defaults (fight 1). */
+  lockStanceGuard: boolean;
+  defaultStance: string;
+  defaultGuard: string;
 };
 
 type PreparationStore = {
@@ -318,14 +324,29 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   }) => {
     const totalRounds = Math.min(12, Math.max(1, rounds));
     const postura =
-      primaryPreset?.plan.postura ?? player.learnedStances[0] ?? "orthodox";
+      tutorial?.defaultStance ??
+      primaryPreset?.plan.postura ??
+      player.learnedStances[0] ??
+      "orthodox";
     const guardia =
-      primaryPreset?.plan.guardia ?? player.learnedGuards[0] ?? "alta";
+      tutorial?.defaultGuard ??
+      primaryPreset?.plan.guardia ??
+      player.learnedGuards[0] ??
+      "alta";
     let plansByRound = buildPlans(totalRounds, postura, guardia);
-    if (primaryPreset) {
+    if (primaryPreset && !tutorial?.lockStanceGuard) {
       plansByRound = {};
       for (let r = 1; r <= totalRounds; r++) {
         plansByRound[String(r)] = { ...primaryPreset.plan };
+      }
+    } else if (primaryPreset && tutorial?.lockStanceGuard) {
+      plansByRound = {};
+      for (let r = 1; r <= totalRounds; r++) {
+        plansByRound[String(r)] = {
+          ...primaryPreset.plan,
+          postura,
+          guardia,
+        };
       }
     }
     set({

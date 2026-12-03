@@ -1,7 +1,14 @@
 /**
  * Catalog + helpers for novice boxer creation (web-app).
- * Moves/guards chosen here become the only unlocked options in prep.
+ * Moves chosen here become the only unlocked options in fight-1 prep.
+ * Tutorial UX exposes 4 guards + 2 stances from sim-core tutorial config.
  */
+
+import {
+  TUTORIAL_GUARDS,
+  TUTORIAL_STANCES,
+  tutorialConfig,
+} from "@boxing-manager/sim-core/tutorial";
 
 export const CREATE_MOVES = [
   { id: "jab", label: "Jab" },
@@ -12,26 +19,41 @@ export const CREATE_MOVES = [
 
 export type CreateMoveId = (typeof CREATE_MOVES)[number]["id"];
 
-/** Six create-time guards (subset / extension of sim-core catalog). */
+/** Create-time / tutorial UI guards (4). */
 export const CREATE_GUARDS = [
   { id: "alta", label: "Guardia alta" },
   { id: "philly_shell", label: "Philly Shell" },
   { id: "peek_a_boo", label: "Peek-a-Boo" },
-  { id: "baja", label: "Guardia baja" },
   { id: "cruzada", label: "Guardia cruzada" },
-  { id: "larga", label: "Guardia larga" },
 ] as const;
 
 export type CreateGuardId = (typeof CREATE_GUARDS)[number]["id"];
 
+export const CREATE_STANCES = [
+  { id: "orthodox", label: "Orthodox" },
+  { id: "southpaw", label: "Southpaw" },
+] as const;
+
 export const CREATE_MOVE_COUNT = 2;
-export const CREATE_GUARD_COUNT = 2;
+/** Guards are no longer picked at create; tutorial unlocks the curated 4. */
+export const CREATE_GUARD_COUNT = 0;
 
 /** Novice skill level when a move is unlocked at creation. */
 export const NOVICE_MOVE_SKILL = 30;
 
-/** Fixed age for manual creation only (scouting / rivals keep their own ages). */
+/** Fixed age for non-tutorial manual creation. */
 export const MANUAL_CREATE_AGE = 18;
+
+/** Tutorial first boxer: fixed novice body. */
+export const TUTORIAL_FIRST_BOXER = {
+  age: tutorialConfig.firstBoxer.age,
+  heightCm: tutorialConfig.firstBoxer.heightCm,
+  weightClass: tutorialConfig.firstBoxer.weightClass,
+} as const;
+
+/** Default learned guards / stances for tutorial boxers. */
+export const TUTORIAL_LEARNED_GUARDS = [...TUTORIAL_GUARDS];
+export const TUTORIAL_LEARNED_STANCES = [...TUTORIAL_STANCES];
 
 /** Default internal style (UI picker removed for novices). */
 export const DEFAULT_BOXER_STYLE = "estilista";

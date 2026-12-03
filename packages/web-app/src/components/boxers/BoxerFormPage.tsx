@@ -1,8 +1,6 @@
 import { FormEvent, useMemo, useRef, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  CREATE_GUARD_COUNT,
-  CREATE_GUARDS,
   CREATE_MOVE_COUNT,
   CREATE_MOVES,
   DEFAULT_BOXER_STYLE,
@@ -14,6 +12,9 @@ import {
   skillsFromMoves,
   STAT_INFO,
   togglePick,
+  TUTORIAL_FIRST_BOXER,
+  TUTORIAL_LEARNED_GUARDS,
+  TUTORIAL_LEARNED_STANCES,
 } from "../../data/boxerCreate";
 import { targetLabel, formatLevel } from "../../data/trainingLabels";
 import {
@@ -40,7 +41,9 @@ const PRIMARY_POOL = 30;
 
 export function BoxerFormPage() {
   const { id } = useParams<{ id: string }>();
+  const [params] = useSearchParams();
   const isNew = !id || id === "nuevo";
+  const isTutorialFirst = isNew && params.get("primer") === "1";
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const addBoxer = useManagerStore((s) => s.addBoxer);
   const updateBoxer = useManagerStore((s) => s.updateBoxer);
@@ -60,16 +63,23 @@ export function BoxerFormPage() {
     return keys.length > 0 ? keys : ["jab", "cross"];
   }, [existing]);
 
+  const fixedAge = isTutorialFirst
+    ? TUTORIAL_FIRST_BOXER.age
+    : isNew
+      ? MANUAL_CREATE_AGE
+      : (existing?.age ?? MANUAL_CREATE_AGE);
+  const fixedClass = isTutorialFirst
+    ? TUTORIAL_FIRST_BOXER.weightClass
+    : (existing?.weightClass ?? DEFAULT_WEIGHT_CLASS);
+  const fixedHeight = isTutorialFirst
+    ? TUTORIAL_FIRST_BOXER.heightCm
+    : (existing?.heightCm ?? defaultHeight(fixedClass, fixedAge));
+
   const [name, setName] = useState(existing?.name ?? "");
   const [nickname, setNickname] = useState(existing?.nickname ?? "");
-  const [weightClass, setWeightClass] = useState(
-    existing?.weightClass ?? DEFAULT_WEIGHT_CLASS,
-  );
-  // Manual creation always starts at 18; edit keeps the saved age (calendar).
-  const age = isNew ? MANUAL_CREATE_AGE : (existing?.age ?? MANUAL_CREATE_AGE);
-  const [heightCm, setHeightCm] = useState(
-    existing?.heightCm ?? defaultHeight(DEFAULT_WEIGHT_CLASS, age),
-  );
+  const [weightClass, setWeightClass] = useState(fixedClass);
+  const age = fixedAge;
+  const [heightCm, setHeightCm] = useState(fixedHeight);
   const [complexion, setComplexion] = useState(
     existing?.complexion ?? bodyConfig.defaultComplexion,
   );
@@ -83,21 +93,16 @@ export function BoxerFormPage() {
   const [moves, setMoves] = useState<string[]>(
     existingMoves.slice(0, CREATE_MOVE_COUNT),
   );
-  const [guards, setGuards] = useState<string[]>(
-    (existing?.learnedGuards ?? ["alta", "baja"]).slice(0, CREATE_GUARD_COUNT),
-  );
   const [statInfoOpen, setStatInfoOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const freeBoxerUsed = useManagerStore((s) => s.freeBoxerUsed());
-  // Snapshot on mount: after Crear, roster grows before navigate — don't bounce mid-submit.
   const freeCreateBlocked = useRef(isNew && freeBoxerUsed);
 
   if (!isNew && (!existing || existing.isRival)) {
     return <Navigate to="/boxeadores" replace />;
   }
 
-  // After the free first boxer, only scouts/fichajes add roster members.
   if (isNew && freeCreateBlocked.current) {
     return <Navigate to="/ojeador" replace />;
   }
@@ -130,6 +135,7 @@ export function BoxerFormPage() {
   const weightKg = baseWeight(heightCm, complexion, weightClass);
 
   function pickClass(next: string) {
+    if (isTutorialFirst) return;
     setWeightClass(next);
     const range = heightRange(next, age);
     const h = Math.min(range.maxCm, Math.max(range.minCm, heightCm));
@@ -137,6 +143,7 @@ export function BoxerFormPage() {
   }
 
   function pickHeight(h: number) {
+    if (isTutorialFirst) return;
     setHeightCm(h);
   }
 
@@ -154,29 +161,32 @@ export function BoxerFormPage() {
       setError(`Elige exactamente ${CREATE_MOVE_COUNT} movimientos.`);
       return;
     }
-    if (isNew && guards.length !== CREATE_GUARD_COUNT) {
-      setError(`Elige exactamente ${CREATE_GUARD_COUNT} guardias.`);
-      return;
-    }
     const payload = {
       name,
       nickname,
-      weightClass,
-      heightCm,
-      reachCm,
+      weightClass: isTutorialFirst ? TUTORIAL_FIRST_BOXER.weightClass : weightClass,
+      heightCm: isTutorialFirst ? TUTORIAL_FIRST_BOXER.heightCm : heightCm,
+      reachCm: reachFromHeight(
+        isTutorialFirst ? TUTORIAL_FIRST_BOXER.heightCm : heightCm,
+      ),
       complexion,
       style: existing?.style ?? DEFAULT_BOXER_STYLE,
-      age,
+      age: isTutorialFirst ? TUTORIAL_FIRST_BOXER.age : age,
       fuerza,
       agilidad,
       vitalidad,
-      learnedGuards: guards,
+      learnedGuards: isTutorialFirst
+        ? TUTORIAL_LEARNED_GUARDS
+        : (existing?.learnedGuards ?? TUTORIAL_LEARNED_GUARDS),
+      learnedStances: isTutorialFirst
+        ? TUTORIAL_LEARNED_STANCES
+        : (existing?.learnedStances ?? TUTORIAL_LEARNED_STANCES),
       skills: skillsFromMoves(moves, NOVICE_MOVE_SKILL),
+      ...(isTutorialFirst ? { tutorialChosenMoves: moves } : {}),
     };
     if (isNew) {
       addBoxer(payload);
     } else if (id) {
-      // Stats, moves and guards evolve with training: never reset them here.
       updateBoxer(id, {
         name: name.trim(),
         nickname: nickname.trim(),
@@ -185,7 +195,7 @@ export function BoxerFormPage() {
         complexion,
       });
     }
-    navigate("/boxeadores");
+    navigate(isTutorialFirst ? "/" : "/boxeadores");
   }
 
   return (
@@ -195,12 +205,18 @@ export function BoxerFormPage() {
           ← Boxeadores
         </Link>
         <h1 className="mt-2 font-display text-2xl">
-          {isNew ? "Nuevo boxeador" : "Editar boxeador"}
+          {isTutorialFirst
+            ? "Tu primer boxeador"
+            : isNew
+              ? "Nuevo boxeador"
+              : "Editar boxeador"}
         </h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          {isNew
-            ? `Primarios base ${PRIMARY_BASE}; reparte ${PRIMARY_POOL} puntos extra. Novato: ${CREATE_MOVE_COUNT} golpes y ${CREATE_GUARD_COUNT} guardias.`
-            : "Stats, golpes y guardias evolucionan con el entrenamiento."}
+          {isTutorialFirst
+            ? `Novato fijo: ${TUTORIAL_FIRST_BOXER.age} años · ${TUTORIAL_FIRST_BOXER.heightCm} cm · welter. Elegí 2 de 4 golpes básicos; la contextura es cosmética.`
+            : isNew
+              ? `Primarios base ${PRIMARY_BASE}; reparte ${PRIMARY_POOL} puntos extra. Novato: ${CREATE_MOVE_COUNT} golpes.`
+              : "Stats, golpes y guardias evolucionan con el entrenamiento."}
         </p>
       </div>
 
@@ -260,64 +276,115 @@ export function BoxerFormPage() {
           </Button>
         </div>
 
-        <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-weight">
-          <span className="font-semibold">Categoría</span>
-          <select
-            id="boxer-weight"
-            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3 disabled:opacity-60"
-            value={weightClass}
-            disabled={!isNew}
-            onChange={(e) => pickClass(e.target.value)}
+        {isTutorialFirst ? (
+          <div
+            className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+            data-testid="tutorial-boxer-fixed"
           >
-            {weightClassOptions().map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.label}
+            <p>
+              Categoría: <span className="font-semibold">Welter</span>
+            </p>
+            <p className="mt-1">
+              Edad: <span className="font-semibold">{age} años</span>
+            </p>
+            <p className="mt-1">
+              Altura: <span className="font-semibold">{formatCm(heightCm)}</span>
+              {" · "}
+              Alcance: <span className="font-semibold">{formatCm(reachCm)}</span>
+            </p>
+            <p className="mt-1 text-xs text-[var(--color-muted)]">
+              Límite welter: {classLimitText(weightClass)}
+            </p>
+          </div>
+        ) : (
+          <>
+            <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-weight">
+              <span className="font-semibold">Categoría</span>
+              <select
+                id="boxer-weight"
+                className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3 disabled:opacity-60"
+                value={weightClass}
+                disabled={!isNew}
+                onChange={(e) => pickClass(e.target.value)}
+              >
+                {weightClassOptions().map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.label}
+                  </option>
+                ))}
+              </select>
+              <span
+                className="text-xs text-[var(--color-muted)]"
+                data-testid="weight-range"
+              >
+                Límite de la categoría: {classLimitText(weightClass)}
+                {isNew ? "" : ". No se cambia después de crearlo."}
+              </span>
+            </label>
+
+            <div
+              className="flex flex-col gap-3 rounded-md border border-white/10 bg-white/5 p-3"
+              data-testid="body-picker"
+            >
+              <RangeField
+                id="boxer-height"
+                label="Altura"
+                value={heightCm}
+                min={heights.minCm}
+                max={heights.maxCm}
+                display={formatCm(heightCm)}
+                onChange={pickHeight}
+              />
+              <p
+                className="-mt-1 text-xs text-[var(--color-muted)]"
+                data-testid="height-reach-help"
+              >
+                La altura fija el alcance ({formatCm(reachCm)}) y, con la
+                complexión, el peso.
+              </p>
+              <div className="text-sm" data-testid="boxer-reach-readonly">
+                <span className="font-semibold">Alcance</span>
+                <p className="text-[var(--color-muted)]">{formatCm(reachCm)}</p>
+              </div>
+            </div>
+
+            {isNew ? (
+              <div className="text-sm" data-testid="boxer-age-fixed">
+                <span className="font-semibold">Edad</span>
+                <p className="text-[var(--color-muted)]">
+                  {MANUAL_CREATE_AGE} años al crear. Luego avanza con el
+                  calendario de carrera.
+                </p>
+              </div>
+            ) : (
+              <div className="text-sm" data-testid="boxer-age-readonly">
+                <span className="font-semibold">Edad</span>
+                <p className="text-[var(--color-muted)]">
+                  {existing?.age} años (avanza con el calendario)
+                </p>
+              </div>
+            )}
+          </>
+        )}
+
+        <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-complexion">
+          <span className="font-semibold">
+            Complexión{isTutorialFirst ? " (cosmética)" : ""}
+          </span>
+          <select
+            id="boxer-complexion"
+            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
+            value={complexion}
+            onChange={(e) => setComplexion(e.target.value)}
+            data-testid="boxer-complexion"
+          >
+            {complexionOptions().map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
               </option>
             ))}
           </select>
-          <span
-            className="text-xs text-[var(--color-muted)]"
-            data-testid="weight-range"
-          >
-            Límite de la categoría: {classLimitText(weightClass)}
-            {isNew ? "" : ". No se cambia después de crearlo."}
-          </span>
-        </label>
-
-        <div className="flex flex-col gap-3 rounded-md border border-white/10 bg-white/5 p-3" data-testid="body-picker">
-          <RangeField
-            id="boxer-height"
-            label="Altura"
-            value={heightCm}
-            min={heights.minCm}
-            max={heights.maxCm}
-            display={formatCm(heightCm)}
-            onChange={pickHeight}
-          />
-          <p className="-mt-1 text-xs text-[var(--color-muted)]" data-testid="height-reach-help">
-            La altura fija el alcance ({formatCm(reachCm)}) y, con la complexión,
-            el peso. Más alcance ayuda con jab y cross desde lejos.
-          </p>
-          <div className="text-sm" data-testid="boxer-reach-readonly">
-            <span className="font-semibold">Alcance</span>
-            <p className="text-[var(--color-muted)]">{formatCm(reachCm)}</p>
-          </div>
-          <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-complexion">
-            <span className="font-semibold">Complexión</span>
-            <select
-              id="boxer-complexion"
-              className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
-              value={complexion}
-              onChange={(e) => setComplexion(e.target.value)}
-            >
-              {complexionOptions().map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="-mt-2 text-xs text-[var(--color-muted)]" data-testid="complexion-help">
+          <p className="text-xs text-[var(--color-muted)]" data-testid="complexion-help">
             {complexionHelp(complexion)}
           </p>
           <p className="text-sm" data-testid="body-weight">
@@ -325,27 +392,13 @@ export function BoxerFormPage() {
             <span className="text-xs text-[var(--color-muted)]">
               {" "}
               (según altura y complexión
-              {classLimitKg(weightClass) === null ? "" : `, límite ${classLimitKg(weightClass)} kg`})
+              {classLimitKg(weightClass) === null
+                ? ""
+                : `, límite ${classLimitKg(weightClass)} kg`}
+              )
             </span>
           </p>
-        </div>
-
-        {isNew ? (
-          <div className="text-sm" data-testid="boxer-age-fixed">
-            <span className="font-semibold">Edad</span>
-            <p className="text-[var(--color-muted)]">
-              {MANUAL_CREATE_AGE} años al crear. Luego avanza con el calendario
-              de carrera.
-            </p>
-          </div>
-        ) : (
-          <div className="text-sm" data-testid="boxer-age-readonly">
-            <span className="font-semibold">Edad</span>
-            <p className="text-[var(--color-muted)]">
-              {existing?.age} años (avanza con el calendario)
-            </p>
-          </div>
-        )}
+        </label>
 
         {!isNew && existing && (
           <div
@@ -416,7 +469,8 @@ export function BoxerFormPage() {
                 Movimientos ({moves.length}/{CREATE_MOVE_COUNT})
               </legend>
               <p className="mb-2 text-xs text-[var(--color-muted)]">
-                Elige exactamente {CREATE_MOVE_COUNT}. El resto queda bloqueado.
+                Elige exactamente {CREATE_MOVE_COUNT} de 4 básicos. El resto se
+                entrena en el tutorial.
               </p>
               <div className="flex flex-col gap-2">
                 {CREATE_MOVES.map((m) => {
@@ -449,45 +503,6 @@ export function BoxerFormPage() {
                 })}
               </div>
             </fieldset>
-
-            <fieldset data-testid="guard-picker">
-              <legend className="mb-2 font-semibold">
-                Guardias ({guards.length}/{CREATE_GUARD_COUNT})
-              </legend>
-              <p className="mb-2 text-xs text-[var(--color-muted)]">
-                Elige exactamente {CREATE_GUARD_COUNT} de 6.
-              </p>
-              <div className="flex flex-col gap-2">
-                {CREATE_GUARDS.map((g) => {
-                  const checked = guards.includes(g.id);
-                  const disabled =
-                    !checked && guards.length >= CREATE_GUARD_COUNT;
-                  return (
-                    <label
-                      key={g.id}
-                      className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
-                        checked
-                          ? "border-brand bg-brand/20"
-                          : "border-white/15 bg-black/20"
-                      } ${disabled ? "opacity-40" : ""}`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 accent-brand"
-                        checked={checked}
-                        disabled={disabled}
-                        onChange={() =>
-                          setGuards((prev) =>
-                            togglePick(prev, g.id, CREATE_GUARD_COUNT),
-                          )
-                        }
-                      />
-                      <span className="font-semibold">{g.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
           </>
         )}
 
@@ -497,7 +512,7 @@ export function BoxerFormPage() {
           </p>
         )}
 
-        <Button type="submit" className="w-full">
+        <Button type="submit" className="w-full" data-testid="boxer-create-submit">
           {isNew ? "Crear" : "Guardar"}
         </Button>
       </form>

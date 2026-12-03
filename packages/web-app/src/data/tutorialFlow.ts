@@ -1,10 +1,11 @@
 /**
- * Helpers for the post-onboarding tutorial tournament (store + UI).
+ * Helpers for tutorial v2 (store + UI).
  */
 import { normalizeWeightClassId } from "@boxing-manager/sim-core/body";
 import { generateRival, rivalSeed } from "@boxing-manager/sim-core/rivals";
 import {
   fightDateForIndex,
+  remainingBasicMoves,
   rivalStyleWeakTo,
   specialEventIdForFight,
   TUTORIAL_STYLES,
@@ -13,56 +14,69 @@ import {
 } from "@boxing-manager/sim-core/tutorial";
 import type { ManagerBoxer, ManagerEvent } from "./types";
 
-const FALLBACK_CLASS = "ligero";
+const FALLBACK_CLASS = "welter";
 
 export function tutorialWeightClass(boxer: ManagerBoxer): string {
   return normalizeWeightClassId(boxer.weightClass) ?? FALLBACK_CLASS;
 }
 
-/** Very weak rivals for tutorial fights 1–2. */
+/**
+ * Tutorial rivals: similar stats to the player (forced win handled in UI).
+ */
 export function makeTutorialRival(input: {
   key: string;
-  index: 1 | 2 | 3;
+  index: 1 | 2;
   weightClass: string;
   player: ManagerBoxer;
   style?: string;
 }): ReturnType<typeof generateRival> {
   const total =
     input.player.fuerza + input.player.agilidad + input.player.vitalidad;
-  const equal = input.index === 3;
-  const seed = rivalSeed(`${input.key}:tutorial`, input.index);
+  const seed = rivalSeed(`${input.key}:tutorial-v2`, input.index);
+  const delta = input.index === 1 ? 2 : 0;
   return generateRival({
     seed,
     weightClass: input.weightClass,
     difficulty: "facil",
     idPrefix: `rival-tutorial-${input.index}`,
     ...(input.style ? { style: input.style } : {}),
-    profile: equal
-      ? {
-          statTotal: [Math.max(90, total - 4), Math.max(95, total + 2)],
-          moveSkill: [28, 36],
-          moveCount: 3,
-          combosSkill: [20, 30],
-          popularity: [3, 8],
-          fights: [1, 3],
-          winRate: [0.3, 0.5],
-        }
-      : {
-          statTotal: [Math.max(70, total - 35), Math.max(80, total - 25)],
-          moveSkill: [18, 26],
-          moveCount: 2,
-          combosSkill: [10, 18],
-          popularity: [1, 4],
-          fights: [0, 2],
-          winRate: [0.2, 0.4],
-        },
+    profile: {
+      statTotal: [
+        Math.max(80, total - 4 - delta),
+        Math.max(85, total + 2 - delta),
+      ],
+      moveSkill: [28, 38],
+      moveCount: 3,
+      combosSkill: [15, 28],
+      popularity: [2, 8],
+      fights: [1, 4],
+      winRate: [0.35, 0.55],
+    },
   });
 }
 
-export function applyTutorialSkillGains(boxer: ManagerBoxer): ManagerBoxer {
+export function applyTutorialSkillGains(
+  boxer: ManagerBoxer,
+  moves?: readonly string[],
+): ManagerBoxer {
   const skills = { ...boxer.skills };
-  for (const [id, gain] of Object.entries(tutorialConfig.trainingSkillGain)) {
+  const targets = moves?.length
+    ? moves
+    : Object.keys(tutorialConfig.trainingSkillGain);
+  for (const id of targets) {
+    const gain = tutorialConfig.trainingSkillGain[id] ?? 3;
     skills[id] = Math.min(100, (skills[id] ?? 0) + gain);
+  }
+  // Ensure remaining basics are at least novice level after train.
+  for (const id of remainingBasicMoves(
+    Object.keys(boxer.skills).filter((k) =>
+      tutorialConfig.basicMoves.includes(k),
+    ),
+  )) {
+    if (!(id in skills)) skills[id] = 30;
+  }
+  for (const move of tutorialConfig.basicMoves) {
+    if (!(move in skills)) skills[move] = 30;
   }
   const g = tutorialConfig.trainingPrimaryGain;
   return {
@@ -82,19 +96,18 @@ export function defaultRivalStyleForTutorial(): string {
   return rivalStyleWeakTo(TUTORIAL_STYLES[0] ?? "estilista");
 }
 
-export function buildTutorialFightDates(startDate: string): [string, string, string] {
+/** Both fights share the frozen gameDate (isolated bubble). */
+export function buildTutorialFightDates(startDate: string): [string, string] {
   return [
     fightDateForIndex(startDate, 1),
     fightDateForIndex(startDate, 2),
-    fightDateForIndex(startDate, 3),
   ];
 }
 
-export function specialIds(): [string, string, string] {
+export function specialIds(): [string, string] {
   return [
     specialEventIdForFight(1),
     specialEventIdForFight(2),
-    specialEventIdForFight(3),
   ];
 }
 
@@ -107,4 +120,4 @@ export function tutorialEventDates(
     .filter((d): d is string => Boolean(d));
 }
 
-export { rivalStyleWeakTo, tutorialConfig, TUTORIAL_STYLES };
+export { rivalStyleWeakTo, tutorialConfig, TUTORIAL_STYLES, remainingBasicMoves };

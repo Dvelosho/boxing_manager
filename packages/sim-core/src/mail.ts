@@ -134,13 +134,39 @@ export type StoryOfferMail = MailBase & {
   payload: StoryOfferPayload;
 };
 
+export type TutorialMailVariant =
+  | "intro"
+  | "training_report"
+  | "fight_report"
+  | "prize";
+
+export type TutorialFightReport = {
+  punchesPlayer: number;
+  punchesRival: number;
+  knockdownsPlayer: number;
+  knockdownsRival: number;
+  result: string;
+};
+
+export type TutorialRewardSummary = {
+  cash: number;
+  fightPrizes: number;
+  bonus: number;
+  skillsNote: string;
+};
+
 export type TutorialMailPayload = {
   body: string;
   tournamentLabel: string;
   boxerId: string;
+  /** Defaults to intro for v1 saves. */
+  variant?: TutorialMailVariant;
+  fightIndex?: 1 | 2;
+  report?: TutorialFightReport;
+  rewards?: TutorialRewardSummary;
 };
 
-/** Invitation to the skippable post-onboarding tutorial tournament. */
+/** Tutorial mails: intro invite, training/fight reports, final prize. */
 export type TutorialMail = MailBase & {
   kind: "tutorial";
   sender: string;
