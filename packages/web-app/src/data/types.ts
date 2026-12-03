@@ -138,6 +138,8 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
   lefty?: boolean;
   /** Bonus to move-learning sessions (legend). */
   trainMovesBonus?: number;
+  /** Cartoon face id from the fixed create pool (`boxerFaces`). */
+  faceId?: string | null;
   createdAt: string;
 };
 

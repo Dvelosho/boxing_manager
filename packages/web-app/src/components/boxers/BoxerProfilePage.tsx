@@ -11,6 +11,7 @@ import {
 } from "../../data/fightHistory";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { BoxerFacePortrait } from "./BoxerFacePortrait";
 import { MovePresetsSection } from "./MovePresetsSection";
 import { StatRadar } from "./StatRadar";
 
@@ -126,6 +127,9 @@ export function BoxerProfilePage() {
 
   return (
     <section className="flex flex-col gap-6" data-testid="boxer-profile">
+      {boxer.faceId ? (
+        <BoxerFacePortrait faceId={boxer.faceId} className="mx-0" />
+      ) : null}
       <header
         className={
           injured

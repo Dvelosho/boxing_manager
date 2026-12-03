@@ -77,6 +77,9 @@ describe("CreateGymPage flow", () => {
     expect(
       screen.getByRole("heading", { name: /Tu primer gimnasio/i }),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("gym-create-welcome")).toHaveTextContent(
+      /Bienvenido a tu gym.*primer boxeador/i,
+    );
     expect(screen.getByTestId("gym-logo-composer")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Norte");

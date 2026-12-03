@@ -5,7 +5,6 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { sessionCost } from "@boxing-manager/sim-core/training";
-import { fightSalary } from "@boxing-manager/sim-core/gym";
 import { HomePage } from "../src/components/home/HomePage";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { EventResultPage } from "../src/components/event/EventResultPage";
@@ -52,16 +51,15 @@ function renderAt(path: string) {
 }
 
 describe("Home", () => {
-  it("muestra popularidad y sueldo de cada boxeador (caja va al header)", () => {
-    const b = seed(250);
+  it("Inicio limpio: sin finanzas, fama/sueldos ni crear boxeador (caja va al header)", () => {
+    seed(250);
     renderAt("/");
     expect(screen.queryByTestId("home-cash")).not.toBeInTheDocument();
     expect(screen.getByTestId("dev-advance-day")).toBeInTheDocument();
-    const row = screen.getByTestId(`home-economy-${b.id}`);
-    expect(within(row).getByTestId("home-popularity")).toHaveTextContent("5");
-    expect(within(row).getByTestId("home-salary")).toHaveTextContent(
-      `$${fightSalary(b.popularity)}`,
-    );
+    expect(screen.queryByTestId("home-gym")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("home-economy")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Nuevo boxeador/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Organizar pelea libre/i })).toBeInTheDocument();
   });
 
   it("avisa del préstamo mafioso al primer saldo negativo", () => {

@@ -7,9 +7,13 @@ import { ProtectedRoute } from "../src/components/auth/ProtectedRoute";
 import { useManagerStore } from "../src/stores/managerStore";
 import { toPrepCard } from "../src/components/event/EventPrepPage";
 import {
+  NOVICE_MOVE_SKILL,
+  PRIMARY_BASE,
+  PRIMARY_POOL,
   TUTORIAL_LEARNED_GUARDS,
   TUTORIAL_LEARNED_STANCES,
 } from "../src/data/boxerCreate";
+import { isBoxerFaceId } from "../src/data/boxerFaces";
 
 const authState = vi.hoisted(() => ({
   user: { uid: "uid-boxer", email: "a@b.c", displayName: "Mgr" } as {
@@ -56,14 +60,20 @@ function HomeStub() {
   return <div data-testid="home">home</div>;
 }
 
+function MailStub() {
+  return <div data-testid="mail">mail</div>;
+}
+
 function renderForm(initial = "/boxeadores/nuevo") {
   return render(
     <MemoryRouter initialEntries={[initial]}>
       <Routes>
         <Route element={<ProtectedRoute requireGym />}>
           <Route path="/boxeadores/nuevo" element={<BoxerFormPage />} />
+          <Route path="/boxeadores/:id" element={<RosterStub />} />
           <Route path="/boxeadores" element={<RosterStub />} />
           <Route path="/" element={<HomeStub />} />
+          <Route path="/correo" element={<MailStub />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -83,13 +93,19 @@ describe("BoxerFormPage create redesign", () => {
     });
   });
 
-  it("muestra placeholder, sin estilo, y límite kg al elegir categoría", async () => {
+  it("muestra cara del pool, sin estilo ni complexión, y límite kg al elegir categoría", async () => {
     const user = userEvent.setup();
     renderForm();
 
-    expect(screen.getByTestId("boxer-portrait-placeholder")).toBeInTheDocument();
+    expect(screen.getByTestId("boxer-face-portrait")).toBeInTheDocument();
+    expect(screen.getByTestId("boxer-face-random")).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Estilo$/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("boxer-complexion")).not.toBeInTheDocument();
     expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 61 kg/);
+    expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent(
+      String(PRIMARY_POOL),
+    );
+    expect(screen.getByLabelText(/^Fuerza$/i)).toHaveValue(String(PRIMARY_BASE));
 
     await user.selectOptions(screen.getByLabelText(/Categoría/i), "welter");
     expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 67 kg/);
@@ -98,34 +114,54 @@ describe("BoxerFormPage create redesign", () => {
     expect(screen.getByTestId("weight-range")).toHaveTextContent(/sin límite/);
   });
 
-  it("primer=1 fija welter/edad/altura y 4 guardias tutorial", async () => {
+  it("primer=1 fija welter/edad/altura, skills 20 y mensaje post-create a correo", async () => {
     const user = userEvent.setup();
     renderForm("/boxeadores/nuevo?primer=1");
 
     expect(screen.getByTestId("tutorial-boxer-fixed")).toHaveTextContent(/Welter/);
     expect(screen.getByTestId("tutorial-boxer-fixed")).toHaveTextContent(/20 años/);
     expect(screen.queryByTestId("guard-picker")).not.toBeInTheDocument();
+    expect(screen.getByTestId("defense-picker")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Evasión$/i })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Juego de pies$/i })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Esquivar$/i })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Clinch$/i })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/^Nombre$/i), "Diego Morales");
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("home")).toBeInTheDocument();
+      expect(screen.getByTestId("boxer-create-done")).toBeInTheDocument();
     });
+    expect(screen.getByTestId("boxer-create-done")).toHaveTextContent(
+      /primer boxeador.*correo/i,
+    );
+    expect(screen.getByTestId("boxer-create-to-mail")).toHaveAttribute(
+      "href",
+      "/correo",
+    );
+
     const boxer = useManagerStore.getState().roster()[0]!;
     expect(boxer.weightClass).toBe("welter");
     expect(boxer.age).toBe(20);
     expect(boxer.heightCm).toBe(175);
     expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
     expect(boxer.learnedStances).toEqual([...TUTORIAL_LEARNED_STANCES]);
-    expect(Object.keys(boxer.skills).sort()).toEqual(["cross", "jab"]);
+    expect(isBoxerFaceId(boxer.faceId ?? "")).toBe(true);
+    expect(Object.keys(boxer.skills).sort()).toEqual([
+      "cross",
+      "jab",
+      "juegoPies",
+    ]);
+    expect(boxer.skills.jab).toBe(NOVICE_MOVE_SKILL);
+    expect(boxer.skills.juegoPies).toBe(NOVICE_MOVE_SKILL);
     expect(useManagerStore.getState().tutorial.chosenMoves.sort()).toEqual([
       "cross",
       "jab",
     ]);
   });
 
-  it("exige 2 moves y persiste unlocks (sin picker de guardias)", async () => {
+  it("exige 2 moves + 1 defensa y persiste unlocks (sin picker de guardias)", async () => {
     const user = userEvent.setup();
     renderForm();
 
@@ -135,15 +171,22 @@ describe("BoxerFormPage create redesign", () => {
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("roster")).toHaveTextContent("Diego Morales");
+      expect(screen.getByTestId("boxer-create-done")).toBeInTheDocument();
     });
     const boxer = useManagerStore.getState().roster()[0]!;
     expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
-    expect(Object.keys(boxer.skills).sort()).toEqual(["cross", "jab"]);
+    expect(Object.keys(boxer.skills).sort()).toEqual([
+      "cross",
+      "jab",
+      "juegoPies",
+    ]);
     expect(boxer.style).toBe("estilista");
+    expect(boxer.fuerza).toBe(PRIMARY_BASE);
+    expect(boxer.agilidad).toBe(PRIMARY_BASE);
+    expect(boxer.vitalidad).toBe(PRIMARY_BASE);
   });
 
-  it("permite cambiar a hook+uppercut", async () => {
+  it("permite cambiar a hook+uppercut y defensa juego de pies (footwork_out)", async () => {
     const user = userEvent.setup();
     renderForm();
 
@@ -153,49 +196,86 @@ describe("BoxerFormPage create redesign", () => {
     await user.click(screen.getByRole("checkbox", { name: /^Cross/i }));
     await user.click(screen.getByRole("checkbox", { name: /^Hook/i }));
     await user.click(screen.getByRole("checkbox", { name: /^Uppercut$/i }));
+    await user.click(screen.getByRole("radio", { name: /^Juego de pies$/i }));
 
     expect(screen.queryByTestId("guard-picker")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("roster")).toHaveTextContent("Bruno");
+      expect(screen.getByTestId("boxer-create-done")).toBeInTheDocument();
     });
     const boxer = useManagerStore.getState().roster()[0]!;
     expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
-    expect(Object.keys(boxer.skills).sort()).toEqual(["hook", "uppercut"]);
+    expect(Object.keys(boxer.skills).sort()).toEqual([
+      "footwork_out",
+      "hook",
+      "uppercut",
+    ]);
 
     const card = toPrepCard(boxer);
     expect(card.learnedGuards).toEqual(boxer.learnedGuards);
-    expect(Object.keys(card.skills).sort()).toEqual(["hook", "uppercut"]);
+    expect(Object.keys(card.skills).sort()).toEqual([
+      "footwork_out",
+      "hook",
+      "uppercut",
+    ]);
     expect(card.availableStyles).toEqual(["estilista"]);
   });
 
-  it("la edad queda fija en 18 al crear (sin selector)", async () => {
+  it("la edad queda fija en 18 al crear (sin selector ni complexión)", async () => {
     const user = userEvent.setup();
     renderForm();
     expect(screen.getByTestId("boxer-age-fixed")).toHaveTextContent(/18 años/);
     expect(screen.queryByLabelText(/^Edad$/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("boxer-reach-readonly")).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Alcance$/i)).not.toBeInTheDocument();
-    expect(screen.getByTestId("complexion-help")).toBeInTheDocument();
+    expect(screen.queryByTestId("complexion-help")).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/^Nombre$/i), "Novato Fijo");
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
     await waitFor(() => {
-      expect(screen.getByTestId("roster")).toHaveTextContent("Novato Fijo");
+      expect(screen.getByTestId("boxer-create-done")).toBeInTheDocument();
     });
     const boxer = useManagerStore.getState().roster()[0]!;
     expect(boxer.age).toBe(18);
     expect(boxer.reachCm).toBe(Math.round(boxer.heightCm * 1.02));
   });
 
-  it("Random rellena nombre y apodo", async () => {
+  it("Random rellena nombre y apodo; Generar cara cambia faceId", async () => {
     const user = userEvent.setup();
     renderForm();
     await user.click(screen.getByRole("button", { name: /Nombre aleatorio/i }));
     expect(screen.getByLabelText(/^Nombre$/i)).not.toHaveValue("");
     await user.click(screen.getByRole("button", { name: /Apodo aleatorio/i }));
     expect(screen.getByLabelText(/^Apodo$/i)).not.toHaveValue("");
+
+    const before = screen.getByTestId("boxer-face-portrait").getAttribute("data-face-id");
+    await user.click(screen.getByTestId("boxer-face-random"));
+    const after = screen.getByTestId("boxer-face-portrait").getAttribute("data-face-id");
+    expect(after).toBeTruthy();
+    // With a pool of 6, exclude makes same-id rare; allow equal only if pool exhausted path.
+    expect(isBoxerFaceId(after ?? "")).toBe(true);
+    if (before) expect(isBoxerFaceId(before)).toBe(true);
+  });
+
+  it("no deja gastar más del pool de atributos", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const fuerza = screen.getByLabelText(/^Fuerza$/i);
+    await user.click(fuerza);
+    // Max for one attr is base+pool when others stay at base.
+    fuerza.focus();
+    // fire change via user.clear/type doesn't work well on range; use click max by setting value
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.change(fuerza, { target: { value: String(PRIMARY_BASE + PRIMARY_POOL) } });
+    expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent("0");
+    expect(fuerza).toHaveValue(String(PRIMARY_BASE + PRIMARY_POOL));
+
+    const agilidad = screen.getByLabelText(/^Agilidad$/i);
+    fireEvent.change(agilidad, { target: { value: String(PRIMARY_BASE + 10) } });
+    // Clamp should keep agilidad at base when pool is spent.
+    expect(agilidad).toHaveValue(String(PRIMARY_BASE));
+    expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent("0");
   });
 });

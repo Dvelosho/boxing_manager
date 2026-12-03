@@ -86,8 +86,12 @@ export function CreateGymPage() {
         Boxing Manager
       </p>
       <h1 className="mt-4 font-display text-2xl">Tu primer gimnasio</h1>
-      <p className="mt-1 text-sm text-[var(--color-muted)]">
-        País y ciudad, nombre, y un logo de 3 capas.
+      <p
+        className="mt-1 text-sm text-[var(--color-muted)]"
+        data-testid="gym-create-welcome"
+      >
+        Bienvenido a tu gym: ponle nombre y crea tu logo; al terminar crearás tu
+        primer boxeador.
       </p>
 
       <form
