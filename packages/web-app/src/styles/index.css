@@ -10,7 +10,7 @@
   --color-text: #f5f5f7;
   --color-muted: #a0a0b0;
   --header-h: 56px;
-  --nav-h: 64px;
+  --sidebar-w: 15rem;
   --touch: 44px;
 }
 
@@ -52,34 +52,55 @@
 
   .app-main {
     @apply flex-1 overflow-y-auto px-4 py-4;
-    padding-bottom: calc(var(--nav-h) + 1rem);
   }
 
   .app-nav {
-    @apply fixed bottom-0 left-0 right-0 z-40 flex h-nav items-stretch border-t border-white/10 bg-[var(--color-surface)];
-    padding-bottom: env(safe-area-inset-bottom, 0);
+    @apply flex flex-col gap-1 p-2;
   }
 
   .nav-item {
-    @apply touch-target flex flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold text-[var(--color-muted)] transition-colors;
+    @apply touch-target flex w-full items-center gap-3 rounded-md px-3 text-sm font-semibold text-[var(--color-muted)] transition-colors hover:bg-white/10 hover:text-white;
   }
 
   .nav-item-active {
-    @apply text-brand;
+    @apply bg-white/10 text-brand;
+  }
+
+  .app-drawer-backdrop {
+    @apply fixed inset-0 z-40 bg-black/60;
+  }
+
+  /* Mobile: off-canvas drawer. Desktop: persistent column (see @screen lg). */
+  .app-sidebar {
+    @apply fixed bottom-0 left-0 top-0 z-50 flex w-[min(100%,var(--sidebar-w))] -translate-x-full flex-col overflow-y-auto border-r border-white/10 bg-[var(--color-surface)] transition-transform duration-200 ease-out;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
+  .app-sidebar.is-open {
+    @apply translate-x-0;
   }
 
   @screen lg {
     .app-shell {
-      @apply flex-row;
+      @apply grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      grid-template-rows: var(--header-h) minmax(0, 1fr);
     }
 
-    .app-nav {
-      @apply static h-auto w-56 flex-col border-r border-t-0;
+    .app-header {
+      @apply col-span-2 col-start-1 row-start-1;
+    }
+
+    .app-sidebar {
+      @apply static col-start-1 row-start-2 z-auto h-auto w-auto translate-x-0 overflow-y-auto border-r border-white/10;
+      top: auto;
+      bottom: auto;
+      left: auto;
+      padding-bottom: 0;
     }
 
     .app-main {
-      @apply max-w-3xl flex-1 px-6;
-      padding-bottom: 1rem;
+      @apply col-start-2 row-start-2 max-w-3xl px-6;
     }
   }
 }

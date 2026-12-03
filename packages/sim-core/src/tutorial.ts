@@ -380,6 +380,13 @@ export function tutorialNavItems(): {
 }[] {
   return [
     { to: "/", label: "Inicio", mark: "I", end: true, unlockWhen: "always" },
+    { to: "/correo", label: "Correo", mark: "C", unlockWhen: "always" },
+    {
+      to: "/boxeadores",
+      label: "Boxeadores",
+      mark: "B",
+      unlockWhen: "after_mail",
+    },
     {
       to: "/entrenamiento",
       label: "Entrenamiento",
@@ -387,17 +394,18 @@ export function tutorialNavItems(): {
       unlockWhen: "train",
     },
     {
-      to: "/boxeadores",
-      label: "Boxeadores",
-      mark: "B",
-      unlockWhen: "after_mail",
-    },
-    { to: "/finanzas", label: "Finanzas", mark: "F", unlockWhen: "never" },
-    { to: "/tienda", label: "Tienda", mark: "T", unlockWhen: "never" },
-    {
       to: "/evento/nuevo",
       label: "Pelea",
       mark: "P",
+      unlockWhen: "never",
+    },
+    { to: "/finanzas", label: "Finanzas", mark: "F", unlockWhen: "never" },
+    { to: "/tienda", label: "Tienda", mark: "T", unlockWhen: "never" },
+    { to: "/ojeador", label: "Ojeador", mark: "O", unlockWhen: "never" },
+    {
+      to: "/patrocinadores",
+      label: "Patrocinadores",
+      mark: "R",
       unlockWhen: "never",
     },
   ];
