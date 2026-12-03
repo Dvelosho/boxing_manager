@@ -67,6 +67,7 @@ function adaptivePlan(): RoundPlan {
     slot5: null,
     slot6: null,
     slot7: null,
+    combo: null,
   };
 }
 
