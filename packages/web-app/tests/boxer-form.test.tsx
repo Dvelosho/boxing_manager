@@ -122,6 +122,10 @@ describe("BoxerFormPage create redesign", () => {
     expect(screen.getByTestId("tutorial-boxer-fixed")).toHaveTextContent(/20 años/);
     expect(screen.queryByTestId("guard-picker")).not.toBeInTheDocument();
     expect(screen.getByTestId("defense-picker")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Evasión$/i })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Juego de pies$/i })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Esquivar$/i })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Clinch$/i })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/^Nombre$/i), "Diego Morales");
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
@@ -182,7 +186,7 @@ describe("BoxerFormPage create redesign", () => {
     expect(boxer.vitalidad).toBe(PRIMARY_BASE);
   });
 
-  it("permite cambiar a hook+uppercut y defensa clinch", async () => {
+  it("permite cambiar a hook+uppercut y defensa juego de pies (footwork_out)", async () => {
     const user = userEvent.setup();
     renderForm();
 
@@ -192,7 +196,7 @@ describe("BoxerFormPage create redesign", () => {
     await user.click(screen.getByRole("checkbox", { name: /^Cross/i }));
     await user.click(screen.getByRole("checkbox", { name: /^Hook/i }));
     await user.click(screen.getByRole("checkbox", { name: /^Uppercut$/i }));
-    await user.click(screen.getByRole("radio", { name: /^Clinch$/i }));
+    await user.click(screen.getByRole("radio", { name: /^Juego de pies$/i }));
 
     expect(screen.queryByTestId("guard-picker")).not.toBeInTheDocument();
 
@@ -204,7 +208,7 @@ describe("BoxerFormPage create redesign", () => {
     const boxer = useManagerStore.getState().roster()[0]!;
     expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
     expect(Object.keys(boxer.skills).sort()).toEqual([
-      "clinch",
+      "footwork_out",
       "hook",
       "uppercut",
     ]);
@@ -212,7 +216,7 @@ describe("BoxerFormPage create redesign", () => {
     const card = toPrepCard(boxer);
     expect(card.learnedGuards).toEqual(boxer.learnedGuards);
     expect(Object.keys(card.skills).sort()).toEqual([
-      "clinch",
+      "footwork_out",
       "hook",
       "uppercut",
     ]);

@@ -20,11 +20,16 @@ export const CREATE_MOVES = [
 export type CreateMoveId = (typeof CREATE_MOVES)[number]["id"];
 
 /**
- * Defensive picks at create (catalog ids).
- * Evasión y juego de pies comparten `juegoPies` en el catálogo real.
+ * Defensive picks at create — 4 UI labels → real catalog ids (no invented ids).
+ * - Evasión → `juegoPies` (defensive; description “Evasión con juego de pies”;
+ *   no bare `evasion` action exists)
+ * - Juego de pies → `footwork_out` (basic movement; narrator “juego de pies afuera”)
+ * - Esquivar → `esquiva`
+ * - Clinch → `clinch`
  */
 export const CREATE_DEFENSES = [
-  { id: "juegoPies", label: "Evasión / Juego de pies" },
+  { id: "juegoPies", label: "Evasión" },
+  { id: "footwork_out", label: "Juego de pies" },
   { id: "esquiva", label: "Esquivar" },
   { id: "clinch", label: "Clinch" },
 ] as const;
