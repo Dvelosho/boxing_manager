@@ -184,6 +184,25 @@ export function isSkillTreeNode(id: string): boolean {
   return id in NODE_INDEX;
 }
 
+/** Offense / defense kind for a tree move id, or null if not in any tree. */
+export function skillTreeKind(
+  id: string,
+): "offense" | "defense" | null {
+  const meta = NODE_INDEX[id];
+  if (!meta) return null;
+  const tree = SKILL_TREES.find((t) => t.id === meta.treeId);
+  return tree?.kind ?? null;
+}
+
+/** All move ids in trees of the given kind (roots + branches). */
+export function skillTreeMoveIdsByKind(
+  kind: "offense" | "defense",
+): string[] {
+  return SKILL_TREES.filter((t) => t.kind === kind).flatMap((t) =>
+    t.nodes.map((n) => n.id),
+  );
+}
+
 export function skillTreeParent(id: string): string | undefined {
   return NODE_INDEX[id]?.parent;
 }

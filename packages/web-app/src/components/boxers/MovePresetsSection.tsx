@@ -4,16 +4,18 @@ import {
   DEFAULT_SKILL_CONFIG,
   isActionUnlocked,
 } from "@boxing-manager/sim-core/unlocks";
+import { availableCombos, getCombo } from "@boxing-manager/sim-core/combos";
 import { canPlaceActionInSlot } from "@boxing-manager/sim-core/preparation";
 import type { RoundPlan, RoundPlanSlotKey } from "@boxing-manager/sim-core/types";
 import {
-  ROUND_PLAN_SLOT_COUNT,
+  DEFENSE_SLOT_KEYS,
+  OFFENSE_SLOT_KEYS,
   ROUND_PLAN_SLOT_KEYS,
 } from "@boxing-manager/sim-core/types";
 import { emptyRoundPlan } from "../../stores/preparationStore";
 import {
   actionLabel,
-  allPrepActions,
+  prepActionsByKind,
   type PrepActionOption,
 } from "../../data/prepActions";
 import { GUARD_LABELS, STANCE_LABELS } from "../../data/trainingLabels";
@@ -55,6 +57,9 @@ export function MovePresetsSection({ boxer }: Props) {
       ),
   );
   const [slotModal, setSlotModal] = useState<number | null>(null);
+  const [slotKind, setSlotKind] = useState<"offense" | "defense" | "combo" | null>(
+    null,
+  );
   const [message, setMessage] = useState<string | null>(null);
 
   const profile = useMemo(
@@ -70,11 +75,17 @@ export function MovePresetsSection({ boxer }: Props) {
         availableStyles: [boxer.style],
         learnedStances: boxer.learnedStances,
         learnedGuards: boxer.learnedGuards,
+        combosSkill: boxer.combosSkill ?? 0,
+        learnedCombos: boxer.learnedCombos ?? [],
       }),
     [boxer],
   );
 
-  const available = allPrepActions().filter((a) => {
+  const available = (
+    slotKind === "defense"
+      ? prepActionsByKind("defense")
+      : prepActionsByKind("offense")
+  ).filter((a) => {
     if (DEFAULT_SKILL_CONFIG.actions[a.id]) {
       return (
         isActionUnlocked(a.id, profile, DEFAULT_SKILL_CONFIG).status ===
@@ -83,7 +94,13 @@ export function MovePresetsSection({ boxer }: Props) {
     }
     return a.id in boxer.skills;
   });
-  // Defensive basics land in DEFAULT_SKILL_CONFIG via catalog tiers; filter above covers them.
+
+  const unlockedCombos = availableCombos({
+    skills: boxer.skills,
+    combosSkill: boxer.combosSkill ?? 0,
+    learnedCombos: boxer.learnedCombos ?? [],
+    style: boxer.style,
+  });
 
   function loadPreset(p: MovePreset) {
     setEditingId(p.id);
@@ -109,15 +126,22 @@ export function MovePresetsSection({ boxer }: Props) {
   }
 
   function assignSlot(actionId: string | null) {
+    if (slotKind === "combo") {
+      setDraftPlan({ ...draftPlan, combo: actionId });
+      setSlotModal(null);
+      setSlotKind(null);
+      return;
+    }
     if (slotModal == null) return;
     const key = ROUND_PLAN_SLOT_KEYS[slotModal - 1] as RoundPlanSlotKey;
     if (!canPlaceActionInSlot(draftPlan, key, actionId)) return;
     setDraftPlan({ ...draftPlan, [key]: actionId });
     setSlotModal(null);
+    setSlotKind(null);
   }
 
   function clearSlots() {
-    const next = { ...draftPlan };
+    const next = { ...draftPlan, combo: null };
     for (const key of ROUND_PLAN_SLOT_KEYS) next[key] = null;
     setDraftPlan(next);
   }
@@ -283,31 +307,86 @@ export function MovePresetsSection({ boxer }: Props) {
           </button>
         </div>
 
+        <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+          Ofensivos
+        </p>
         <div
           className="flex gap-2 overflow-x-auto pb-1"
-          data-testid="preset-slots"
+          data-testid="preset-offense-slots"
         >
-          {Array.from({ length: ROUND_PLAN_SLOT_COUNT }, (_, i) => i + 1).map(
-            (n) => {
-              const key = ROUND_PLAN_SLOT_KEYS[n - 1] as RoundPlanSlotKey;
-              const value = draftPlan[key];
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  className="flex h-[72px] w-[64px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 text-xs font-semibold"
-                  onClick={() => setSlotModal(n)}
-                >
-                  <span className="text-[10px] text-[var(--color-muted)]">
-                    {n}
-                  </span>
-                  <span className="mt-1 max-w-full truncate px-1">
-                    {value ? actionLabel(value) : "—"}
-                  </span>
-                </button>
-              );
-            },
-          )}
+          {OFFENSE_SLOT_KEYS.map((key, i) => {
+            const n = i + 1;
+            const value = draftPlan[key];
+            return (
+              <button
+                key={key}
+                type="button"
+                className="flex h-[72px] w-[64px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 text-xs font-semibold"
+                onClick={() => {
+                  setSlotKind("offense");
+                  setSlotModal(n);
+                }}
+              >
+                <span className="text-[10px] text-[var(--color-muted)]">
+                  O{n}
+                </span>
+                <span className="mt-1 max-w-full truncate px-1">
+                  {value ? actionLabel(value) : "—"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+          Defensivos
+        </p>
+        <div
+          className="flex gap-2 overflow-x-auto pb-1"
+          data-testid="preset-defense-slots"
+        >
+          {DEFENSE_SLOT_KEYS.map((key, i) => {
+            const n = i + 1;
+            const slotNumber = 5 + i;
+            const value = draftPlan[key];
+            return (
+              <button
+                key={key}
+                type="button"
+                className="flex h-[72px] w-[64px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 text-xs font-semibold"
+                onClick={() => {
+                  setSlotKind("defense");
+                  setSlotModal(slotNumber);
+                }}
+              >
+                <span className="text-[10px] text-[var(--color-muted)]">
+                  D{n}
+                </span>
+                <span className="mt-1 max-w-full truncate px-1">
+                  {value ? actionLabel(value) : "—"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+          Combo
+        </p>
+        <div className="flex gap-2 overflow-x-auto pb-1" data-testid="preset-combo-slot">
+          <button
+            type="button"
+            className="flex h-[72px] min-w-[88px] shrink-0 flex-col items-center justify-center rounded-md border border-dashed border-amber-300/40 bg-amber-500/10 px-2 text-xs font-semibold"
+            onClick={() => {
+              setSlotKind("combo");
+              setSlotModal(0);
+            }}
+          >
+            <span className="text-[10px] text-amber-200/80">Combo</span>
+            <span className="mt-1 max-w-full truncate px-1 text-[10px]">
+              {draftPlan.combo
+                ? (getCombo(draftPlan.combo)?.name ?? draftPlan.combo)
+                : "—"}
+            </span>
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -365,9 +444,20 @@ export function MovePresetsSection({ boxer }: Props) {
       </form>
 
       <Modal
-        open={slotModal != null}
-        title={slotModal ? `Slot ${slotModal}` : "Golpes"}
-        onClose={() => setSlotModal(null)}
+        open={slotModal != null || slotKind === "combo"}
+        title={
+          slotKind === "combo"
+            ? "Combo"
+            : slotKind === "defense"
+              ? "Defensa"
+              : slotModal
+                ? `Ofensa ${slotModal}`
+                : "Golpes"
+        }
+        onClose={() => {
+          setSlotModal(null);
+          setSlotKind(null);
+        }}
       >
         <ul className="flex flex-col gap-2">
           <li>
@@ -379,17 +469,32 @@ export function MovePresetsSection({ boxer }: Props) {
               Vaciar slot
             </button>
           </li>
-          {available.map((a) => (
-            <PresetPickRow
-              key={a.id}
-              action={a}
-              disabled={
-                activeKey != null &&
-                !canPlaceActionInSlot(draftPlan, activeKey, a.id)
-              }
-              onPick={() => assignSlot(a.id)}
-            />
-          ))}
+          {slotKind === "combo"
+            ? unlockedCombos.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    className="flex min-h-touch w-full flex-col items-start gap-0.5 rounded-md bg-white/5 px-3 py-3 text-left"
+                    onClick={() => assignSlot(c.id)}
+                  >
+                    <span className="font-semibold">{c.name}</span>
+                    <span className="text-xs text-[var(--color-muted)]">
+                      {c.punches.map(actionLabel).join(" → ")}
+                    </span>
+                  </button>
+                </li>
+              ))
+            : available.map((a) => (
+                <PresetPickRow
+                  key={a.id}
+                  action={a}
+                  disabled={
+                    activeKey != null &&
+                    !canPlaceActionInSlot(draftPlan, activeKey, a.id)
+                  }
+                  onPick={() => assignSlot(a.id)}
+                />
+              ))}
         </ul>
       </Modal>
     </section>

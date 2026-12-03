@@ -65,6 +65,7 @@ const TutorialConfigSchema = z.object({
     navLocked: z.string(),
     guardStanceExplain: z.string(),
     comboSlotHint: z.string(),
+    comboUnlockedHint: z.string(),
     fight2SlotsHint: z.string(),
     stylePickHint: z.string(),
     trainAnimPlaceholder: z.string(),

@@ -68,7 +68,10 @@ describe("tutorial v2 post-onboarding", () => {
   });
 
   it("aceptar agenda pelea 1 sin avanzar gameDate; pelea 2 después del train", () => {
-    firstBoxer();
+    const boxer = firstBoxer();
+    expect((store().getBoxer(boxer.id)?.learnedCombos ?? []).length).toBeGreaterThan(
+      0,
+    );
     const mail = store().mailbox.items.find((m) => m.kind === "tutorial")!;
     const res = store().acceptTutorial(mail.id);
     expect(res.ok).toBe(true);
@@ -78,6 +81,7 @@ describe("tutorial v2 post-onboarding", () => {
     expect(store().tutorial.phase).toBe("manager_talk");
     expect(store().tutorial.nutritionLocked).toBe(true);
     expect(store().gameDate).toBe("2026-04-01");
+    expect(store().getBoxer(boxer.id)?.learnedCombos ?? []).toEqual([]);
 
     const event = store().getEvent(res.fightIds[0]!)!;
     expect(event.date).toBe("2026-04-01");
@@ -129,6 +133,7 @@ describe("tutorial v2 post-onboarding", () => {
     const needed = remainingBasicMoves(["jab", "cross"]);
     expect(needed).toEqual(["hook", "uppercut"]);
     const before = store().getBoxer(boxer.id)!;
+    expect(before.learnedCombos ?? []).toEqual([]);
     const train = store().runTutorialTraining(needed);
     expect(train.ok).toBe(true);
     if (!train.ok) return;
@@ -141,11 +146,16 @@ describe("tutorial v2 post-onboarding", () => {
     );
     expect(after.skills.hook).toBeGreaterThan(0);
     expect(after.skills.uppercut).toBeGreaterThan(0);
-    expect(
-      store().mailbox.items.some(
-        (m) => m.kind === "tutorial" && m.payload.variant === "training_report",
-      ),
-    ).toBe(true);
+    expect(train.grantedCombos?.length).toBeGreaterThan(0);
+    expect(after.learnedCombos?.length).toBeGreaterThan(0);
+    expect(after.learnedCombos).toEqual(
+      expect.arrayContaining(train.grantedCombos ?? []),
+    );
+    const trainMail = store().mailbox.items.find(
+      (m) => m.kind === "tutorial" && m.payload.variant === "training_report",
+    );
+    expect(trainMail).toBeTruthy();
+    expect(String(trainMail?.payload.body ?? "")).toMatch(/[Cc]ombo/);
 
     const event2 = store().getEvent(train.nextEventId)!;
     store().finishEvent(event2.id, {

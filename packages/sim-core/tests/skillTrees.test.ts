@@ -3,7 +3,9 @@ import { getCatalogAction } from "../src/catalog.js";
 import {
   SKILL_TREES,
   TREE_UNLOCK_THRESHOLD,
+  skillTreeKind,
   skillTreeMoveIds,
+  skillTreeMoveIdsByKind,
   skillTreeNodeView,
   skillTreeParent,
   skillTreeParentTable,
@@ -35,6 +37,17 @@ describe("skill trees", () => {
         "uppercut",
       ].sort(),
     );
+  });
+
+  it("skillTreeKind / ByKind classify prep O/D lists", () => {
+    expect(skillTreeKind("jab")).toBe("offense");
+    expect(skillTreeKind("jab_body")).toBe("offense");
+    expect(skillTreeKind("esquiva")).toBe("defense");
+    expect(skillTreeKind("clinch_break")).toBe("defense");
+    expect(skillTreeKind("respiro")).toBeNull();
+    expect(skillTreeMoveIdsByKind("offense")).toContain("overhand");
+    expect(skillTreeMoveIdsByKind("defense")).toContain("footwork_out");
+    expect(skillTreeMoveIdsByKind("offense")).not.toContain("esquiva");
   });
 
   it("every tree node exists in the actions catalog", () => {
