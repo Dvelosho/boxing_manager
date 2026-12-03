@@ -44,7 +44,7 @@ function seed(cash = 20000) {
 }
 
 function addBoxer(extra: Record<string, unknown> = {}) {
-  return store().addBoxer({
+  const boxer = store().addBoxer({
     name: "Sofía Vega",
     nickname: "La Flecha",
     weightClass: "ligero",
@@ -57,6 +57,13 @@ function addBoxer(extra: Record<string, unknown> = {}) {
     age: 22,
     ...extra,
   });
+  if (
+    store().tutorial.status === "offered" ||
+    store().tutorial.status === "active"
+  ) {
+    store().skipTutorial();
+  }
+  return boxer;
 }
 
 const boxerNow = (id: string) => store().getBoxer(id)!;

@@ -57,6 +57,8 @@ export type CalendarDay = {
   hasFight: boolean;
   /** True when a paid scout report arrives that day (green ?). */
   hasScoutReport: boolean;
+  /** Tutorial isolated bubble marker on the frozen day. */
+  hasTutorial?: boolean;
   items: CalendarItem[];
   /** Short line for the strip under the marker. */
   summary: string;
@@ -149,6 +151,8 @@ export type CalendarInput = {
   dayLog?: readonly DayLogEntry[];
   pendingTraining?: readonly PendingTrainingPlan[];
   roster?: readonly CalendarBoxer[];
+  /** Mark today with T while the tutorial time bubble is active. */
+  tutorialActive?: boolean;
 };
 
 /** Seven days with today as the third entry. */
@@ -276,15 +280,26 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
       }
     }
 
-    const summary = hasFight
-      ? "pelea"
-      : canTrainAnyone
-        ? isPast
-          ? log && log.training.some((t) => (t.status ?? "trained") === "trained")
-            ? "Ent."
-            : "Sin ent."
-          : "Disp."
-        : "Ocupados";
+    const hasTutorial = Boolean(input.tutorialActive && isToday);
+    if (hasTutorial) {
+      items.unshift({
+        kind: "empty",
+        label: "Tutorial (T)",
+        detail: "El tutorial ocurre en una burbuja de tiempo aparte del calendario normal",
+      });
+    }
+
+    const summary = hasTutorial
+      ? "T"
+      : hasFight
+        ? "pelea"
+        : canTrainAnyone
+          ? isPast
+            ? log && log.training.some((t) => (t.status ?? "trained") === "trained")
+              ? "Ent."
+              : "Sin ent."
+            : "Disp."
+          : "Ocupados";
 
     days.push({
       date,
@@ -296,6 +311,7 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
       marker,
       hasFight,
       hasScoutReport,
+      hasTutorial,
       items,
       summary,
     });

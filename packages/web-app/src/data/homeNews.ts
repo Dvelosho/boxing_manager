@@ -59,15 +59,22 @@ export function buildHomeNews(input: NewsInput): HomeNewsItem[] {
     });
   }
 
-  if (input.tutorial.status === "active") {
+  if (
+    input.tutorial.status === "active" ||
+    input.tutorial.status === "offered"
+  ) {
     items.push({
       id: "news-tutorial",
-      title: "Torneo tutorial en curso",
+      title: "Tutorial en curso",
       detail:
-        input.tutorial.phase === "intro"
-          ? "Lee la intro y prepara la primera pelea."
-          : `Fase actual: ${input.tutorial.phase}.`,
-      href: "/",
+        input.tutorial.phase === "offered"
+          ? "Tenés un correo: abrí el buzón."
+          : input.tutorial.phase === "manager_talk"
+            ? "Charla con tu boxeador antes de la pelea 1."
+            : input.tutorial.phase === "calendar_discover"
+              ? "Tocá el día marcado con T en el calendario."
+              : `Fase actual: ${input.tutorial.phase}.`,
+      href: input.tutorial.phase === "offered" ? "/correo" : "/",
     });
   }
 

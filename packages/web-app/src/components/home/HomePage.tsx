@@ -28,6 +28,10 @@ export function HomePage() {
   const story = useManagerStore((s) => s.story);
   const tutorial = useManagerStore((s) => s.tutorial);
   const acknowledgeTutorialIntro = useManagerStore((s) => s.acknowledgeTutorialIntro);
+  const acknowledgeTutorialPostFight1 = useManagerStore(
+    (s) => s.acknowledgeTutorialPostFight1,
+  );
+  const discoverTutorialCalendar = useManagerStore((s) => s.discoverTutorialCalendar);
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
   const advanceToNextDay = useManagerStore((s) => s.advanceToNextDay);
   const gymId = useManagerStore((s) => s.gymId());
@@ -58,6 +62,8 @@ export function HomePage() {
     dayLog,
     pendingTraining,
     roster,
+    tutorialActive:
+      tutorial.status === "active" || tutorial.status === "offered",
   });
   const news = buildHomeNews({
     gameDate,
@@ -140,7 +146,14 @@ export function HomePage() {
           </Link>
         </div>
         <div className="mt-3">
-          <WeekCalendar days={calendarDays} />
+          <WeekCalendar
+            days={calendarDays}
+            onTutorialDayOpen={() => {
+              if (tutorial.phase === "calendar_discover") {
+                discoverTutorialCalendar();
+              }
+            }}
+          />
         </div>
       </article>
 
@@ -207,20 +220,20 @@ export function HomePage() {
           className="block rounded-md border border-brand/40 bg-brand/10 p-3"
           data-testid="home-tutorial-mail"
         >
-          <p className="font-semibold">Torneo tutorial disponible</p>
+          <p className="font-semibold">Tenés un correo del tutorial</p>
           <p className="mt-0.5 text-xs text-white/80">
-            {mailSubject(tutorialMail)} · ábrelo para aceptar o saltar
+            {mailSubject(tutorialMail)} · abrí el buzón para continuar
           </p>
         </Link>
       )}
 
-      {tutorial.status === "active" && tutorial.phase === "intro" && (
+      {tutorial.status === "active" && tutorial.phase === "manager_talk" && (
         <article
           className="rounded-md border border-brand/40 bg-brand/10 p-4"
-          data-testid="home-tutorial-intro"
+          data-testid="home-tutorial-manager-talk"
         >
-          <h2 className="font-display text-lg">Tutorial: primera pelea</h2>
-          <p className="mt-2 text-sm">{tutorialConfig.intro}</p>
+          <h2 className="font-display text-lg">Charla con tu boxeador</h2>
+          <p className="mt-2 text-sm">{tutorialConfig.managerTalk}</p>
           <div className="mt-3 flex flex-col gap-2">
             <Button
               onClick={() => {
@@ -242,25 +255,38 @@ export function HomePage() {
         </article>
       )}
 
+      {tutorial.status === "active" && tutorial.phase === "post_fight1" && (
+        <article
+          className="rounded-md border border-brand/40 bg-brand/10 p-4"
+          data-testid="home-tutorial-post-fight1"
+        >
+          <h2 className="font-display text-lg">Después de la pelea</h2>
+          <p className="mt-2 text-sm">{tutorialConfig.postFight1}</p>
+          <Button
+            className="mt-3"
+            onClick={() => {
+              const res = acknowledgeTutorialPostFight1();
+              if (res.ok && tutorial.boxerId) {
+                navigate(`/entrenamiento?boxeador=${tutorial.boxerId}&tutorial=1`);
+              }
+            }}
+            data-testid="tutorial-post-fight1-continue"
+          >
+            Ir a entrenar
+          </Button>
+        </article>
+      )}
+
       {tutorial.status === "active" &&
-        (tutorial.phase === "fight1" ||
-          tutorial.phase === "fight2" ||
-          tutorial.phase === "fight3") &&
-        tutorial.fightIds[
-          tutorial.phase === "fight1" ? 0 : tutorial.phase === "fight2" ? 1 : 2
-        ] && (
+        (tutorial.phase === "fight1" || tutorial.phase === "fight2") &&
+        tutorial.fightIds[tutorial.phase === "fight1" ? 0 : 1] && (
           <Link
-            to={`/evento/${tutorial.fightIds[tutorial.phase === "fight1" ? 0 : tutorial.phase === "fight2" ? 1 : 2]}/prep`}
+            to={`/evento/${tutorial.fightIds[tutorial.phase === "fight1" ? 0 : 1]}/prep`}
             className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
             data-testid="home-tutorial-fight"
           >
             <p className="font-semibold">
-              Tutorial: pelea{" "}
-              {tutorial.phase === "fight1"
-                ? "1"
-                : tutorial.phase === "fight2"
-                  ? "2"
-                  : "3"}
+              Tutorial: pelea {tutorial.phase === "fight1" ? "1" : "2"}
             </p>
             <p className="mt-0.5 text-xs text-white/80">Continúa la preparación</p>
           </Link>
@@ -272,24 +298,21 @@ export function HomePage() {
           className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
           data-testid="home-tutorial-train"
         >
-          <p className="font-semibold">Tutorial: entrena antes de la pelea 2</p>
+          <p className="font-semibold">Tutorial: entrena los 2 básicos que faltan</p>
           <p className="mt-0.5 text-xs text-white/80">
-            Avanza 2 días con mejoras de skills
+            Tiempo del tutorial (el calendario del save no avanza)
           </p>
         </Link>
       )}
 
-      {tutorial.status === "active" && tutorial.phase === "train2" && tutorial.boxerId && (
-        <Link
-          to={`/entrenamiento?boxeador=${tutorial.boxerId}&tutorial=1`}
-          className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
-          data-testid="home-tutorial-train-2"
+      {tutorial.status === "active" && tutorial.phase === "calendar_discover" && (
+        <article
+          className="rounded-md border border-amber-400/40 bg-amber-500/10 p-4"
+          data-testid="home-tutorial-calendar"
         >
-          <p className="font-semibold">Tutorial: descanso antes de la final</p>
-          <p className="mt-0.5 text-xs text-white/80">
-            Avanza 2 días hacia la pelea 3
-          </p>
-        </Link>
+          <h2 className="font-display text-lg">Descubrí el calendario</h2>
+          <p className="mt-2 text-sm">{tutorialConfig.copy.calendarDiscover}</p>
+        </article>
       )}
 
       {(unreadMail.length > 0 || pendingOffers > 0) && (

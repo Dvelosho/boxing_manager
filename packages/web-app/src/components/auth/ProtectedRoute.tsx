@@ -11,6 +11,7 @@ export function ProtectedRoute({ requireGym = true }: Props) {
   const { user, loading, configured } = useAuth();
   const gym = useManagerStore((s) => s.gym);
   const hydrated = useManagerStore((s) => s.hydrated);
+  const freeBoxerUsed = useManagerStore((s) => s.freeBoxerUsed());
   const location = useLocation();
 
   if (!configured) {
@@ -43,8 +44,15 @@ export function ProtectedRoute({ requireGym = true }: Props) {
     return <Navigate to="/gimnasio/nuevo" replace />;
   }
 
+  // After creating the gym, bounce off onboarding — straight to first boxer when
+  // the free roster slot is still open (Tutorial v2), otherwise home.
   if (!requireGym && gym && location.pathname.startsWith("/gimnasio")) {
-    return <Navigate to="/" replace />;
+    return (
+      <Navigate
+        to={freeBoxerUsed ? "/" : "/boxeadores/nuevo?primer=1"}
+        replace
+      />
+    );
   }
 
   return <Outlet />;

@@ -1,23 +1,23 @@
 {
-  "version": "1.0",
-  "tournamentLabel": "Torneo Tutorial de Novatos",
+  "version": "2.0",
+  "tournamentLabel": "Tutorial de novatos",
   "mail": {
     "sender": "Comisión de Novatos",
-    "subject": "Invitación: Torneo Tutorial de Novatos",
-    "body": "Bienvenido al circuito. Te invitamos a un torneo de tres peleas fijas para aprender el oficio: preparación, entrenamiento y estilos. Puedes aceptar o saltar el tutorial cuando quieras."
+    "subject": "Bienvenido al circuito",
+    "body": "Este es tu buzón: aquí llegan ofertas, informes y avisos del gym. Lee cada correo con calma. Hoy te guiamos en tu primera pelea profesional: preparación, entrenamiento y estilos. Puedes saltar el tutorial cuando quieras."
   },
-  "intro": "En cada pelea eliges postura, guardia y golpes por asalto. El entrenamiento desbloquea más movimientos. El slot de combo quedará para combos aprendibles más adelante.",
+  "intro": "En la preparación eliges postura, guardia y golpes por asalto. La guardia mitiga daño (a costa de visión/energía) y la postura cambia alcance y defensa cabeza/cuerpo. En esta primera pelea usas solo tus 2 golpes y la guardia/postura normal.",
+  "managerTalk": "Esta es tu primera pelea profesional. No busques la obra maestra: entra con jab y recto, mantén la guardia alta y escucha el plan. El rival es parejo; nosotros te cuidamos el resultado para que aprendas el flujo.",
+  "postFight1": "Bien. La próxima es en dos días (tiempo del tutorial, el calendario del save no avanza). Hay que entrenar los otros dos golpes básicos antes de volver al ring.",
   "prizes": {
     "fight1": 120,
-    "fight2": 150,
-    "fight3": 180,
+    "fight2": 180,
     "tournamentBonus": 400,
-    "notes": "Premio de pelea idéntico si ganas o pierdes (fixedPrize = loserPrize). Al completar las 3 peleas se paga el bonus de torneo una sola vez, sin importar el resultado de la final."
+    "notes": "Premio de pelea idéntico si ganas o pierdes (fixedPrize = loserPrize). Al completar las 2 peleas se paga un solo correo-premio con peleas, skills y dinero."
   },
   "specialEventIds": {
     "fight1": "tutorial_pelea_1",
-    "fight2": "tutorial_pelea_2",
-    "fight3": "tutorial_pelea_3"
+    "fight2": "tutorial_pelea_2"
   },
   "rounds": 3,
   "eventType": "friendly",
@@ -40,7 +40,24 @@
     "hook",
     "uppercut"
   ],
+  "uiGuards": [
+    "alta",
+    "philly_shell",
+    "peek_a_boo",
+    "cruzada"
+  ],
+  "uiStances": [
+    "orthodox",
+    "southpaw"
+  ],
+  "defaultGuard": "alta",
+  "defaultStance": "orthodox",
   "fight2ActiveSlots": 3,
+  "firstBoxer": {
+    "age": 20,
+    "heightCm": 175,
+    "weightClass": "welter"
+  },
   "trainingSkillGain": {
     "jab": 4,
     "cross": 4,
@@ -53,14 +70,22 @@
     "vitalidad": 1
   },
   "copy": {
-    "afterFight1": "Buena pelea. Desbloqueaste los otros 2 golpes básicos. Entrena 2 días y prepárate.",
-    "trainingExplain": "El entrenamiento avanza el calendario y sube skills. En el tutorial la nutrición está bloqueada: solo te preocupas de las sesiones.",
-    "afterFight2": "Elegiste estilo. Queda la final: descansa y afina el plan.",
-    "afterFight3Win": "Completaste el torneo tutorial. Premio de pelea cobrado y bonus de torneo en caja.",
-    "afterFight3Loss": "Completaste el torneo tutorial aunque perdiste la final. El premio de pelea es el mismo y cobras el bonus de torneo.",
-    "nutritionLocked": "Nutrición bloqueada durante el tutorial.",
+    "headerMailTip": "Tenés un correo. Abrí el buzón para seguir.",
+    "inboxExplain": "La bandeja junta lo importante del gym. Empezá por el correo del tutorial.",
+    "afterFight1": "Buena pelea. Entrena los 2 golpes básicos que faltan y preparate.",
+    "trainingExplain": "Elegí y entrená exactamente los 2 básicos que te faltan. Nutrición está bloqueada: más adelante. La animación de entrenamiento llega en un lote futuro.",
+    "trainingReportSubject": "Informe de entrenamiento (tutorial)",
+    "trainingReportBody": "Sesión lista: subieron tus 2 golpes nuevos y un poco de físico. Revisá el plan de la pelea 2 — ahora tenés los 4 básicos y elegís estilo (sin contragolpeador).",
+    "fightReportSubject": "Informe de pelea (tutorial)",
+    "prizeSubject": "Premio del tutorial de novatos",
+    "prizeBody": "Completaste el tutorial. Aquí va el resumen de recompensas: premios de pelea, bonus y skills. Tocá el calendario (marca T) para descubrirlo; el tiempo normal del juego sigue congelado hasta que termines.",
+    "calendarDiscover": "Tocá el día marcado con T en el calendario para descubrirlo.",
+    "nutritionLocked": "Nutrición bloqueada: más adelante.",
+    "navLocked": "Eso llega más adelante en el tutorial.",
+    "guardStanceExplain": "Guardia: mitiga daño según cobertura (alta protege cabeza; shell/cruzada reparten). Cuesta visión o energía. Postura: orthodox/southpaw cambian alcance y sesgo cabeza/cuerpo en el sim.",
     "comboSlotHint": "Slot especial de combo: más adelante aprenderás combos aquí. Por ahora es solo una vista previa.",
     "fight2SlotsHint": "Ves 4 golpes básicos, pero solo 3 slots activos en esta pelea.",
-    "stylePickHint": "Elige un estilo (sin contragolpeador). El rival llega débil contra el tuyo."
+    "stylePickHint": "Elige un estilo (sin contragolpeador). El rival llega débil contra el tuyo.",
+    "trainAnimPlaceholder": "Animación de entrenamiento: próximamente."
   }
 }

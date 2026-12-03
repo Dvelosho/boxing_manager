@@ -268,7 +268,8 @@ function TutorialBody({ mail }: { mail: TutorialMail }) {
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  const pending = mail.status === "pendiente";
+  const variant = mail.payload.variant ?? "intro";
+  const pending = mail.status === "pendiente" && variant === "intro";
   const prizes = tutorialConfig.prizes;
 
   function accept() {
@@ -294,17 +295,55 @@ function TutorialBody({ mail }: { mail: TutorialMail }) {
       <p className="text-sm leading-relaxed" data-testid="mail-body">
         {mail.payload.body}
       </p>
-      <div
-        className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
-        data-testid="tutorial-terms"
-      >
-        <p className="font-display text-base">{mail.payload.tournamentLabel}</p>
-        <p className="mt-1 text-xs text-[var(--color-muted)]">
-          3 peleas · premios fijos ${prizes.fight1} / ${prizes.fight2} / $
-          {prizes.fight3} (igual ganes o pierdas) · bonus torneo $
-          {prizes.tournamentBonus}
-        </p>
-      </div>
+      {variant === "intro" && (
+        <div
+          className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+          data-testid="tutorial-terms"
+        >
+          <p className="font-display text-base">{mail.payload.tournamentLabel}</p>
+          <p className="mt-1 text-xs text-[var(--color-muted)]">
+            2 peleas · premios fijos ${prizes.fight1} / ${prizes.fight2} (igual
+            ganes o pierdas) · un correo-premio al final con bonus $
+            {prizes.tournamentBonus}
+          </p>
+          <p className="mt-2 text-xs text-[var(--color-muted)]">
+            {tutorialConfig.copy.inboxExplain}
+          </p>
+        </div>
+      )}
+      {variant === "fight_report" && mail.payload.report && (
+        <div
+          className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+          data-testid="tutorial-fight-report"
+        >
+          <p className="font-semibold">
+            Golpes {mail.payload.report.punchesPlayer}–
+            {mail.payload.report.punchesRival}
+          </p>
+          <p className="mt-1">
+            KD {mail.payload.report.knockdownsPlayer}–
+            {mail.payload.report.knockdownsRival}
+          </p>
+          <p className="mt-1 text-[var(--color-muted)]">
+            {mail.payload.report.result}
+          </p>
+        </div>
+      )}
+      {variant === "prize" && mail.payload.rewards && (
+        <div
+          className="rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-sm"
+          data-testid="tutorial-prize"
+        >
+          <p className="font-display text-base">
+            {formatMoney(mail.payload.rewards.cash)} en total
+          </p>
+          <p className="mt-1 text-xs text-[var(--color-muted)]">
+            Peleas ${mail.payload.rewards.fightPrizes} · bonus $
+            {mail.payload.rewards.bonus}
+          </p>
+          <p className="mt-1 text-xs">{mail.payload.rewards.skillsNote}</p>
+        </div>
+      )}
       {pending ? (
         <>
           {error && (
@@ -314,7 +353,7 @@ function TutorialBody({ mail }: { mail: TutorialMail }) {
           )}
           <div className="grid grid-cols-2 gap-2">
             <Button onClick={accept} data-testid="tutorial-accept">
-              Aceptar
+              Continuar
             </Button>
             <Button
               variant="secondary"
@@ -330,9 +369,11 @@ function TutorialBody({ mail }: { mail: TutorialMail }) {
           className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
           data-testid="tutorial-status"
         >
-          {mail.status === "aceptada"
-            ? "Aceptaste el torneo tutorial."
-            : "Saltaste el tutorial."}
+          {mail.status === "saltada"
+            ? "Saltaste el tutorial."
+            : variant === "intro"
+              ? "Seguí en Inicio: charla con tu boxeador."
+              : "Correo del tutorial."}
         </p>
       )}
     </>

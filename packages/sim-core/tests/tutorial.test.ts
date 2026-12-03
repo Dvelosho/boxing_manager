@@ -6,8 +6,11 @@ import {
   fightDateForIndex,
   fightIndexOfEvent,
   normalizeTutorialState,
+  remainingBasicMoves,
   rivalStyleWeakTo,
   specialEventIdForFight,
+  TUTORIAL_GUARDS,
+  TUTORIAL_STANCES,
   TUTORIAL_STYLES,
   tournamentBonusAmount,
   tutorialConfig,
@@ -16,7 +19,7 @@ import {
 import { getSpecialEvent } from "../src/career.js";
 import { getStyleEntry } from "../src/catalog.js";
 
-describe("tutorial config", () => {
+describe("tutorial config v2", () => {
   it("ofrece ≥4 estilos sin contragolpeador / contraataque", () => {
     expect(TUTORIAL_STYLES.length).toBeGreaterThanOrEqual(4);
     expect(TUTORIAL_STYLES).not.toContain("contragolpeador");
@@ -28,14 +31,25 @@ describe("tutorial config", () => {
     }
   });
 
-  it("documenta premios fijos iguales gane o pierda + bonus de torneo", () => {
+  it("expone 4 guardias y 2 posturas de UI", () => {
+    expect(TUTORIAL_GUARDS).toEqual([
+      "alta",
+      "philly_shell",
+      "peek_a_boo",
+      "cruzada",
+    ]);
+    expect(TUTORIAL_STANCES).toEqual(["orthodox", "southpaw"]);
+    expect(tutorialConfig.defaultGuard).toBe("alta");
+    expect(tutorialConfig.defaultStance).toBe("orthodox");
+  });
+
+  it("documenta premios fijos iguales gane o pierda + bonus", () => {
     expect(tutorialConfig.prizes.fight1).toBe(120);
-    expect(tutorialConfig.prizes.fight2).toBe(150);
-    expect(tutorialConfig.prizes.fight3).toBe(180);
+    expect(tutorialConfig.prizes.fight2).toBe(180);
     expect(tournamentBonusAmount()).toBe(400);
     expect(tutorialPrizeNotes().length).toBeGreaterThan(20);
 
-    for (const index of [1, 2, 3] as const) {
+    for (const index of [1, 2] as const) {
       const id = specialEventIdForFight(index);
       const ev = getSpecialEvent(id);
       expect(ev).toBeDefined();
@@ -50,13 +64,13 @@ describe("tutorial config", () => {
     expect(rivalStyleWeakTo("presionador")).toBe("estilista");
   });
 
-  it("fechas de pelea respetan el gap de 2 días", () => {
+  it("fechas de pelea comparten el gameDate congelado (burbuja)", () => {
     expect(fightDateForIndex("2026-03-01", 1)).toBe("2026-03-01");
-    expect(fightDateForIndex("2026-03-01", 2)).toBe("2026-03-03");
-    expect(fightDateForIndex("2026-03-01", 3)).toBe("2026-03-05");
+    expect(fightDateForIndex("2026-03-01", 2)).toBe("2026-03-01");
   });
 
-  it("mail de invitación y normalizeTutorialState", () => {
+  it("remainingBasicMoves y mail de invitación", () => {
+    expect(remainingBasicMoves(["jab", "cross"])).toEqual(["hook", "uppercut"]);
     const mail = buildTutorialInviteMail({
       gymId: "gym-1",
       boxerId: "boxer-1",
@@ -64,6 +78,7 @@ describe("tutorial config", () => {
     });
     expect(mail.kind).toBe("tutorial");
     expect(mail.status).toBe("pendiente");
+    expect(mail.payload.variant).toBe("intro");
     expect(mail.payload.tournamentLabel).toBe(tutorialConfig.tournamentLabel);
 
     expect(normalizeTutorialState(null).status).toBe("inactive");
@@ -71,9 +86,20 @@ describe("tutorial config", () => {
       ...emptyTutorialState(),
       status: "active" as const,
       phase: "fight1" as const,
-      fightIds: ["e1", "e2", "e3"],
+      fightIds: ["e1", "e2"],
     };
     expect(fightIndexOfEvent(active, "e2")).toBe(2);
     expect(fightIndexOfEvent(active, "x")).toBeNull();
+    expect(normalizeTutorialState({ ...active, phase: "intro" }).phase).toBe(
+      "manager_talk",
+    );
+  });
+
+  it("firstBoxer fijo welter 20/175", () => {
+    expect(tutorialConfig.firstBoxer).toEqual({
+      age: 20,
+      heightCm: 175,
+      weightClass: "welter",
+    });
   });
 });

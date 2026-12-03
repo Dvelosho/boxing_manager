@@ -24,7 +24,7 @@ import type { ManagerBoxer } from "../../data/types";
 import { eventTime, isFightReady } from "../../data/fightClock";
 import { Button } from "../common/Button";
 
-function toPrepCard(
+export function toPrepCard(
   b: ManagerBoxer,
   availableStyles?: string[],
 ): PrepFighterCard {
@@ -55,31 +55,33 @@ function toPrepCard(
 
 function tutorialOptsFor(
   index: 1 | 2 | 3,
+  chosenMoves: readonly string[],
 ): PrepTutorialOpts {
+  const defaults = {
+    guardStanceHint: tutorialConfig.copy.guardStanceExplain,
+    defaultStance: tutorialConfig.defaultStance,
+    defaultGuard: tutorialConfig.defaultGuard,
+  };
   if (index === 1) {
     return {
       fightIndex: 1,
       activeSlotCount: 7,
       showComboSlot: true,
-      visibleMoveIds: null,
+      visibleMoveIds:
+        chosenMoves.length > 0 ? [...chosenMoves] : [...tutorialConfig.basicMoves].slice(0, 2),
       introHint: tutorialConfig.intro,
-    };
-  }
-  if (index === 2) {
-    return {
-      fightIndex: 2,
-      activeSlotCount: tutorialConfig.fight2ActiveSlots,
-      showComboSlot: true,
-      visibleMoveIds: [...tutorialConfig.basicMoves],
-      introHint: `${tutorialConfig.copy.fight2SlotsHint} ${tutorialConfig.copy.stylePickHint}`,
+      lockStanceGuard: true,
+      ...defaults,
     };
   }
   return {
-    fightIndex: 3,
-    activeSlotCount: 7,
+    fightIndex: 2,
+    activeSlotCount: tutorialConfig.fight2ActiveSlots,
     showComboSlot: true,
-    visibleMoveIds: null,
-    introHint: tutorialConfig.copy.afterFight2,
+    visibleMoveIds: [...tutorialConfig.basicMoves],
+    introHint: `${tutorialConfig.copy.fight2SlotsHint} ${tutorialConfig.copy.stylePickHint}`,
+    lockStanceGuard: false,
+    ...defaults,
   };
 }
 
@@ -137,7 +139,9 @@ export function EventPrepPage() {
       player: playerCard,
       rival: toPrepCard(rival),
       primaryPreset: primary,
-      tutorial: fightIndex ? tutorialOptsFor(fightIndex) : null,
+      tutorial: fightIndex
+        ? tutorialOptsFor(fightIndex, tutorial.chosenMoves)
+        : null,
     });
     setAvailablePresets(presets);
     if (event.status === "scheduled") {
@@ -276,5 +280,3 @@ export function EventPrepPage() {
     </>
   );
 }
-
-export { toPrepCard };

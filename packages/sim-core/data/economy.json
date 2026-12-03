@@ -97,7 +97,7 @@
     {
       "id": "tutorial_pelea_1",
       "label": "Tutorial · pelea 1",
-      "description": "Primera pelea del torneo tutorial. Premio fijo idéntico ganes o pierdas ($120).",
+      "description": "Primera pelea del tutorial v2. Premio fijo idéntico ganes o pierdas ($120). Victoria forzada en UI.",
       "eventType": "friendly",
       "rounds": 3,
       "fixedPrize": 120,
@@ -107,17 +107,7 @@
     {
       "id": "tutorial_pelea_2",
       "label": "Tutorial · pelea 2",
-      "description": "Segunda pelea del torneo tutorial. Premio fijo idéntico ganes o pierdas ($150).",
-      "eventType": "friendly",
-      "rounds": 3,
-      "fixedPrize": 150,
-      "loserPrize": 150,
-      "popularityBonus": 2
-    },
-    {
-      "id": "tutorial_pelea_3",
-      "label": "Tutorial · pelea 3",
-      "description": "Final del torneo tutorial. Premio fijo idéntico ganes o pierdas ($180). El bonus de torneo se paga aparte al completar las 3.",
+      "description": "Segunda pelea del tutorial v2. Premio fijo idéntico ganes o pierdas ($180). Victoria forzada en UI; bonus en correo-premio.",
       "eventType": "friendly",
       "rounds": 3,
       "fixedPrize": 180,

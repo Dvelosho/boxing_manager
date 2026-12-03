@@ -34,9 +34,14 @@ vi.mock("../src/lib/firebase", () => ({
   googleProvider: {},
 }));
 
-function HomeStub() {
+function FirstBoxerStub() {
   const gym = useManagerStore((s) => s.gym);
-  return <div data-testid="home">Home: {gym?.name ?? "none"}</div>;
+  return (
+    <div data-testid="first-boxer">
+      Primer boxeador · {gym?.name ?? "none"} · {gym?.city ?? ""} ·{" "}
+      {gym?.country ?? ""}
+    </div>
+  );
 }
 
 function renderFlow(initial = "/gimnasio/nuevo") {
@@ -47,7 +52,8 @@ function renderFlow(initial = "/gimnasio/nuevo") {
           <Route path="/gimnasio/nuevo" element={<CreateGymPage />} />
         </Route>
         <Route element={<ProtectedRoute requireGym />}>
-          <Route path="/" element={<HomeStub />} />
+          <Route path="/boxeadores/nuevo" element={<FirstBoxerStub />} />
+          <Route path="/" element={<div data-testid="home" />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -64,23 +70,30 @@ describe("CreateGymPage flow", () => {
     useManagerStore.getState().loadForUid("uid-create");
   });
 
-  it("crear gimnasio navega al home y persiste gym", async () => {
+  it("crear gimnasio va directo al primer boxeador y persiste gym+logo", async () => {
     const user = userEvent.setup();
     renderFlow();
 
     expect(
       screen.getByRole("heading", { name: /Tu primer gimnasio/i }),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("gym-logo-composer")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Norte");
-    await user.type(screen.getByLabelText(/^Ciudad$/i), "Santiago");
-    await user.type(screen.getByLabelText(/^País$/i), "Chile");
+    await user.selectOptions(screen.getByTestId("gym-country"), "CL");
+    await user.selectOptions(screen.getByTestId("gym-city"), "santiago");
     await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("home")).toHaveTextContent("Ring Norte");
+      expect(screen.getByTestId("first-boxer")).toHaveTextContent("Ring Norte");
     });
-    expect(useManagerStore.getState().gym?.name).toBe("Ring Norte");
+    const gym = useManagerStore.getState().gym;
+    expect(gym?.name).toBe("Ring Norte");
+    expect(gym?.country).toBe("Chile");
+    expect(gym?.city).toBe("Santiago");
+    expect(gym?.countryId).toBe("CL");
+    expect(gym?.cityId).toBe("santiago");
+    expect(gym?.logo?.layers).toHaveLength(3);
   });
 
   it("submit vacío muestra error visible (no validación HTML silenciosa)", async () => {
@@ -90,28 +103,28 @@ describe("CreateGymPage flow", () => {
     await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /Nombre, ciudad y país son obligatorios/i,
+      /nombre del gimnasio es obligatorio/i,
     );
-    expect(screen.queryByTestId("home")).toBeNull();
+    expect(screen.queryByTestId("first-boxer")).toBeNull();
     expect(useManagerStore.getState().gym).toBeNull();
   });
 
   it("si el store no tiene uid, hidrata desde auth y crea el gym", async () => {
     const user = userEvent.setup();
-    // Race: UI ready but store uid missing — previously commit() no-op'd silently.
     useManagerStore.setState({ uid: null, hydrated: true, gym: null });
     renderFlow();
 
     await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Sur");
-    await user.type(screen.getByLabelText(/^Ciudad$/i), "Valparaíso");
-    await user.type(screen.getByLabelText(/^País$/i), "Chile");
+    await user.selectOptions(screen.getByTestId("gym-country"), "CL");
+    await user.selectOptions(screen.getByTestId("gym-city"), "valparaiso");
     await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("home")).toHaveTextContent("Ring Sur");
+      expect(screen.getByTestId("first-boxer")).toHaveTextContent("Ring Sur");
     });
     expect(useManagerStore.getState().uid).toBe("uid-create");
     expect(useManagerStore.getState().gym?.name).toBe("Ring Sur");
+    expect(useManagerStore.getState().gym?.city).toBe("Valparaíso");
   });
 
   it("localStorage bloqueado: crea gym en memoria y navega (no botón muerto)", async () => {
@@ -123,13 +136,12 @@ describe("CreateGymPage flow", () => {
       renderFlow();
 
       await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Bloqueado");
-      await user.type(screen.getByLabelText(/^Ciudad$/i), "Santiago");
-      await user.type(screen.getByLabelText(/^País$/i), "Chile");
-      // Logo left empty on purpose (optional).
       await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
 
       await waitFor(() => {
-        expect(screen.getByTestId("home")).toHaveTextContent("Ring Bloqueado");
+        expect(screen.getByTestId("first-boxer")).toHaveTextContent(
+          "Ring Bloqueado",
+        );
       });
       expect(useManagerStore.getState().gym?.logoUrl).toBe("/sprites/icon-192.png");
       expect(screen.queryByRole("alert")).toBeNull();
@@ -147,14 +159,12 @@ describe("CreateGymPage flow", () => {
       renderFlow();
 
       await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "X");
-      await user.type(screen.getByLabelText(/^Ciudad$/i), "Y");
-      await user.type(screen.getByLabelText(/^País$/i), "Z");
       await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
         /No se pudo guardar el gimnasio/i,
       );
-      expect(screen.queryByTestId("home")).toBeNull();
+      expect(screen.queryByTestId("first-boxer")).toBeNull();
     } finally {
       spy.mockRestore();
     }

@@ -6,6 +6,10 @@ import { BoxerFormPage } from "../src/components/boxers/BoxerFormPage";
 import { ProtectedRoute } from "../src/components/auth/ProtectedRoute";
 import { useManagerStore } from "../src/stores/managerStore";
 import { toPrepCard } from "../src/components/event/EventPrepPage";
+import {
+  TUTORIAL_LEARNED_GUARDS,
+  TUTORIAL_LEARNED_STANCES,
+} from "../src/data/boxerCreate";
 
 const authState = vi.hoisted(() => ({
   user: { uid: "uid-boxer", email: "a@b.c", displayName: "Mgr" } as {
@@ -48,6 +52,10 @@ function RosterStub() {
   );
 }
 
+function HomeStub() {
+  return <div data-testid="home">home</div>;
+}
+
 function renderForm(initial = "/boxeadores/nuevo") {
   return render(
     <MemoryRouter initialEntries={[initial]}>
@@ -55,6 +63,7 @@ function renderForm(initial = "/boxeadores/nuevo") {
         <Route element={<ProtectedRoute requireGym />}>
           <Route path="/boxeadores/nuevo" element={<BoxerFormPage />} />
           <Route path="/boxeadores" element={<RosterStub />} />
+          <Route path="/" element={<HomeStub />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -89,41 +98,63 @@ describe("BoxerFormPage create redesign", () => {
     expect(screen.getByTestId("weight-range")).toHaveTextContent(/sin límite/);
   });
 
-  it("exige 2 moves y 2 guardias y persiste unlocks", async () => {
+  it("primer=1 fija welter/edad/altura y 4 guardias tutorial", async () => {
+    const user = userEvent.setup();
+    renderForm("/boxeadores/nuevo?primer=1");
+
+    expect(screen.getByTestId("tutorial-boxer-fixed")).toHaveTextContent(/Welter/);
+    expect(screen.getByTestId("tutorial-boxer-fixed")).toHaveTextContent(/20 años/);
+    expect(screen.queryByTestId("guard-picker")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/^Nombre$/i), "Diego Morales");
+    await user.click(screen.getByRole("button", { name: /^Crear$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("home")).toBeInTheDocument();
+    });
+    const boxer = useManagerStore.getState().roster()[0]!;
+    expect(boxer.weightClass).toBe("welter");
+    expect(boxer.age).toBe(20);
+    expect(boxer.heightCm).toBe(175);
+    expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
+    expect(boxer.learnedStances).toEqual([...TUTORIAL_LEARNED_STANCES]);
+    expect(Object.keys(boxer.skills).sort()).toEqual(["cross", "jab"]);
+    expect(useManagerStore.getState().tutorial.chosenMoves.sort()).toEqual([
+      "cross",
+      "jab",
+    ]);
+  });
+
+  it("exige 2 moves y persiste unlocks (sin picker de guardias)", async () => {
     const user = userEvent.setup();
     renderForm();
 
     await user.type(screen.getByLabelText(/^Nombre$/i), "Diego Morales");
     await user.type(screen.getByLabelText(/^Apodo$/i), "El Toro");
 
-    // Defaults already jab+cross and alta+baja — create should succeed.
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId("roster")).toHaveTextContent("Diego Morales");
     });
     const boxer = useManagerStore.getState().roster()[0]!;
-    expect(boxer.learnedGuards).toEqual(["alta", "baja"]);
+    expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
     expect(Object.keys(boxer.skills).sort()).toEqual(["cross", "jab"]);
     expect(boxer.style).toBe("estilista");
   });
 
-  it("permite cambiar a hook+uppercut y philly+peek", async () => {
+  it("permite cambiar a hook+uppercut", async () => {
     const user = userEvent.setup();
     renderForm();
 
     await user.type(screen.getByLabelText(/^Nombre$/i), "Bruno");
 
-    // Uncheck defaults, pick new ones.
     await user.click(screen.getByRole("checkbox", { name: /^Jab$/i }));
     await user.click(screen.getByRole("checkbox", { name: /^Cross/i }));
     await user.click(screen.getByRole("checkbox", { name: /^Hook/i }));
     await user.click(screen.getByRole("checkbox", { name: /^Uppercut$/i }));
 
-    await user.click(screen.getByRole("checkbox", { name: /Guardia alta/i }));
-    await user.click(screen.getByRole("checkbox", { name: /Guardia baja/i }));
-    await user.click(screen.getByRole("checkbox", { name: /Philly Shell/i }));
-    await user.click(screen.getByRole("checkbox", { name: /Peek-a-Boo/i }));
+    expect(screen.queryByTestId("guard-picker")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
 
@@ -131,7 +162,7 @@ describe("BoxerFormPage create redesign", () => {
       expect(screen.getByTestId("roster")).toHaveTextContent("Bruno");
     });
     const boxer = useManagerStore.getState().roster()[0]!;
-    expect(boxer.learnedGuards.sort()).toEqual(["peek_a_boo", "philly_shell"]);
+    expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
     expect(Object.keys(boxer.skills).sort()).toEqual(["hook", "uppercut"]);
 
     const card = toPrepCard(boxer);
