@@ -1,69 +1,162 @@
 {
-  "version": "1.0",
-  "maxActive": 2,
+  "version": "1.1",
+  "maxActive": 1,
   "validDays": 21,
-  "age": [17, 19],
+  "age": [
+    17,
+    19
+  ],
   "base": {
     "moveCount": 2,
-    "moveSkill": [26, 34],
+    "moveSkill": [
+      26,
+      34
+    ],
     "guardCount": 2,
-    "combosSkill": [0, 8],
-    "popularity": [0, 5],
-    "fights": [0, 3],
-    "winRate": [0.3, 0.7]
+    "combosSkill": [
+      0,
+      8
+    ],
+    "popularity": [
+      0,
+      5
+    ],
+    "fights": [
+      0,
+      3
+    ],
+    "winRate": [
+      0.3,
+      0.7
+    ]
   },
   "qualities": [
     {
       "id": "flojo",
       "label": "Flojo",
-      "statTotal": [105, 122],
-      "phrases": ["está todavía muy verde", "es un boxeador flojo por ahora"]
+      "statTotal": [
+        105,
+        122
+      ],
+      "phrases": [
+        "está todavía muy verde",
+        "es un boxeador flojo por ahora"
+      ]
     },
     {
       "id": "normal",
       "label": "Normal",
-      "statTotal": [123, 145],
-      "phrases": ["es un buen boxeador", "boxea bien para su edad"]
+      "statTotal": [
+        123,
+        145
+      ],
+      "phrases": [
+        "es un buen boxeador",
+        "boxea bien para su edad"
+      ]
     },
     {
       "id": "destacado",
       "label": "Destacado",
-      "statTotal": [146, 170],
-      "phrases": ["es un muy buen boxeador", "se destaca claramente del resto"]
+      "statTotal": [
+        146,
+        170
+      ],
+      "phrases": [
+        "es un muy buen boxeador",
+        "se destaca claramente del resto"
+      ]
     },
     {
       "id": "joya",
       "label": "Joya",
-      "statTotal": [172, 200],
-      "phrases": ["es un talento fuera de serie", "es un diamante en bruto"]
+      "statTotal": [
+        172,
+        200
+      ],
+      "phrases": [
+        "es un talento fuera de serie",
+        "es un diamante en bruto"
+      ]
     }
   ],
   "qualityCap": [
-    { "popularity": 0, "quality": "normal", "maxStatTotal": 140 },
-    { "popularity": 10, "quality": "destacado", "maxStatTotal": 155 },
-    { "popularity": 25, "quality": "destacado", "maxStatTotal": 170 },
-    { "popularity": 45, "quality": "joya", "maxStatTotal": 180 },
-    { "popularity": 65, "quality": "joya", "maxStatTotal": 190 },
-    { "popularity": 85, "quality": "joya", "maxStatTotal": 200 }
+    {
+      "popularity": 0,
+      "quality": "normal",
+      "maxStatTotal": 140
+    },
+    {
+      "popularity": 10,
+      "quality": "destacado",
+      "maxStatTotal": 155
+    },
+    {
+      "popularity": 25,
+      "quality": "destacado",
+      "maxStatTotal": 170
+    },
+    {
+      "popularity": 45,
+      "quality": "joya",
+      "maxStatTotal": 180
+    },
+    {
+      "popularity": 65,
+      "quality": "joya",
+      "maxStatTotal": 190
+    },
+    {
+      "popularity": 85,
+      "quality": "joya",
+      "maxStatTotal": 200
+    }
   ],
   "skills": [
     {
       "id": "basicas",
-      "boostMoves": [0, 0],
-      "boost": [0, 0],
-      "phrases": ["tiene habilidades normales", "tiene una técnica sencilla"]
+      "boostMoves": [
+        0,
+        0
+      ],
+      "boost": [
+        0,
+        0
+      ],
+      "phrases": [
+        "tiene habilidades normales",
+        "tiene una técnica sencilla"
+      ]
     },
     {
       "id": "buenas",
-      "boostMoves": [1, 2],
-      "boost": [10, 20],
-      "phrases": ["tiene buenas habilidades", "tiene buena técnica en algunos golpes"]
+      "boostMoves": [
+        1,
+        2
+      ],
+      "boost": [
+        10,
+        20
+      ],
+      "phrases": [
+        "tiene buenas habilidades",
+        "tiene buena técnica en algunos golpes"
+      ]
     },
     {
       "id": "excelentes",
-      "boostMoves": [2, 2],
-      "boost": [22, 32],
-      "phrases": ["tiene habilidades sobresalientes", "domina muy bien algunos golpes"]
+      "boostMoves": [
+        2,
+        2
+      ],
+      "boost": [
+        22,
+        32
+      ],
+      "phrases": [
+        "tiene habilidades sobresalientes",
+        "domina muy bien algunos golpes"
+      ]
     }
   ],
   "intros": [
@@ -81,8 +174,17 @@
       "days": 3,
       "statRange": 24,
       "skillRange": 26,
-      "quality": { "flojo": 30, "normal": 62, "destacado": 8, "joya": 0 },
-      "skills": { "basicas": 60, "buenas": 36, "excelentes": 4 }
+      "quality": {
+        "flojo": 30,
+        "normal": 62,
+        "destacado": 8,
+        "joya": 0
+      },
+      "skills": {
+        "basicas": 60,
+        "buenas": 36,
+        "excelentes": 4
+      }
     },
     {
       "id": "regional",
@@ -93,8 +195,17 @@
       "days": 4,
       "statRange": 16,
       "skillRange": 18,
-      "quality": { "flojo": 12, "normal": 58, "destacado": 26, "joya": 4 },
-      "skills": { "basicas": 40, "buenas": 48, "excelentes": 12 }
+      "quality": {
+        "flojo": 12,
+        "normal": 58,
+        "destacado": 26,
+        "joya": 4
+      },
+      "skills": {
+        "basicas": 40,
+        "buenas": 48,
+        "excelentes": 12
+      }
     },
     {
       "id": "nacional",
@@ -105,8 +216,17 @@
       "days": 5,
       "statRange": 10,
       "skillRange": 12,
-      "quality": { "flojo": 0, "normal": 40, "destacado": 45, "joya": 15 },
-      "skills": { "basicas": 20, "buenas": 55, "excelentes": 25 }
+      "quality": {
+        "flojo": 0,
+        "normal": 40,
+        "destacado": 45,
+        "joya": 15
+      },
+      "skills": {
+        "basicas": 20,
+        "buenas": 55,
+        "excelentes": 25
+      }
     },
     {
       "id": "internacional",
@@ -117,8 +237,118 @@
       "days": 6,
       "statRange": 6,
       "skillRange": 8,
-      "quality": { "flojo": 0, "normal": 15, "destacado": 50, "joya": 35 },
-      "skills": { "basicas": 5, "buenas": 45, "excelentes": 50 }
+      "quality": {
+        "flojo": 0,
+        "normal": 15,
+        "destacado": 50,
+        "joya": 35
+      },
+      "skills": {
+        "basicas": 5,
+        "buenas": 45,
+        "excelentes": 50
+      }
+    }
+  ],
+  "freeSearch": {
+    "weekday": 0,
+    "legendMinStrongTraits": 3,
+    "trainMovesBonus": 0.05
+  },
+  "traits": [
+    {
+      "id": "zurdo",
+      "label": "Zurdo",
+      "rarity": "uncommon",
+      "weight": 12,
+      "strong": false
+    },
+    {
+      "id": "corazon",
+      "label": "Corazón de león",
+      "rarity": "uncommon",
+      "weight": 10,
+      "strong": true,
+      "statBonus": {
+        "vitalidad": 3
+      }
+    },
+    {
+      "id": "manos_rapidas",
+      "label": "Manos rápidas",
+      "rarity": "uncommon",
+      "weight": 10,
+      "strong": true,
+      "statBonus": {
+        "agilidad": 3
+      }
+    },
+    {
+      "id": "pegada_natural",
+      "label": "Pegada natural",
+      "rarity": "rare",
+      "weight": 8,
+      "strong": true,
+      "statBonus": {
+        "fuerza": 4
+      }
+    },
+    {
+      "id": "esquinero",
+      "label": "Esquinero nato",
+      "rarity": "uncommon",
+      "weight": 9,
+      "strong": false
+    },
+    {
+      "id": "recuperacion",
+      "label": "Recuperación rápida",
+      "rarity": "rare",
+      "weight": 7,
+      "strong": true,
+      "statBonus": {
+        "vitalidad": 2,
+        "agilidad": 1
+      }
+    },
+    {
+      "id": "vision",
+      "label": "Visión de ring",
+      "rarity": "rare",
+      "weight": 6,
+      "strong": true,
+      "statBonus": {
+        "agilidad": 2
+      }
+    },
+    {
+      "id": "hierro",
+      "label": "Mentón de hierro",
+      "rarity": "rare",
+      "weight": 6,
+      "strong": true,
+      "statBonus": {
+        "vitalidad": 4
+      }
+    },
+    {
+      "id": "ambicioso",
+      "label": "Ambicioso",
+      "rarity": "uncommon",
+      "weight": 11,
+      "strong": false
+    },
+    {
+      "id": "leyenda",
+      "label": "Leyenda en potencia",
+      "rarity": "legendary",
+      "weight": 1,
+      "strong": true,
+      "uniqueMoves": [
+        "check_hook",
+        "liver_shot"
+      ],
+      "trainMovesBonus": 0.05
     }
   ]
 }

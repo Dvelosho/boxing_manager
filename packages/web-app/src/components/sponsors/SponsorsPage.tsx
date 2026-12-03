@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { openOffers, type OfferMail } from "@boxing-manager/sim-core/mail";
 import {
+  canManualSponsorSearch,
   daysToAnswer,
   gymContracts,
   gymHistory,
   isTierUnlocked,
+  maxGymSponsorContracts,
   renewalOpensOn,
   sponsorsConfig,
   type SponsorContract,
@@ -28,14 +30,18 @@ function ContractCard({
   gameDate,
   renewal,
   onRenew,
+  onCancel,
 }: {
   contract: SponsorContract;
   gameDate: string;
   renewal: OfferMail | undefined;
   onRenew: () => void;
+  onCancel: () => void;
 }) {
   const left = daysToAnswer(contract.expiresOn, gameDate);
   const opens = renewalOpensOn(contract);
+  const gymPen = sponsorsConfig.cancellation.gymFamePenalty;
+  const boxPen = sponsorsConfig.cancellation.boxerFamePenalty;
   return (
     <li
       className="rounded-md border border-brand/40 bg-brand/10 p-3"
@@ -77,15 +83,25 @@ function ContractCard({
           ? ` · ${contract.fightsUnpaid} sin cobrar`
           : ""}
       </p>
-      <Button
-        variant={renewal ? "primary" : "secondary"}
-        className="mt-2 w-full"
-        disabled={!renewal}
-        onClick={onRenew}
-        data-testid={`renew-${contract.brandId}`}
-      >
-        Renovar {contract.durationDays} días
-      </Button>
+      <div className="mt-2 flex flex-col gap-2">
+        <Button
+          variant={renewal ? "primary" : "secondary"}
+          className="w-full"
+          disabled={!renewal}
+          onClick={onRenew}
+          data-testid={`renew-${contract.brandId}`}
+        >
+          Renovar {contract.durationDays} días
+        </Button>
+        <Button
+          variant="ghost"
+          className="w-full text-red-300"
+          onClick={onCancel}
+          data-testid={`cancel-${contract.brandId}`}
+        >
+          Cancelar contrato
+        </Button>
+      </div>
       <p
         className="mt-1 text-xs text-[var(--color-muted)]"
         data-testid={`renew-info-${contract.brandId}`}
@@ -95,6 +111,10 @@ function ContractCard({
           : contract.renewalStatus === "rechazada"
             ? "Rechazaste la renovación: termina en su fecha."
             : `La renovación se abre el ${formatGameDate(opens)} y llega al correo.`}
+      </p>
+      <p className="mt-1 text-[10px] text-[var(--color-muted)]">
+        Cancelar: −{gymPen} fama gym / −{boxPen} fama boxeador y pierdes los
+        beneficios de inmediato.
       </p>
     </li>
   );
@@ -110,6 +130,9 @@ export function SponsorsPage({ embedded = false }: { embedded?: boolean }) {
   const cash = useManagerStore((s) => s.gymState.cash);
   const gymPopularity = useManagerStore((s) => s.gymState.popularity);
   const renewContract = useManagerStore((s) => s.renewContract);
+  const cancelSponsor = useManagerStore((s) => s.cancelSponsor);
+  const searchSponsors = useManagerStore((s) => s.searchSponsors);
+  const gymLevel = useManagerStore((s) => s.gymState.level);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
@@ -118,6 +141,8 @@ export function SponsorsPage({ embedded = false }: { embedded?: boolean }) {
   const history = gymHistory(sponsorship, gymId);
   const pending = openOffers(mailbox, gymId);
   const newOffers = pending.filter((m) => m.offer.kind === "nueva");
+  const gymCap = maxGymSponsorContracts(gymLevel);
+  const canSearch = canManualSponsorSearch(sponsorship, gameDate);
   const bestPopularity = Math.max(
     gymPopularity,
     ...roster.map((b) => b.popularity),
@@ -166,10 +191,32 @@ export function SponsorsPage({ embedded = false }: { embedded?: boolean }) {
       )}
 
       <div className="flex flex-col gap-2">
-        <h2 className="font-display text-lg">
-          Contratos activos ({contracts.length}/
-          {sponsorsConfig.maxActiveContracts})
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg">
+            Contratos activos ({contracts.length}/{gymCap})
+          </h2>
+          <Button
+            variant="secondary"
+            className="shrink-0 text-xs"
+            disabled={!canSearch}
+            onClick={() => {
+              const res = searchSponsors();
+              setMessage(
+                res.ok
+                  ? { ok: true, text: res.text }
+                  : { ok: false, text: res.reason },
+              );
+            }}
+            data-testid="sponsor-search"
+          >
+            Buscar (gratis)
+          </Button>
+        </div>
+        <p className="text-xs text-[var(--color-muted)]" data-testid="sponsor-search-hint">
+          {canSearch
+            ? "Búsqueda manual gratis 1×/semana (reset miércoles). También llega 1 oferta pasiva por semana y otra al terminar una pelea."
+            : "La búsqueda gratis se reinicia el miércoles."}
+        </p>
         {contracts.length === 0 ? (
           <p
             className="text-sm text-[var(--color-muted)]"
@@ -194,6 +241,20 @@ export function SponsorsPage({ embedded = false }: { embedded?: boolean }) {
                       : { ok: false, text: res.reason },
                   );
                 }}
+                onCancel={() => {
+                  if (
+                    !confirm(
+                      `¿Cancelar el contrato con ${c.brandName}? Pierdes beneficios y fama (más el gym que el boxeador).`,
+                    )
+                  )
+                    return;
+                  const res = cancelSponsor(c.id);
+                  setMessage(
+                    res.ok
+                      ? { ok: true, text: res.text }
+                      : { ok: false, text: res.reason },
+                  );
+                }}
               />
             ))}
           </ul>
@@ -207,8 +268,8 @@ export function SponsorsPage({ embedded = false }: { embedded?: boolean }) {
             className="text-sm text-[var(--color-muted)]"
             data-testid="no-offers"
           >
-            No hay ofertas abiertas. Llegan al correo cada pocos días según los
-            stats, el estilo, el récord y la popularidad de tus boxeadores.
+            No hay ofertas abiertas. Llegan al correo cada semana y tras peleas;
+            también puedes buscar el miércoles.
           </p>
         ) : (
           <ul className="flex flex-col gap-2" data-testid="offers">

@@ -1,0 +1,46 @@
+{
+  "version": "1.0",
+  "novatos": {
+    "id": "torneo_novatos",
+    "bracketSize": 4,
+    "daysUntilStart": 3,
+    "windowDays": 3,
+    "maxPopularity": 25,
+    "noFatigueUntilEnd": true,
+    "noInjuryUntilEnd": true,
+    "npcLevel": "novato"
+  },
+  "ranking": {
+    "weeklyFight": true,
+    "freeDayAfterFight": true,
+    "skillGainOnUsedMoves": 1.5
+  },
+  "specials": [
+    {
+      "id": "verano",
+      "label": "Campeonato de verano",
+      "description": "Evento especial de verano. Siempre listado; requiere estar en el top del ranking de peso.",
+      "eventType": "ranking",
+      "rounds": 5,
+      "topN": 4,
+      "fixedPrize": 4000,
+      "loserPrize": 1000,
+      "popularityBonus": 12,
+      "alwaysListed": true,
+      "lockedUntilTopN": true
+    },
+    {
+      "id": "fin_de_ano",
+      "label": "Gala de fin de año",
+      "description": "Cierre de temporada. Siempre listado; requiere top del ranking de peso.",
+      "eventType": "ranking",
+      "rounds": 5,
+      "topN": 2,
+      "fixedPrize": 6000,
+      "loserPrize": 1500,
+      "popularityBonus": 15,
+      "alwaysListed": true,
+      "lockedUntilTopN": true
+    }
+  ]
+}

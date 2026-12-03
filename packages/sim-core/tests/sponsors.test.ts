@@ -198,14 +198,21 @@ describe("contratos del gym", () => {
 
   it("limita los contratos activos del gym y no firma dos veces la misma marca", () => {
     let state = emptySponsorship();
+    const caps = { gymLevel: 1, boxerPopularity: 25 };
     for (const id of ["kiosco_don_lalo", "energetica_real"]) {
-      const r = acceptOffer(state, offerFor(id), "2026-03-02", ["b1"]);
+      const r = acceptOffer(state, offerFor(id), "2026-03-02", ["b1"], caps);
       if (!r.ok) throw new Error(r.reason);
       state = r.state;
     }
-    expect(acceptOffer(state, offerFor("guantes_el_puno"), "2026-03-02", ["b1"]).ok).toBe(false);
+    expect(
+      acceptOffer(state, offerFor("guantes_el_puno"), "2026-03-02", ["b1"], caps)
+        .ok,
+    ).toBe(false);
     const other = { ...state, contracts: state.contracts.slice(1) };
-    expect(acceptOffer(other, offerFor("energetica_real"), "2026-03-02", ["b1"]).ok).toBe(false);
+    expect(
+      acceptOffer(other, offerFor("energetica_real"), "2026-03-02", ["b1"], caps)
+        .ok,
+    ).toBe(false);
   });
 
   it("no se firma si el boxeador ya no está en el gym", () => {

@@ -71,7 +71,7 @@ function tutorialOptsFor(
       activeSlotCount: tutorialConfig.fight2ActiveSlots,
       showComboSlot: true,
       visibleMoveIds: [...tutorialConfig.basicMoves],
-      introHint: tutorialConfig.copy.fight2SlotsHint,
+      introHint: `${tutorialConfig.copy.fight2SlotsHint} ${tutorialConfig.copy.stylePickHint}`,
     };
   }
   return {
@@ -79,7 +79,7 @@ function tutorialOptsFor(
     activeSlotCount: 7,
     showComboSlot: true,
     visibleMoveIds: null,
-    introHint: tutorialConfig.copy.stylePickHint,
+    introHint: tutorialConfig.copy.afterFight2,
   };
 }
 
@@ -113,19 +113,17 @@ export function EventPrepPage() {
     const presets = player.movePresets ?? [];
     const primary =
       presets.find((p) => p.id === player.primaryMovePresetId) ?? null;
+    // Fight 2: style pick (sin contragolpeador) + 4 basics visibles.
     const styles =
-      fightIndex === 3
+      fightIndex === 2
         ? tutorialSelectableStyles()
         : undefined;
     const playerCard = toPrepCard(player, styles);
-    if (fightIndex === 3 && styles && styles.length > 0) {
+    if (fightIndex === 2 && styles && styles.length > 0) {
       playerCard.style = styles.includes(player.style)
         ? player.style
         : styles[0]!;
       playerCard.availableStyles = styles;
-    }
-    // Fight 2: surface the 4 basics even if not all are learned yet.
-    if (fightIndex === 2) {
       const skills = { ...playerCard.skills };
       for (const move of tutorialConfig.basicMoves) {
         if (!(move in skills)) skills[move] = NOVICE_MOVE_SKILL;
@@ -145,7 +143,7 @@ export function EventPrepPage() {
     if (event.status === "scheduled") {
       updateEvent(event.id, { status: "prep" });
     }
-    if (fightIndex === 3) {
+    if (fightIndex === 2) {
       syncTutorialRivalStyle(playerCard.style);
     }
   }, [
@@ -160,7 +158,7 @@ export function EventPrepPage() {
   ]);
 
   useEffect(() => {
-    if (fightIndex !== 3) return;
+    if (fightIndex !== 2) return;
     syncTutorialRivalStyle(playerStyle);
     const rivalStore = usePreparationStore.getState().rival;
     usePreparationStore.setState({

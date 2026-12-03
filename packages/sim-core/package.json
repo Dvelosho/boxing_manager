@@ -82,6 +82,14 @@
       "types": "./dist/scouting.d.ts",
       "import": "./dist/scouting.js"
     },
+    "./championships": {
+      "types": "./dist/championships.d.ts",
+      "import": "./dist/championships.js"
+    },
+    "./moveMatchups": {
+      "types": "./dist/moveMatchups.d.ts",
+      "import": "./dist/moveMatchups.js"
+    },
     "./storyEvents": {
       "types": "./dist/storyEvents.d.ts",
       "import": "./dist/storyEvents.js"

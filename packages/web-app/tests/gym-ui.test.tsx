@@ -10,6 +10,7 @@ import { ShopPage } from "../src/components/gym/ShopPage";
 import { BoxerFormPage } from "../src/components/boxers/BoxerFormPage";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { MailPage } from "../src/components/mail/MailPage";
+import { OjeadorPage } from "../src/components/scout/OjeadorPage";
 import { useManagerStore } from "../src/stores/managerStore";
 import { formatMoney } from "../src/data/economyLabels";
 
@@ -52,6 +53,7 @@ function renderAt(path: string) {
         <Route path="/gym" element={<GymPage />} />
         <Route path="/tienda" element={<ShopPage />} />
         <Route path="/boxeadores/nuevo" element={<BoxerFormPage />} />
+        <Route path="/ojeador" element={<OjeadorPage />} />
         <Route path="/entrenamiento" element={<TrainingPage />} />
         <Route path="/correo" element={<MailPage />} />
       </Routes>
@@ -187,7 +189,7 @@ describe("Pantalla Finanzas", () => {
 });
 
 describe("Cupos al crear boxeador", () => {
-  it("sin cupos muestra el aviso y lleva a la tienda", () => {
+  it("tras el primer boxeador gratis, /nuevo redirige al ojeador", () => {
     seed();
     useManagerStore.getState().addBoxer({
       name: "Dos",
@@ -201,11 +203,8 @@ describe("Cupos al crear boxeador", () => {
       skills: { jab: 20, cross: 20 },
     });
     renderAt("/boxeadores/nuevo");
-    expect(screen.getByTestId("roster-full")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Ir a la tienda/ })).toHaveAttribute(
-      "href",
-      "/tienda",
-    );
+    // Free create ya usado → ojeador (no crear a mano).
+    expect(screen.getByTestId("scout-page")).toBeInTheDocument();
   });
 });
 

@@ -114,6 +114,12 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
   difficulty?: string;
   /** Injury from the mafia special fight (or similar); blocks training until `untilDate`. */
   injury?: BoxerInjury | null;
+  /** Scout traits (zurdo, leyenda, …). */
+  traits?: string[];
+  /** Southpaw / lefty from free search. */
+  lefty?: boolean;
+  /** Bonus to move-learning sessions (legend). */
+  trainMovesBonus?: number;
   createdAt: string;
 };
 

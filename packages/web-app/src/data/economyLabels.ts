@@ -84,6 +84,7 @@ export const HISTORY_LABELS: Record<HistoryOutcome, string> = {
   finalizado: "Contrato finalizado",
   inactividad: "Rescindido por inactividad",
   "sin-boxeador": "El boxeador dejó el gym",
+  cancelado: "Cancelado por el gym",
 };
 
 /** "Quedan 3 días" / "Último día" (days left, today included). */

@@ -26,6 +26,23 @@ import { addDays } from "./training.js";
 const RangeSchema = z.tuple([z.number(), z.number()]).refine(([a, b]) => a <= b);
 const PhrasesSchema = z.array(z.string().min(1)).min(1);
 
+const TraitSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  rarity: z.enum(["common", "uncommon", "rare", "legendary"]),
+  weight: z.number().nonnegative(),
+  strong: z.boolean().default(false),
+  statBonus: z
+    .object({
+      fuerza: z.number().optional(),
+      agilidad: z.number().optional(),
+      vitalidad: z.number().optional(),
+    })
+    .optional(),
+  uniqueMoves: z.array(z.string()).optional(),
+  trainMovesBonus: z.number().optional(),
+});
+
 const ScoutingConfigSchema = z.object({
   version: z.string(),
   /** Missions that can be away at the same time. */
@@ -78,6 +95,15 @@ const ScoutingConfigSchema = z.object({
     )
     .min(1),
   intros: PhrasesSchema,
+  freeSearch: z
+    .object({
+      /** 0=domingo. */
+      weekday: z.number().int().min(0).max(6),
+      legendMinStrongTraits: z.number().int().positive(),
+      trainMovesBonus: z.number().nonnegative(),
+    })
+    .default({ weekday: 0, legendMinStrongTraits: 3, trainMovesBonus: 0.05 }),
+  traits: z.array(TraitSchema).default([]),
   scouts: z
     .array(
       z.object({
@@ -101,6 +127,7 @@ const ScoutingConfigSchema = z.object({
 
 export type ScoutingConfig = z.infer<typeof ScoutingConfigSchema>;
 export type ScoutDef = ScoutingConfig["scouts"][number];
+export type ProspectTrait = ScoutingConfig["traits"][number];
 export type ProspectQuality = string;
 export type ProspectSkill = string;
 
@@ -262,10 +289,12 @@ export type ScoutingState = {
   missions: ScoutMission[];
   /** Missions sent so far; makes every mission id (and prospect) new. */
   sent: number;
+  /** Last free Sunday search date (YYYY-MM-DD). */
+  lastFreeSearchOn?: string | null;
 };
 
 export function emptyScouting(): ScoutingState {
-  return { missions: [], sent: 0 };
+  return { missions: [], sent: 0, lastFreeSearchOn: null };
 }
 
 /**
@@ -286,7 +315,34 @@ export function normalizeScouting(
   return {
     missions,
     sent: Math.max(state?.sent ?? 0, missions.length),
+    lastFreeSearchOn: state?.lastFreeSearchOn ?? null,
   };
+}
+
+/** UTC weekday of an ISO date (0=domingo). */
+function weekdayOf(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+export function isFreeSearchDay(date: string): boolean {
+  return weekdayOf(date) === scoutingConfig.freeSearch.weekday;
+}
+
+export function canFreeSearch(
+  state: Pick<ScoutingState, "lastFreeSearchOn">,
+  date: string,
+): boolean {
+  if (!isFreeSearchDay(date)) return false;
+  return state.lastFreeSearchOn !== date;
+}
+
+export function listTraits(): readonly ProspectTrait[] {
+  return scoutingConfig.traits;
+}
+
+export function getTrait(id: string): ProspectTrait | undefined {
+  return scoutingConfig.traits.find((t) => t.id === id);
 }
 
 /* ------------------------------- prospect ----------------------------- */
@@ -296,6 +352,11 @@ export type Prospect = Omit<GeneratedRival, "difficulty"> & {
   quality: ProspectQuality;
   skillLevel: ProspectSkill;
   scoutId: string;
+  traits?: string[];
+  /** Bonus to move-learning sessions (e.g. legend +5%). */
+  trainMovesBonus?: number;
+  /** Southpaw / lefty. */
+  lefty?: boolean;
 };
 
 export type Range = [number, number];
@@ -458,7 +519,13 @@ export function startMission(
     };
   }
   if (state.missions.length >= scoutingConfig.maxActive) {
-    return { ok: false, reason: `Ya hay ${scoutingConfig.maxActive} ojeadores buscando: espera a que vuelva uno` };
+    return {
+      ok: false,
+      reason:
+        scoutingConfig.maxActive === 1
+          ? "Ya tienes un ojeador buscando: espera a que vuelva con el informe"
+          : `Ya hay ${scoutingConfig.maxActive} ojeadores buscando: espera a que vuelva uno`,
+    };
   }
   if (gymState.cash < scout.fee) {
     return {
@@ -561,5 +628,167 @@ export function markSigned(box: Mailbox, mailId: string, boxerId: string): Mailb
         ? { ...m, status: "fichado" as const, boxerId, read: true }
         : m,
     ),
+  };
+}
+
+/* --------------------------- free Sunday search ------------------------ */
+
+function pickTraits(rng: RNG, count: number): ProspectTrait[] {
+  const pool = [...scoutingConfig.traits];
+  const picked: ProspectTrait[] = [];
+  for (let i = 0; i < count && pool.length > 0; i++) {
+    const total = pool.reduce((s, t) => s + t.weight, 0);
+    let roll = rng.next() * total;
+    let idx = pool.length - 1;
+    for (let j = 0; j < pool.length; j++) {
+      roll -= pool[j]!.weight;
+      if (roll < 0) {
+        idx = j;
+        break;
+      }
+    }
+    picked.push(pool[idx]!);
+    pool.splice(idx, 1);
+  }
+  return picked;
+}
+
+function applyTraitsToProspect(prospect: Prospect, traits: readonly ProspectTrait[]): Prospect {
+  let next = { ...prospect, skills: { ...prospect.skills } };
+  const ids: string[] = [];
+  let trainBonus = 0;
+  let lefty = false;
+  let strong = 0;
+  for (const t of traits) {
+    ids.push(t.id);
+    if (t.strong) strong += 1;
+    if (t.id === "zurdo") lefty = true;
+    if (t.statBonus) {
+      next = {
+        ...next,
+        fuerza: next.fuerza + (t.statBonus.fuerza ?? 0),
+        agilidad: next.agilidad + (t.statBonus.agilidad ?? 0),
+        vitalidad: next.vitalidad + (t.statBonus.vitalidad ?? 0),
+      };
+    }
+    if (t.uniqueMoves) {
+      for (const move of t.uniqueMoves) {
+        if (!(move in next.skills)) next.skills[move] = 35;
+      }
+    }
+    if (t.trainMovesBonus) trainBonus += t.trainMovesBonus;
+  }
+  const isLegend = ids.includes("leyenda");
+  if (
+    isLegend &&
+    !(lefty && strong >= scoutingConfig.freeSearch.legendMinStrongTraits)
+  ) {
+    // Soft-fail: keep the trait but ensure lefty + enough strong traits for the legend fantasy.
+    if (!lefty) {
+      ids.push("zurdo");
+      lefty = true;
+    }
+    for (const t of scoutingConfig.traits) {
+      if (!t.strong || ids.includes(t.id)) continue;
+      if (strong >= scoutingConfig.freeSearch.legendMinStrongTraits) break;
+      ids.push(t.id);
+      strong += 1;
+      if (t.statBonus) {
+        next = {
+          ...next,
+          fuerza: next.fuerza + (t.statBonus.fuerza ?? 0),
+          agilidad: next.agilidad + (t.statBonus.agilidad ?? 0),
+          vitalidad: next.vitalidad + (t.statBonus.vitalidad ?? 0),
+        };
+      }
+      if (t.uniqueMoves) {
+        for (const move of t.uniqueMoves) {
+          if (!(move in next.skills)) next.skills[move] = 35;
+        }
+      }
+    }
+    trainBonus = Math.max(trainBonus, scoutingConfig.freeSearch.trainMovesBonus);
+  }
+  return {
+    ...next,
+    traits: ids,
+    lefty,
+    ...(trainBonus > 0 ? { trainMovesBonus: trainBonus } : {}),
+  };
+}
+
+export type FreeSearchResult =
+  | {
+      ok: true;
+      scouting: ScoutingState;
+      mailbox: Mailbox;
+      report: ScoutReport;
+      mailId: string;
+    }
+  | { ok: false; reason: string };
+
+/**
+ * Free Sunday search: instant report (no wait), needs a free roster slot.
+ * Rolls ~young prospect with special traits; legend is rare and brings unique moves.
+ */
+export function freeSundaySearch(input: {
+  state: ScoutingState;
+  mailbox: Mailbox;
+  date: string;
+  gymId: string;
+  seedKey: string;
+  gymPopularity: number;
+  hasFreeSlot: boolean;
+  weightClass?: string | null;
+}): FreeSearchResult {
+  if (!input.hasFreeSlot) {
+    return { ok: false, reason: "Necesitas un cupo libre de boxeador" };
+  }
+  if (!isFreeSearchDay(input.date)) {
+    return { ok: false, reason: "La búsqueda gratis solo está disponible los domingos" };
+  }
+  if (!canFreeSearch(input.state, input.date)) {
+    return { ok: false, reason: "Ya usaste la búsqueda gratis de este domingo" };
+  }
+  const missionKey = `gratis:${input.gymId}:${input.date}:${input.state.sent + 1}`;
+  const report = generateReport({
+    seedKey: input.seedKey,
+    missionId: missionKey,
+    scoutId: scoutingConfig.scouts[0]!.id,
+    weightClass: input.weightClass ?? null,
+    date: input.date,
+    gymPopularity: input.gymPopularity,
+  });
+  const rng = createRng(missionSeed(input.seedKey, missionKey) ^ 0x5f3759df);
+  const traitCount = 2 + Math.floor(rng.next() * 2); // 2–3 traits
+  const traits = pickTraits(rng, traitCount);
+  const prospect = applyTraitsToProspect(report.prospect, traits);
+  const traitLabels = traits.map((t) => t.label).join(", ");
+  const enriched: ScoutReport = {
+    ...report,
+    prospect,
+    description: `${report.description} Rasgos: ${traitLabels || "ninguno"}.`,
+  };
+  const mailId = scoutMailId(input.gymId, missionKey);
+  return {
+    ok: true,
+    report: enriched,
+    mailId,
+    scouting: {
+      ...input.state,
+      sent: input.state.sent + 1,
+      lastFreeSearchOn: input.date,
+    },
+    mailbox: addMail(input.mailbox, [
+      {
+        id: mailId,
+        gymId: input.gymId,
+        date: input.date,
+        read: false,
+        kind: "ojeador" as const,
+        status: "abierto" as const,
+        report: enriched,
+      },
+    ]),
   };
 }

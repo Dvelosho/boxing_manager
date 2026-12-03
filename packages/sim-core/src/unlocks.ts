@@ -97,6 +97,13 @@ export const DEFAULT_SKILL_ACTIONS: Record<string, SkillActionDef> = {
     tier: "intermediate",
     unlockRequirements: { hook: 70, uppercut: 50 },
   },
+  /** Learnable evasion-with-movement (acercarse); not free at create. */
+  esquiva_adelante: {
+    id: "esquiva_adelante",
+    tier: "intermediate",
+    // jab:0 → prerequisites always met; still needs learning sessions.
+    unlockRequirements: { jab: 0 },
+  },
   check_hook: {
     id: "check_hook",
     tier: "advanced",

@@ -398,6 +398,14 @@ export {
   trainingSponsor,
   sponsorStaff,
   migrateSponsorship,
+  weekdayOf,
+  searchWeekStart,
+  canManualSponsorSearch,
+  maxGymSponsorContracts,
+  maxBoxerSponsorSlots,
+  cancelContract,
+  offerAfterEvent,
+  manualSponsorSearch,
   type SponsorsConfig,
   type SponsorCondition,
   type SponsorBenefits,
@@ -417,6 +425,8 @@ export {
   type SponsorshipState,
   type OfferDropInput,
   type OfferAnswer,
+  type OfferCaps,
+  type CancelContractResult,
   type ContractsUpdate,
   type SponsorPayout,
   type SettleInput,
@@ -426,6 +436,39 @@ export {
   type LegacyEnded,
   type LegacyBoxerSponsorship,
 } from "./sponsors.js";
+
+export {
+  matchupsConfig,
+  offensiveCategory,
+  defensiveCategory,
+  matchupRelation,
+  matchupMultiplier,
+  matchupLabel,
+  type MatchupsConfig,
+  type MatchupRelation,
+} from "./moveMatchups.js";
+
+export {
+  championshipsConfig,
+  rankingScore,
+  rankInWeightClass,
+  novatosEligible,
+  specialUnlock,
+  listEventsForBoxer,
+  novatosWindow,
+  isInsideNovatosShield,
+  nextRankingFightDate,
+  freeDayAfter,
+  rankingSkillGain,
+  specialDefOrEconomy,
+  type ChampionshipsConfig,
+  type ChampionshipSpecial,
+  type EventListingKind,
+  type EventListing,
+  type ListingBoxer,
+  type NovatosEntry,
+  type RankingEnrollment,
+} from "./championships.js";
 
 export {
   mailConfig,

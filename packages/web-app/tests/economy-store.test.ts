@@ -111,7 +111,11 @@ describe("caja del manager", () => {
     expect(b.popularity).toBe(economyConfig.popularity.initial);
     expect(b.lastFightDate).toBe(START);
     expect(b).not.toHaveProperty("sponsorship");
-    expect(useManagerStore.getState().sponsorship).toEqual({ contracts: [], history: [] });
+    expect(useManagerStore.getState().sponsorship).toEqual({
+      contracts: [],
+      history: [],
+      lastManualSearchOn: null,
+    });
   });
 
   it("la caja se persiste por uid", () => {
@@ -511,7 +515,16 @@ describe("patrocinadores del gym", () => {
     const b = setup();
     useManagerStore.setState({
       boxers: store().boxers.map((x) =>
-        x.id === b.id ? { ...x, fuerza: 70, agilidad: 70, vitalidad: 70 } : x,
+        x.id === b.id
+          ? {
+              ...x,
+              fuerza: 70,
+              agilidad: 70,
+              vitalidad: 70,
+              // Fame slots: ≥20 → 2 sponsors on one boxer (gym L1 cap still 2).
+              popularity: 25,
+            }
+          : x,
       ),
     });
     const strong = boxerNow(b.id);

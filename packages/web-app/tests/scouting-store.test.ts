@@ -309,7 +309,7 @@ describe("partidas guardadas", () => {
     localStorage.setItem("bm-manager-v1:uid-scout", JSON.stringify(legacy));
     store().clear();
     store().loadForUid("uid-scout");
-    const empty: ScoutingState = { missions: [], sent: 0 };
+    const empty: ScoutingState = { missions: [], sent: 0, lastFreeSearchOn: null };
     expect(store().scouting).toEqual(empty);
     expect(store().hireScout({ scoutId: "barrio", weightClass: null }).ok).toBe(true);
   });

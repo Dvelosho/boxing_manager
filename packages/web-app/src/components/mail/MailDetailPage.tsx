@@ -37,10 +37,13 @@ function OfferBody({ mail }: { mail: OfferMail }) {
   const [error, setError] = useState<string | null>(null);
   const { offer } = mail;
   const renewal = offer.kind === "renovacion";
+  const gymLevel = useManagerStore((s) => s.gymState.level);
+  const gymCap =
+    sponsorsConfig.gymLevelCaps[String(gymLevel)] ??
+    sponsorsConfig.maxActiveContracts;
   const full =
     !renewal &&
-    gymContracts(sponsorship, offer.gymId).length >=
-      sponsorsConfig.maxActiveContracts;
+    gymContracts(sponsorship, offer.gymId).length >= gymCap;
 
   function answer(accept: boolean) {
     const res = answerOffer(mail.id, accept);
@@ -89,7 +92,7 @@ function OfferBody({ mail }: { mail: OfferMail }) {
           </p>
           {full && (
             <p className="text-xs text-brand-light" data-testid="offer-full">
-              El gym ya tiene {sponsorsConfig.maxActiveContracts} contratos
+              El gym ya tiene {gymCap} contratos
               activos: espera a que termine uno para aceptar.
             </p>
           )}

@@ -53,6 +53,16 @@ export function WeekCalendar({ days }: Props) {
                 pelea
               </p>
             )}
+            {day.hasScoutReport && (
+              <p
+                className="mt-1 text-center font-display text-base leading-none text-green-400"
+                data-testid={`calendar-scout-${day.index}`}
+                title="Informe del ojeador"
+                aria-label="Informe del ojeador"
+              >
+                ?
+              </p>
+            )}
             <p
               className={`mt-auto pt-1 text-center font-display text-lg leading-none ${
                 day.marker === "event" ? "text-sky-400" : "text-red-400"

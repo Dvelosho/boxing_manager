@@ -44,6 +44,23 @@ const BenefitsSchema = z.object({
 const SponsorsConfigSchema = z.object({
   version: z.string(),
   maxActiveContracts: z.number().int().positive(),
+  /** Cap of active contracts by gym level (string keys "1"…). */
+  gymLevelCaps: z.record(z.string(), z.number().int().positive()).default({}),
+  /** How many sponsors one boxer can attract, by their fame. */
+  boxerFameSlots: z
+    .array(
+      z.object({
+        minPopularity: z.number().nonnegative(),
+        slots: z.number().int().positive(),
+      }),
+    )
+    .default([]),
+  cancellation: z
+    .object({
+      gymFamePenalty: z.number().nonnegative(),
+      boxerFamePenalty: z.number().nonnegative(),
+    })
+    .default({ gymFamePenalty: 4, boxerFamePenalty: 1 }),
   payStep: z.number().int().positive(),
   historyLimit: z.number().int().nonnegative(),
   offers: z.object({
@@ -54,7 +71,16 @@ const SponsorsConfigSchema = z.object({
     maxPending: z.number().int().positive(),
     /** Game days to answer an offer, the arrival day included. */
     expiryDays: z.number().int().positive(),
+    /** Always roll one offer after a relevant fight/event. */
+    afterEvent: z.boolean().default(true),
   }),
+  manualSearch: z
+    .object({
+      freePerWeek: z.number().int().positive(),
+      /** 0=domingo … 3=miércoles. */
+      resetWeekday: z.number().int().min(0).max(6),
+    })
+    .default({ freePerWeek: 1, resetWeekday: 3 }),
   renewal: z.object({
     /** The renewal mail arrives so this many days remain, the last day included. */
     noticeDays: z.number().int().positive(),
@@ -206,7 +232,8 @@ export type HistoryOutcome =
   | "expirada"
   | "finalizado"
   | "inactividad"
-  | "sin-boxeador";
+  | "sin-boxeador"
+  | "cancelado";
 
 /** A resolved offer or an ended contract, as shown in the gym's history. */
 export type SponsorHistoryEntry = {
@@ -228,10 +255,89 @@ export type SponsorHistoryEntry = {
 export type SponsorshipState = {
   contracts: SponsorContract[];
   history: SponsorHistoryEntry[];
+  /** Last free manual sponsor search (YYYY-MM-DD). */
+  lastManualSearchOn?: string | null;
 };
 
 export function emptySponsorship(): SponsorshipState {
-  return { contracts: [], history: [] };
+  return { contracts: [], history: [], lastManualSearchOn: null };
+}
+
+/** UTC weekday of an ISO date (0=domingo … 6=sábado). */
+export function weekdayOf(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** Start of the free-search week (most recent reset weekday on or before `date`). */
+export function searchWeekStart(date: string): string {
+  const reset = sponsorsConfig.manualSearch.resetWeekday;
+  const back = (weekdayOf(date) - reset + 7) % 7;
+  return addDays(date, -back);
+}
+
+export function canManualSponsorSearch(
+  state: Pick<SponsorshipState, "lastManualSearchOn">,
+  date: string,
+): boolean {
+  const last = state.lastManualSearchOn;
+  if (!last) return true;
+  return searchWeekStart(last) < searchWeekStart(date);
+}
+
+/** Active contract cap for a gym level (L1 = 2 by default). */
+export function maxGymSponsorContracts(gymLevel: number): number {
+  const caps = sponsorsConfig.gymLevelCaps;
+  const key = String(Math.max(1, Math.floor(gymLevel)));
+  return caps[key] ?? sponsorsConfig.maxActiveContracts;
+}
+
+/** How many sponsors one boxer can attract at this fame. */
+export function maxBoxerSponsorSlots(popularity: number): number {
+  const tiers = sponsorsConfig.boxerFameSlots;
+  if (tiers.length === 0) return sponsorsConfig.maxActiveContracts;
+  let best = tiers[0]!.slots;
+  for (const t of tiers) {
+    if (popularity >= t.minPopularity) best = t.slots;
+  }
+  return best;
+}
+
+export type CancelContractResult =
+  | {
+      ok: true;
+      state: SponsorshipState;
+      gymFamePenalty: number;
+      boxerFamePenalty: number;
+      boxerId: string;
+    }
+  | { ok: false; reason: string };
+
+/**
+ * Cancel a contract anytime: fame penalty (heavier on the gym) and immediate
+ * loss of benefits. The brand goes to history as `cancelado`.
+ */
+export function cancelContract(
+  state: SponsorshipState,
+  contractId: string,
+  date: string,
+): CancelContractResult {
+  const contract = state.contracts.find((c) => c.id === contractId);
+  if (!contract) return { ok: false, reason: "Contrato no encontrado" };
+  const { gymFamePenalty, boxerFamePenalty } = sponsorsConfig.cancellation;
+  return {
+    ok: true,
+    gymFamePenalty,
+    boxerFamePenalty,
+    boxerId: contract.boxerId,
+    state: {
+      ...state,
+      contracts: state.contracts.filter((c) => c.id !== contractId),
+      history: pushHistory(state.history, [
+        historyEntry(contract, "cancelado", date),
+      ]),
+    },
+  };
 }
 
 export function gymContracts(
@@ -418,6 +524,12 @@ export function historyEntry(
   };
 }
 
+export type OfferCaps = {
+  gymLevel?: number;
+  /** Popularity of the boxer that attracted the brand. */
+  boxerPopularity?: number;
+};
+
 export type OfferAnswer =
   | { ok: true; state: SponsorshipState; contract?: SponsorContract }
   | { ok: false; reason: string };
@@ -428,6 +540,7 @@ export function acceptOffer(
   offer: SponsorOffer,
   date: string,
   rosterIds: readonly string[],
+  caps: OfferCaps = {},
 ): OfferAnswer {
   if (date > offer.expiresOn) return { ok: false, reason: "La oferta ya venció" };
   if (!rosterIds.includes(offer.boxerId)) {
@@ -452,10 +565,19 @@ export function acceptOffer(
     };
   }
   const active = gymContracts(state, offer.gymId);
-  if (active.length >= sponsorsConfig.maxActiveContracts) {
+  const gymCap = maxGymSponsorContracts(caps.gymLevel ?? 1);
+  if (active.length >= gymCap) {
     return {
       ok: false,
-      reason: `Máximo ${sponsorsConfig.maxActiveContracts} contratos activos`,
+      reason: `Máximo ${gymCap} contratos activos (nivel ${caps.gymLevel ?? 1} del gym)`,
+    };
+  }
+  const boxerCap = maxBoxerSponsorSlots(caps.boxerPopularity ?? 0);
+  const onBoxer = active.filter((c) => c.boxerId === offer.boxerId).length;
+  if (onBoxer >= boxerCap) {
+    return {
+      ok: false,
+      reason: `${offer.boxerName} ya tiene ${boxerCap} patrocinios (sube su fama para más)`,
     };
   }
   if (active.some((c) => c.brandId === offer.brandId)) {
@@ -616,6 +738,37 @@ export type SettleInput = {
   /** Boxer popularity before the fight result is applied. */
   popularity: number;
 };
+
+/**
+ * Force one passive offer after a fight/event (ignores the weekly drop roll).
+ * Returns [] when the gym is full of pending offers or no brand fits.
+ */
+export function offerAfterEvent(input: OfferDropInput): SponsorOffer[] {
+  if (!sponsorsConfig.offers.afterEvent) return [];
+  return dropOffers({ ...input, force: true });
+}
+
+/**
+ * Free manual sponsor search (1×/week, reset Wednesday). Marks the week as
+ * used even when no brand answers, so the player cannot spam the roll.
+ */
+export function manualSponsorSearch(
+  state: SponsorshipState,
+  input: OfferDropInput,
+): { ok: true; state: SponsorshipState; offers: SponsorOffer[] } | { ok: false; reason: string } {
+  if (!canManualSponsorSearch(state, input.date)) {
+    return {
+      ok: false,
+      reason: "La búsqueda gratis se reinicia el miércoles",
+    };
+  }
+  const offers = dropOffers({ ...input, force: true });
+  return {
+    ok: true,
+    offers,
+    state: { ...state, lastManualSearchOn: input.date },
+  };
+}
 
 /** Pay the contracts a boxer's fight is measured for (the money goes to their gym). */
 export function settleContracts(

@@ -31,10 +31,30 @@
     "skillsWeight": 0.5
   },
   "rivalLevels": [
-    { "id": "novato", "label": "Novato", "minRating": 0, "basePrize": 300 },
-    { "id": "amateur", "label": "Amateur", "minRating": 45, "basePrize": 600 },
-    { "id": "profesional", "label": "Profesional", "minRating": 60, "basePrize": 1400 },
-    { "id": "elite", "label": "Élite", "minRating": 75, "basePrize": 3000 }
+    {
+      "id": "novato",
+      "label": "Novato",
+      "minRating": 0,
+      "basePrize": 300
+    },
+    {
+      "id": "amateur",
+      "label": "Amateur",
+      "minRating": 45,
+      "basePrize": 600
+    },
+    {
+      "id": "profesional",
+      "label": "Profesional",
+      "minRating": 60,
+      "basePrize": 1400
+    },
+    {
+      "id": "elite",
+      "label": "Élite",
+      "minRating": 75,
+      "basePrize": 3000
+    }
   ],
   "prize": {
     "eventTypeMult": {
@@ -103,6 +123,26 @@
       "fixedPrize": 180,
       "loserPrize": 180,
       "popularityBonus": 3
+    },
+    {
+      "id": "verano",
+      "label": "Campeonato de verano",
+      "description": "Evento especial de verano. Siempre listado; requiere estar en el top del ranking de peso.",
+      "eventType": "ranking",
+      "rounds": 5,
+      "fixedPrize": 4000,
+      "loserPrize": 1000,
+      "popularityBonus": 12
+    },
+    {
+      "id": "fin_de_ano",
+      "label": "Gala de fin de año",
+      "description": "Cierre de temporada. Siempre listado; requiere top del ranking de peso.",
+      "eventType": "ranking",
+      "rounds": 5,
+      "fixedPrize": 6000,
+      "loserPrize": 1500,
+      "popularityBonus": 15
     }
   ]
 }

@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import {
   bestQualityOf,
+  canFreeSearch,
+  isFreeSearchDay,
   listScouts,
   openReports,
   qualityLabel,
@@ -36,6 +38,7 @@ export function OjeadorPage() {
   const gymId = useManagerStore((s) => s.gymId());
   const rosterSize = useManagerStore((s) => s.roster().length);
   const hireScout = useManagerStore((s) => s.hireScout);
+  const freeScoutSearch = useManagerStore((s) => s.freeScoutSearch);
   const [target, setTarget] = useState(ANY);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -43,6 +46,8 @@ export function OjeadorPage() {
   const full = scouting.missions.length >= scoutingConfig.maxActive;
   const waiting = openReports(mailbox, gymId);
   const slots = boxerSlots(gymState);
+  const freeDay = isFreeSearchDay(gameDate);
+  const freeOk = canFreeSearch(scouting, gameDate) && rosterSize < slots;
 
   function send(scoutId: string) {
     const res = hireScout({ scoutId, weightClass: target === ANY ? null : target });
@@ -89,6 +94,44 @@ export function OjeadorPage() {
       </div>
 
       <QualityCapCard popularity={gymState.popularity} />
+
+      <section
+        className="rounded-md border border-white/10 bg-white/5 p-3"
+        data-testid="scout-free-sunday"
+      >
+        <h2 className="font-display text-lg">Búsqueda gratis (domingo)</h2>
+        <p className="mt-1 text-xs text-[var(--color-muted)]">
+          1× por domingo, sin espera de informe. Requiere cupo libre. Prospectos
+          jóvenes con rasgos especiales (leyenda = la más rara: moves únicos y
+          bonus de entrenamiento).
+        </p>
+        <Button
+          className="mt-2 w-full"
+          disabled={!freeOk}
+          data-testid="scout-free-search"
+          onClick={() => {
+            const res = freeScoutSearch({
+              weightClass: target === ANY ? null : target,
+            });
+            setNotice(
+              res.ok
+                ? {
+                    ok: true,
+                    text: "Búsqueda gratis lista: el informe llegó al Correo.",
+                  }
+                : { ok: false, text: res.reason },
+            );
+          }}
+        >
+          {freeDay
+            ? freeOk
+              ? "Buscar hoy (gratis)"
+              : rosterSize >= slots
+                ? "Sin cupo libre"
+                : "Ya usada este domingo"
+            : "Solo disponible el domingo"}
+        </Button>
+      </section>
 
       {notice && (
         <p
@@ -153,7 +196,9 @@ export function OjeadorPage() {
         </label>
         {full && (
           <p className="text-xs text-brand-light" data-testid="scout-busy">
-            Ya hay {scoutingConfig.maxActive} ojeadores buscando: espera a que vuelva uno.
+            {scoutingConfig.maxActive === 1
+              ? "Ya tienes un ojeador buscando: espera a que vuelva con el informe."
+              : `Ya hay ${scoutingConfig.maxActive} ojeadores buscando: espera a que vuelva uno.`}
           </p>
         )}
         <ul className="flex flex-col gap-3">

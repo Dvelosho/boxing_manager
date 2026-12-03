@@ -178,6 +178,7 @@ export function initFighterState(
     stats: secondaries,
     primaries: { ...base },
     evasion: 0,
+    lastDefenseId: null,
     fatiguePenalty: 0,
     guarding: false,
     inRecovery: false,
