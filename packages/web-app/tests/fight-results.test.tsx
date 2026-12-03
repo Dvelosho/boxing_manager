@@ -8,6 +8,7 @@ import { fightSalary } from "@boxing-manager/sim-core/gym";
 import { EventFightPage } from "../src/components/event/EventFightPage";
 import { EventPrepPage } from "../src/components/event/EventPrepPage";
 import { EventResultPage } from "../src/components/event/EventResultPage";
+import { EVENT_HOLD_MULTIPLIER, EVENT_INTERVAL_MS } from "../src/config/fightTiming";
 import { boutInputFor, fightEventResult, fightReplay } from "../src/data/fightSetup";
 import type { ManagerEvent } from "../src/data/types";
 import { useManagerStore } from "../src/stores/managerStore";
@@ -249,7 +250,12 @@ describe("páginas de prep y pelea con la simulación real", () => {
       useMatchStore.getState().setSeekIndex(log.length - 2);
       useMatchStore.getState().setPlaying(true);
     });
-    for (let t = 0; t < 6000; t += 50) {
+    // Last events are often epic (KO + match_end). Fake-timer rAF loses some
+    // dt vs wall advances, so wait until done with a budget scaled to pacing
+    // (the old fixed 6s broke after EVENT_INTERVAL_MS 900→1350 in #55).
+    const endHold = Math.round(EVENT_INTERVAL_MS * EVENT_HOLD_MULTIPLIER.epic);
+    const budget = endHold * 4 + 5000;
+    for (let t = 0; t < budget && state().getEvent(event.id)!.status !== "done"; t += 50) {
       act(() => {
         vi.advanceTimersByTime(50);
       });
