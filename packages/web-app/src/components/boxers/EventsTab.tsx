@@ -80,7 +80,8 @@ export function EventsTab({ boxerId }: Props) {
     if (!rivalId) {
       const batch = generateRivals({
         weightClass: boxer!.weightClass,
-        difficulty: championshipsConfig.novatos.npcLevel,
+        // rivals.json difficulty id for novato NPCs
+        difficulty: "facil",
       });
       rivalId = batch[0]?.id;
     }
