@@ -5,6 +5,7 @@ import {
   emptyTutorialState,
   fightDateForIndex,
   fightIndexOfEvent,
+  isTutorialNavUnlocked,
   normalizeTutorialState,
   remainingBasicMoves,
   rivalStyleWeakTo,
@@ -14,6 +15,7 @@ import {
   TUTORIAL_STYLES,
   tournamentBonusAmount,
   tutorialConfig,
+  tutorialNavItems,
   tutorialPrizeNotes,
 } from "../src/index.js";
 import { getSpecialEvent } from "../src/career.js";
@@ -101,5 +103,63 @@ describe("tutorial config v2", () => {
       heightCm: 175,
       weightClass: "welter",
     });
+  });
+
+  it("menú lateral unificado lista todas las secciones con locks", () => {
+    const items = tutorialNavItems();
+    expect(items.map((i) => i.label)).toEqual([
+      "Inicio",
+      "Correo",
+      "Boxeadores",
+      "Entrenamiento",
+      "Pelea",
+      "Finanzas",
+      "Tienda",
+      "Ojeador",
+      "Patrocinadores",
+    ]);
+    expect(items.map((i) => i.to)).toEqual([
+      "/",
+      "/correo",
+      "/boxeadores",
+      "/entrenamiento",
+      "/evento/nuevo",
+      "/finanzas",
+      "/tienda",
+      "/ojeador",
+      "/patrocinadores",
+    ]);
+
+    const inactive = emptyTutorialState();
+    for (const item of items) {
+      expect(isTutorialNavUnlocked(inactive, item.unlockWhen)).toBe(true);
+    }
+
+    const offered = {
+      ...emptyTutorialState(),
+      status: "offered" as const,
+      phase: "offered" as const,
+    };
+    expect(isTutorialNavUnlocked(offered, "always")).toBe(true);
+    expect(isTutorialNavUnlocked(offered, "after_mail")).toBe(false);
+    expect(isTutorialNavUnlocked(offered, "train")).toBe(false);
+    expect(isTutorialNavUnlocked(offered, "never")).toBe(false);
+
+    const train1 = {
+      ...emptyTutorialState(),
+      status: "active" as const,
+      phase: "train1" as const,
+    };
+    expect(isTutorialNavUnlocked(train1, "after_mail")).toBe(true);
+    expect(isTutorialNavUnlocked(train1, "train")).toBe(true);
+    expect(isTutorialNavUnlocked(train1, "never")).toBe(false);
+
+    const fight1 = {
+      ...emptyTutorialState(),
+      status: "active" as const,
+      phase: "fight1" as const,
+    };
+    expect(isTutorialNavUnlocked(fight1, "after_mail")).toBe(true);
+    expect(isTutorialNavUnlocked(fight1, "train")).toBe(false);
   });
 });
