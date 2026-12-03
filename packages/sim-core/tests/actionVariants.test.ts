@@ -26,13 +26,19 @@ describe("strong / defense action variants", () => {
     ).toBe("learned");
   });
 
-  it("defense basics and esquiva_adelante are plan-learned", () => {
+  it("defense basics free; evasión con movimiento se aprende", () => {
     const p = createFighterProfile({ skills: { jab: 30 } });
     expect(isActionUnlocked("esquiva", p, DEFAULT_SKILL_CONFIG).status).toBe(
       "learned",
     );
     expect(
       isActionUnlocked("esquiva_adelante", p, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("notLearned");
+    const trained = createFighterProfile({
+      skills: { jab: 30, esquiva_adelante: 20 },
+    });
+    expect(
+      isActionUnlocked("esquiva_adelante", trained, DEFAULT_SKILL_CONFIG).status,
     ).toBe("learned");
   });
 

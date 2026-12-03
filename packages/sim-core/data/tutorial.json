@@ -22,14 +22,24 @@
   "rounds": 3,
   "eventType": "friendly",
   "daysBetweenFights": 2,
-  "selectableStyles": ["estilista", "fajador", "presionador", "movil"],
+  "selectableStyles": [
+    "estilista",
+    "fajador",
+    "presionador",
+    "movil"
+  ],
   "styleBeats": {
     "estilista": "fajador",
     "fajador": "movil",
     "movil": "presionador",
     "presionador": "estilista"
   },
-  "basicMoves": ["jab", "cross", "hook", "uppercut"],
+  "basicMoves": [
+    "jab",
+    "cross",
+    "hook",
+    "uppercut"
+  ],
   "fight2ActiveSlots": 3,
   "trainingSkillGain": {
     "jab": 4,
@@ -43,14 +53,14 @@
     "vitalidad": 1
   },
   "copy": {
-    "afterFight1": "Buena pelea. La siguiente es en 2 días: ve a entrenar para llegar listo.",
+    "afterFight1": "Buena pelea. Desbloqueaste los otros 2 golpes básicos. Entrena 2 días y prepárate.",
     "trainingExplain": "El entrenamiento avanza el calendario y sube skills. En el tutorial la nutrición está bloqueada: solo te preocupas de las sesiones.",
-    "afterFight2": "Queda la final en 2 días. Descansa y elige bien tu estilo.",
+    "afterFight2": "Elegiste estilo. Queda la final: descansa y afina el plan.",
     "afterFight3Win": "Completaste el torneo tutorial. Premio de pelea cobrado y bonus de torneo en caja.",
     "afterFight3Loss": "Completaste el torneo tutorial aunque perdiste la final. El premio de pelea es el mismo y cobras el bonus de torneo.",
     "nutritionLocked": "Nutrición bloqueada durante el tutorial.",
     "comboSlotHint": "Slot especial de combo: más adelante aprenderás combos aquí. Por ahora es solo una vista previa.",
     "fight2SlotsHint": "Ves 4 golpes básicos, pero solo 3 slots activos en esta pelea.",
-    "stylePickHint": "Elige un estilo. El rival llega débil contra el tuyo (como fuego a planta), pero la pelea está empatada en nivel."
+    "stylePickHint": "Elige un estilo (sin contragolpeador). El rival llega débil contra el tuyo."
   }
 }

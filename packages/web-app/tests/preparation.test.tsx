@@ -110,7 +110,11 @@ describe("RoundPreparation", () => {
     expect(within(dialog).queryByTestId("pick-uppercut")).not.toBeInTheDocument();
     expect(within(dialog).queryByTestId("pick-overhand")).not.toBeInTheDocument();
     expect(within(dialog).queryByTestId("pick-jab_fuerte")).not.toBeInTheDocument();
-    expect(within(dialog).getByTestId("pick-esquiva_adelante")).toBeInTheDocument();
+    // Defensivos iniciales (esquivar / evasión / clinch); evasión con movimiento se aprende.
+    expect(within(dialog).getByTestId("pick-esquiva")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("pick-juegoPies")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("pick-clinch")).toBeInTheDocument();
+    expect(within(dialog).queryByTestId("pick-esquiva_adelante")).not.toBeInTheDocument();
   });
 
   it("impide repetir el mismo movimiento en el plan; jab y jab fuerte sí", async () => {

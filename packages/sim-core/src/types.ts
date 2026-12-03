@@ -97,6 +97,8 @@ export const FighterStateSchema = z.object({
   primaries: PrimaryStatsSchema.optional(),
   /** Current evasion chance subtracted from attacker accuracy. */
   evasion: z.number().default(0),
+  /** Last defensive/movement action id (move matchups). */
+  lastDefenseId: z.string().nullable().default(null),
   /** Accuracy penalty from fatigue (subtracted from hit chance). */
   fatiguePenalty: z.number().default(0),
   /** High-guard active → mitigation bonus. */

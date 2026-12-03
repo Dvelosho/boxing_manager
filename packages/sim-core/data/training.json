@@ -12,7 +12,9 @@
     "defaultIntensity": "normal"
   },
   "intensities": {
-    "normal": { "gainMult": 1 }
+    "normal": {
+      "gainMult": 1
+    }
   },
   "skillGain": {
     "baseGain": 1.62,
@@ -48,7 +50,11 @@
       "skillGainMult": 1.2,
       "statGainMult": 0.9,
       "learnMult": 1.3,
-      "birthday": { "fuerza": 0.4, "agilidad": 0.4, "vitalidad": 0.4 }
+      "birthday": {
+        "fuerza": 0.4,
+        "agilidad": 0.4,
+        "vitalidad": 0.4
+      }
     },
     {
       "id": "pico",
@@ -57,7 +63,11 @@
       "skillGainMult": 1,
       "statGainMult": 1.2,
       "learnMult": 1,
-      "birthday": { "fuerza": 0.2, "agilidad": 0, "vitalidad": 0.2 }
+      "birthday": {
+        "fuerza": 0.2,
+        "agilidad": 0,
+        "vitalidad": 0.2
+      }
     },
     {
       "id": "experiencia",
@@ -66,7 +76,11 @@
       "skillGainMult": 1.1,
       "statGainMult": 0.8,
       "learnMult": 0.9,
-      "birthday": { "fuerza": -0.2, "agilidad": -0.4, "vitalidad": -0.2 }
+      "birthday": {
+        "fuerza": -0.2,
+        "agilidad": -0.4,
+        "vitalidad": -0.2
+      }
     },
     {
       "id": "veterano",
@@ -75,26 +89,50 @@
       "skillGainMult": 0.95,
       "statGainMult": 0.5,
       "learnMult": 0.7,
-      "birthday": { "fuerza": -0.8, "agilidad": -1, "vitalidad": -1 }
+      "birthday": {
+        "fuerza": -0.8,
+        "agilidad": -1,
+        "vitalidad": -1
+      }
     }
   ],
   "learn": {
     "sessionsRequired": {
-      "move": { "basic": 3, "intermediate": 6, "advanced": 10 },
-      "combo": { "2": 3, "3": 5, "4": 7 },
+      "move": {
+        "basic": 2,
+        "intermediate": 5,
+        "advanced": 6
+      },
+      "combo": {
+        "2": 3,
+        "3": 5,
+        "4": 7
+      },
       "stance": 4,
       "guard": 4
     },
     "requirements": {
       "stance": {
-        "peekaboo": { "defense_bloqueo": 25 }
+        "peekaboo": {
+          "defense_bloqueo": 25
+        }
       },
       "guard": {
-        "flexible": { "defense_juego_pies": 20 },
-        "philly_shell": { "defense_esquiva": 20 },
-        "peek_a_boo": { "defense_bloqueo": 25 },
-        "cruzada": { "defense_bloqueo": 20 },
-        "larga": { "defense_juego_pies": 20 }
+        "flexible": {
+          "defense_juego_pies": 20
+        },
+        "philly_shell": {
+          "defense_esquiva": 20
+        },
+        "peek_a_boo": {
+          "defense_bloqueo": 25
+        },
+        "cruzada": {
+          "defense_bloqueo": 20
+        },
+        "larga": {
+          "defense_juego_pies": 20
+        }
       }
     }
   },
@@ -103,7 +141,10 @@
       "label": "Saco de golpe",
       "description": "Sube el skill de un golpe o combo conocido, o aprende uno nuevo.",
       "target": "required",
-      "targetKinds": ["move", "combo"],
+      "targetKinds": [
+        "move",
+        "combo"
+      ],
       "learnProgress": 1,
       "focusMult": 1,
       "comboPunchMult": 0.25
@@ -114,7 +155,12 @@
       "label": "Sparring",
       "description": "Sube varios skills y postura/guardia; opcionalmente aprende algo nuevo.",
       "target": "optional",
-      "targetKinds": ["move", "combo", "stance", "guard"],
+      "targetKinds": [
+        "move",
+        "combo",
+        "stance",
+        "guard"
+      ],
       "learnProgress": 0.5,
       "focusMult": 0.6,
       "spread": {
@@ -128,7 +174,9 @@
       "label": "Saltar la cuerda",
       "description": "Mejora la agilidad.",
       "target": "none",
-      "stats": { "agilidad": 1 }
+      "stats": {
+        "agilidad": 1
+      }
     },
     "defensivo": {
       "cost": 40,
@@ -149,7 +197,9 @@
       "label": "Cardio / Resistencia",
       "description": "Sube la vitalidad y la resistencia.",
       "target": "none",
-      "stats": { "vitalidad": 1 }
+      "stats": {
+        "vitalidad": 1
+      }
     },
     "pesas": {
       "cost": 25,
@@ -157,13 +207,17 @@
       "label": "Pesas / Fuerza",
       "description": "Sube la fuerza.",
       "target": "none",
-      "stats": { "fuerza": 1 }
+      "stats": {
+        "fuerza": 1
+      }
     },
     "sombra": {
       "label": "Pelea de sombra",
       "description": "Entrena una postura conocida o aprende una nueva.",
       "target": "required",
-      "targetKinds": ["stance"],
+      "targetKinds": [
+        "stance"
+      ],
       "learnProgress": 1,
       "focusMult": 1
     },

@@ -9,12 +9,15 @@
       "kFue": 0.15,
       "baseEnergyCost": 5,
       "baseTicks": 14,
-      "accuracy": 0.80,
+      "accuracy": 0.8,
       "equilibriumDamage": 6,
       "recoveryTicks": 3,
       "category": "light",
       "punchTarget": "head",
-      "validDistances": ["mid", "long"]
+      "validDistances": [
+        "mid",
+        "long"
+      ]
     },
     "cross": {
       "id": "cross",
@@ -25,12 +28,15 @@
       "kFue": 0.35,
       "baseEnergyCost": 9,
       "baseTicks": 20,
-      "accuracy": 0.70,
+      "accuracy": 0.7,
       "equilibriumDamage": 12,
       "recoveryTicks": 6,
       "category": "medium",
       "punchTarget": "head",
-      "validDistances": ["mid", "long"]
+      "validDistances": [
+        "mid",
+        "long"
+      ]
     },
     "directo": {
       "id": "directo",
@@ -40,12 +46,15 @@
       "kFue": 0.35,
       "baseEnergyCost": 9,
       "baseTicks": 20,
-      "accuracy": 0.70,
+      "accuracy": 0.7,
       "equilibriumDamage": 12,
       "recoveryTicks": 6,
       "category": "medium",
       "punchTarget": "head",
-      "validDistances": ["mid", "long"]
+      "validDistances": [
+        "mid",
+        "long"
+      ]
     },
     "hook": {
       "id": "hook",
@@ -61,7 +70,10 @@
       "recoveryTicks": 8,
       "category": "heavy",
       "punchTarget": "head",
-      "validDistances": ["close", "mid"]
+      "validDistances": [
+        "close",
+        "mid"
+      ]
     },
     "gancho": {
       "id": "gancho",
@@ -76,7 +88,10 @@
       "recoveryTicks": 8,
       "category": "heavy",
       "punchTarget": "head",
-      "validDistances": ["close", "mid"]
+      "validDistances": [
+        "close",
+        "mid"
+      ]
     },
     "uppercut": {
       "id": "uppercut",
@@ -91,7 +106,10 @@
       "recoveryTicks": 10,
       "category": "heavy",
       "punchTarget": "head",
-      "validDistances": ["close", "mid"]
+      "validDistances": [
+        "close",
+        "mid"
+      ]
     },
     "jab_body": {
       "id": "jab_body",
@@ -106,7 +124,10 @@
       "recoveryTicks": 3,
       "category": "light",
       "punchTarget": "body",
-      "validDistances": ["mid", "long"]
+      "validDistances": [
+        "mid",
+        "long"
+      ]
     },
     "hook_body": {
       "id": "hook_body",
@@ -116,19 +137,22 @@
       "kFue": 0.42,
       "baseEnergyCost": 11,
       "baseTicks": 22,
-      "accuracy": 0.60,
+      "accuracy": 0.6,
       "equilibriumDamage": 20,
       "recoveryTicks": 8,
       "category": "heavy",
       "punchTarget": "body",
-      "validDistances": ["close", "mid"]
+      "validDistances": [
+        "close",
+        "mid"
+      ]
     },
     "overhand": {
       "id": "overhand",
       "type": "offensive",
       "tier": "intermediate",
       "baseDamage": 28,
-      "kFue": 0.50,
+      "kFue": 0.5,
       "baseEnergyCost": 14,
       "baseTicks": 24,
       "accuracy": 0.52,
@@ -136,7 +160,9 @@
       "recoveryTicks": 9,
       "category": "heavy",
       "punchTarget": "head",
-      "validDistances": ["mid"],
+      "validDistances": [
+        "mid"
+      ],
       "unlockRequirements": {
         "cross": 70,
         "stat_fuerza": 60
@@ -147,7 +173,7 @@
       "type": "offensive",
       "tier": "intermediate",
       "baseDamage": 14,
-      "kFue": 0.20,
+      "kFue": 0.2,
       "baseEnergyCost": 7,
       "baseTicks": 16,
       "accuracy": 0.74,
@@ -155,7 +181,10 @@
       "recoveryTicks": 4,
       "category": "medium",
       "punchTarget": "head",
-      "validDistances": ["mid", "long"],
+      "validDistances": [
+        "mid",
+        "long"
+      ],
       "unlockRequirements": {
         "jab": 70
       }
@@ -165,7 +194,7 @@
       "type": "offensive",
       "tier": "intermediate",
       "baseDamage": 18,
-      "kFue": 0.30,
+      "kFue": 0.3,
       "baseEnergyCost": 10,
       "baseTicks": 18,
       "accuracy": 0.66,
@@ -173,7 +202,10 @@
       "recoveryTicks": 6,
       "category": "medium",
       "punchTarget": "head",
-      "validDistances": ["close", "mid"],
+      "validDistances": [
+        "close",
+        "mid"
+      ],
       "unlockRequirements": {
         "hook": 70
       }
@@ -191,7 +223,9 @@
       "recoveryTicks": 8,
       "category": "control",
       "punchTarget": "body",
-      "validDistances": ["close"],
+      "validDistances": [
+        "close"
+      ],
       "unlockRequirements": {
         "hook": 70,
         "uppercut": 50
@@ -202,7 +236,7 @@
       "type": "offensive",
       "tier": "advanced",
       "baseDamage": 26,
-      "kFue": 0.40,
+      "kFue": 0.4,
       "baseEnergyCost": 13,
       "baseTicks": 20,
       "accuracy": 0.58,
@@ -210,7 +244,10 @@
       "recoveryTicks": 7,
       "category": "heavy",
       "punchTarget": "head",
-      "validDistances": ["close", "mid"],
+      "validDistances": [
+        "close",
+        "mid"
+      ],
       "unlockRequirements": {
         "hook": 70,
         "jab": 70,
@@ -226,12 +263,14 @@
       "kFue": 0.48,
       "baseEnergyCost": 14,
       "baseTicks": 24,
-      "accuracy": 0.50,
+      "accuracy": 0.5,
       "equilibriumDamage": 28,
       "recoveryTicks": 10,
       "category": "heavy",
       "punchTarget": "body",
-      "validDistances": ["close"],
+      "validDistances": [
+        "close"
+      ],
       "unlockRequirements": {
         "hook_body": 70,
         "stat_fuerza": 65
@@ -246,12 +285,15 @@
       "kFue": 0.15,
       "baseEnergyCost": 7,
       "baseTicks": 14,
-      "accuracy": 0.80,
+      "accuracy": 0.8,
       "equilibriumDamage": 8,
       "recoveryTicks": 3,
       "category": "light",
       "punchTarget": "head",
-      "validDistances": ["mid", "long"],
+      "validDistances": [
+        "mid",
+        "long"
+      ],
       "ritmoBonus": 2,
       "unlockRequirements": {
         "jab": 70
@@ -266,12 +308,15 @@
       "kFue": 0.35,
       "baseEnergyCost": 13,
       "baseTicks": 20,
-      "accuracy": 0.70,
+      "accuracy": 0.7,
       "equilibriumDamage": 16,
       "recoveryTicks": 6,
       "category": "medium",
       "punchTarget": "head",
-      "validDistances": ["mid", "long"],
+      "validDistances": [
+        "mid",
+        "long"
+      ],
       "ritmoBonus": 2,
       "unlockRequirements": {
         "cross": 70
@@ -291,7 +336,10 @@
       "recoveryTicks": 8,
       "category": "heavy",
       "punchTarget": "head",
-      "validDistances": ["close", "mid"],
+      "validDistances": [
+        "close",
+        "mid"
+      ],
       "ritmoBonus": 2,
       "unlockRequirements": {
         "hook": 70
@@ -311,7 +359,10 @@
       "recoveryTicks": 10,
       "category": "heavy",
       "punchTarget": "head",
-      "validDistances": ["close", "mid"],
+      "validDistances": [
+        "close",
+        "mid"
+      ],
       "ritmoBonus": 2,
       "unlockRequirements": {
         "uppercut": 70
@@ -326,20 +377,31 @@
       "evasionBonus": 0.35,
       "recoveryTicks": 4,
       "category": "evasion",
-      "validDistances": ["close", "mid", "long"]
+      "validDistances": [
+        "close",
+        "mid",
+        "long"
+      ],
+      "description": "Esquivar el golpe."
     },
     "esquiva_adelante": {
       "id": "esquiva_adelante",
       "type": "defensive",
-      "tier": "basic",
-      "variantOf": "esquiva",
+      "tier": "intermediate",
       "baseEnergyCost": 7,
       "baseTicks": 12,
       "evasionBonus": 0.35,
       "recoveryTicks": 4,
       "category": "evasion",
-      "validDistances": ["mid", "long"],
-      "distanceDelta": -1
+      "validDistances": [
+        "mid",
+        "long"
+      ],
+      "distanceDelta": -1,
+      "unlockRequirements": {
+        "jab": 0
+      },
+      "description": "Evasión con movimiento hacia adelante (acercarse)."
     },
     "juegoPies": {
       "id": "juegoPies",
@@ -351,7 +413,12 @@
       "energyRegenBonus": 0.5,
       "recoveryTicks": 3,
       "category": "movement",
-      "validDistances": ["close", "mid", "long"]
+      "validDistances": [
+        "close",
+        "mid",
+        "long"
+      ],
+      "description": "Evasión con juego de pies."
     },
     "juegoPies_atras": {
       "id": "juegoPies_atras",
@@ -364,7 +431,10 @@
       "energyRegenBonus": 0.5,
       "recoveryTicks": 3,
       "category": "movement",
-      "validDistances": ["close", "mid"],
+      "validDistances": [
+        "close",
+        "mid"
+      ],
       "distanceDelta": 1
     },
     "footwork_in": {
@@ -375,7 +445,10 @@
       "baseTicks": 10,
       "recoveryTicks": 2,
       "category": "footwork",
-      "validDistances": ["mid", "long"],
+      "validDistances": [
+        "mid",
+        "long"
+      ],
       "distanceDelta": -1
     },
     "footwork_out": {
@@ -386,7 +459,10 @@
       "baseTicks": 10,
       "recoveryTicks": 2,
       "category": "footwork",
-      "validDistances": ["close", "mid"],
+      "validDistances": [
+        "close",
+        "mid"
+      ],
       "distanceDelta": 1
     },
     "clinch": {
@@ -399,7 +475,10 @@
       "selfEnergyRegen": 0.3,
       "recoveryTicks": 10,
       "category": "control",
-      "validDistances": ["close"]
+      "validDistances": [
+        "close"
+      ],
+      "description": "Clinch para controlar y recuperar."
     },
     "respiro": {
       "id": "respiro",
@@ -412,7 +491,11 @@
       "defensePenalty": 0.25,
       "recoveryTicks": 8,
       "category": "recovery",
-      "validDistances": ["close", "mid", "long"]
+      "validDistances": [
+        "close",
+        "mid",
+        "long"
+      ]
     },
     "guardia": {
       "id": "guardia",
@@ -420,11 +503,15 @@
       "tier": "basic",
       "baseEnergyCost": 1,
       "baseTicks": 10,
-      "mitigationBonus": 0.30,
+      "mitigationBonus": 0.3,
       "equilibriumDrain": 1.4,
       "recoveryTicks": 2,
       "category": "block",
-      "validDistances": ["close", "mid", "long"]
+      "validDistances": [
+        "close",
+        "mid",
+        "long"
+      ]
     },
     "adaptativo": {
       "id": "adaptativo",

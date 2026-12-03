@@ -38,6 +38,7 @@ import {
 import {
   advanceScouting,
   emptyScouting,
+  freeSundaySearch,
   markSigned,
   normalizeScouting,
   startMission,
@@ -57,6 +58,7 @@ import {
   buyExtraSlot,
   canAddBoxer,
   chargeFine,
+  clampGymPopularity,
   gymAlerts,
   initialGymState,
   migrateGymState,
@@ -95,6 +97,7 @@ import {
   emptyMailbox,
   markRead,
   marketingMail,
+  offerMail,
   openOffers,
   releaseBoxer,
   reportMail,
@@ -139,9 +142,12 @@ import {
   tutorialWeightClass,
 } from "../data/tutorialFlow";
 import {
+  cancelContract as cancelSponsorContract,
   emptySponsorship,
   migrateSponsorship,
   foodSponsor,
+  manualSponsorSearch,
+  offerAfterEvent,
   settleContracts,
   sponsorStaff,
   trainingSponsor,
@@ -164,7 +170,11 @@ import {
   type TrainingDay,
   type TrainingRunReport,
 } from "@boxing-manager/sim-core/training";
-import { DEFAULT_BOXER_STYLE } from "../data/boxerCreate";
+import {
+  CREATE_MOVES,
+  DEFAULT_BOXER_STYLE,
+  NOVICE_MOVE_SKILL,
+} from "../data/boxerCreate";
 import {
   advanceBoxerCalendar,
   advanceBoxerEconomy,
@@ -528,6 +538,7 @@ function prospectToBoxer(p: Prospect, gameDate: string, createdAt: string): Mana
       vitalidad: p.vitalidad,
       style: p.style,
       learnedGuards: p.learnedGuards,
+      ...(p.lefty ? { learnedStances: ["orthodox", "southpaw"] } : {}),
       skills: p.skills,
       combosSkill: p.combosSkill,
       learnedCombos: p.learnedCombos,
@@ -536,6 +547,9 @@ function prospectToBoxer(p: Prospect, gameDate: string, createdAt: string): Mana
       losses: p.losses,
       draws: p.draws,
       isRival: false,
+      ...(p.traits ? { traits: p.traits } : {}),
+      ...(p.lefty ? { lefty: true } : {}),
+      ...(p.trainMovesBonus ? { trainMovesBonus: p.trainMovesBonus } : {}),
       createdAt,
     },
     gameDate,
@@ -763,10 +777,24 @@ type ManagerState = {
     scoutId: string;
     weightClass: string | null;
   }) => { ok: true; returnsOn: string } | { ok: false; reason: string };
+  /** Free Sunday search: instant report, needs a free roster slot. */
+  freeScoutSearch: (input?: {
+    weightClass?: string | null;
+  }) => { ok: true; mailId: string } | { ok: false; reason: string };
   /** Sign the prospect of a scout report: needs a free slot; reveals the full sheet. */
   signProspect: (
     mailId: string,
   ) => { ok: true; boxer: ManagerBoxer } | { ok: false; reason: string };
+  /** Cancel a sponsor contract anytime (fame penalty, lose benefits). */
+  cancelSponsor: (
+    contractId: string,
+  ) => { ok: true; text: string } | { ok: false; reason: string };
+  /** Free manual sponsor search (1×/week, reset Wednesday). */
+  searchSponsors: () =>
+    | { ok: true; text: string; offers: number }
+    | { ok: false; reason: string };
+  /** True once the free create-boxer slot was used (gym → primer boxeador). */
+  freeBoxerUsed: () => boolean;
   /** Weigh-in of an event with a weight limit (once per event). */
   weighInEvent: (
     id: string,
@@ -1269,6 +1297,95 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       return { ok: false, reason: "Sin sesión activa" };
     }
     return { ok: true, returnsOn: res.mission.returnsOn };
+  },
+
+  freeScoutSearch: (input) => {
+    const gymId = gymIdOf(get().gym);
+    const res = freeSundaySearch({
+      state: get().scouting,
+      mailbox: get().mailbox,
+      date: get().gameDate,
+      gymId,
+      seedKey: gymId,
+      gymPopularity: get().gymState.popularity,
+      hasFreeSlot: !get().rosterFull(),
+      weightClass: input?.weightClass ?? null,
+    });
+    if (!res.ok) return res;
+    if (
+      !commit(set, get, {
+        scouting: res.scouting,
+        mailbox: res.mailbox,
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true, mailId: res.mailId };
+  },
+
+  freeBoxerUsed: () => get().roster().length > 0,
+
+  cancelSponsor: (contractId) => {
+    const res = cancelSponsorContract(
+      get().sponsorship,
+      contractId,
+      get().gameDate,
+    );
+    if (!res.ok) return res;
+    const boxers = get().boxers.map((b) =>
+      b.id === res.boxerId
+        ? {
+            ...b,
+            popularity: clampPopularity(b.popularity - res.boxerFamePenalty),
+          }
+        : b,
+    );
+    const gymState = {
+      ...get().gymState,
+      popularity: clampGymPopularity(
+        get().gymState.popularity - res.gymFamePenalty,
+      ),
+    };
+    if (
+      !commit(set, get, {
+        sponsorship: res.state,
+        boxers,
+        gymState,
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return {
+      ok: true,
+      text: `Contrato cancelado. Fama gym −${res.gymFamePenalty}, boxeador −${res.boxerFamePenalty}. Se pierden los beneficios de inmediato.`,
+    };
+  },
+
+  searchSponsors: () => {
+    const gymId = gymIdOf(get().gym);
+    const ctx = officeContext(gymId, get().boxers, get().gymState);
+    const res = manualSponsorSearch(get().sponsorship, {
+      seedKey: gymId,
+      gymId,
+      date: get().gameDate,
+      roster: ctx.roster,
+      gymPopularity: get().gymState.popularity,
+      contracts: get().sponsorship.contracts,
+      pending: openOffers(get().mailbox, gymId).map((m) => m.offer),
+    });
+    if (!res.ok) return res;
+    const mailbox = addMail(get().mailbox, res.offers.map(offerMail));
+    if (!commit(set, get, { sponsorship: res.state, mailbox })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return {
+      ok: true,
+      offers: res.offers.length,
+      text:
+        res.offers.length === 0
+          ? "Buscaste sponsors: ninguna marca respondió esta semana."
+          : `Buscaste sponsors: ${res.offers.length} ${res.offers.length === 1 ? "oferta llegó" : "ofertas llegaron"} al correo.`,
+    };
   },
 
   signProspect: (mailId) => {
@@ -2040,7 +2157,58 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           }
         : e,
     );
-    const { boxers, events } = withoutDeparted(fought, closed, week.departures);
+    let { boxers, events } = withoutDeparted(fought, closed, week.departures);
+
+    // Ranking fights: small skill bump on moves used in prep plans.
+    if (event.eventType === "ranking" && event.preparation?.plansByRound) {
+      const used = new Set<string>();
+      for (const plan of Object.values(event.preparation.plansByRound)) {
+        for (const key of [
+          "slot1",
+          "slot2",
+          "slot3",
+          "slot4",
+          "slot5",
+          "slot6",
+          "slot7",
+        ] as const) {
+          const move = plan[key];
+          if (move) used.add(move);
+        }
+      }
+      if (used.size > 0) {
+        boxers = boxers.map((b) => {
+          if (b.id !== event.boxerId || b.isRival) return b;
+          const skills = { ...b.skills };
+          for (const move of used) {
+            if (move in skills) {
+              skills[move] = Math.min(100, (skills[move] ?? 0) + 1.5);
+            }
+          }
+          return { ...b, skills };
+        });
+      }
+    }
+
+    // Passive sponsor offer after a relevant fight.
+    {
+      const postOffers = offerAfterEvent({
+        seedKey: gymId,
+        gymId,
+        date: fightDate,
+        roster: sponsorRoster(boxers),
+        gymPopularity: gymState.popularity,
+        contracts: office.sponsorship.contracts,
+        pending: openOffers(office.mailbox, gymId).map((m) => m.offer),
+      });
+      if (postOffers.length > 0) {
+        office = {
+          ...office,
+          mailbox: addMail(office.mailbox, postOffers.map(offerMail)),
+        };
+      }
+    }
+
     let synced = syncStoryWorld({
       story: get().story,
       gymState,
@@ -2053,6 +2221,22 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const fightIndex =
       tutorial.status === "active" ? fightIndexOfEvent(tutorial, id) : null;
     if (fightIndex === 1) {
+      // Unlock the other 2 basics after fight 1.
+      synced = {
+        ...synced,
+        boxers: synced.boxers.map((b) => {
+          if (b.id !== event.boxerId || b.isRival) return b;
+          const skills = { ...b.skills };
+          for (const move of tutorialConfig.basicMoves) {
+            if (!(move in skills)) skills[move] = NOVICE_MOVE_SKILL;
+          }
+          // Ensure CREATE_MOVES basics are covered even if config drifts.
+          for (const m of CREATE_MOVES) {
+            if (!(m.id in skills)) skills[m.id] = NOVICE_MOVE_SKILL;
+          }
+          return { ...b, skills };
+        }),
+      };
       tutorial = {
         ...tutorial,
         phase: "train1",
@@ -2060,6 +2244,16 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         nutritionLocked: true,
       };
     } else if (fightIndex === 2) {
+      // Persist style chosen in fight-2 prep (no contragolpeador).
+      const picked = event.preparation?.playerStyle;
+      if (picked && tutorialConfig.selectableStyles.includes(picked)) {
+        synced = {
+          ...synced,
+          boxers: synced.boxers.map((b) =>
+            b.id === event.boxerId && !b.isRival ? { ...b, style: picked } : b,
+          ),
+        };
+      }
       tutorial = {
         ...tutorial,
         phase: "train2",
@@ -2139,12 +2333,18 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       return { ok: false, reason: "La partida terminó" };
     }
     const rosterIds = get().roster().map((b) => b.id);
+    const mail = get().mailbox.items.find((m) => m.id === mailId);
+    const boxerPop =
+      mail && mail.kind === "oferta"
+        ? (get().boxers.find((b) => b.id === mail.offer.boxerId)?.popularity ?? 0)
+        : 0;
     const res = answerOfferIn(
       { sponsorship: get().sponsorship, mailbox: get().mailbox },
       mailId,
       accept,
       get().gameDate,
       rosterIds,
+      { gymLevel: get().gymState.level, boxerPopularity: boxerPop },
     );
     if (!res.ok) return res;
     if (

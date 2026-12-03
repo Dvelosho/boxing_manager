@@ -1,0 +1,59 @@
+{
+  "version": "1.0",
+  "advantageMult": 1.12,
+  "disadvantageMult": 0.9,
+  "chart": {
+    "jab": {
+      "evasion": "disadvantage",
+      "control": "advantage",
+      "recovery": "advantage",
+      "movement": "neutral",
+      "block": "neutral"
+    },
+    "power": {
+      "evasion": "disadvantage",
+      "control": "neutral",
+      "recovery": "advantage",
+      "movement": "disadvantage",
+      "block": "advantage"
+    },
+    "heavy": {
+      "evasion": "disadvantage",
+      "control": "neutral",
+      "recovery": "advantage",
+      "movement": "disadvantage",
+      "block": "advantage"
+    },
+    "hook": {
+      "block": "disadvantage",
+      "evasion": "neutral",
+      "control": "advantage",
+      "recovery": "advantage",
+      "movement": "neutral"
+    },
+    "body": {
+      "block": "advantage",
+      "evasion": "neutral",
+      "control": "disadvantage",
+      "recovery": "advantage",
+      "movement": "neutral"
+    }
+  },
+  "offensiveAlias": {
+    "jab": "jab",
+    "cross": "jab",
+    "directo": "jab",
+    "hook": "hook",
+    "gancho": "hook",
+    "uppercut": "power",
+    "overhand": "power",
+    "jab_fuerte": "power",
+    "cross_fuerte": "power",
+    "hook_fuerte": "heavy",
+    "uppercut_fuerte": "heavy",
+    "jab_body": "body",
+    "hook_body": "body",
+    "liver_shot": "body",
+    "check_hook": "hook"
+  }
+}

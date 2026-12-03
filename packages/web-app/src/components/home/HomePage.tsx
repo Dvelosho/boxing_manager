@@ -144,6 +144,33 @@ export function HomePage() {
         </div>
       </article>
 
+      <article
+        className="rounded-md border border-white/10 bg-gradient-to-br from-white/10 to-transparent p-4"
+        data-testid="home-news"
+      >
+        <h2 className="font-display text-lg">Noticias</h2>
+        <ul
+          className="mt-2 max-h-[11.5rem] flex flex-col divide-y divide-white/10 overflow-y-auto overscroll-contain sm:max-h-[14rem]"
+          data-testid="home-news-list"
+        >
+          {news.map((n) => (
+            <li key={n.id} className="py-2" data-testid={`home-news-item-${n.id}`}>
+              {n.href ? (
+                <Link to={n.href} className="block">
+                  <p className="text-sm font-semibold">{n.title}</p>
+                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{n.detail}</p>
+                </Link>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold">{n.title}</p>
+                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{n.detail}</p>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </article>
+
       {gameOver && (
         <article
           className="rounded-md border border-red-400/50 bg-red-500/15 p-4"
@@ -328,30 +355,6 @@ export function HomePage() {
         </p>
         <p className="mt-1 text-sm font-semibold text-brand-light">Ir al ojeador →</p>
       </Link>
-
-      <article
-        className="rounded-md border border-white/10 bg-gradient-to-br from-white/10 to-transparent p-4"
-        data-testid="home-news"
-      >
-        <h2 className="font-display text-lg">Noticias</h2>
-        <ul className="mt-2 flex flex-col divide-y divide-white/10">
-          {news.map((n) => (
-            <li key={n.id} className="py-2" data-testid={`home-news-item-${n.id}`}>
-              {n.href ? (
-                <Link to={n.href} className="block">
-                  <p className="text-sm font-semibold">{n.title}</p>
-                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{n.detail}</p>
-                </Link>
-              ) : (
-                <>
-                  <p className="text-sm font-semibold">{n.title}</p>
-                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{n.detail}</p>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      </article>
 
       {roster.length > 0 && (
         <article

@@ -55,6 +55,8 @@ export type CalendarDay = {
   marker: "event" | "empty";
   /** True when a fight is scheduled (or done) that day. */
   hasFight: boolean;
+  /** True when a paid scout report arrives that day (green ?). */
+  hasScoutReport: boolean;
   items: CalendarItem[];
   /** Short line for the strip under the marker. */
   summary: string;
@@ -188,12 +190,14 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
       });
     }
 
+    let hasScoutReport = false;
     for (const m of input.missions) {
       if (m.returnsOn !== date) continue;
+      hasScoutReport = true;
       items.push({
         kind: "scout",
-        label: "Cita ojeador",
-        detail: "Vuelve con informe",
+        label: "Informe del ojeador",
+        detail: "Llega el informe (marca ? verde)",
         href: "/ojeador",
       });
     }
@@ -291,6 +295,7 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
       dateLabel: formatGameDate(date),
       marker,
       hasFight,
+      hasScoutReport,
       items,
       summary,
     });

@@ -19,6 +19,7 @@ import {
   registerRitmoSuccess,
 } from "./ritmo.js";
 import type { RNG } from "./rng.js";
+import { matchupMultiplier, matchupRelation } from "./moveMatchups.js";
 import { skillMultipliers } from "./skills.js";
 import { resolveGuardIntercept } from "./targets.js";
 import type {
@@ -162,6 +163,12 @@ export function resolveHit(
     dañoBruto *= attacker.damageModifier;
   }
 
+  // Pokémon-like matchup vs last defensive stance.
+  const defenseId = defender.lastDefenseId;
+  const matchup = matchupRelation(action.id, defenseId);
+  const matchupMult = matchupMultiplier(action.id, defenseId);
+  dañoBruto *= matchupMult;
+
   // Accuracy pipeline
   let p =
     actionAccuracy(action) * curve.accuracyMult +
@@ -170,6 +177,8 @@ export function resolveHit(
       formulas.accuracy.speedDifferenceCoefficient -
     defender.evasion -
     attacker.fatiguePenalty;
+  if (matchup === "advantage") p += 0.04;
+  if (matchup === "disadvantage") p -= 0.04;
 
   if (styleMods.accuracy !== undefined) {
     p += styleMods.accuracy;
@@ -209,6 +218,9 @@ export function resolveHit(
         evaded,
         distance,
         punchTarget: action.punchTarget ?? "head",
+        matchup,
+        matchupMult,
+        defenseId,
         ritmo: ritmoSnapshot(attacker, defender),
         ...comboData(options),
       },
@@ -287,6 +299,9 @@ export function resolveHit(
       interceptReason: intercept.reason,
       punchTarget: action.punchTarget ?? "head",
       distance,
+      matchup,
+      matchupMult,
+      defenseId,
       ritmo: ritmoSnapshot(attacker, defender),
       ...comboData(options),
     },

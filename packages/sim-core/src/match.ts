@@ -230,6 +230,7 @@ function applyDefensive(
   phase: Phase,
 ): GameEvent[] {
   const events: GameEvent[] = [];
+  actor.state.lastDefenseId = action.id;
   switch (action.id) {
     case "guardia":
       actor.state.guarding = true;

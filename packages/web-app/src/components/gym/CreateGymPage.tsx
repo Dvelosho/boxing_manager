@@ -52,7 +52,8 @@ export function CreateGymPage() {
         return;
       }
 
-      navigate("/", { replace: true });
+      // Crear gym → directo a crear el primer (y único gratis) boxeador.
+      navigate("/boxeadores/nuevo?primer=1", { replace: true });
     } catch {
       // Persist / id generation must never look like a dead button.
       setError("No se pudo guardar el gimnasio. Intenta de nuevo.");

@@ -327,18 +327,29 @@ describe("advanceScouting", () => {
 
   it("splitting the days gives the same mail as one jump", () => {
     const a = sent();
-    const b = startMission(a.scouting, a.gymState, {
+    // Solo 1 ojeador activo: espera a que vuelva el primero y manda otro.
+    const afterFirst = advanceScouting(
+      a.scouting,
+      emptyMailbox(),
+      a.mission.returnsOn,
+      ctx,
+    );
+    const b = startMission(afterFirst.scouting, a.gymState, {
       scoutId: "regional",
       weightClass: null,
-      date: addDays(DATE, 1),
+      date: a.mission.returnsOn,
       gymId: GYM,
     });
     if (!b.ok) throw new Error(b.reason);
-    const end = addDays(DATE, 10);
-    const jump = advanceScouting(b.scouting, emptyMailbox(), end, ctx);
-    let step = { scouting: b.scouting, mailbox: emptyMailbox() };
-    for (let d = 1; d <= 10; d++) step = advanceScouting(step.scouting, step.mailbox, addDays(DATE, d), ctx);
-    expect(step.mailbox.items.map((m) => m.id).sort()).toEqual(jump.mailbox.items.map((m) => m.id).sort());
+    const end = addDays(DATE, 12);
+    const jump = advanceScouting(b.scouting, afterFirst.mailbox, end, ctx);
+    let step = { scouting: b.scouting, mailbox: afterFirst.mailbox };
+    for (let d = 1; d <= 12; d++) {
+      step = advanceScouting(step.scouting, step.mailbox, addDays(DATE, d), ctx);
+    }
+    expect(step.mailbox.items.map((m) => m.id).sort()).toEqual(
+      jump.mailbox.items.map((m) => m.id).sort(),
+    );
     expect(step.scouting).toEqual(jump.scouting);
   });
 

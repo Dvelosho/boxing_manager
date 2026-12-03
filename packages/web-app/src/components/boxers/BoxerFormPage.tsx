@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import {
   CREATE_GUARD_COUNT,
@@ -89,11 +89,20 @@ export function BoxerFormPage() {
   const [statInfoOpen, setStatInfoOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const freeBoxerUsed = useManagerStore((s) => s.freeBoxerUsed());
+  // Snapshot on mount: after Crear, roster grows before navigate — don't bounce mid-submit.
+  const freeCreateBlocked = useRef(isNew && freeBoxerUsed);
+
   if (!isNew && (!existing || existing.isRival)) {
     return <Navigate to="/boxeadores" replace />;
   }
 
-  if (isNew && rosterFull) {
+  // After the free first boxer, only scouts/fichajes add roster members.
+  if (isNew && freeCreateBlocked.current) {
+    return <Navigate to="/ojeador" replace />;
+  }
+
+  if (isNew && rosterFull && !freeCreateBlocked.current) {
     return (
       <section className="flex flex-col gap-4" data-testid="roster-full">
         <Link to="/boxeadores" className="text-sm text-brand-light underline">

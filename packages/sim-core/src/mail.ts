@@ -464,12 +464,13 @@ export function answerOffer(
   accept: boolean,
   date: string,
   rosterIds: readonly string[],
+  caps?: import("./sponsors.js").OfferCaps,
 ): AnswerResult {
   const mail = office.mailbox.items.find((m) => m.id === mailId);
   if (!mail || mail.kind !== "oferta") return { ok: false, reason: "Correo no encontrado" };
   if (mail.status !== "pendiente") return { ok: false, reason: "La oferta ya fue respondida" };
   const res = accept
-    ? acceptOffer(office.sponsorship, mail.offer, date, rosterIds)
+    ? acceptOffer(office.sponsorship, mail.offer, date, rosterIds, caps)
     : { ok: true as const, state: declineOffer(office.sponsorship, mail.offer, date) };
   if (!res.ok) return res;
   const status: OfferStatus = accept ? "aceptada" : "rechazada";
