@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import { getCatalogAction } from "../src/catalog.js";
+import {
+  SKILL_TREES,
+  TREE_UNLOCK_THRESHOLD,
+  skillTreeMoveIds,
+  skillTreeNodeView,
+  skillTreeParent,
+  skillTreeParentTable,
+} from "../src/skillTrees.js";
+import {
+  createFighterProfile,
+  DEFAULT_SKILL_CONFIG,
+  isActionUnlocked,
+} from "../src/unlocks.js";
+import {
+  applySession,
+  sessionTargetOptions,
+  validateSession,
+} from "../src/training.js";
+
+describe("skill trees", () => {
+  it("defines 4 offense + 4 defense roots", () => {
+    expect(SKILL_TREES.filter((t) => t.kind === "offense")).toHaveLength(4);
+    expect(SKILL_TREES.filter((t) => t.kind === "defense")).toHaveLength(4);
+    expect(SKILL_TREES.map((t) => t.root).sort()).toEqual(
+      [
+        "clinch",
+        "cross",
+        "esquiva",
+        "footwork_out",
+        "hook",
+        "jab",
+        "juegoPies",
+        "uppercut",
+      ].sort(),
+    );
+  });
+
+  it("every tree node exists in the actions catalog", () => {
+    for (const id of skillTreeMoveIds()) {
+      expect(getCatalogAction(id), id).toBeTruthy();
+    }
+  });
+
+  it("parent table uses unlock threshold 100 for children", () => {
+    const rows = skillTreeParentTable().filter((r) => r.parent);
+    expect(rows.length).toBeGreaterThan(20);
+    for (const row of rows) {
+      expect(row.unlockAt).toBe(TREE_UNLOCK_THRESHOLD);
+      expect(skillTreeParent(row.id)).toBe(row.parent);
+    }
+  });
+
+  it("locks children until parent skill hits 100; then learnable", () => {
+    const low = createFighterProfile({ skills: { jab: 99 } });
+    expect(isActionUnlocked("jab_body", low, DEFAULT_SKILL_CONFIG).status).toBe(
+      "locked",
+    );
+    expect(isActionUnlocked("jab_doble", low, DEFAULT_SKILL_CONFIG).status).toBe(
+      "locked",
+    );
+
+    const high = createFighterProfile({ skills: { jab: 100 } });
+    expect(isActionUnlocked("jab_body", high, DEFAULT_SKILL_CONFIG).status).toBe(
+      "notLearned",
+    );
+    expect(
+      isActionUnlocked("jab_fuerte", high, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("notLearned");
+    expect(isActionUnlocked("jab_doble", high, DEFAULT_SKILL_CONFIG).status).toBe(
+      "notLearned",
+    );
+
+    const learned = createFighterProfile({
+      skills: { jab: 100, jab_fuerte: 10 },
+    });
+    expect(
+      isActionUnlocked("jab_fuerte", learned, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("learned");
+    expect(
+      isActionUnlocked("jab_power_snap", learned, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("locked");
+  });
+
+  it("defense roots are learnable until present in skills", () => {
+    const empty = createFighterProfile({ skills: {} });
+    expect(isActionUnlocked("esquiva", empty, DEFAULT_SKILL_CONFIG).status).toBe(
+      "notLearned",
+    );
+    expect(
+      isActionUnlocked("juegoPies", empty, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("notLearned");
+    const known = createFighterProfile({ skills: { esquiva: 20 } });
+    expect(isActionUnlocked("esquiva", known, DEFAULT_SKILL_CONFIG).status).toBe(
+      "learned",
+    );
+    expect(
+      isActionUnlocked("esquiva_adelante", known, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("locked");
+  });
+
+  it("locked children are not trainable in sessions", () => {
+    const p = createFighterProfile({ skills: { jab: 50 } });
+    const locked = sessionTargetOptions(p, "saco").find((o) => o.id === "jab_body");
+    expect(locked?.status).toBe("locked");
+    expect(
+      validateSession(p, {
+        type: "saco",
+        target: { kind: "move", id: "jab_body" },
+      }),
+    ).toMatch(/jab/i);
+
+    const unlocked = createFighterProfile({
+      skills: { jab: 100, jab_body: 10 },
+    });
+    expect(
+      validateSession(unlocked, {
+        type: "saco",
+        target: { kind: "move", id: "jab_body" },
+      }),
+    ).toBeNull();
+    const trained = applySession(unlocked, {
+      type: "saco",
+      target: { kind: "move", id: "jab_body" },
+    });
+    expect(trained.ok).toBe(true);
+    if (trained.ok) {
+      expect(trained.profile.skills.jab_body!).toBeGreaterThan(10);
+    }
+  });
+
+  it("node view reports progress and unlock state", () => {
+    const skills = { jab: 100, jab_body: 40 };
+    const root = skillTreeNodeView("jab", skills)!;
+    expect(root.unlocked).toBe(true);
+    expect(root.progress).toBe(100);
+    expect(root.trainable).toBe(true);
+
+    const body = skillTreeNodeView("jab_body", skills)!;
+    expect(body.unlocked).toBe(true);
+    expect(body.progress).toBe(40);
+
+    const liver = skillTreeNodeView("jab_body_liver", skills)!;
+    expect(liver.unlocked).toBe(false);
+    expect(liver.trainable).toBe(false);
+  });
+});

@@ -14,6 +14,10 @@
       "types": "./dist/unlocks.d.ts",
       "import": "./dist/unlocks.js"
     },
+    "./skillTrees": {
+      "types": "./dist/skillTrees.d.ts",
+      "import": "./dist/skillTrees.js"
+    },
     "./training": {
       "types": "./dist/training.d.ts",
       "import": "./dist/training.js"

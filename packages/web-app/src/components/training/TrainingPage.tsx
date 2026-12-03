@@ -42,6 +42,11 @@ import { SessionPicker } from "./SessionPicker";
 import { TrainingConfirm } from "./TrainingConfirm";
 import type { BoxerFood } from "../../data/boxerNutrition";
 import { TrainingSummary } from "./TrainingSummary";
+import {
+  TrainingSectionBody,
+  TrainingSectionNav,
+  type TrainingSectionId,
+} from "./TrainingSections";
 
 type Slot = TrainingSession | null;
 
@@ -138,6 +143,7 @@ export function TrainingPage() {
   const [picker, setPicker] = useState<{ day: number; slot: number } | null>(
     null,
   );
+  const [trainSection, setTrainSection] = useState<TrainingSectionId>("stats");
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [report, setReport] = useState<{
@@ -453,6 +459,16 @@ export function TrainingPage() {
           </section>
 
           <BonusCard sources={bonusSources} />
+
+          <TrainingSectionNav
+            section={trainSection}
+            onSectionChange={setTrainSection}
+          />
+          <TrainingSectionBody
+            section={trainSection}
+            profile={profile}
+            onSectionChange={setTrainSection}
+          />
 
           {inProgress && (
             <div

@@ -1,0 +1,278 @@
+/**
+ * Skill trees for training (Lote 2): 4 offensive + 4 defensive roots.
+ * Children unlock when the parent skill reaches TREE_UNLOCK_THRESHOLD.
+ */
+
+export const TREE_UNLOCK_THRESHOLD = 100;
+
+export type SkillTreeNodeDef = {
+  id: string;
+  /** Parent move id; omitted for roots. */
+  parent?: string;
+  /** Parent skill required to unlock this node (default TREE_UNLOCK_THRESHOLD). */
+  unlockAt?: number;
+};
+
+export type SkillTreeDef = {
+  id: string;
+  /** Root action id (same as id for the eight create trees). */
+  root: string;
+  label: string;
+  kind: "offense" | "defense";
+  nodes: SkillTreeNodeDef[];
+};
+
+/**
+ * Canonical trees. Reuses catalog ids when they exist; new ids must also live
+ * in actions.json with matching unlockRequirements.
+ */
+export const SKILL_TREES: readonly SkillTreeDef[] = [
+  {
+    id: "jab",
+    root: "jab",
+    label: "Jab",
+    kind: "offense",
+    nodes: [
+      { id: "jab" },
+      { id: "jab_body", parent: "jab" },
+      { id: "jab_fuerte", parent: "jab" },
+      { id: "jab_doble", parent: "jab" },
+      { id: "jab_body_liver", parent: "jab_body" },
+      { id: "jab_body_setup", parent: "jab_body" },
+      { id: "jab_power_snap", parent: "jab_fuerte" },
+    ],
+  },
+  {
+    id: "cross",
+    root: "cross",
+    label: "Cross",
+    kind: "offense",
+    nodes: [
+      { id: "cross" },
+      { id: "cross_body", parent: "cross" },
+      { id: "cross_fuerte", parent: "cross" },
+      { id: "overhand", parent: "cross" },
+      { id: "cross_body_rib", parent: "cross_body" },
+      { id: "cross_counter", parent: "cross_fuerte" },
+      { id: "cross_power_step", parent: "overhand" },
+    ],
+  },
+  {
+    id: "hook",
+    root: "hook",
+    label: "Hook",
+    kind: "offense",
+    nodes: [
+      { id: "hook" },
+      { id: "hook_body", parent: "hook" },
+      { id: "hook_fuerte", parent: "hook" },
+      { id: "check_hook", parent: "hook" },
+      { id: "liver_shot", parent: "hook_body" },
+      { id: "hook_lead_setup", parent: "hook_fuerte" },
+      { id: "hook_wide", parent: "check_hook" },
+    ],
+  },
+  {
+    id: "uppercut",
+    root: "uppercut",
+    label: "Uppercut",
+    kind: "offense",
+    nodes: [
+      { id: "uppercut" },
+      { id: "uppercut_body", parent: "uppercut" },
+      { id: "uppercut_fuerte", parent: "uppercut" },
+      { id: "uppercut_short", parent: "uppercut" },
+      { id: "uppercut_body_lift", parent: "uppercut_body" },
+      { id: "uppercut_power", parent: "uppercut_fuerte" },
+      { id: "uppercut_clinch", parent: "uppercut_short" },
+    ],
+  },
+  {
+    id: "juegoPies",
+    root: "juegoPies",
+    label: "Evasión",
+    kind: "defense",
+    nodes: [
+      { id: "juegoPies" },
+      { id: "juegoPies_atras", parent: "juegoPies" },
+      { id: "footwork_in", parent: "juegoPies" },
+      { id: "juegoPies_lateral", parent: "juegoPies" },
+      { id: "juegoPies_angle", parent: "juegoPies_atras" },
+      { id: "footwork_in_pressure", parent: "footwork_in" },
+      { id: "juegoPies_circle", parent: "juegoPies_lateral" },
+    ],
+  },
+  {
+    id: "footwork_out",
+    root: "footwork_out",
+    label: "Juego de pies",
+    kind: "defense",
+    nodes: [
+      { id: "footwork_out" },
+      { id: "footwork_pivot", parent: "footwork_out" },
+      { id: "footwork_circle", parent: "footwork_out" },
+      { id: "footwork_reset", parent: "footwork_out" },
+      { id: "footwork_pivot_exit", parent: "footwork_pivot" },
+      { id: "footwork_circle_wide", parent: "footwork_circle" },
+      { id: "footwork_reset_breathe", parent: "footwork_reset" },
+    ],
+  },
+  {
+    id: "esquiva",
+    root: "esquiva",
+    label: "Esquivar",
+    kind: "defense",
+    nodes: [
+      { id: "esquiva" },
+      { id: "esquiva_adelante", parent: "esquiva" },
+      { id: "esquiva_slip_izq", parent: "esquiva" },
+      { id: "esquiva_slip_der", parent: "esquiva" },
+      { id: "esquiva_counter_slip", parent: "esquiva_adelante" },
+      { id: "esquiva_slip_counter_izq", parent: "esquiva_slip_izq" },
+      { id: "esquiva_slip_counter_der", parent: "esquiva_slip_der" },
+    ],
+  },
+  {
+    id: "clinch",
+    root: "clinch",
+    label: "Clinch",
+    kind: "defense",
+    nodes: [
+      { id: "clinch" },
+      { id: "clinch_work", parent: "clinch" },
+      { id: "clinch_break", parent: "clinch" },
+      { id: "clinch_dirty", parent: "clinch" },
+      { id: "clinch_control", parent: "clinch_work" },
+      { id: "clinch_exit_punch", parent: "clinch_break" },
+      { id: "clinch_maul", parent: "clinch_dirty" },
+    ],
+  },
+] as const;
+
+const NODE_INDEX: Record<
+  string,
+  { treeId: string; parent?: string; unlockAt: number }
+> = (() => {
+  const out: Record<
+    string,
+    { treeId: string; parent?: string; unlockAt: number }
+  > = {};
+  for (const tree of SKILL_TREES) {
+    for (const node of tree.nodes) {
+      out[node.id] = {
+        treeId: tree.id,
+        ...(node.parent ? { parent: node.parent } : {}),
+        unlockAt: node.unlockAt ?? TREE_UNLOCK_THRESHOLD,
+      };
+    }
+  }
+  return out;
+})();
+
+export const SKILL_TREE_ROOT_IDS = SKILL_TREES.map((t) => t.root);
+
+/** Every move id that appears in a skill tree (roots + branches). */
+export function skillTreeMoveIds(): string[] {
+  return Object.keys(NODE_INDEX);
+}
+
+export function isSkillTreeRoot(id: string): boolean {
+  return SKILL_TREE_ROOT_IDS.includes(id);
+}
+
+export function isSkillTreeNode(id: string): boolean {
+  return id in NODE_INDEX;
+}
+
+export function skillTreeParent(id: string): string | undefined {
+  return NODE_INDEX[id]?.parent;
+}
+
+export function skillTreeUnlockAt(id: string): number {
+  return NODE_INDEX[id]?.unlockAt ?? TREE_UNLOCK_THRESHOLD;
+}
+
+/** Children of a node across all trees (direct only). */
+export function skillTreeChildren(parentId: string): string[] {
+  return Object.entries(NODE_INDEX)
+    .filter(([, meta]) => meta.parent === parentId)
+    .map(([id]) => id);
+}
+
+export type SkillTreeNodeView = {
+  id: string;
+  parent?: string;
+  unlockAt: number;
+  /** Parent skill reached unlockAt (or root). */
+  unlocked: boolean;
+  /** Present in fighter.skills. */
+  learned: boolean;
+  /** Current skill 0–100 (0 if not learned). */
+  progress: number;
+  /** Trainable once unlocked and learned. */
+  trainable: boolean;
+  reason?: string;
+};
+
+export function skillTreeNodeView(
+  id: string,
+  skills: Record<string, number>,
+): SkillTreeNodeView | null {
+  const meta = NODE_INDEX[id];
+  if (!meta) return null;
+  const learned = typeof skills[id] === "number";
+  const progress = learned ? Math.min(100, Math.max(0, skills[id]!)) : 0;
+  if (!meta.parent) {
+    return {
+      id,
+      unlockAt: meta.unlockAt,
+      unlocked: true,
+      learned,
+      progress,
+      trainable: learned,
+      ...(learned ? {} : { reason: "Golpe no aprendido" }),
+    };
+  }
+  const parentSkill = skills[meta.parent] ?? 0;
+  const parentLearned = typeof skills[meta.parent] === "number";
+  const unlocked = parentLearned && parentSkill >= meta.unlockAt;
+  if (!unlocked) {
+    return {
+      id,
+      parent: meta.parent,
+      unlockAt: meta.unlockAt,
+      unlocked: false,
+      learned: false,
+      progress: 0,
+      trainable: false,
+      reason: `Requiere ${meta.parent} a ${meta.unlockAt}`,
+    };
+  }
+  return {
+    id,
+    parent: meta.parent,
+    unlockAt: meta.unlockAt,
+    unlocked: true,
+    learned,
+    progress,
+    trainable: learned,
+    ...(learned ? {} : { reason: "Golpe no aprendido" }),
+  };
+}
+
+/** Flat id → parent → unlockAt table for docs / PR summary. */
+export function skillTreeParentTable(): Array<{
+  id: string;
+  parent: string | null;
+  unlockAt: number | null;
+  tree: string;
+}> {
+  return SKILL_TREES.flatMap((tree) =>
+    tree.nodes.map((node) => ({
+      id: node.id,
+      parent: node.parent ?? null,
+      unlockAt: node.parent ? (node.unlockAt ?? TREE_UNLOCK_THRESHOLD) : null,
+      tree: tree.id,
+    })),
+  );
+}

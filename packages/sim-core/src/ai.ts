@@ -30,36 +30,21 @@ const HP_SURVIVAL_BONUS = 0.3;
 const PREFERRED_ACTION_BONUS = 0.2;
 const FOOTWORK_TOWARD_BONUS = 0.45;
 
-const OFFENSIVE_IDS = new Set([
-  "jab",
-  "directo",
-  "cross",
-  "gancho",
-  "hook",
-  "uppercut",
-  "jab_body",
-  "hook_body",
-  "overhand",
-  "long_guard_play",
-  "peek_pressure",
-  "clinch_work",
-  "check_hook",
-  "liver_shot",
-  "jab_fuerte",
-  "cross_fuerte",
-  "hook_fuerte",
-  "uppercut_fuerte",
-]);
-const DEFENSIVE_IDS = new Set([
-  "esquiva",
-  "esquiva_adelante",
-  "guardia",
-  "juegoPies",
-  "juegoPies_atras",
-  "clinch",
-  "respiro",
-]);
-const FOOTWORK_IDS = new Set(["footwork_in", "footwork_out"]);
+const OFFENSIVE_IDS = new Set(
+  Object.values(actionsCatalog.actions)
+    .filter((a) => a.type === "offensive")
+    .map((a) => a.id),
+);
+const DEFENSIVE_IDS = new Set(
+  Object.values(actionsCatalog.actions)
+    .filter((a) => a.type === "defensive")
+    .map((a) => a.id),
+);
+const FOOTWORK_IDS = new Set(
+  Object.values(actionsCatalog.actions)
+    .filter((a) => a.type === "movement" || a.category === "footwork")
+    .map((a) => a.id),
+);
 const RECOVERY_IDS = ["respiro", "clinch", "juegoPies"] as const;
 const HEAVY_OFFENSE = [
   "uppercut",

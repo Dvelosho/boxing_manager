@@ -20,9 +20,19 @@ import {
   listCombos,
 } from "./combos.js";
 import {
+  SKILL_TREES,
+  skillTreeMoveIds,
+} from "./skillTrees.js";
+import {
   DEFAULT_SKILL_CONFIG,
   isActionUnlocked,
 } from "./unlocks.js";
+
+const DEFENSE_TREE_MOVE_IDS = new Set(
+  SKILL_TREES.filter((t) => t.kind === "defense").flatMap((t) =>
+    t.nodes.map((n) => n.id),
+  ),
+);
 import {
   bonusGainMult,
   bonusLearnMult,
@@ -444,13 +454,19 @@ const ALIAS_TARGETS = new Set(
     .filter((x): x is string => !!x),
 );
 
-/** Offensive catalog moves a boxer can train / learn (aliases excluded). */
+/**
+ * Catalog moves a boxer can train / learn: all offensive tiers plus every
+ * skill-tree node (defense roots and branches). Aliases excluded.
+ */
 export function trainableMoveIds(): string[] {
-  return Object.values(actionsCatalog.actions)
+  const offensive = Object.values(actionsCatalog.actions)
     .filter(
       (a) => a.type === "offensive" && !!a.tier && !ALIAS_TARGETS.has(a.id),
     )
     .map((a) => a.id);
+  return [...new Set([...offensive, ...skillTreeMoveIds()])].filter(
+    (id) => !ALIAS_TARGETS.has(id),
+  );
 }
 
 function hasMove(profile: FighterProfile, id: string): boolean {
@@ -599,7 +615,13 @@ export function sessionTargetOptions(
   const out: TargetOption[] = [];
   for (const kind of def.targetKinds) {
     if (kind === "move") {
-      for (const id of trainableMoveIds()) out.push(moveOption(profile, id));
+      const ids =
+        type === "defensivo"
+          ? trainableMoveIds().filter((id) => DEFENSE_TREE_MOVE_IDS.has(id))
+          : type === "saco"
+            ? trainableMoveIds().filter((id) => !DEFENSE_TREE_MOVE_IDS.has(id))
+            : trainableMoveIds();
+      for (const id of ids) out.push(moveOption(profile, id));
     } else if (kind === "combo") {
       for (const c of listCombos()) out.push(comboOption(profile, c.id));
     } else if (kind === "stance") {

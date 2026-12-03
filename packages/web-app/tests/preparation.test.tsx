@@ -81,7 +81,13 @@ describe("RoundPreparation", () => {
         availableStyles: ["estilista"],
         learnedStances: ["orthodox"],
         learnedGuards: ["alta", "philly_shell"],
-        skills: { jab: 30, hook: 30 },
+        skills: {
+          jab: 30,
+          hook: 30,
+          esquiva: 20,
+          juegoPies: 20,
+          clinch: 20,
+        },
       },
       rival: {
         id: "r1",
@@ -110,7 +116,7 @@ describe("RoundPreparation", () => {
     expect(within(dialog).queryByTestId("pick-uppercut")).not.toBeInTheDocument();
     expect(within(dialog).queryByTestId("pick-overhand")).not.toBeInTheDocument();
     expect(within(dialog).queryByTestId("pick-jab_fuerte")).not.toBeInTheDocument();
-    // Defensivos iniciales (esquivar / evasión / clinch); evasión con movimiento se aprende.
+    // Defensas en skills (raíces del árbol); ramas siguen bloqueadas.
     expect(within(dialog).getByTestId("pick-esquiva")).toBeInTheDocument();
     expect(within(dialog).getByTestId("pick-juegoPies")).toBeInTheDocument();
     expect(within(dialog).getByTestId("pick-clinch")).toBeInTheDocument();
@@ -134,7 +140,7 @@ describe("RoundPreparation", () => {
         availableStyles: ["estilista"],
         learnedStances: ["orthodox"],
         learnedGuards: ["alta"],
-        skills: { jab: 75, cross: 40 },
+        skills: { jab: 100, jab_fuerte: 40, cross: 40 },
       },
       rival: {
         id: "r1",
