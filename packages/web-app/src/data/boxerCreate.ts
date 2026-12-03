@@ -19,6 +19,18 @@ export const CREATE_MOVES = [
 
 export type CreateMoveId = (typeof CREATE_MOVES)[number]["id"];
 
+/**
+ * Defensive picks at create (catalog ids).
+ * Evasión y juego de pies comparten `juegoPies` en el catálogo real.
+ */
+export const CREATE_DEFENSES = [
+  { id: "juegoPies", label: "Evasión / Juego de pies" },
+  { id: "esquiva", label: "Esquivar" },
+  { id: "clinch", label: "Clinch" },
+] as const;
+
+export type CreateDefenseId = (typeof CREATE_DEFENSES)[number]["id"];
+
 /** Create-time / tutorial UI guards (4). */
 export const CREATE_GUARDS = [
   { id: "alta", label: "Guardia alta" },
@@ -35,11 +47,17 @@ export const CREATE_STANCES = [
 ] as const;
 
 export const CREATE_MOVE_COUNT = 2;
+/** Exactly one defensive move at create. */
+export const CREATE_DEFENSE_COUNT = 1;
 /** Guards are no longer picked at create; tutorial unlocks the curated 4. */
 export const CREATE_GUARD_COUNT = 0;
 
+/** Primary attrs start here; pool is spent on top (max one attr = base+pool). */
+export const PRIMARY_BASE = 35;
+export const PRIMARY_POOL = 30;
+
 /** Novice skill level when a move is unlocked at creation. */
-export const NOVICE_MOVE_SKILL = 30;
+export const NOVICE_MOVE_SKILL = 20;
 
 /** Fixed age for non-tutorial manual creation. */
 export const MANUAL_CREATE_AGE = 18;

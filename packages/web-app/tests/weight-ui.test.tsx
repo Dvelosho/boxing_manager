@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "../src/components/layout/AppShell";
@@ -79,15 +79,14 @@ function renderAt(path: string) {
 describe("formulario: altura, alcance y peso", () => {
   beforeEach(seed);
 
-  it("crea con altura (alcance derivado) y muestra el peso según complexión", async () => {
+  it("crea con altura (alcance derivado) y muestra el peso sin complexión", async () => {
     const user = userEvent.setup();
     renderAt("/boxeadores/nuevo");
     const height = screen.getByLabelText(/^Altura/) as HTMLInputElement;
     // Age 18: young height penalty caps ligero below the adult max.
     const target = Number(height.max);
     fireEvent.change(height, { target: { value: "170" } });
-    await user.selectOptions(screen.getByTestId("boxer-complexion"), "ligera");
-    const weight = screen.getByTestId("body-weight").textContent;
+    const weightLow = screen.getByTestId("body-weight").textContent;
     fireEvent.change(height, { target: { value: String(target) } });
     expect(screen.getByTestId("boxer-height-value")).toHaveTextContent(
       `${target} cm`,
@@ -96,15 +95,16 @@ describe("formulario: altura, alcance y peso", () => {
       `${Math.round(target * 1.02)} cm`,
     );
     expect(screen.queryByLabelText(/^Alcance/)).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByTestId("boxer-complexion"), "robusta");
-    expect(screen.getByTestId("body-weight").textContent).not.toBe(weight);
-    expect(screen.getByTestId("complexion-help")).toBeInTheDocument();
+    expect(screen.queryByTestId("boxer-complexion")).not.toBeInTheDocument();
+    expect(screen.getByTestId("body-weight").textContent).not.toBe(weightLow);
     await user.type(screen.getByLabelText(/^Nombre$/i), "Tomás");
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("boxer-create-done")).toBeInTheDocument();
+    });
     const b = store().roster()[0]!;
     expect(b.heightCm).toBe(target);
     expect(b.reachCm).toBe(Math.round(target * 1.02));
-    expect(b.complexion).toBe("robusta");
     expect(b.weightClass).toBe("ligero");
   });
 

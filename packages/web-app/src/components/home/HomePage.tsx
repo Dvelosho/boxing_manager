@@ -2,9 +2,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { formatGameDate } from "../../data/trainingLabels";
-import { fightSalary } from "@boxing-manager/sim-core/gym";
 import { useManagerStore } from "../../stores/managerStore";
-import { formatMoney, formatPopularity } from "../../data/economyLabels";
+import { formatMoney } from "../../data/economyLabels";
 import { openOffers } from "@boxing-manager/sim-core/mail";
 import { openReports } from "@boxing-manager/sim-core/scouting";
 import { mailPath, mailSubject } from "../../data/mailLabels";
@@ -23,7 +22,6 @@ export function HomePage() {
   const gameTime = useManagerStore((s) => s.gameTime);
   const dayLog = useManagerStore((s) => s.dayLog);
   const pendingTraining = useManagerStore((s) => s.pendingTraining);
-  const gymState = useManagerStore((s) => s.gymState);
   const mailbox = useManagerStore((s) => s.mailbox);
   const story = useManagerStore((s) => s.story);
   const tutorial = useManagerStore((s) => s.tutorial);
@@ -336,33 +334,6 @@ export function HomePage() {
       )}
 
       <Link
-        to="/finanzas"
-        className="block rounded-md border border-white/10 bg-gradient-to-br from-brand/25 to-transparent p-4"
-        data-testid="home-gym"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
-              Finanzas
-            </p>
-            <p className="font-display text-2xl leading-tight">
-              {gym?.name ?? "Tu gimnasio"}
-            </p>
-          </div>
-          <div className="text-right text-xs text-[var(--color-muted)]">
-            <p>
-              Gym nivel <span className="text-white">{gymState.level}</span>
-            </p>
-            <p>
-              Popularidad{" "}
-              <span className="text-white">{formatPopularity(gymState.popularity)}</span>
-            </p>
-          </div>
-        </div>
-        <p className="mt-2 text-sm font-semibold text-brand-light">Ver finanzas →</p>
-      </Link>
-
-      <Link
         to="/ojeador"
         className="block rounded-md border border-white/10 p-3"
         data-testid="home-scout"
@@ -379,52 +350,7 @@ export function HomePage() {
         <p className="mt-1 text-sm font-semibold text-brand-light">Ir al ojeador →</p>
       </Link>
 
-      {roster.length > 0 && (
-        <article
-          className="rounded-md border border-white/10 p-3"
-          data-testid="home-economy"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg">Fama y sueldos</h2>
-            <Link
-              to="/patrocinadores"
-              className="min-h-touch inline-flex items-center text-sm font-semibold text-brand-light underline"
-              data-testid="home-sponsors"
-            >
-              Patrocinadores
-            </Link>
-          </div>
-          <ul className="mt-2 flex flex-col divide-y divide-white/10">
-            {roster.map((b) => (
-              <li
-                key={b.id}
-                className="flex items-center justify-between gap-3 py-2 text-sm"
-                data-testid={`home-economy-${b.id}`}
-              >
-                <span className="min-w-0 truncate font-semibold">{b.name}</span>
-                <span className="shrink-0 tabular-nums">
-                  <span className="text-[var(--color-muted)]">Pop. </span>
-                  <span data-testid="home-popularity">
-                    {formatPopularity(b.popularity)}
-                  </span>
-                  <span className="text-[var(--color-muted)]"> · sueldo </span>
-                  <span data-testid="home-salary">
-                    {formatMoney(fightSalary(b.popularity))}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </article>
-      )}
-
       <div className="flex flex-col gap-2">
-        <Link
-          to="/boxeadores/nuevo"
-          className="touch-target inline-flex w-full items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
-        >
-          Nuevo boxeador
-        </Link>
         <Link
           to="/evento/nuevo"
           className="touch-target inline-flex w-full items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"

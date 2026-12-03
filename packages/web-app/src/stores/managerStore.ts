@@ -766,6 +766,7 @@ type ManagerState = {
         | "heightCm"
         | "reachCm"
         | "complexion"
+        | "faceId"
         | "fuerza"
         | "agilidad"
         | "vitalidad"
@@ -1194,6 +1195,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         ...(input.reachCm !== undefined ? { reachCm: input.reachCm } : {}),
         ...(input.complexion !== undefined ? { complexion: input.complexion } : {}),
         ...(input.weightKg !== undefined ? { weightKg: input.weightKg } : {}),
+        ...(input.faceId !== undefined ? { faceId: input.faceId } : {}),
         fuerza: input.fuerza,
         agilidad: input.agilidad,
         vitalidad: input.vitalidad,

@@ -342,7 +342,13 @@ export function tutorialRouteAllowed(
   if (path.startsWith("/evento/")) return true;
 
   if (tutorial.status === "offered" || tutorial.phase === "offered") {
-    return path === "/" || path.startsWith("/correo");
+    // Keep /boxeadores* so the post-create tip (perfil + correo) can show
+    // before the player opens the welcome mail.
+    return (
+      path === "/" ||
+      path.startsWith("/correo") ||
+      path.startsWith("/boxeadores")
+    );
   }
 
   const phase = tutorial.phase;
