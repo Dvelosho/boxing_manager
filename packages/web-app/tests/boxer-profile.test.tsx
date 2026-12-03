@@ -5,6 +5,7 @@ import { ENGINE_VERSION, simulateBout } from "@boxing-manager/sim-core/bout";
 import { deriveSecondaries } from "@boxing-manager/sim-core/stats";
 import { BoxerProfilePage } from "../src/components/boxers/BoxerProfilePage";
 import { EventReplayPage } from "../src/components/event/EventReplayPage";
+import { EVENT_HOLD_MULTIPLIER, EVENT_INTERVAL_MS } from "../src/config/fightTiming";
 import { radarStats } from "../src/data/boxerStats";
 import { boxerFightHistory, replayStatus } from "../src/data/fightHistory";
 import {
@@ -231,7 +232,9 @@ describe("historial de peleas", () => {
       useMatchStore.getState().setSeekIndex(log.length - 2);
       useMatchStore.getState().setPlaying(true);
     });
-    for (let t = 0; t < 6000; t += 50) {
+    const endHold = Math.round(EVENT_INTERVAL_MS * EVENT_HOLD_MULTIPLIER.epic);
+    const budget = endHold * 4 + 5000;
+    for (let t = 0; t < budget && !screen.queryByTestId("boxer-profile"); t += 50) {
       act(() => {
         vi.advanceTimersByTime(50);
       });
