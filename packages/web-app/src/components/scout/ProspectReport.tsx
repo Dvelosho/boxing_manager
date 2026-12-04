@@ -146,7 +146,7 @@ export function ProspectReport({ mail }: { mail: ScoutMail }) {
               className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
               data-testid="prospect-lost"
             >
-              Llegaste tarde: el chico firmó con otro gym.
+              Llegaste tarde: el prospecto firmó con otro gym.
             </p>
           )}
         </>

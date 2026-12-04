@@ -151,6 +151,12 @@ describe("radar de stats", () => {
     expect(within(screen.getByTestId("stat-list")).getAllByRole("listitem")).toHaveLength(6);
     expect(screen.getByTestId("fight-history-empty")).toBeInTheDocument();
   });
+
+  it("no muestra el botón Editar; la ruta de edición sigue existiendo aparte", () => {
+    const b = setup();
+    renderProfile(b.id);
+    expect(screen.queryByRole("link", { name: /^Editar$/i })).not.toBeInTheDocument();
+  });
 });
 
 describe("historial de peleas", () => {

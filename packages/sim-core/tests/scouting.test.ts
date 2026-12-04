@@ -172,7 +172,8 @@ describe("scout reports", () => {
 
   it("describes him in natural language without leaking numbers or punches", () => {
     for (const r of reports("regional", 80)) {
-      expect(r.description).toMatch(/chico/);
+      expect(r.description).toMatch(/prospecto/);
+      expect(r.description).not.toMatch(/chico/i);
       expect(r.description).toMatch(/^[A-ZÁÉÍÓÚ]/);
       expect(r.description.endsWith(".")).toBe(true);
       expect(r.description).not.toMatch(/\d/);

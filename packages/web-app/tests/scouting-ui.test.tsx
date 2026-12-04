@@ -143,6 +143,12 @@ describe("pantalla del ojeador", () => {
     expect(screen.getByTestId("boxers-to-scout")).toHaveAttribute("href", "/ojeador");
   });
 
+  it("en la plantilla no aparece el botón Editar", () => {
+    addBoxer();
+    renderAt("/boxeadores");
+    expect(screen.queryByRole("link", { name: /^Editar$/i })).not.toBeInTheDocument();
+  });
+
   it("el Inicio avisa del prospecto por fichar", () => {
     reportMail();
     renderAt("/");
@@ -213,14 +219,21 @@ describe("informe del ojeador en el Correo", () => {
   it("aparece en la lista y se abre con la descripción y rangos, sin datos ocultos", () => {
     const mail = reportMail();
     const { prospect: p, ranges } = mail.report;
+    expect(mail.report.description).toMatch(/prospecto/i);
+    expect(mail.report.description).not.toMatch(/chico/i);
     const view = renderAt("/correo");
     const item = screen.getByTestId("mail-item-ojeador");
     expect(item).toHaveTextContent(/Ojeador de barrio/);
+    expect(item).toHaveTextContent(/encontré un prospecto/i);
     expect(item).toHaveTextContent(mail.report.description);
     expect(item).not.toHaveTextContent(p.name);
+    expect(item).not.toHaveTextContent(/chico/i);
     view.unmount();
 
     renderAt(mailPath(mail.id));
+    expect(screen.getByTestId("mail-subject")).toHaveTextContent(
+      /Informe del ojeador: encontré un prospecto/i,
+    );
     expect(screen.getByTestId("scout-description")).toHaveTextContent(mail.report.description);
     expect(screen.getByTestId("range-fuerza-text")).toHaveTextContent(`${ranges.fuerza[0]}–${ranges.fuerza[1]}`);
     expect(screen.getByTestId("range-habilidad-text")).toBeInTheDocument();
@@ -265,7 +278,10 @@ describe("informe del ojeador en el Correo", () => {
     const b = store().roster()[0]!;
     for (let i = 0; i < 4; i++) passDays(7);
     renderAt(mailPath(mail.id));
-    expect(screen.getByTestId("prospect-lost")).toBeInTheDocument();
+    expect(screen.getByTestId("prospect-lost")).toHaveTextContent(
+      /el prospecto firmó con otro gym/i,
+    );
+    expect(screen.getByTestId("prospect-lost")).not.toHaveTextContent(/chico/i);
     expect(screen.queryByTestId("prospect-sign")).toBeNull();
   });
 });
