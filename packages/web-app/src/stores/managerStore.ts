@@ -179,13 +179,6 @@ import {
   DEFAULT_BOXER_STYLE,
   NOVICE_MOVE_SKILL,
 } from "../data/boxerCreate";
-import type { PunchTally } from "../data/types";
-
-function punchLanded(value: number | PunchTally | undefined): number {
-  if (value == null) return 0;
-  if (typeof value === "number") return value;
-  return value.landed ?? 0;
-}
 import {
   advanceBoxerCalendar,
   advanceBoxerEconomy,
@@ -2472,48 +2465,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       }
       const fightPrizes =
         tutorialConfig.prizes.fight1 + tutorialConfig.prizes.fight2;
-      const reportMail = buildTutorialInfoMail({
-        gymId,
-        boxerId: event.boxerId,
-        date: get().gameDate,
-        variant: "fight_report",
-        subject: `${tutorialConfig.copy.fightReportSubject} · 2`,
-        body: result.summary,
-        fightIndex: 2,
-        report: {
-          punchesPlayer: punchLanded(result.punches?.player),
-          punchesRival: punchLanded(result.punches?.rival),
-          knockdownsPlayer: result.knockdowns?.player ?? 0,
-          knockdownsRival: result.knockdowns?.rival ?? 0,
-          result: result.summary,
-        },
-      });
-      reportMail.id = `tutorial:fight_report:2:${gymId}:${event.boxerId}`;
-      const fight1 = tutorial.fightIds[0]
-        ? get().events.find((e) => e.id === tutorial.fightIds[0])
-        : undefined;
-      const fight1Mail = fight1?.result
-        ? (() => {
-            const m = buildTutorialInfoMail({
-              gymId,
-              boxerId: event.boxerId,
-              date: get().gameDate,
-              variant: "fight_report",
-              subject: `${tutorialConfig.copy.fightReportSubject} · 1`,
-              body: fight1.result!.summary,
-              fightIndex: 1,
-              report: {
-                punchesPlayer: punchLanded(fight1.result!.punches?.player),
-                punchesRival: punchLanded(fight1.result!.punches?.rival),
-                knockdownsPlayer: fight1.result!.knockdowns?.player ?? 0,
-                knockdownsRival: fight1.result!.knockdowns?.rival ?? 0,
-                result: fight1.result!.summary,
-              },
-            });
-            m.id = `tutorial:fight_report:1:${gymId}:${event.boxerId}`;
-            return m;
-          })()
-        : null;
+      // Lote D: tutorial fights only get the technical pelea mail (above),
+      // not Comisión de Novatos fight_report digests. Prize mail still ships.
       const prizeMail = buildTutorialInfoMail({
         gymId,
         boxerId: event.boxerId,
@@ -2532,11 +2485,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       synced = {
         ...synced,
         gymState: gymAfter,
-        mailbox: addMail(synced.mailbox, [
-          ...(fight1Mail ? [fight1Mail] : []),
-          reportMail,
-          prizeMail,
-        ]),
+        mailbox: addMail(synced.mailbox, [prizeMail]),
       };
       tutorial = {
         ...tutorial,
@@ -2891,6 +2840,29 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       granted.length > 0
         ? ` Combos desbloqueados: ${granted.join(", ")}.`
         : "";
+    const skillIds = [
+      ...new Set([
+        ...ensureMoves,
+        ...Object.keys(tutorialConfig.trainingSkillGain),
+        ...tutorialConfig.basicMoves,
+      ]),
+    ];
+    const skillDeltas = skillIds
+      .map((id) => {
+        const from = boxer.skills[id] ?? 0;
+        const to = withCombos.skills[id] ?? 0;
+        return from === to ? null : { id, from, to };
+      })
+      .filter((d): d is { id: string; from: number; to: number } => d != null);
+    const statDeltas = (
+      [
+        ["fuerza", boxer.fuerza, withCombos.fuerza],
+        ["agilidad", boxer.agilidad, withCombos.agilidad],
+        ["vitalidad", boxer.vitalidad, withCombos.vitalidad],
+      ] as const
+    )
+      .filter(([, from, to]) => from !== to)
+      .map(([id, from, to]) => ({ id, from, to }));
     const trainMail = buildTutorialInfoMail({
       gymId,
       boxerId,
@@ -2898,6 +2870,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       variant: "training_report",
       subject: tutorialConfig.copy.trainingReportSubject,
       body: `${tutorialConfig.copy.trainingReportBody}${comboNote}`,
+      training: {
+        boxerName: withCombos.name,
+        statDeltas,
+        skillDeltas,
+        grantedCombos: granted,
+      },
     });
     if (
       !commit(set, get, {
