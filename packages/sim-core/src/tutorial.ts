@@ -256,6 +256,7 @@ export function buildTutorialInfoMail(input: {
   body: string;
   fightIndex?: 1 | 2;
   report?: TutorialMail["payload"]["report"];
+  training?: TutorialMail["payload"]["training"];
   rewards?: TutorialMail["payload"]["rewards"];
 }): TutorialMail {
   return {
@@ -274,6 +275,7 @@ export function buildTutorialInfoMail(input: {
       variant: input.variant,
       ...(input.fightIndex ? { fightIndex: input.fightIndex } : {}),
       ...(input.report ? { report: input.report } : {}),
+      ...(input.training ? { training: input.training } : {}),
       ...(input.rewards ? { rewards: input.rewards } : {}),
     },
   };

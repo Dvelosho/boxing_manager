@@ -9,6 +9,7 @@ import type {
   TrainMail,
   TutorialMail,
 } from "@boxing-manager/sim-core/mail";
+import { getCombo } from "@boxing-manager/sim-core/combos";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import {
   daysToAnswer,
@@ -41,6 +42,10 @@ function moveLabel(id: string): string {
 
 function skillLabel(id: string): string {
   return MOVE_LABELS[id] ?? id.replace(/_/g, " ");
+}
+
+function comboLabel(id: string): string {
+  return getCombo(id)?.name ?? skillLabel(id);
 }
 
 function FightReportBody({ mail }: { mail: FightMail }) {
@@ -483,6 +488,116 @@ function TutorialBody({ mail }: { mail: TutorialMail }) {
               Entendido
             </Button>
           </Modal>
+        </div>
+      )}
+      {variant === "training_report" && mail.payload.training && (
+        <div
+          className="flex flex-col gap-3"
+          data-testid="tutorial-training-report"
+        >
+          <div className="rounded-md border border-emerald-400/35 bg-emerald-500/10 p-3 text-sm">
+            <p className="font-semibold text-emerald-100">
+              {mail.payload.training.boxerName}
+            </p>
+            <p className="mt-1 text-xs text-[var(--color-muted)]">
+              Cambios de la sesión del tutorial
+            </p>
+            {mail.payload.training.statDeltas.length > 0 && (
+              <div className="mt-3" data-testid="tutorial-train-stats">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-200/90">
+                  Físico
+                </p>
+                <ul className="mt-1.5 flex flex-col gap-1">
+                  {mail.payload.training.statDeltas.map((d) => {
+                    const delta = d.to - d.from;
+                    const improved = delta > 0;
+                    return (
+                      <li
+                        key={`stat-${d.id}`}
+                        className={
+                          improved
+                            ? "rounded-md border border-emerald-400/45 bg-emerald-400/20 px-2 py-1.5 text-xs tabular-nums text-emerald-50"
+                            : "rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-xs tabular-nums"
+                        }
+                        data-testid={`tutorial-train-stat-${d.id}`}
+                        data-improved={improved ? "true" : "false"}
+                      >
+                        <span className="font-medium">
+                          {STAT_LABELS[d.id] ?? d.id}
+                        </span>
+                        <span className="ml-2 text-[var(--color-muted)]">
+                          {d.from.toFixed(0)}→{d.to.toFixed(0)}
+                        </span>
+                        <span
+                          className={
+                            improved
+                              ? "ml-2 font-semibold text-emerald-300"
+                              : "ml-2"
+                          }
+                        >
+                          ({delta >= 0 ? "+" : ""}
+                          {delta.toFixed(0)})
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+            {mail.payload.training.skillDeltas.length > 0 && (
+              <div className="mt-3" data-testid="tutorial-train-skills">
+                <p className="text-xs font-semibold uppercase tracking-wide text-sky-200/90">
+                  Básicos
+                </p>
+                <ul className="mt-1.5 flex flex-col gap-1">
+                  {mail.payload.training.skillDeltas.map((d) => {
+                    const delta = d.to - d.from;
+                    const improved = delta > 0;
+                    return (
+                      <li
+                        key={`skill-${d.id}`}
+                        className={
+                          improved
+                            ? "rounded-md border border-sky-400/45 bg-sky-400/20 px-2 py-1.5 text-xs tabular-nums text-sky-50"
+                            : "rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-xs tabular-nums"
+                        }
+                        data-testid={`tutorial-train-skill-${d.id}`}
+                        data-improved={improved ? "true" : "false"}
+                      >
+                        <span className="font-medium">{skillLabel(d.id)}</span>
+                        <span className="ml-2 text-[var(--color-muted)]">
+                          {d.from.toFixed(0)}→{d.to.toFixed(0)}
+                        </span>
+                        <span
+                          className={
+                            improved
+                              ? "ml-2 font-semibold text-sky-300"
+                              : "ml-2"
+                          }
+                        >
+                          ({delta >= 0 ? "+" : ""}
+                          {delta.toFixed(0)})
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+          {mail.payload.training.grantedCombos.length > 0 && (
+            <div
+              className="rounded-md border border-amber-400/35 bg-amber-500/10 p-3 text-sm"
+              data-testid="tutorial-train-combos"
+            >
+              <p className="font-semibold text-amber-100">Combos nuevos</p>
+              <p className="mt-1 text-xs">
+                {mail.payload.training.grantedCombos
+                  .map((id) => comboLabel(id))
+                  .join(" · ")}
+              </p>
+            </div>
+          )}
         </div>
       )}
       {variant === "fight_report" && mail.payload.report && (

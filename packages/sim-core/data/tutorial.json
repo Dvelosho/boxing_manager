@@ -82,7 +82,7 @@
     "afterFight1": "Buena pelea. Armá un plan de entrenamiento; el tiempo del save no avanza.",
     "trainingExplain": "Usá la agenda normal: elegí sesiones de hoy y mañana. Al aplicar suben stats, pero el calendario del save no avanza. Después seguís a la pelea 2.",
     "trainingReportSubject": "Informe de entrenamiento (tutorial)",
-    "trainingReportBody": "Sesión lista: subieron tus básicos y un poco de físico. También desbloqueaste tus primeros combos: en la pelea 2 podés elegir uno en el slot de combo. Revisá el plan — ya tenés los 4 básicos y la táctica por asalto.",
+    "trainingReportBody": "Sesión lista. Abajo ves qué subió: físicos en verde y básicos con resalte. También desbloqueaste combos: en la pelea 2 elegís uno en el slot de combo. Ya tenés los 4 básicos y la táctica por asalto.",
     "fightReportSubject": "Informe de pelea (tutorial)",
     "prizeSubject": "Premio del tutorial de novatos",
     "prizeBody": "Completaste el tutorial. Aquí va el resumen de recompensas: premios de pelea, bonus, skills y combos. Tocá el calendario (marca T) para descubrirlo; el tiempo normal del juego sigue congelado hasta que termines.",

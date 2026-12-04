@@ -134,6 +134,13 @@ export type StoryOfferMail = MailBase & {
   payload: StoryOfferPayload;
 };
 
+/** Numeric delta for a training daily / tutorial report. */
+export type TrainDeltaLine = {
+  id: string;
+  from: number;
+  to: number;
+};
+
 export type TutorialMailVariant =
   | "intro"
   | "training_report"
@@ -155,6 +162,14 @@ export type TutorialRewardSummary = {
   skillsNote: string;
 };
 
+/** Structured deltas for the tutorial training informe mail. */
+export type TutorialTrainingReport = {
+  boxerName: string;
+  statDeltas: TrainDeltaLine[];
+  skillDeltas: TrainDeltaLine[];
+  grantedCombos: string[];
+};
+
 export type TutorialMailPayload = {
   body: string;
   tournamentLabel: string;
@@ -163,6 +178,8 @@ export type TutorialMailPayload = {
   variant?: TutorialMailVariant;
   fightIndex?: 1 | 2;
   report?: TutorialFightReport;
+  /** Present on training_report mails (Lote D). */
+  training?: TutorialTrainingReport;
   rewards?: TutorialRewardSummary;
 };
 
@@ -209,13 +226,6 @@ export type FightMail = MailBase & {
   sender: string;
   subject: string;
   report: FightReportPayload;
-};
-
-/** Numeric delta for a training daily report. */
-export type TrainDeltaLine = {
-  id: string;
-  from: number;
-  to: number;
 };
 
 export type TrainBoxerReport = {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_STYLE_IDS,
+  buildTutorialInfoMail,
   buildTutorialInviteMail,
   emptyTutorialState,
   fightDateForIndex,
@@ -96,6 +97,23 @@ describe("tutorial config v2", () => {
     expect(mail.status).toBe("pendiente");
     expect(mail.payload.variant).toBe("intro");
     expect(mail.payload.tournamentLabel).toBe(tutorialConfig.tournamentLabel);
+
+    const train = buildTutorialInfoMail({
+      gymId: "gym-1",
+      boxerId: "boxer-1",
+      date: "2026-03-01",
+      variant: "training_report",
+      subject: tutorialConfig.copy.trainingReportSubject,
+      body: tutorialConfig.copy.trainingReportBody,
+      training: {
+        boxerName: "Nico",
+        statDeltas: [{ id: "agilidad", from: 55, to: 57 }],
+        skillDeltas: [{ id: "hook", from: 0, to: 30 }],
+        grantedCombos: ["jab_cross"],
+      },
+    });
+    expect(train.payload.variant).toBe("training_report");
+    expect(train.payload.training?.statDeltas[0]?.to).toBe(57);
 
     expect(normalizeTutorialState(null).status).toBe("inactive");
     const active = {

@@ -160,6 +160,12 @@ describe("tutorial v2 post-onboarding", () => {
     );
     expect(trainMail).toBeTruthy();
     expect(String(trainMail?.payload.body ?? "")).toMatch(/[Cc]ombo/);
+    expect(trainMail?.payload.training?.statDeltas.length).toBeGreaterThan(0);
+    expect(trainMail?.payload.training?.skillDeltas.length).toBeGreaterThan(0);
+
+    expect(
+      store().mailbox.items.filter((m) => m.kind === "pelea"),
+    ).toHaveLength(1);
 
     const event2 = store().getEvent(train.nextEventId)!;
     store().finishEvent(event2.id, {
@@ -178,6 +184,14 @@ describe("tutorial v2 post-onboarding", () => {
         (m) => m.kind === "tutorial" && m.payload.variant === "prize",
       ),
     ).toBe(true);
+    expect(
+      store().mailbox.items.filter((m) => m.kind === "pelea"),
+    ).toHaveLength(2);
+    expect(
+      store().mailbox.items.some(
+        (m) => m.kind === "tutorial" && m.payload.variant === "fight_report",
+      ),
+    ).toBe(false);
 
     expect(store().discoverTutorialCalendar().ok).toBe(true);
     expect(store().tutorial.status).toBe("active");
