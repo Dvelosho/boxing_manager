@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { BoxerFormPage } from "../src/components/boxers/BoxerFormPage";
@@ -8,6 +8,7 @@ import { useManagerStore } from "../src/stores/managerStore";
 import { toPrepCard } from "../src/components/event/EventPrepPage";
 import {
   CREATE_DEFAULT_STANCES,
+  CREATE_MOVES,
   NOVICE_MOVE_SKILL,
   PRIMARY_BASE,
   PRIMARY_MAX,
@@ -15,8 +16,10 @@ import {
   TUTORIAL_LEARNED_GUARDS,
   canSelectSouthpaw,
   createSelectableStances,
+  defaultCreateSkills,
 } from "../src/data/boxerCreate";
 import { isBoxerFaceId } from "../src/data/boxerFaces";
+import { radarStats } from "../src/data/boxerStats";
 
 const authState = vi.hoisted(() => ({
   user: { uid: "uid-boxer", email: "a@b.c", displayName: "Mgr" } as {
@@ -83,6 +86,8 @@ function renderForm(initial = "/boxeadores/nuevo") {
   );
 }
 
+const EXPECTED_STARTER_SKILLS = Object.keys(defaultCreateSkills()).sort();
+
 describe("BoxerFormPage create redesign", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -112,9 +117,15 @@ describe("BoxerFormPage create redesign", () => {
       String(PRIMARY_BASE),
     );
     expect(screen.getByTestId("create-stat-radar")).toBeInTheDocument();
+    expect(screen.getByTestId("create-derived-readout")).toBeInTheDocument();
     expect(
-      screen.getByTestId("stat-radar-shape").getAttribute("points")!.split(" "),
+      within(screen.getByTestId("create-stat-radar"))
+        .getByTestId("stat-radar-shape")
+        .getAttribute("points")!
+        .split(" "),
     ).toHaveLength(3);
+    expect(screen.queryByTestId("move-picker")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("defense-picker")).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/Categoría/i), "welter");
     expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 67 kg/);
@@ -123,18 +134,15 @@ describe("BoxerFormPage create redesign", () => {
     expect(screen.getByTestId("weight-range")).toHaveTextContent(/sin límite/);
   });
 
-  it("primer=1 fija welter/edad/altura, skills 20 y mensaje post-create a correo", async () => {
+  it("primer=1 fija welter/edad/altura, skills fijos 20 y mensaje post-create a correo", async () => {
     const user = userEvent.setup();
     renderForm("/boxeadores/nuevo?primer=1");
 
     expect(screen.getByTestId("tutorial-boxer-fixed")).toHaveTextContent(/Welter/);
     expect(screen.getByTestId("tutorial-boxer-fixed")).toHaveTextContent(/20 años/);
     expect(screen.queryByTestId("guard-picker")).not.toBeInTheDocument();
-    expect(screen.getByTestId("defense-picker")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /^Evasión$/i })).toBeChecked();
-    expect(screen.getByRole("radio", { name: /^Juego de pies$/i })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /^Esquivar$/i })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /^Clinch$/i })).toBeInTheDocument();
+    expect(screen.queryByTestId("move-picker")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("defense-picker")).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/^Nombre$/i), "Diego Morales");
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));
@@ -149,6 +157,7 @@ describe("BoxerFormPage create redesign", () => {
       "href",
       "/correo",
     );
+    expect(screen.getByTestId("boxer-create-to-profile")).toBeInTheDocument();
 
     const boxer = useManagerStore.getState().roster()[0]!;
     expect(boxer.weightClass).toBe("welter");
@@ -157,20 +166,18 @@ describe("BoxerFormPage create redesign", () => {
     expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
     expect(boxer.learnedStances).toEqual([...CREATE_DEFAULT_STANCES]);
     expect(isBoxerFaceId(boxer.faceId ?? "")).toBe(true);
-    expect(Object.keys(boxer.skills).sort()).toEqual([
-      "cross",
-      "jab",
-      "juegoPies",
-    ]);
+    expect(Object.keys(boxer.skills).sort()).toEqual(EXPECTED_STARTER_SKILLS);
     expect(boxer.skills.jab).toBe(NOVICE_MOVE_SKILL);
-    expect(boxer.skills.juegoPies).toBe(NOVICE_MOVE_SKILL);
-    expect(useManagerStore.getState().tutorial.chosenMoves.sort()).toEqual([
-      "cross",
-      "jab",
-    ]);
+    expect(boxer.skills.cross).toBe(NOVICE_MOVE_SKILL);
+    expect(boxer.skills.hook).toBe(NOVICE_MOVE_SKILL);
+    expect(boxer.skills.uppercut).toBe(NOVICE_MOVE_SKILL);
+    expect(boxer.skills.esquiva).toBe(NOVICE_MOVE_SKILL);
+    expect(useManagerStore.getState().tutorial.chosenMoves.sort()).toEqual(
+      CREATE_MOVES.map((m) => m.id).sort(),
+    );
   });
 
-  it("exige 2 moves + 1 defensa y persiste unlocks (sin picker de guardias)", async () => {
+  it("persiste 4 golpes + esquiva en 20 sin pickers", async () => {
     const user = userEvent.setup();
     renderForm();
 
@@ -184,51 +191,15 @@ describe("BoxerFormPage create redesign", () => {
     });
     const boxer = useManagerStore.getState().roster()[0]!;
     expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
-    expect(Object.keys(boxer.skills).sort()).toEqual([
-      "cross",
-      "jab",
-      "juegoPies",
-    ]);
+    expect(Object.keys(boxer.skills).sort()).toEqual(EXPECTED_STARTER_SKILLS);
     expect(boxer.style).toBe("estilista");
     expect(boxer.fuerza).toBe(PRIMARY_BASE);
     expect(boxer.agilidad).toBe(PRIMARY_BASE);
     expect(boxer.vitalidad).toBe(PRIMARY_BASE);
-  });
-
-  it("permite cambiar a hook+uppercut y defensa juego de pies (footwork_out)", async () => {
-    const user = userEvent.setup();
-    renderForm();
-
-    await user.type(screen.getByLabelText(/^Nombre$/i), "Bruno");
-
-    await user.click(screen.getByRole("checkbox", { name: /^Jab$/i }));
-    await user.click(screen.getByRole("checkbox", { name: /^Cross/i }));
-    await user.click(screen.getByRole("checkbox", { name: /^Hook/i }));
-    await user.click(screen.getByRole("checkbox", { name: /^Uppercut$/i }));
-    await user.click(screen.getByRole("radio", { name: /^Juego de pies$/i }));
-
-    expect(screen.queryByTestId("guard-picker")).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /^Crear$/i }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId("boxer-create-done")).toBeInTheDocument();
-    });
-    const boxer = useManagerStore.getState().roster()[0]!;
-    expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
-    expect(Object.keys(boxer.skills).sort()).toEqual([
-      "footwork_out",
-      "hook",
-      "uppercut",
-    ]);
 
     const card = toPrepCard(boxer);
     expect(card.learnedGuards).toEqual(boxer.learnedGuards);
-    expect(Object.keys(card.skills).sort()).toEqual([
-      "footwork_out",
-      "hook",
-      "uppercut",
-    ]);
+    expect(Object.keys(card.skills).sort()).toEqual(EXPECTED_STARTER_SKILLS);
     expect(card.availableStyles).toEqual(["estilista"]);
   });
 
@@ -268,12 +239,13 @@ describe("BoxerFormPage create redesign", () => {
     if (before) expect(isBoxerFaceId(before)).toBe(true);
   });
 
-  it("steppers reparte el pool sin pasarse y actualiza el radar", async () => {
+  it("steppers reparte el pool sin pasarse y actualiza radar + derivados", async () => {
     const user = userEvent.setup();
     renderForm();
-    const shapeBefore = screen
+    const shapeBefore = within(screen.getByTestId("create-stat-radar"))
       .getByTestId("stat-radar-shape")
       .getAttribute("points");
+    const derivedBefore = screen.getByTestId("create-derived-readout").textContent;
 
     const incFue = screen.getByTestId("stat-inc-Fuerza");
     for (let i = 0; i < PRIMARY_POOL; i += 1) {
@@ -292,10 +264,24 @@ describe("BoxerFormPage create redesign", () => {
     );
     expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent("0");
 
-    const shapeAfter = screen
+    const shapeAfter = within(screen.getByTestId("create-stat-radar"))
       .getByTestId("stat-radar-shape")
       .getAttribute("points");
     expect(shapeAfter).not.toEqual(shapeBefore);
+
+    const derivedAfter = screen.getByTestId("create-derived-readout").textContent;
+    expect(derivedAfter).not.toEqual(derivedBefore);
+    const expected = radarStats({
+      fuerza: PRIMARY_MAX,
+      agilidad: PRIMARY_BASE,
+      vitalidad: PRIMARY_BASE,
+      style: "estilista",
+    });
+    for (const s of expected) {
+      expect(screen.getByTestId("create-derived-readout")).toHaveTextContent(
+        String(Math.round(s.value)),
+      );
+    }
   });
 
   it("create no muestra postura; guarda ortodoxa por defecto (stub zurdo intacto)", async () => {

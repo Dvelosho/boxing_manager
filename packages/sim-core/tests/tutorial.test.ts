@@ -144,6 +144,10 @@ describe("tutorial config v2", () => {
     expect(isTutorialNavUnlocked(offered, "after_mail")).toBe(false);
     expect(isTutorialNavUnlocked(offered, "train")).toBe(false);
     expect(isTutorialNavUnlocked(offered, "never")).toBe(false);
+    // Boxeadores uses unlockWhen "always" so it stays open post-create.
+    const boxersItem = items.find((i) => i.to === "/boxeadores")!;
+    expect(boxersItem.unlockWhen).toBe("always");
+    expect(isTutorialNavUnlocked(offered, boxersItem.unlockWhen)).toBe(true);
 
     const train1 = {
       ...emptyTutorialState(),

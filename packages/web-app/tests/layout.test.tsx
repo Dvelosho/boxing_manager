@@ -199,7 +199,7 @@ describe("App layout mobile-first", () => {
     expect(window.localStorage.getItem("bm-sidebar-collapsed")).toBe("0");
   });
 
-  it("durante tutorial offered bloquea secciones excepto Inicio y Correo", () => {
+  it("durante tutorial offered desbloquea Boxeadores junto a Inicio y Correo", () => {
     useManagerStore.setState({
       tutorial: {
         ...emptyTutorialState(),
@@ -213,7 +213,8 @@ describe("App layout mobile-first", () => {
     const sideNav = screen.getByRole("navigation", { name: "Secciones" });
     expect(within(sideNav).getByRole("link", { name: /Inicio/i })).toBeInTheDocument();
     expect(screen.getByTestId("mail-link")).toBeInTheDocument();
-    expect(screen.getByTestId("nav-locked-B")).toBeInTheDocument();
+    expect(within(sideNav).getByRole("link", { name: /Boxeadores/i })).toBeInTheDocument();
+    expect(screen.queryByTestId("nav-locked-B")).not.toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-P")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-F")).toBeInTheDocument();
@@ -224,8 +225,9 @@ describe("App layout mobile-first", () => {
 
     const bottomNav = screen.getByRole("navigation", { name: "Principal" });
     expect(within(bottomNav).getByRole("link", { name: /Inicio/i })).toBeInTheDocument();
+    expect(within(bottomNav).getByRole("link", { name: /Boxeadores/i })).toBeInTheDocument();
+    expect(screen.queryByTestId("nav-bottom-locked-B")).not.toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-E")).toBeInTheDocument();
-    expect(screen.getByTestId("nav-bottom-locked-B")).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-F")).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-T")).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-P")).toBeInTheDocument();

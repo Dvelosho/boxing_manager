@@ -139,7 +139,7 @@ export type TutorialState = {
   tournamentBonusPaid: boolean;
   /** Fight index (1–2) just finished, for result copy. */
   lastFinishedFight: 1 | 2 | 3 | null;
-  /** Moves picked at first-boxer create (2 of 4). */
+  /** Offensive basics known at first-boxer create (all 4 when fixed starters). */
   chosenMoves: string[];
   /** Player tapped the T calendar day. */
   calendarDiscovered: boolean;
@@ -388,7 +388,8 @@ export function tutorialNavItems(): {
       to: "/boxeadores",
       label: "Boxeadores",
       mark: "B",
-      unlockWhen: "after_mail",
+      // Unlocked from post-create (offered) onward, next to Correo.
+      unlockWhen: "always",
     },
     {
       to: "/entrenamiento",

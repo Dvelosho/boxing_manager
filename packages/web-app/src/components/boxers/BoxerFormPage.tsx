@@ -2,26 +2,22 @@ import { FormEvent, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   CREATE_DEFAULT_STANCES,
-  CREATE_DEFENSE_COUNT,
-  CREATE_DEFENSES,
-  CREATE_MOVE_COUNT,
   CREATE_MOVES,
   DEFAULT_BOXER_STYLE,
   MANUAL_CREATE_AGE,
-  NOVICE_MOVE_SKILL,
+  defaultCreateSkills,
   pickRandom,
   PRIMARY_BASE,
   PRIMARY_MAX,
   PRIMARY_POOL,
   RANDOM_MALE_NAMES,
   RANDOM_NICKNAMES,
-  skillsFromMoves,
   STAT_INFO,
-  togglePick,
   TUTORIAL_FIRST_BOXER,
   TUTORIAL_LEARNED_GUARDS,
 } from "../../data/boxerCreate";
 import { randomFaceId } from "../../data/boxerFaces";
+import { radarStats } from "../../data/boxerStats";
 import { targetLabel, formatLevel } from "../../data/trainingLabels";
 import {
   baseWeight,
@@ -59,22 +55,6 @@ export function BoxerFormPage() {
     [getBoxer, id, isNew],
   );
 
-  const existingMoves = useMemo(() => {
-    if (!existing?.skills) return ["jab", "cross"];
-    const keys = Object.keys(existing.skills).filter((k) =>
-      CREATE_MOVES.some((m) => m.id === k),
-    );
-    return keys.length > 0 ? keys : ["jab", "cross"];
-  }, [existing]);
-
-  const existingDefense = useMemo(() => {
-    if (!existing?.skills) return "juegoPies";
-    const key = Object.keys(existing.skills).find((k) =>
-      CREATE_DEFENSES.some((d) => d.id === k),
-    );
-    return key ?? "juegoPies";
-  }, [existing]);
-
   const fixedAge = isTutorialFirst
     ? TUTORIAL_FIRST_BOXER.age
     : isNew
@@ -103,10 +83,6 @@ export function BoxerFormPage() {
   const [vitalidad, setVitalidad] = useState(
     existing?.vitalidad ?? PRIMARY_BASE,
   );
-  const [moves, setMoves] = useState<string[]>(
-    existingMoves.slice(0, CREATE_MOVE_COUNT),
-  );
-  const [defense, setDefense] = useState(existingDefense);
   const [statInfoOpen, setStatInfoOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createdBoxerId, setCreatedBoxerId] = useState<string | null>(null);
@@ -182,6 +158,12 @@ export function BoxerFormPage() {
     { key: "agilidad", label: "AGI", value: agilidad },
     { key: "vitalidad", label: "VIT", value: vitalidad },
   ];
+  const derivedStats = radarStats({
+    fuerza,
+    agilidad,
+    vitalidad,
+    style: existing?.style ?? DEFAULT_BOXER_STYLE,
+  });
   function pickClass(next: string) {
     if (isTutorialFirst) return;
     setWeightClass(next);
@@ -215,15 +197,6 @@ export function BoxerFormPage() {
       setError(`Te pasaste del pool de ${PRIMARY_POOL} puntos.`);
       return;
     }
-    if (isNew && moves.length !== CREATE_MOVE_COUNT) {
-      setError(`Elige exactamente ${CREATE_MOVE_COUNT} movimientos.`);
-      return;
-    }
-    if (isNew && !CREATE_DEFENSES.some((d) => d.id === defense)) {
-      setError("Elige 1 movimiento defensivo.");
-      return;
-    }
-    const skillIds = isNew ? [...moves, defense] : moves;
     const payload = {
       name,
       nickname,
@@ -245,8 +218,12 @@ export function BoxerFormPage() {
       learnedStances: isNew
         ? [...CREATE_DEFAULT_STANCES]
         : (existing?.learnedStances ?? [...CREATE_DEFAULT_STANCES]),
-      skills: skillsFromMoves(skillIds, NOVICE_MOVE_SKILL),
-      ...(isTutorialFirst ? { tutorialChosenMoves: moves } : {}),
+      skills: isNew
+        ? defaultCreateSkills()
+        : (existing?.skills ?? defaultCreateSkills()),
+      ...(isTutorialFirst
+        ? { tutorialChosenMoves: CREATE_MOVES.map((m) => m.id) }
+        : {}),
     };
     if (isNew) {
       const created = addBoxer(payload);
@@ -282,9 +259,9 @@ export function BoxerFormPage() {
         </h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           {isTutorialFirst
-            ? `Novato fijo: ${TUTORIAL_FIRST_BOXER.age} años · ${TUTORIAL_FIRST_BOXER.heightCm} cm · welter. Elegí 2 golpes y 1 defensa.`
+            ? `Novato fijo: ${TUTORIAL_FIRST_BOXER.age} años · ${TUTORIAL_FIRST_BOXER.heightCm} cm · welter. Reparte FUE/AGI/VIT; jab, cross, hook, uppercut y esquiva parten en 20.`
             : isNew
-              ? `Primarios base ${PRIMARY_BASE}; reparte ${PRIMARY_POOL} puntos extra. Novato: ${CREATE_MOVE_COUNT} golpes + 1 defensa.`
+              ? `Primarios base ${PRIMARY_BASE}; reparte ${PRIMARY_POOL} puntos extra. Novato: jab/cross/hook/uppercut + esquiva en 20.`
               : "Stats, golpes y guardias evolucionan con el entrenamiento."}
         </p>
       </div>
@@ -480,147 +457,96 @@ export function BoxerFormPage() {
         )}
 
         {isNew && (
-          <>
+          <div
+            className="flex flex-col gap-3 rounded-md border border-white/10 bg-white/5 p-3"
+            data-testid="primary-stats-panel"
+          >
+            <StatRadar
+              stats={primaryRadar}
+              max={PRIMARY_MAX}
+              testId="create-stat-radar"
+            />
             <div
-              className="flex flex-col gap-3 rounded-md border border-white/10 bg-white/5 p-3"
-              data-testid="primary-stats-panel"
+              className="flex flex-col gap-1.5"
+              data-testid="create-derived-panel"
+              aria-live="polite"
             >
-              <StatRadar
-                stats={primaryRadar}
-                max={PRIMARY_MAX}
-                testId="create-stat-radar"
-              />
-              <StatStepper
-                label="Fuerza"
-                value={fuerza}
-                onChange={(n) => setFuerza(clampStat(n, [agilidad, vitalidad]))}
-                infoOpen={statInfoOpen === "Fuerza"}
-                onToggleInfo={() =>
-                  setStatInfoOpen((s) => (s === "Fuerza" ? null : "Fuerza"))
-                }
-                max={
-                  PRIMARY_BASE +
-                  (fuerza - PRIMARY_BASE) +
-                  Math.max(0, remaining)
-                }
-              />
-              <StatStepper
-                label="Agilidad"
-                value={agilidad}
-                onChange={(n) =>
-                  setAgilidad(clampStat(n, [fuerza, vitalidad]))
-                }
-                infoOpen={statInfoOpen === "Agilidad"}
-                onToggleInfo={() =>
-                  setStatInfoOpen((s) =>
-                    s === "Agilidad" ? null : "Agilidad",
-                  )
-                }
-                max={
-                  PRIMARY_BASE +
-                  (agilidad - PRIMARY_BASE) +
-                  Math.max(0, remaining)
-                }
-              />
-              <StatStepper
-                label="Vitalidad"
-                value={vitalidad}
-                onChange={(n) =>
-                  setVitalidad(clampStat(n, [fuerza, agilidad]))
-                }
-                infoOpen={statInfoOpen === "Vitalidad"}
-                onToggleInfo={() =>
-                  setStatInfoOpen((s) =>
-                    s === "Vitalidad" ? null : "Vitalidad",
-                  )
-                }
-                max={
-                  PRIMARY_BASE +
-                  (vitalidad - PRIMARY_BASE) +
-                  Math.max(0, remaining)
-                }
-              />
-              <p
-                className={`text-sm ${remaining < 0 ? "text-brand-light" : "text-[var(--color-muted)]"}`}
-                data-testid="attr-points-remaining"
+              <p className="text-xs font-semibold text-[var(--color-muted)]">
+                Derivados
+              </p>
+              <dl
+                className="grid grid-cols-3 gap-x-3 gap-y-1 text-xs tabular-nums"
+                data-testid="create-derived-readout"
               >
-                Puntos restantes: {remaining}
-              </p>
+                {derivedStats.map((s) => (
+                  <div key={s.key} className="flex justify-between gap-1">
+                    <dt className="text-[var(--color-muted)]">
+                      {DERIVED_SHORT[s.key] ?? s.label}
+                    </dt>
+                    <dd className="font-display text-sm text-white/90">
+                      {Math.round(s.value)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-
-            <fieldset data-testid="move-picker">
-              <legend className="mb-2 font-semibold">
-                Movimientos ({moves.length}/{CREATE_MOVE_COUNT})
-              </legend>
-              <p className="mb-2 text-xs text-[var(--color-muted)]">
-                Elige exactamente {CREATE_MOVE_COUNT} de 4 básicos. Empiezan en{" "}
-                {NOVICE_MOVE_SKILL}; el resto en 0 hasta entrenarlos.
-              </p>
-              <div className="flex flex-col gap-2">
-                {CREATE_MOVES.map((m) => {
-                  const checked = moves.includes(m.id);
-                  const disabled =
-                    !checked && moves.length >= CREATE_MOVE_COUNT;
-                  return (
-                    <label
-                      key={m.id}
-                      className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
-                        checked
-                          ? "border-brand bg-brand/20"
-                          : "border-white/15 bg-black/20"
-                      } ${disabled ? "opacity-40" : ""}`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 accent-brand"
-                        checked={checked}
-                        disabled={disabled}
-                        onChange={() =>
-                          setMoves((prev) =>
-                            togglePick(prev, m.id, CREATE_MOVE_COUNT),
-                          )
-                        }
-                      />
-                      <span className="font-semibold">{m.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            <fieldset data-testid="defense-picker">
-              <legend className="mb-2 font-semibold">
-                Defensa ({defense ? 1 : 0}/{CREATE_DEFENSE_COUNT})
-              </legend>
-              <p className="mb-2 text-xs text-[var(--color-muted)]">
-                Elige 1 movimiento defensivo. Empieza en {NOVICE_MOVE_SKILL}.
-              </p>
-              <div className="flex flex-col gap-2">
-                {CREATE_DEFENSES.map((d) => {
-                  const checked = defense === d.id;
-                  return (
-                    <label
-                      key={d.id}
-                      className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
-                        checked
-                          ? "border-brand bg-brand/20"
-                          : "border-white/15 bg-black/20"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="boxer-defense"
-                        className="h-5 w-5 accent-brand"
-                        checked={checked}
-                        onChange={() => setDefense(d.id)}
-                      />
-                      <span className="font-semibold">{d.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-          </>
+            <StatStepper
+              label="Fuerza"
+              value={fuerza}
+              onChange={(n) => setFuerza(clampStat(n, [agilidad, vitalidad]))}
+              infoOpen={statInfoOpen === "Fuerza"}
+              onToggleInfo={() =>
+                setStatInfoOpen((s) => (s === "Fuerza" ? null : "Fuerza"))
+              }
+              max={
+                PRIMARY_BASE +
+                (fuerza - PRIMARY_BASE) +
+                Math.max(0, remaining)
+              }
+            />
+            <StatStepper
+              label="Agilidad"
+              value={agilidad}
+              onChange={(n) =>
+                setAgilidad(clampStat(n, [fuerza, vitalidad]))
+              }
+              infoOpen={statInfoOpen === "Agilidad"}
+              onToggleInfo={() =>
+                setStatInfoOpen((s) =>
+                  s === "Agilidad" ? null : "Agilidad",
+                )
+              }
+              max={
+                PRIMARY_BASE +
+                (agilidad - PRIMARY_BASE) +
+                Math.max(0, remaining)
+              }
+            />
+            <StatStepper
+              label="Vitalidad"
+              value={vitalidad}
+              onChange={(n) =>
+                setVitalidad(clampStat(n, [fuerza, agilidad]))
+              }
+              infoOpen={statInfoOpen === "Vitalidad"}
+              onToggleInfo={() =>
+                setStatInfoOpen((s) =>
+                  s === "Vitalidad" ? null : "Vitalidad",
+                )
+              }
+              max={
+                PRIMARY_BASE +
+                (vitalidad - PRIMARY_BASE) +
+                Math.max(0, remaining)
+              }
+            />
+            <p
+              className={`text-sm ${remaining < 0 ? "text-brand-light" : "text-[var(--color-muted)]"}`}
+              data-testid="attr-points-remaining"
+            >
+              Puntos restantes: {remaining}
+            </p>
+          </div>
         )}
 
         {error && (
@@ -636,6 +562,15 @@ export function BoxerFormPage() {
     </section>
   );
 }
+
+const DERIVED_SHORT: Record<string, string> = {
+  daño: "DAÑ",
+  defensa: "DEF",
+  velocidad: "VEL",
+  equilibrio: "EQU",
+  resistencia: "RES",
+  energia: "ENE",
+};
 
 function StatStepper({
   label,
