@@ -7,11 +7,14 @@ import { ProtectedRoute } from "../src/components/auth/ProtectedRoute";
 import { useManagerStore } from "../src/stores/managerStore";
 import { toPrepCard } from "../src/components/event/EventPrepPage";
 import {
+  CREATE_DEFAULT_STANCES,
   NOVICE_MOVE_SKILL,
   PRIMARY_BASE,
+  PRIMARY_MAX,
   PRIMARY_POOL,
   TUTORIAL_LEARNED_GUARDS,
-  TUTORIAL_LEARNED_STANCES,
+  canSelectSouthpaw,
+  createSelectableStances,
 } from "../src/data/boxerCreate";
 import { isBoxerFaceId } from "../src/data/boxerFaces";
 
@@ -105,7 +108,13 @@ describe("BoxerFormPage create redesign", () => {
     expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent(
       String(PRIMARY_POOL),
     );
-    expect(screen.getByLabelText(/^Fuerza$/i)).toHaveValue(String(PRIMARY_BASE));
+    expect(screen.getByTestId("stat-value-Fuerza")).toHaveTextContent(
+      String(PRIMARY_BASE),
+    );
+    expect(screen.getByTestId("create-stat-radar")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("stat-radar-shape").getAttribute("points")!.split(" "),
+    ).toHaveLength(3);
 
     await user.selectOptions(screen.getByLabelText(/Categoría/i), "welter");
     expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 67 kg/);
@@ -146,7 +155,7 @@ describe("BoxerFormPage create redesign", () => {
     expect(boxer.age).toBe(20);
     expect(boxer.heightCm).toBe(175);
     expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
-    expect(boxer.learnedStances).toEqual([...TUTORIAL_LEARNED_STANCES]);
+    expect(boxer.learnedStances).toEqual([...CREATE_DEFAULT_STANCES]);
     expect(isBoxerFaceId(boxer.faceId ?? "")).toBe(true);
     expect(Object.keys(boxer.skills).sort()).toEqual([
       "cross",
@@ -259,23 +268,57 @@ describe("BoxerFormPage create redesign", () => {
     if (before) expect(isBoxerFaceId(before)).toBe(true);
   });
 
-  it("no deja gastar más del pool de atributos", async () => {
+  it("steppers reparte el pool sin pasarse y actualiza el radar", async () => {
     const user = userEvent.setup();
     renderForm();
-    const fuerza = screen.getByLabelText(/^Fuerza$/i);
-    await user.click(fuerza);
-    // Max for one attr is base+pool when others stay at base.
-    fuerza.focus();
-    // fire change via user.clear/type doesn't work well on range; use click max by setting value
-    const { fireEvent } = await import("@testing-library/react");
-    fireEvent.change(fuerza, { target: { value: String(PRIMARY_BASE + PRIMARY_POOL) } });
-    expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent("0");
-    expect(fuerza).toHaveValue(String(PRIMARY_BASE + PRIMARY_POOL));
+    const shapeBefore = screen
+      .getByTestId("stat-radar-shape")
+      .getAttribute("points");
 
-    const agilidad = screen.getByLabelText(/^Agilidad$/i);
-    fireEvent.change(agilidad, { target: { value: String(PRIMARY_BASE + 10) } });
-    // Clamp should keep agilidad at base when pool is spent.
-    expect(agilidad).toHaveValue(String(PRIMARY_BASE));
+    const incFue = screen.getByTestId("stat-inc-Fuerza");
+    for (let i = 0; i < PRIMARY_POOL; i += 1) {
+      await user.click(incFue);
+    }
+    expect(screen.getByTestId("stat-value-Fuerza")).toHaveTextContent(
+      String(PRIMARY_MAX),
+    );
     expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent("0");
+    expect(screen.getByTestId("stat-inc-Fuerza")).toBeDisabled();
+    expect(screen.getByTestId("stat-inc-Agilidad")).toBeDisabled();
+
+    await user.click(screen.getByTestId("stat-inc-Agilidad"));
+    expect(screen.getByTestId("stat-value-Agilidad")).toHaveTextContent(
+      String(PRIMARY_BASE),
+    );
+    expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent("0");
+
+    const shapeAfter = screen
+      .getByTestId("stat-radar-shape")
+      .getAttribute("points");
+    expect(shapeAfter).not.toEqual(shapeBefore);
+  });
+
+  it("create solo ofrece ortodoxa; zurda queda bloqueada (stub talento)", async () => {
+    expect(canSelectSouthpaw()).toBe(false);
+    expect(createSelectableStances()).toEqual(["orthodox"]);
+    expect(canSelectSouthpaw({ hasZurdoTalent: true })).toBe(true);
+
+    const user = userEvent.setup();
+    renderForm();
+
+    expect(screen.getByTestId("stance-picker")).toBeInTheDocument();
+    expect(screen.getByTestId("stance-radio-orthodox")).toBeChecked();
+    expect(screen.getByTestId("stance-radio-southpaw")).toBeDisabled();
+    expect(screen.getByTestId("stance-option-southpaw")).toHaveTextContent(
+      /talento Zurdo/i,
+    );
+
+    await user.type(screen.getByLabelText(/^Nombre$/i), "Solo Ortodoxa");
+    await user.click(screen.getByRole("button", { name: /^Crear$/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("boxer-create-done")).toBeInTheDocument();
+    });
+    const boxer = useManagerStore.getState().roster()[0]!;
+    expect(boxer.learnedStances).toEqual(["orthodox"]);
   });
 });
