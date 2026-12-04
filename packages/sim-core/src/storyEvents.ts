@@ -28,6 +28,7 @@ import {
   type StoryOfferPayload,
   type StoryRecruitPayload,
 } from "./mail.js";
+import { baseWeight, clampReach } from "./body.js";
 import { createRng } from "./rng.js";
 import { addDays, daysBetween } from "./training.js";
 
@@ -606,19 +607,21 @@ export function buildStoryRecruit(input: {
   const moves = pickMany(rng, cfg.moves, cfg.moveCount);
   const skills: Record<string, number> = {};
   for (const move of moves) skills[move] = intRange(rng, cfg.moveSkill);
+  const weightClass = input.weightClass ?? cfg.defaultWeightClass;
   const heightCm = 165 + Math.floor(rng.next() * 25);
-  const reachCm = heightCm + Math.floor(rng.next() * 8) - 2;
-  const weightKg = Math.round((heightCm - 100) * 0.45 * 10) / 10;
+  const reachCm = clampReach(heightCm, heightCm + Math.floor(rng.next() * 8) - 2);
+  const complexion = "media";
+  const weightKg = baseWeight(heightCm, complexion, weightClass, rng.next());
   return {
     id: `historia-${input.eventId}-${seed.toString(16).padStart(8, "0")}`,
     name: `${pick(rng, pool.first)} ${pick(rng, pool.last)}`,
     nickname: pick(rng, pool.nicknames),
-    weightClass: input.weightClass ?? cfg.defaultWeightClass,
+    weightClass,
     age: intRange(rng, cfg.age),
     heightCm,
     reachCm,
     weightKg,
-    complexion: "media",
+    complexion,
     fuerza,
     agilidad,
     vitalidad,

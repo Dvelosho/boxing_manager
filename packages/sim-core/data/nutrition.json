@@ -43,8 +43,8 @@
     }
   },
   "energy": {
-    "kcalPerKg": 1100,
-    "maxDailyChangeKg": 0.45,
+    "kcalPerKg": 1000,
+    "maxDailyChangeKg": 0.55,
     "baseActivity": 1.2,
     "sessionActivity": {
       "default": 0.2,

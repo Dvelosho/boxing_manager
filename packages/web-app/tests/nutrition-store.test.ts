@@ -217,6 +217,13 @@ describe("cambio de categoría", () => {
     expect(store().changeWeightClass(b.id, "welter").ok).toBe(false);
   });
 
+  it("rechaza subir de categoría si la contextura es ligera", () => {
+    const b = addBoxer({ heightCm: 178, complexion: "ligera" });
+    const res = store().startClassChange(b.id, "welter");
+    expect(res.ok).toBe(false);
+    expect(store().startClassChange(b.id, "pluma").ok).toBe(true);
+  });
+
   it("bajar de categoría: se llega por peso y recién entonces se confirma", () => {
     const b = addBoxer({ weightClass: "welter" });
     const start = store().startClassChange(b.id, "ligero");

@@ -190,6 +190,7 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
     currentClass: boxer.weightClass,
     heightCm: boxer.heightCm,
     age: boxer.age,
+    complexion: boxer.complexion,
   });
   const bounds = weightBounds(boxer.heightCm);
   const insideOther = weightClassOfWeight(boxer.weightKg);

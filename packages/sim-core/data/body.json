@@ -80,6 +80,7 @@
   "floorKg": 46,
   "openCapKg": 105,
   "edgeMarginKg": 0.5,
+  "idealBandKg": 1,
   "young": {
     "belowAge": 20,
     "heightPenaltyCm": 3
@@ -92,7 +93,8 @@
         18.0,
         19.8
       ],
-      "weight": 0.3
+      "weight": 0.3,
+      "heaviestClassId": "ligero"
     },
     {
       "id": "media",
@@ -110,7 +112,8 @@
         22.0,
         24.5
       ],
-      "weight": 0.2
+      "weight": 0.2,
+      "lightestClassId": "ligero"
     }
   ],
   "defaultComplexion": "media",

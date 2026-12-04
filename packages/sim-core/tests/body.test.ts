@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  allowedWeightClasses,
   baseWeight,
   bodyConfig,
   bodyForId,
+  classIdealKg,
   classLimitKg,
   classWeightRange,
   clampReach,
+  complexionAllowsClass,
   defaultReach,
+  feasibleClassChanges,
   getComplexion,
   heightRange,
   normalizeWeightClassId,
@@ -82,18 +86,22 @@ describe("height, reach and weight", () => {
     expect(clampReach(180, 100)).toBe(range.minCm);
   });
 
-  it("a build weighs more with a heavier complexion, always inside its class", () => {
+  it("a build weighs more with a heavier complexion, always inside its class and near the ideal", () => {
     const light = baseWeight(172, "ligera", "welter");
     const strong = baseWeight(172, "robusta", "welter");
     expect(strong).toBeGreaterThan(light);
+    const band = bodyConfig.idealBandKg;
     for (const id of IDS) {
+      const ideal = classIdealKg(id);
       const { minKg, maxKg } = classWeightRange(id);
       const { minCm, maxCm } = heightRange(id, 25);
       for (const complexion of bodyConfig.complexions) {
+        if (!complexionAllowsClass(complexion.id, id)) continue;
         for (const h of [minCm, maxCm]) {
           const w = baseWeight(h, complexion.id, id);
           expect(w).toBeGreaterThan(minKg);
           expect(w).toBeLessThan(maxKg);
+          expect(Math.abs(w - ideal)).toBeLessThanOrEqual(band + 1e-9);
         }
       }
     }
@@ -103,8 +111,33 @@ describe("height, reach and weight", () => {
     expect(getComplexion("?").id).toBe(bodyConfig.defaultComplexion);
   });
 
+  it("contextura gates which classes a build may enter", () => {
+    expect(allowedWeightClasses("ligera")).toEqual(["mosca", "gallo", "pluma", "ligero"]);
+    expect(allowedWeightClasses("media")).toEqual(IDS);
+    expect(allowedWeightClasses("robusta")).toEqual([
+      "ligero",
+      "welter",
+      "mediano",
+      "semipesado",
+      "pesado",
+    ]);
+    expect(complexionAllowsClass("ligera", "pesado")).toBe(false);
+    expect(complexionAllowsClass("robusta", "mosca")).toBe(false);
+    expect(complexionAllowsClass("media", "welter")).toBe(true);
+    const thin = feasibleClassChanges({
+      currentClass: "ligero",
+      heightCm: 175,
+      age: 24,
+      complexion: "ligera",
+    });
+    expect(thin.every((c) => ["mosca", "gallo", "pluma"].includes(c.id))).toBe(true);
+    expect(thin.some((c) => c.id === "welter")).toBe(false);
+  });
+
   it("random bodies are valid for every class and age, and the same for the same seed", () => {
+    const band = bodyConfig.idealBandKg;
     for (const id of IDS) {
+      const ideal = classIdealKg(id);
       for (let seed = 1; seed <= 30; seed++) {
         const age = 18 + (seed % 10);
         const body = randomBody(createRng(seed), id, age);
@@ -115,6 +148,8 @@ describe("height, reach and weight", () => {
         expect(body.reachCm).toBeGreaterThanOrEqual(r.minCm);
         expect(body.reachCm).toBeLessThanOrEqual(r.maxCm);
         expect(weightClassOfWeight(body.weightKg)).toBe(id);
+        expect(complexionAllowsClass(body.complexion, id)).toBe(true);
+        expect(Math.abs(body.weightKg - ideal)).toBeLessThanOrEqual(band + 1e-9);
         expect(body).toEqual(randomBody(createRng(seed), id, age));
       }
     }

@@ -35,9 +35,10 @@ describe("weight limit of an event", () => {
 });
 
 describe("weigh-in", () => {
-  it("lets a boxer at or under the limit fight with nothing to pay", () => {
+  it("lets a boxer at, under, or barely over the limit fight with nothing to pay", () => {
+    const near = LIMIT + weighInConfig.toleranceKg;
     for (const rule of ["strict", "fine"] as const) {
-      for (const kg of [LIMIT - 2, LIMIT]) {
+      for (const kg of [LIMIT - 2, LIMIT, near]) {
         const r = resolveWeighIn({ classId: "ligero", rule }, kg);
         expect(r).toMatchObject({ outcome: "ok", overKg: 0, fine: 0, energyPenalty: 0 });
         expect(r.limitKg).toBe(LIMIT);
@@ -45,12 +46,13 @@ describe("weigh-in", () => {
     }
   });
 
-  it("strict: over the limit does not fight and loses the entry", () => {
-    const r = resolveWeighIn({ classId: "ligero", rule: "strict" }, LIMIT + 0.5);
-    expect(r).toMatchObject({ outcome: "withdrawn", overKg: 0.5, fine: 0, energyPenalty: 0 });
+  it("strict: clearly over the limit does not fight and loses the entry", () => {
+    const over = weighInConfig.toleranceKg + 0.5;
+    const r = resolveWeighIn({ classId: "ligero", rule: "strict" }, LIMIT + over);
+    expect(r).toMatchObject({ outcome: "withdrawn", overKg: over, fine: 0, energyPenalty: 0 });
   });
 
-  it("fine: over the limit fights with a fine and less energy", () => {
+  it("fine: over the tolerance fights with a fine and less energy", () => {
     const { perKg, step, minimum, energyPenaltyPerKg } = weighInConfig.fine;
     const r = resolveWeighIn({ classId: "ligero", rule: "fine" }, LIMIT + 3);
     expect(r.outcome).toBe("fined");
@@ -59,8 +61,10 @@ describe("weigh-in", () => {
     expect(r.energyPenalty).toBeCloseTo(3 * energyPenaltyPerKg);
   });
 
-  it("fine: a tiny excess still pays the minimum, a huge one is capped on energy", () => {
-    const small = resolveWeighIn({ classId: "ligero", rule: "fine" }, LIMIT + 0.1);
+  it("fine: a small miss past tolerance still pays the minimum, a huge one is capped on energy", () => {
+    const smallOver = weighInConfig.toleranceKg + 0.1;
+    const small = resolveWeighIn({ classId: "ligero", rule: "fine" }, LIMIT + smallOver);
+    expect(small.outcome).toBe("fined");
     expect(small.fine).toBe(weighInConfig.fine.minimum);
     const huge = resolveWeighIn({ classId: "ligero", rule: "fine" }, LIMIT + 40);
     expect(huge.energyPenalty).toBe(weighInConfig.fine.maxEnergyPenalty);
