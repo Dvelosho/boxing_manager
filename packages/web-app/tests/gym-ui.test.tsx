@@ -1,4 +1,4 @@
-import { foodOf } from "./helpers/food";
+import { foodSpent } from "./helpers/food";
 import { passDays } from "./helpers/time";
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
@@ -148,15 +148,47 @@ describe("Pantalla Finanzas", () => {
     expect(avisos.some((t) => /Penalizaciones por deuda/.test(t ?? ""))).toBe(true);
   });
 
-  it("lista tipos de movimiento, totales e historial en Finanzas", () => {
+  it("muestra planilla diaria (hoy + historial) sin tipos de movimiento", () => {
     seed();
     passDays(1);
+    const food = foodSpent();
+    const { gameDate, gymState } = useManagerStore.getState();
+    const todayFood = gymState.ledger
+      .filter((l) => l.kind === "comida" && l.date === gameDate)
+      .reduce((n, l) => n + Math.abs(l.amount), 0);
+    const pastFood = gymState.ledger
+      .filter((l) => l.kind === "comida" && l.date < gameDate)
+      .reduce((n, l) => n + Math.abs(l.amount), 0);
     renderAt("/finanzas");
     expect(screen.getByTestId("ledger-section")).toBeInTheDocument();
-    expect(screen.getByTestId("ledger-kind-comida")).toBeInTheDocument();
-    expect(screen.getByTestId("ledger-kind-premio")).toBeInTheDocument();
-    expect(screen.getByTestId("ledger-total-comida")).toBeInTheDocument();
-    expect(screen.getAllByTestId("ledger-line").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("ledger-sheet")).toBeInTheDocument();
+    expect(screen.queryByTestId("ledger-kinds")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("ledger-kind-comida")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("ledger-category-totals")).not.toBeInTheDocument();
+
+    expect(screen.getByTestId("ledger-day-today")).toBeInTheDocument();
+    expect(food).toBeGreaterThan(0);
+    expect(screen.getByTestId("ledger-day-today-gastos")).toHaveTextContent(
+      formatMoney(todayFood === 0 ? 0 : -todayFood),
+    );
+    expect(screen.getByTestId("ledger-day-today-total")).toHaveTextContent(
+      formatMoney(gymState.cash),
+    );
+    if (pastFood > 0) {
+      expect(screen.getByTestId("ledger-history-scroll")).toBeInTheDocument();
+    }
+  });
+
+  it("historial scrollable con días anteriores tras pasar varios días", () => {
+    seed();
+    passDays(2);
+    renderAt("/finanzas");
+    expect(screen.getByTestId("ledger-history-scroll")).toBeInTheDocument();
+    const history = screen.getByTestId("ledger-history");
+    expect(
+      within(history).getAllByTestId(/^ledger-day-2026-/).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByTestId("ledger-day-today")).toBeInTheDocument();
   });
 
   it("muestra el informe semanal después de un cierre", () => {

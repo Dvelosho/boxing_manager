@@ -25,6 +25,7 @@ import {
   type GymState,
   type RosterEntry,
   categoryTotals,
+  dailyLedgerSheet,
   LEDGER_KINDS,
 } from "../src/gym.js";
 import { addDays, ensureTrainingFields, runTrainingPlan } from "../src/training.js";
@@ -389,5 +390,57 @@ describe("categoryTotals", () => {
     expect(premio).toMatchObject({ income: 100, expenses: 0, net: 100 });
     expect(comida).toMatchObject({ income: 0, expenses: 30, net: -30 });
     expect(sueldo).toMatchObject({ income: 0, expenses: 0, net: 0 });
+  });
+});
+
+describe("dailyLedgerSheet", () => {
+  it("agrupa por día, calcula caja y total acumulado, e incluye hoy vacío", () => {
+    const d1 = addDays(D0, 1);
+    const sheet = dailyLedgerSheet(
+      [
+        { kind: "premio", label: "Bolsa", amount: 100, date: D0 },
+        { kind: "comida", label: "Comida", amount: -20, date: D0 },
+        { kind: "comida", label: "Comida", amount: -10, date: d1 },
+        { kind: "patrocinio", label: "Marca", amount: 50, date: d1 },
+      ],
+      { balanceStart: 1000, today: d1 },
+    );
+    expect(sheet.today).toMatchObject({
+      date: d1,
+      gastos: 10,
+      ganancias: 50,
+      caja: 40,
+      total: 1120,
+    });
+    expect(sheet.history).toHaveLength(1);
+    expect(sheet.history[0]).toMatchObject({
+      date: D0,
+      gastos: 20,
+      ganancias: 100,
+      caja: 80,
+      total: 1080,
+    });
+  });
+
+  it("siempre tiene fila de hoy aunque no haya líneas", () => {
+    const sheet = dailyLedgerSheet([], { balanceStart: 500, today: D0 });
+    expect(sheet.today).toEqual({
+      date: D0,
+      gastos: 0,
+      ganancias: 0,
+      caja: 0,
+      total: 500,
+    });
+    expect(sheet.history).toEqual([]);
+  });
+
+  it("ignora líneas posteriores a hoy", () => {
+    const future = addDays(D0, 2);
+    const sheet = dailyLedgerSheet(
+      [{ kind: "premio", label: "Futuro", amount: 99, date: future }],
+      { balanceStart: 100, today: D0 },
+    );
+    expect(sheet.today.total).toBe(100);
+    expect(sheet.history).toEqual([]);
   });
 });
