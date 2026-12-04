@@ -511,6 +511,11 @@ export {
   freeDayAfter,
   rankingSkillGain,
   specialDefOrEconomy,
+  defaultEnrollmentLeadDays,
+  enrollmentWeightLimit,
+  assessListingWeight,
+  enrollmentFightDate,
+  applyWeightGateToListing,
   type ChampionshipsConfig,
   type ChampionshipSpecial,
   type EventListingKind,
@@ -519,6 +524,16 @@ export {
   type NovatosEntry,
   type RankingEnrollment,
 } from "./championships.js";
+
+export {
+  SENSIBLE_QUALITY,
+  eventTargetKg,
+  sensibleEventPlan,
+  assessEventWeight,
+  type EventWeightBody,
+  type EventWeightStatus,
+  type EventWeightAssessment,
+} from "./eventWeight.js";
 
 export {
   mailConfig,

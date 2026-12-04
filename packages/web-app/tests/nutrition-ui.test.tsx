@@ -99,6 +99,7 @@ describe("pantalla de nutrición", () => {
       boxerId: b.id,
       rivalId: store().rivals()[0]!.id,
       weightClass: "ligero",
+      allowWeightMiss: true,
     });
     renderAt(`/nutricion?boxeador=${b.id}`);
     const status = screen.getByTestId("nutrition-weigh-status");

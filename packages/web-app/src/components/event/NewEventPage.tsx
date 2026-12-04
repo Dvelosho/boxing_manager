@@ -17,6 +17,8 @@ import {
   resolveWeighIn,
   weightLimitFor,
 } from "@boxing-manager/sim-core/weighIn";
+import { assessEventWeight } from "@boxing-manager/sim-core/eventWeight";
+import { daysBetween } from "@boxing-manager/sim-core/training";
 import {
   classLimitText,
   difficultyLabel,
@@ -63,6 +65,7 @@ export function NewEventPage() {
   const roster = useManagerStore((s) => s.roster());
   const rivals = useManagerStore((s) => s.rivals());
   const createEvent = useManagerStore((s) => s.createEvent);
+  const setNutrition = useManagerStore((s) => s.setNutrition);
   const rankingEntryBlock = useManagerStore((s) => s.rankingEntryBlock);
   const navigate = useNavigate();
 
@@ -93,6 +96,22 @@ export function NewEventPage() {
   const weighPreview =
     weightLimit && selectedBoxer
       ? resolveWeighIn(weightLimit, weightOnDay(selectedBoxer, date))
+      : null;
+  const weightGate =
+    weightLimit && selectedBoxer
+      ? assessEventWeight({
+          body: {
+            heightCm: selectedBoxer.heightCm,
+            weightKg: selectedBoxer.weightKg,
+            age: selectedBoxer.age,
+            weightClass: selectedBoxer.weightClass,
+            weightDate: selectedBoxer.weightDate,
+            nutrition: selectedBoxer.nutrition,
+          },
+          limit: weightLimit,
+          fromDate: gameDate,
+          daysAvailable: Math.max(0, daysBetween(gameDate, date)),
+        })
       : null;
   const circuit = rivals.filter((r) => r.difficulty === undefined);
   const generated = rivals.filter((r) => r.difficulty !== undefined);
@@ -148,6 +167,17 @@ export function NewEventPage() {
       const block = rankingEntryBlock(boxerId);
       if (block) {
         setError(block);
+        return;
+      }
+    }
+    if (weightGate?.status === "impossible") {
+      setError(weightGate.message);
+      return;
+    }
+    if (weightGate?.status === "needs_plan" && weightGate.recommended) {
+      const applied = setNutrition(boxerId, weightGate.recommended);
+      if (!applied.ok) {
+        setError(applied.reason);
         return;
       }
     }
@@ -294,15 +324,20 @@ export function NewEventPage() {
           {weighPreview && selectedBoxer && (
             <p
               className={`rounded-md border px-3 py-2 text-xs ${
-                weighPreview.outcome === "ok"
-                  ? "border-green-400/40 bg-green-500/10"
-                  : "border-amber-400/50 bg-amber-400/10 text-amber-100"
+                weightGate?.status === "impossible"
+                  ? "border-red-400/50 bg-red-500/10 text-red-100"
+                  : weighPreview.outcome === "ok" || weightGate?.status === "ok"
+                    ? "border-green-400/40 bg-green-500/10"
+                    : "border-amber-400/50 bg-amber-400/10 text-amber-100"
               }`}
               data-testid="weight-check"
               data-outcome={weighPreview.outcome}
+              data-gate={weightGate?.status ?? "none"}
             >
               {selectedBoxer.name} pesa {selectedBoxer.weightKg.toFixed(1).replace(".", ",")} kg hoy.{" "}
-              {weighInText(weighPreview)}{" "}
+              {weightGate && weightGate.status !== "ok"
+                ? weightGate.message
+                : weighInText(weighPreview)}{" "}
               <Link
                 to={`/entrenamiento?tab=nutricion&boxeador=${selectedBoxer.id}`}
                 className="font-semibold underline"

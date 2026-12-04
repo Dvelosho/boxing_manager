@@ -11,6 +11,12 @@ import {
   specialEventBlock,
   type SpecialEventDef,
 } from "./career.js";
+import {
+  assessEventWeight,
+  type EventWeightAssessment,
+  type EventWeightBody,
+} from "./eventWeight.js";
+import { weightLimitFor, type WeightLimit } from "./weighIn.js";
 import { addDays } from "./training.js";
 
 const ChampionshipsConfigSchema = z.object({
@@ -24,6 +30,10 @@ const ChampionshipsConfigSchema = z.object({
     noFatigueUntilEnd: z.boolean(),
     noInjuryUntilEnd: z.boolean(),
     npcLevel: z.string(),
+  }),
+  /** Lead floor for special/circuit enrollments that need a weight cut. */
+  weightGate: z.object({
+    specialMinLeadDays: z.number().int().positive(),
   }),
   ranking: z.object({
     weeklyFight: z.boolean(),
@@ -134,7 +144,7 @@ export function listEventsForBoxer(
     label: novDef?.label ?? "Torneo de novatos",
     description:
       novDef?.description ??
-      `Bracket de ${nov.bracketSize}. ${nov.daysUntilStart} días hasta el torneo; sin fatiga ni lesión hasta el final.`,
+      `Bracket de ${nov.bracketSize}. ${nov.daysUntilStart} días hasta el torneo (categoría ${novDef?.weightClass ?? "ligero"}); sin fatiga ni lesión hasta el final.`,
     eventType: novDef?.eventType ?? "friendly",
     rounds: novDef?.rounds ?? 3,
     eligible: novOk,
@@ -222,6 +232,82 @@ export function novatosWindow(enrolledOn: string): {
   const { daysUntilStart, windowDays } = championshipsConfig.novatos;
   const startsOn = addDays(enrolledOn, daysUntilStart);
   return { startsOn, endsOn: addDays(startsOn, windowDays - 1) };
+}
+
+/** Default lead days for a listing kind (before tightening with the gap). */
+export function defaultEnrollmentLeadDays(kind: EventListingKind): number {
+  if (kind === "novatos") return championshipsConfig.novatos.daysUntilStart;
+  if (kind === "ranking") return 7;
+  return championshipsConfig.weightGate.specialMinLeadDays;
+}
+
+/**
+ * Weight limit used when enrolling into a listing. Prefer the special's own
+ * class; otherwise the boxer's class (so verano / ranking still have a scale).
+ */
+export function enrollmentWeightLimit(
+  listing: Pick<EventListing, "eventType" | "specialEventId">,
+  boxerWeightClass: string,
+): WeightLimit | undefined {
+  return weightLimitFor({
+    eventType: listing.eventType,
+    ...(listing.specialEventId ? { specialEventId: listing.specialEventId } : {}),
+    weightClass: boxerWeightClass,
+  });
+}
+
+/** Assess whether the boxer can make the listing's weigh-in in its lead time. */
+export function assessListingWeight(
+  listing: Pick<EventListing, "kind" | "eventType" | "specialEventId">,
+  body: EventWeightBody,
+  gameDate: string,
+): EventWeightAssessment | null {
+  const limit = enrollmentWeightLimit(listing, body.weightClass);
+  if (!limit) return null;
+  return assessEventWeight({
+    body,
+    limit,
+    fromDate: gameDate,
+    daysAvailable: defaultEnrollmentLeadDays(listing.kind),
+  });
+}
+
+/**
+ * Fight date for an enrollment. Novatos keeps its window; ranking is weekly;
+ * specials/circuit use today when already on weight, else enough lead for the cut.
+ */
+export function enrollmentFightDate(
+  kind: EventListingKind,
+  gameDate: string,
+  assessment: EventWeightAssessment | null,
+): string {
+  if (kind === "novatos") return novatosWindow(gameDate).startsOn;
+  if (kind === "ranking") return nextRankingFightDate(gameDate);
+  if (!assessment || (assessment.status === "ok" && (assessment.daysNeeded ?? 0) <= 0)) {
+    return gameDate;
+  }
+  const need = Math.max(
+    assessment.daysNeeded ?? 0,
+    championshipsConfig.weightGate.specialMinLeadDays,
+  );
+  return addDays(gameDate, need);
+}
+
+/** Lock a listing when the boxer cannot make weight in its lead time. */
+export function applyWeightGateToListing(
+  listing: EventListing,
+  body: EventWeightBody,
+  gameDate: string,
+): EventListing {
+  if (listing.locked) return listing;
+  const assessment = assessListingWeight(listing, body, gameDate);
+  if (!assessment || assessment.status !== "impossible") return listing;
+  return {
+    ...listing,
+    locked: true,
+    eligible: false,
+    lockReason: assessment.message,
+  };
 }
 
 export function isInsideNovatosShield(

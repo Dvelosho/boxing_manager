@@ -1,14 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  championshipsConfig,
+  applyWeightGateToListing,
   listEventsForBoxer,
-  novatosWindow,
   type EventListing,
 } from "@boxing-manager/sim-core/championships";
 import { formatMoney } from "../../data/economyLabels";
 import { weightClassLabel } from "../../data/bodyLabels";
-import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 
@@ -21,9 +19,8 @@ export function EventsTab({ boxerId }: Props) {
   const roster = useManagerStore((s) => s.roster());
   const rivals = useManagerStore((s) => s.rivals());
   const gameDate = useManagerStore((s) => s.gameDate);
-  const createEvent = useManagerStore((s) => s.createEvent);
+  const enrollInListing = useManagerStore((s) => s.enrollInListing);
   const generateRivals = useManagerStore((s) => s.generateRivals);
-  const rankingEntryBlock = useManagerStore((s) => s.rankingEntryBlock);
   const [notice, setNotice] = useState<string | null>(null);
 
   const boxer = roster.find((b) => b.id === boxerId);
@@ -41,18 +38,30 @@ export function EventsTab({ boxerId }: Props) {
     [roster, rivals],
   );
 
-  const listings = useMemo(
-    () => (boxer ? listEventsForBoxer({
-      id: boxer.id,
-      name: boxer.name,
-      popularity: boxer.popularity,
+  const listings = useMemo(() => {
+    if (!boxer) return [] as EventListing[];
+    const raw = listEventsForBoxer(
+      {
+        id: boxer.id,
+        name: boxer.name,
+        popularity: boxer.popularity,
+        weightClass: boxer.weightClass,
+        wins: boxer.wins,
+        losses: boxer.losses,
+        draws: boxer.draws,
+      },
+      field,
+    );
+    const body = {
+      heightCm: boxer.heightCm,
+      weightKg: boxer.weightKg,
+      age: boxer.age,
       weightClass: boxer.weightClass,
-      wins: boxer.wins,
-      losses: boxer.losses,
-      draws: boxer.draws,
-    }, field) : []),
-    [boxer, field],
-  );
+      weightDate: boxer.weightDate,
+      nutrition: boxer.nutrition,
+    };
+    return raw.map((l) => applyWeightGateToListing(l, body, gameDate));
+  }, [boxer, field, gameDate]);
 
   if (!boxer) {
     return (
@@ -67,13 +76,6 @@ export function EventsTab({ boxerId }: Props) {
     if (listing.locked || !listing.eligible) {
       setNotice(listing.lockReason ?? "No cumples los requisitos");
       return;
-    }
-    if (listing.kind === "ranking") {
-      const block = rankingEntryBlock(boxerId);
-      if (block) {
-        setNotice(block);
-        return;
-      }
     }
 
     let rivalId = rivals.find((r) => r.weightClass === boxer!.weightClass)?.id;
@@ -90,41 +92,17 @@ export function EventsTab({ boxerId }: Props) {
       return;
     }
 
-    const nov = championshipsConfig.novatos;
-    const date =
-      listing.kind === "novatos"
-        ? novatosWindow(gameDate).startsOn
-        : listing.kind === "ranking"
-          ? (() => {
-              // Weekly fight: next week; day after a fight stays free via calendar.
-              const [y, m, d] = gameDate.split("-").map(Number);
-              const next = new Date(Date.UTC(y!, m! - 1, d! + 7));
-              return next.toISOString().slice(0, 10);
-            })()
-          : gameDate;
-
-    try {
-      const event = createEvent({
-        date,
-        eventType: listing.eventType,
-        rounds: listing.rounds,
-        boxerId,
-        rivalId,
-        ...(listing.specialEventId
-          ? { specialEventId: listing.specialEventId }
-          : {}),
-      });
-      if (listing.kind === "novatos") {
-        setNotice(
-          `Inscrito en ${listing.label}. Empieza el ${formatGameDate(novatosWindow(gameDate).startsOn)} (bracket de ${nov.bracketSize}; sin fatiga/lesión hasta el final).`,
-        );
-      } else {
-        setNotice(`Inscrito en ${listing.label}.`);
-      }
-      navigate(`/evento/${event.id}/prep`);
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : "No se pudo inscribir");
+    const res = enrollInListing({
+      listing,
+      boxerId,
+      rivalId,
+    });
+    if (!res.ok) {
+      setNotice(res.reason);
+      return;
     }
+    setNotice(res.notice);
+    navigate(`/evento/${res.event.id}/prep`);
   }
 
   return (
@@ -134,7 +112,8 @@ export function EventsTab({ boxerId }: Props) {
         <p className="mt-1 text-xs text-[var(--color-muted)]">
           Lista filtrada por aptitud de {boxer.name} (
           {weightClassLabel(boxer.weightClass)}). Verano y fin de año siempre
-          aparecen, aunque estén bloqueados.
+          aparecen, aunque estén bloqueados. Si no das el peso a tiempo, la
+          inscripción se bloquea con el motivo.
         </p>
       </header>
 

@@ -169,6 +169,7 @@ describe("peso y fecha del peso van siempre juntos", () => {
       boxerId: b.id,
       rivalId: store().rivals()[0]!.id,
       weightClass: "ligero",
+      allowWeightMiss: true,
     });
     const before = boxerNow(b.id);
     const res = store().weighInEvent(event.id);
