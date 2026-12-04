@@ -12,6 +12,18 @@ import { formatMoney } from "../../data/economyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 
+/** Primary tabs restored on mobile (pre–#62 order). Full catalog stays in the drawer. */
+const BOTTOM_NAV_PATHS = [
+  "/",
+  "/entrenamiento",
+  "/boxeadores",
+  "/finanzas",
+  "/tienda",
+  "/evento/nuevo",
+] as const;
+
+const SIDEBAR_COLLAPSED_KEY = "bm-sidebar-collapsed";
+
 function MailBadge({ unread }: { unread: number }) {
   if (unread <= 0) return null;
   return (
@@ -32,10 +44,11 @@ type NavItemProps = {
   unlocked: boolean;
   highlight?: boolean;
   unread?: number;
+  layout: "side" | "bottom";
   onNavigate?: () => void;
 };
 
-function SideNavItem({
+function NavItem({
   to,
   label,
   mark,
@@ -43,28 +56,34 @@ function SideNavItem({
   unlocked,
   highlight,
   unread = 0,
+  layout,
   onNavigate,
 }: NavItemProps) {
+  const isMail = to === "/correo";
+  const markClass =
+    layout === "side"
+      ? "relative flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-white/10 font-display text-[10px] tracking-wide"
+      : "relative flex h-6 w-6 items-center justify-center rounded-sm bg-white/10 font-display text-[10px] tracking-wide";
+
   if (!unlocked) {
     return (
       <span
-        className="nav-item cursor-not-allowed opacity-35"
+        className={`nav-item cursor-not-allowed opacity-35 ${
+          layout === "bottom" ? "nav-item-bottom" : "nav-item-side"
+        }`}
         title={tutorialConfig.copy.navLocked}
-        data-testid={`nav-locked-${mark}`}
+        data-testid={
+          layout === "side" ? `nav-locked-${mark}` : `nav-bottom-locked-${mark}`
+        }
         aria-disabled
       >
-        <span
-          className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-white/10 font-display text-[10px] tracking-wide"
-          aria-hidden
-        >
+        <span className={markClass} aria-hidden>
           {mark}
         </span>
-        <span className="truncate">{label}</span>
+        <span className={layout === "side" ? "truncate" : undefined}>{label}</span>
       </span>
     );
   }
-
-  const isMail = to === "/correo";
 
   return (
     <NavLink
@@ -72,25 +91,53 @@ function SideNavItem({
       end={end}
       onClick={onNavigate}
       className={({ isActive }) =>
-        `nav-item ${isActive ? "nav-item-active" : ""} ${
-          highlight ? "animate-pulse bg-brand/30 text-white" : ""
-        }`
+        `nav-item ${layout === "bottom" ? "nav-item-bottom" : "nav-item-side"} ${
+          isActive ? "nav-item-active" : ""
+        } ${highlight ? "animate-pulse bg-brand/30 text-white" : ""}`
       }
       aria-label={
         isMail && unread > 0 ? `Correo (${unread} sin leer)` : undefined
       }
       data-testid={isMail ? "mail-link" : undefined}
     >
-      <span
-        className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-white/10 font-display text-[10px] tracking-wide"
-        aria-hidden
-      >
+      <span className={markClass} aria-hidden>
         {mark}
         {isMail ? <MailBadge unread={unread} /> : null}
       </span>
-      <span className="truncate">{label}</span>
+      <span className={layout === "side" ? "truncate" : undefined}>{label}</span>
     </NavLink>
   );
+}
+
+function MenuIcon({ open }: { open: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-6 w-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden
+    >
+      {open ? (
+        <path d="M6 6l12 12M18 6 6 18" />
+      ) : (
+        <>
+          <path d="M4 7h16" />
+          <path d="M4 12h16" />
+          <path d="M4 17h16" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
 export function AppShell() {
@@ -105,7 +152,12 @@ export function AppShell() {
   const mailOnly =
     tutorial.status === "offered" || tutorial.phase === "offered";
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const menuTitleId = useId();
+  const allNavItems = tutorialNavItems();
+  const bottomItems = BOTTOM_NAV_PATHS.map(
+    (path) => allNavItems.find((item) => item.to === path)!,
+  );
 
   useEffect(() => {
     if (!inTutorial) return;
@@ -127,8 +179,25 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore quota / private mode */
+      }
+      return next;
+    });
+  };
+
   return (
-    <div className="app-shell mx-auto max-w-lg lg:max-w-none">
+    <div
+      className={`app-shell mx-auto max-w-lg lg:max-w-none ${
+        sidebarCollapsed ? "sidebar-collapsed" : ""
+      }`}
+      data-testid="app-shell"
+    >
       <header className="app-header">
         <Button
           variant="ghost"
@@ -139,24 +208,20 @@ export function AppShell() {
           data-testid="menu-toggle"
           onClick={() => setMenuOpen((open) => !open)}
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-6 w-6"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            aria-hidden
-          >
-            {menuOpen ? (
-              <path d="M6 6l12 12M18 6 6 18" />
-            ) : (
-              <>
-                <path d="M4 7h16" />
-                <path d="M4 12h16" />
-                <path d="M4 17h16" />
-              </>
-            )}
-          </svg>
+          <MenuIcon open={menuOpen} />
+        </Button>
+        <Button
+          variant="ghost"
+          className="mr-2 !min-h-touch !min-w-touch hidden shrink-0 px-2 lg:inline-flex"
+          aria-label={
+            sidebarCollapsed ? "Mostrar menú lateral" : "Ocultar menú lateral"
+          }
+          aria-expanded={!sidebarCollapsed}
+          aria-controls="app-side-drawer"
+          data-testid="sidebar-toggle"
+          onClick={toggleSidebarCollapsed}
+        >
+          <MenuIcon open={!sidebarCollapsed} />
         </Button>
         <div className="min-w-0">
           <div className="font-display text-xl tracking-wide text-brand">
@@ -211,6 +276,7 @@ export function AppShell() {
         className={`app-sidebar ${menuOpen ? "is-open" : ""}`}
         data-testid="menu-drawer"
         aria-labelledby={menuTitleId}
+        aria-hidden={sidebarCollapsed && !menuOpen ? true : undefined}
       >
         <div className="flex h-14 shrink-0 items-center border-b border-white/10 px-4 lg:hidden">
           <h2 id={menuTitleId} className="font-display text-lg">
@@ -218,15 +284,15 @@ export function AppShell() {
           </h2>
         </div>
         <nav
-          className="app-nav"
-          aria-label="Principal"
+          className="app-side-nav"
+          aria-label="Secciones"
           data-testid="app-sidebar"
         >
-          {tutorialNavItems().map((item) => {
+          {allNavItems.map((item) => {
             const unlocked = isTutorialNavUnlocked(tutorial, item.unlockWhen);
             return (
-              <SideNavItem
-                key={item.to}
+              <NavItem
+                key={`side-${item.to}`}
                 to={item.to}
                 label={item.label}
                 mark={item.mark}
@@ -234,6 +300,7 @@ export function AppShell() {
                 unlocked={unlocked}
                 highlight={mailOnly && item.to === "/correo"}
                 unread={item.to === "/correo" ? unread : 0}
+                layout="side"
                 onNavigate={() => setMenuOpen(false)}
               />
             );
@@ -244,6 +311,27 @@ export function AppShell() {
       <main className="app-main">
         <Outlet />
       </main>
+
+      <nav
+        className="app-bottom-nav lg:hidden"
+        aria-label="Principal"
+        data-testid="app-bottom-nav"
+      >
+        {bottomItems.map((item) => {
+          const unlocked = isTutorialNavUnlocked(tutorial, item.unlockWhen);
+          return (
+            <NavItem
+              key={`bottom-${item.to}`}
+              to={item.to}
+              label={item.label}
+              mark={item.mark}
+              end={item.end}
+              unlocked={unlocked}
+              layout="bottom"
+            />
+          );
+        })}
+      </nav>
     </div>
   );
 }

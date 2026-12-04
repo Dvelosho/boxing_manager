@@ -208,7 +208,11 @@ describe("cambio de categoría", () => {
   beforeEach(() => seed());
 
   it("rechaza categorías inviables por altura y cambios sin llegar al peso", () => {
-    const b = addBoxer();
+    // Pin a short ligero height: random bodyForId can land at ~180 cm
+    // (~1–2% of seeds), which overlaps pesado's height range and makes
+    // startClassChange("pesado") succeed — flaking CI on Node 22.
+    const b = addBoxer({ heightCm: 166 });
+    expect(b.heightCm).toBe(166);
     expect(store().startClassChange(b.id, "pesado").ok).toBe(false);
     expect(store().changeWeightClass(b.id, "welter").ok).toBe(false);
   });

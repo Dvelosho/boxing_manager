@@ -10,6 +10,7 @@
   --color-text: #f5f5f7;
   --color-muted: #a0a0b0;
   --header-h: 56px;
+  --nav-h: 64px;
   --sidebar-w: 15rem;
   --touch: 44px;
 }
@@ -52,18 +53,36 @@
 
   .app-main {
     @apply flex-1 overflow-y-auto px-4 py-4;
+    padding-bottom: calc(var(--nav-h) + 1rem);
   }
 
-  .app-nav {
+  .app-side-nav {
     @apply flex flex-col gap-1 p-2;
   }
 
+  .app-bottom-nav {
+    @apply fixed bottom-0 left-0 right-0 z-40 flex h-nav items-stretch border-t border-white/10 bg-[var(--color-surface)];
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
   .nav-item {
-    @apply touch-target flex w-full items-center gap-3 rounded-md px-3 text-sm font-semibold text-[var(--color-muted)] transition-colors hover:bg-white/10 hover:text-white;
+    @apply touch-target font-semibold text-[var(--color-muted)] transition-colors;
+  }
+
+  .nav-item-side {
+    @apply flex w-full items-center gap-3 rounded-md px-3 text-sm hover:bg-white/10 hover:text-white;
+  }
+
+  .nav-item-bottom {
+    @apply flex flex-1 flex-col items-center justify-center gap-0.5 text-xs;
   }
 
   .nav-item-active {
-    @apply bg-white/10 text-brand;
+    @apply text-brand;
+  }
+
+  .nav-item-side.nav-item-active {
+    @apply bg-white/10;
   }
 
   .app-drawer-backdrop {
@@ -85,6 +104,11 @@
       @apply grid;
       grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
       grid-template-rows: var(--header-h) minmax(0, 1fr);
+      transition: grid-template-columns 200ms ease-out;
+    }
+
+    .app-shell.sidebar-collapsed {
+      grid-template-columns: 0 minmax(0, 1fr);
     }
 
     .app-header {
@@ -97,10 +121,22 @@
       bottom: auto;
       left: auto;
       padding-bottom: 0;
+      min-width: 0;
+      transition: opacity 200ms ease-out, visibility 200ms ease-out;
+    }
+
+    .app-shell.sidebar-collapsed .app-sidebar {
+      @apply pointer-events-none overflow-hidden border-r-0 opacity-0;
+      visibility: hidden;
     }
 
     .app-main {
       @apply col-start-2 row-start-2 max-w-3xl px-6;
+      padding-bottom: 1rem;
+    }
+
+    .app-shell.sidebar-collapsed .app-main {
+      @apply col-start-1 col-span-2;
     }
   }
 }
