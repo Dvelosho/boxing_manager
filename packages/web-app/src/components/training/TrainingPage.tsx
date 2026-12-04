@@ -43,6 +43,7 @@ import { TrainingConfirm } from "./TrainingConfirm";
 import type { BoxerFood } from "../../data/boxerNutrition";
 import { TrainingSummary } from "./TrainingSummary";
 import {
+  parseTrainingSection,
   TrainingSectionBody,
   TrainingSectionNav,
   type TrainingSectionId,
@@ -111,6 +112,16 @@ export function TrainingPage() {
 
   const tab: TabId =
     TABS.find((t) => t.id === params.get("tab"))?.id ?? "plan";
+  const trainSection: TrainingSectionId = parseTrainingSection(
+    params.get("seccion"),
+  );
+
+  function setTrainSection(next: TrainingSectionId) {
+    const nextParams = new URLSearchParams(params);
+    if (next === "stats") nextParams.delete("seccion");
+    else nextParams.set("seccion", next);
+    setParams(nextParams, { replace: true });
+  }
 
   const [boxerId, setBoxerId] = useState<string>(
     params.get("boxeador") ?? roster[0]?.id ?? "",
@@ -143,7 +154,6 @@ export function TrainingPage() {
   const [picker, setPicker] = useState<{ day: number; slot: number } | null>(
     null,
   );
-  const [trainSection, setTrainSection] = useState<TrainingSectionId>("stats");
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [report, setReport] = useState<{
@@ -352,6 +362,17 @@ export function TrainingPage() {
         <NutritionPage embedded />
       ) : (
         <>
+          <TrainingSectionNav
+            section={trainSection}
+            onSectionChange={setTrainSection}
+          />
+
+          <TrainingSectionBody
+            section={trainSection}
+            profile={profile}
+            onSectionChange={setTrainSection}
+          />
+
           <div
             className="rounded-md border border-white/10 bg-white/5 p-3"
             data-testid="career-calendar"
@@ -459,16 +480,6 @@ export function TrainingPage() {
           </section>
 
           <BonusCard sources={bonusSources} />
-
-          <TrainingSectionNav
-            section={trainSection}
-            onSectionChange={setTrainSection}
-          />
-          <TrainingSectionBody
-            section={trainSection}
-            profile={profile}
-            onSectionChange={setTrainSection}
-          />
 
           {inProgress && (
             <div
