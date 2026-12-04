@@ -31,6 +31,9 @@ export type HudFrame = {
   b: HudFighterFrame;
 };
 
+/** Damage totals grouped by offensive move id. */
+export type MoveDamageMap = Record<string, number>;
+
 export type FightSummary = {
   winner: Side | "draw";
   method: SimulateMatchResult["method"];
@@ -41,6 +44,8 @@ export type FightSummary = {
   knockdowns: Record<Side, number>;
   /** Judges' totals of the completed rounds. */
   score: Record<Side, number>;
+  /** Clean punch damage dealt by each side, keyed by move id. */
+  damageByMove: Record<Side, MoveDamageMap>;
 };
 
 export type FightPlayback = {
@@ -144,6 +149,38 @@ function countAt(list: readonly number[], attempt: number): number {
   return list[Math.min(attempt, list.length - 1)] ?? list[list.length - 1]!;
 }
 
+/** Aggregate landed-punch damage from the bout event log. */
+export function damageByMoveFromLog(
+  result: Pick<SimulateMatchResult, "eventLog">,
+  ids: FighterIds = DEFAULT_FIGHTER_IDS,
+): Record<Side, MoveDamageMap> {
+  const out: Record<Side, MoveDamageMap> = { a: {}, b: {} };
+  for (const ev of result.eventLog) {
+    if (ev.type !== "punch_landed") continue;
+    const damage = typeof ev.data.damage === "number" ? ev.data.damage : 0;
+    if (!(damage > 0)) continue;
+    const attackerId =
+      typeof ev.data.attackerId === "string" ? ev.data.attackerId : null;
+    if (!attackerId) continue;
+    const side = sideOfFighter(attackerId, ids);
+    if (!side) continue;
+    const moveId =
+      typeof ev.data.actionId === "string" && ev.data.actionId
+        ? ev.data.actionId
+        : "golpe";
+    out[side][moveId] = (out[side][moveId] ?? 0) + damage;
+  }
+  return out;
+}
+
+function roundDamageMap(map: MoveDamageMap): MoveDamageMap {
+  const out: MoveDamageMap = {};
+  for (const [id, value] of Object.entries(map)) {
+    out[id] = Math.round(value * 10) / 10;
+  }
+  return out;
+}
+
 export function summarizeBout(
   result: SimulateMatchResult,
   ids: FighterIds = DEFAULT_FIGHTER_IDS,
@@ -159,6 +196,7 @@ export function summarizeBout(
       knockdowns[side] += stats.knockdownsScored;
     }
   }
+  const damage = damageByMoveFromLog(result, ids);
   return {
     winner:
       result.winner === "draw" ? "draw" : (sideOfFighter(result.winner, ids) ?? "draw"),
@@ -167,6 +205,10 @@ export function summarizeBout(
     punches,
     knockdowns,
     score: { a: result.score1, b: result.score2 },
+    damageByMove: {
+      a: roundDamageMap(damage.a),
+      b: roundDamageMap(damage.b),
+    },
   };
 }
 

@@ -102,6 +102,10 @@ export function fightEventResult(
     punches: { player: summary.punches.a, rival: summary.punches.b },
     knockdowns: { player: summary.knockdowns.a, rival: summary.knockdowns.b },
     score: { player: summary.score.a, rival: summary.score.b },
+    damageByMove: {
+      player: { ...summary.damageByMove.a },
+      rival: { ...summary.damageByMove.b },
+    },
     summary: text,
     rivalName: names.b,
     ...(played ? { replay: fightReplay(played, names) } : {}),

@@ -271,6 +271,8 @@ export type ManagerEvent = {
     knockdowns?: FightTally<number>;
     /** Judges' total (10-point must) of the rounds completed. */
     score?: FightTally<number>;
+    /** Clean damage by move id (player dealt / rival dealt). */
+    damageByMove?: FightTally<Record<string, number>>;
     summary: string;
     finishedAt: string;
     /** Prize, sponsors and popularity of the fight (set by finishEvent). */
@@ -324,6 +326,25 @@ export type ManagerSnapshot = {
    * treated as inactive.
    */
   tutorial?: TutorialState;
+  /**
+   * Player real-world IANA timezone for daily training mails. Captured from
+   * the browser and/or country+city at gym create. Missing in older saves.
+   */
+  playerTimezone?: string;
+  /**
+   * Real calendar date (YYYY-MM-DD in playerTimezone) of the last daily
+   * training mail. Missing until the first digest is sent.
+   */
+  lastDailyTrainMailOn?: string | null;
+  /**
+   * Training lines waiting for the next local midnight before mailing.
+   * Missing when nothing is pending.
+   */
+  pendingTrainMail?: {
+    queuedLocalDate: string;
+    gameDate?: string;
+    boxers: import("@boxing-manager/sim-core/mail").TrainBoxerReport[];
+  } | null;
   updatedAt: string;
 };
 

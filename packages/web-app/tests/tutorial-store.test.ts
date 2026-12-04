@@ -176,8 +176,53 @@ describe("tutorial v2 post-onboarding", () => {
     ).toBe(true);
 
     expect(store().discoverTutorialCalendar().ok).toBe(true);
-    expect(store().tutorial.status).toBe("completed");
+    expect(store().tutorial.status).toBe("active");
+    expect(store().tutorial.phase).toBe("sponsor_mail");
     expect(store().tutorial.nutritionLocked).toBe(false);
     expect(store().tutorial.calendarDiscovered).toBe(true);
+    expect(
+      store().mailbox.items.some(
+        (m) => m.kind === "oferta" && m.status === "pendiente",
+      ),
+    ).toBe(true);
+
+    expect(store().acknowledgeTutorialSponsor().ok).toBe(true);
+    expect(store().tutorial.status).toBe("completed");
+    expect(store().tutorial.phase).toBe("done");
+  });
+
+  it("las peleas 1–2 del tutorial no envían ofertas de patrocinio", () => {
+    const boxer = firstBoxer();
+    const mail = store().mailbox.items.find((m) => m.kind === "tutorial")!;
+    store().acceptTutorial(mail.id);
+    const intro = store().acknowledgeTutorialIntro();
+    expect(intro.ok).toBe(true);
+    if (!intro.ok) return;
+    const event1 = store().getEvent(intro.eventId)!;
+    store().finishEvent(event1.id, {
+      outcome: "win",
+      method: "decision",
+      summary: "Victoria tutorial",
+      finishedAt: new Date().toISOString(),
+    });
+    expect(
+      store().mailbox.items.filter((m) => m.kind === "oferta"),
+    ).toHaveLength(0);
+
+    store().acknowledgeTutorialPostFight1();
+    const needed = remainingBasicMoves(["jab", "cross"]);
+    const train = store().runTutorialTraining(needed);
+    expect(train.ok).toBe(true);
+    if (!train.ok) return;
+    store().finishEvent(train.nextEventId, {
+      outcome: "win",
+      method: "decision",
+      summary: "Victoria tutorial 2",
+      finishedAt: new Date().toISOString(),
+    });
+    expect(
+      store().mailbox.items.filter((m) => m.kind === "oferta"),
+    ).toHaveLength(0);
+    expect(boxer.id).toBeTruthy();
   });
 });

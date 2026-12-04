@@ -5,6 +5,7 @@ import {
   alertMailId,
   answerOffer,
   emptyMailbox,
+  fightMail,
   mailConfig,
   markRead,
   offerMail,
@@ -13,6 +14,7 @@ import {
   reportMail,
   seedOffers,
   syncAlerts,
+  trainMail,
   unreadCount,
   type Office,
   type OfficeContext,
@@ -273,5 +275,51 @@ describe("releaseBoxer", () => {
     const once = releaseBoxer(withContract(), { id: "b1", name: "Sofía Vega" }, "despedido", "2026-03-10", GYM);
     const twice = releaseBoxer(once, { id: "b1", name: "Sofía Vega" }, "despedido", "2026-03-10", GYM);
     expect(twice.mailbox.items.filter((m) => m.kind === "baja")).toHaveLength(1);
+  });
+});
+
+describe("fight and training report mails", () => {
+  it("builds a pelea mail with dealt/taken blocks", () => {
+    const mail = fightMail(
+      {
+        eventId: "ev1",
+        boxerId: "b1",
+        boxerName: "Sofía",
+        rivalName: "Rival",
+        summary: "Victoria por decisión",
+        dealt: [{ moveId: "jab", damage: 12.5 }],
+        taken: [{ moveId: "cross", damage: 8 }],
+      },
+      GYM,
+      "2026-06-01",
+    );
+    expect(mail.kind).toBe("pelea");
+    expect(mail.id).toBe(`pelea:${GYM}:ev1`);
+    expect(mail.report.dealt[0]?.damage).toBe(12.5);
+  });
+
+  it("builds an entreno mail with numeric deltas", () => {
+    const mail = trainMail(
+      {
+        body: "Sofía: saco · jab 20→22 (+2)",
+        localDate: "2026-06-02",
+        gameDate: "2026-06-10",
+        boxers: [
+          {
+            boxerId: "b1",
+            boxerName: "Sofía",
+            sessions: ["Saco · Jab"],
+            skillDeltas: [{ id: "jab", from: 20, to: 22 }],
+            statDeltas: [],
+            aptitudeDeltas: [],
+          },
+        ],
+      },
+      GYM,
+      "2026-06-10",
+    );
+    expect(mail.kind).toBe("entreno");
+    expect(mail.id).toBe(`entreno:${GYM}:2026-06-02`);
+    expect(mail.payload.boxers[0]?.skillDeltas[0]?.to).toBe(22);
   });
 });
