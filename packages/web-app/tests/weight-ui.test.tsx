@@ -121,6 +121,7 @@ describe("formulario: altura, alcance y peso", () => {
   it("al editar la categoría no se cambia", () => {
     const b = addBoxer("welter");
     renderAt(`/boxeadores/${b.id}`);
+    expect(screen.getByRole("heading", { name: /Editar boxeador/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Categoría/i)).toBeDisabled();
     expect(screen.getByLabelText(/^Altura/)).toHaveValue(String(b.heightCm));
   });
@@ -132,6 +133,7 @@ describe("formulario: altura, alcance y peso", () => {
     expect(line).toContain("172 cm");
     expect(line).toContain("alcance 176 cm");
     expect(line).toContain(String(b.weightKg.toFixed(1)).replace(".", ","));
+    expect(screen.queryByRole("link", { name: /^Editar$/i })).not.toBeInTheDocument();
   });
 });
 

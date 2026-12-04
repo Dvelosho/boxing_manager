@@ -164,14 +164,6 @@ export function BoxerProfilePage() {
             </p>
           )}
         </div>
-        {!boxer.isRival && (
-          <Link
-            to={`/boxeadores/${boxer.id}`}
-            className="touch-target shrink-0 rounded-md bg-white/10 px-3 py-2 text-sm font-semibold"
-          >
-            Editar
-          </Link>
-        )}
       </header>
 
       <dl className="grid grid-cols-3 gap-2 text-center" data-testid="profile-status">

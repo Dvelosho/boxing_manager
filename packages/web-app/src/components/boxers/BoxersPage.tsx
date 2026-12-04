@@ -224,12 +224,6 @@ export function BoxersPage() {
                     >
                       Perfil
                     </Link>
-                    <Link
-                      to={`/boxeadores/${b.id}`}
-                      className="text-sm text-brand-light underline"
-                    >
-                      Editar
-                    </Link>
                     <Button
                       variant="ghost"
                       className="min-h-0 px-0 py-1 text-xs text-red-300"

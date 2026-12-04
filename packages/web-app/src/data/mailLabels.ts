@@ -63,7 +63,7 @@ export function mailSubject(m: MailItem): string {
         ? `Fichaste a ${m.report.prospect.name}`
         : m.status === "perdido"
           ? "El prospecto del ojeador firmó con otro gym"
-          : "Informe del ojeador: encontré un chico";
+          : "Informe del ojeador: encontré un prospecto";
     case "contrato":
       return m.entry.outcome === "finalizado"
         ? `Terminó el contrato con ${m.entry.brandName}`
