@@ -125,6 +125,37 @@ export function finalizeDayLogEntry(
   return { date, training };
 }
 
+/** Format numeric deltas for the daily training correo. */
+export function formatTrainDeltas(
+  deltas: DayLogDelta[] | undefined,
+  labelOf: (id: string) => string,
+): string {
+  return formatDeltaList(deltas, labelOf);
+}
+
+export function trainMailBodyLines(
+  boxers: readonly {
+    boxerName: string;
+    sessions: string[];
+    skillDeltas?: DayLogDelta[];
+    statDeltas?: DayLogDelta[];
+    aptitudeDeltas?: DayLogDelta[];
+  }[],
+): string {
+  const blocks = boxers.map((b) => {
+    const sessions =
+      b.sessions.length > 0 ? b.sessions.join(", ") : "Descanso";
+    const parts = [
+      `${b.boxerName}: ${sessions}`,
+      formatDeltaList(b.statDeltas, (id) => STAT_LABELS[id] ?? id),
+      formatDeltaList(b.skillDeltas, skillName),
+      formatDeltaList(b.aptitudeDeltas, aptitudeLabel),
+    ].filter(Boolean);
+    return parts.join(" · ");
+  });
+  return blocks.join("\n");
+}
+
 /** Spanish label + detail for a day-log boxer line (calendar modal). */
 export function dayLogItemCopy(entry: DayLogBoxerEntry): {
   label: string;

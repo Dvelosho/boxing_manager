@@ -73,8 +73,14 @@ export function buildHomeNews(input: NewsInput): HomeNewsItem[] {
             ? "Charla con tu boxeador antes de la pelea 1."
             : input.tutorial.phase === "calendar_discover"
               ? "Tocá el día marcado con T en el calendario."
-              : `Fase actual: ${input.tutorial.phase}.`,
-      href: input.tutorial.phase === "offered" ? "/correo" : "/",
+              : input.tutorial.phase === "sponsor_mail"
+                ? "Abrí el correo: llegó tu primer patrocinio."
+                : `Fase actual: ${input.tutorial.phase}.`,
+      href:
+        input.tutorial.phase === "offered" ||
+        input.tutorial.phase === "sponsor_mail"
+          ? "/correo"
+          : "/",
     });
   }
 

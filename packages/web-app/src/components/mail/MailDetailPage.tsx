@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
+  FightMail,
   MafiaMail,
   MarketingMail,
   OfferMail,
   StoryOfferMail,
+  TrainMail,
   TutorialMail,
 } from "@boxing-manager/sim-core/mail";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
@@ -20,12 +22,157 @@ import {
 } from "../../data/economyLabels";
 import { gymAlertText } from "../../data/gymLabels";
 import { mailSender, mailSubject } from "../../data/mailLabels";
-import { formatGameDate } from "../../data/trainingLabels";
+import {
+  aptitudeLabel,
+  formatGameDate,
+  MOVE_LABELS,
+  STAT_LABELS,
+} from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { WeeklyReportCard } from "../gym/WeeklyReportCard";
 import { ProspectReport } from "../scout/ProspectReport";
 import { SponsorTerms } from "../sponsors/SponsorTerms";
+
+function moveLabel(id: string): string {
+  return MOVE_LABELS[id] ?? id.replace(/_/g, " ");
+}
+
+function skillLabel(id: string): string {
+  return MOVE_LABELS[id] ?? id.replace(/_/g, " ");
+}
+
+function FightReportBody({ mail }: { mail: FightMail }) {
+  const { report } = mail;
+  return (
+    <>
+      <p className="text-sm leading-relaxed" data-testid="mail-body">
+        {report.summary}
+      </p>
+      <div
+        className="rounded-md border border-sky-400/40 bg-sky-500/15 p-3 text-sm"
+        data-testid="fight-mail-dealt"
+      >
+        <p className="font-semibold text-sky-100">Daño que conectaste</p>
+        {report.dealt.length === 0 ? (
+          <p className="mt-1 text-xs text-[var(--color-muted)]">Sin golpes limpios.</p>
+        ) : (
+          <ul className="mt-2 flex flex-col gap-1">
+            {report.dealt.map((line) => (
+              <li
+                key={line.moveId}
+                className="flex justify-between gap-3 tabular-nums"
+              >
+                <span>{moveLabel(line.moveId)}</span>
+                <span>{line.damage.toFixed(1)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div
+        className="rounded-md border border-rose-400/40 bg-rose-500/15 p-3 text-sm"
+        data-testid="fight-mail-taken"
+      >
+        <p className="font-semibold text-rose-100">Daño que recibiste</p>
+        {report.taken.length === 0 ? (
+          <p className="mt-1 text-xs text-[var(--color-muted)]">Sin golpes limpios del rival.</p>
+        ) : (
+          <ul className="mt-2 flex flex-col gap-1">
+            {report.taken.map((line) => (
+              <li
+                key={line.moveId}
+                className="flex justify-between gap-3 tabular-nums"
+              >
+                <span>{moveLabel(line.moveId)}</span>
+                <span>{line.damage.toFixed(1)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <Link to={`/evento/${report.eventId}/resultado`} className={LINK}>
+        Ver resultado en pantalla
+      </Link>
+    </>
+  );
+}
+
+function TrainReportBody({ mail }: { mail: TrainMail }) {
+  return (
+    <>
+      <p className="text-sm leading-relaxed" data-testid="mail-body">
+        Informe diario del {mail.payload.localDate}
+        {mail.payload.gameDate
+          ? ` (día de juego ${formatGameDate(mail.payload.gameDate)})`
+          : ""}
+        .
+      </p>
+      <div className="flex flex-col gap-3" data-testid="train-mail-boxers">
+        {mail.payload.boxers.map((b) => (
+          <div
+            key={b.boxerId}
+            className="rounded-md border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm"
+            data-testid={`train-mail-boxer-${b.boxerId}`}
+          >
+            <p className="font-semibold">{b.boxerName}</p>
+            <p className="mt-1 text-xs text-[var(--color-muted)]">
+              {b.sessions.length > 0 ? b.sessions.join(", ") : "Descanso"}
+            </p>
+            {b.statDeltas.length > 0 && (
+              <ul className="mt-2 flex flex-col gap-0.5 text-xs tabular-nums">
+                {b.statDeltas.map((d) => {
+                  const delta = d.to - d.from;
+                  const sign = delta >= 0 ? "+" : "";
+                  return (
+                    <li key={`stat-${d.id}`}>
+                      {STAT_LABELS[d.id] ?? d.id}: {d.from.toFixed(1)}→
+                      {d.to.toFixed(1)} ({sign}
+                      {delta.toFixed(1)})
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {b.skillDeltas.length > 0 && (
+              <ul className="mt-1 flex flex-col gap-0.5 text-xs tabular-nums">
+                {b.skillDeltas.map((d) => {
+                  const delta = d.to - d.from;
+                  const sign = delta >= 0 ? "+" : "";
+                  return (
+                    <li key={`skill-${d.id}`}>
+                      {skillLabel(d.id)}: {d.from.toFixed(1)}→{d.to.toFixed(1)}{" "}
+                      ({sign}
+                      {delta.toFixed(1)})
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {b.aptitudeDeltas.length > 0 && (
+              <ul className="mt-1 flex flex-col gap-0.5 text-xs tabular-nums">
+                {b.aptitudeDeltas.map((d) => {
+                  const delta = d.to - d.from;
+                  const sign = delta >= 0 ? "+" : "";
+                  return (
+                    <li key={`apt-${d.id}`}>
+                      {aptitudeLabel(d.id)}: {d.from.toFixed(1)}→
+                      {d.to.toFixed(1)} ({sign}
+                      {delta.toFixed(1)})
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+      <Link to="/entrenamiento" className={LINK}>
+        Ir a entrenamiento
+      </Link>
+    </>
+  );
+}
 
 const LINK =
   "touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold";
@@ -589,6 +736,10 @@ export function MailDetailPage() {
           {mail.kind === "tutorial" && <TutorialBody mail={mail} />}
 
           {mail.kind === "ojeador" && <ProspectReport mail={mail} />}
+
+          {mail.kind === "pelea" && <FightReportBody mail={mail} />}
+
+          {mail.kind === "entreno" && <TrainReportBody mail={mail} />}
 
           {mail.kind === "informe" && (
             <>

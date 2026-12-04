@@ -184,6 +184,66 @@ export type MarketingMail = MailBase & {
   offer: MarketingOffer;
 };
 
+/** One move line in a post-fight damage report. */
+export type FightMoveDamage = {
+  moveId: string;
+  /** Rounded damage total for the fight. */
+  damage: number;
+};
+
+/** Detailed post-fight report: damage dealt vs taken by move. */
+export type FightReportPayload = {
+  eventId: string;
+  boxerId: string;
+  boxerName: string;
+  rivalName: string;
+  summary: string;
+  /** Damage the player dealt, grouped by own move. */
+  dealt: FightMoveDamage[];
+  /** Damage the rival dealt (taken by the player), grouped by rival move. */
+  taken: FightMoveDamage[];
+};
+
+export type FightMail = MailBase & {
+  kind: "pelea";
+  sender: string;
+  subject: string;
+  report: FightReportPayload;
+};
+
+/** Numeric delta for a training daily report. */
+export type TrainDeltaLine = {
+  id: string;
+  from: number;
+  to: number;
+};
+
+export type TrainBoxerReport = {
+  boxerId: string;
+  boxerName: string;
+  sessions: string[];
+  skillDeltas: TrainDeltaLine[];
+  statDeltas: TrainDeltaLine[];
+  aptitudeDeltas: TrainDeltaLine[];
+};
+
+/** Daily training digest mailed after midnight in the player's timezone. */
+export type TrainMailPayload = {
+  body: string;
+  /** Real calendar date (YYYY-MM-DD) in the player's timezone. */
+  localDate: string;
+  /** In-game date the sessions belonged to, when known. */
+  gameDate?: string;
+  boxers: TrainBoxerReport[];
+};
+
+export type TrainMail = MailBase & {
+  kind: "entreno";
+  sender: string;
+  subject: string;
+  payload: TrainMailPayload;
+};
+
 export type MailItem =
   | OfferMail
   | ReportMail
@@ -194,7 +254,9 @@ export type MailItem =
   | MafiaMail
   | StoryOfferMail
   | TutorialMail
-  | MarketingMail;
+  | MarketingMail
+  | FightMail
+  | TrainMail;
 
 export function marketingMail(
   offer: MarketingOffer,
@@ -297,6 +359,44 @@ export function reportMail(report: WeeklyReport, gymId: string): ReportMail {
     read: false,
     kind: "informe",
     report,
+  };
+}
+
+export function fightMail(
+  report: FightReportPayload,
+  gymId: string,
+  date: string,
+): FightMail {
+  return {
+    id: `pelea:${gymId}:${report.eventId}`,
+    gymId,
+    date,
+    read: false,
+    kind: "pelea",
+    sender: "Corner técnico",
+    subject: `Informe de pelea: ${report.boxerName} vs ${report.rivalName}`,
+    report,
+  };
+}
+
+export function trainMail(
+  payload: TrainMailPayload,
+  gymId: string,
+  date: string,
+): TrainMail {
+  const who =
+    payload.boxers.length === 1
+      ? payload.boxers[0]!.boxerName
+      : `${payload.boxers.length} boxeadores`;
+  return {
+    id: `entreno:${gymId}:${payload.localDate}`,
+    gymId,
+    date,
+    read: false,
+    kind: "entreno",
+    sender: "Staff de entrenamiento",
+    subject: `Informe de entrenamiento · ${who}`,
+    payload,
   };
 }
 

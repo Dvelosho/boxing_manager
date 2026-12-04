@@ -95,6 +95,7 @@ import {
   advanceOffice,
   answerOffer as answerOfferIn,
   emptyMailbox,
+  fightMail,
   markRead,
   marketingMail,
   offerMail,
@@ -103,6 +104,7 @@ import {
   reportMail,
   seedOffers,
   syncAlerts,
+  trainMail,
   unreadCount,
   type Mailbox,
   type Office,
@@ -194,8 +196,22 @@ import {
   withTrainingDefaults,
 } from "../data/boxerTraining";
 import { datedWeights, eatDays, type BoxerFood } from "../data/boxerNutrition";
-import { finalizeDayLogEntry, trainedDayEntry } from "../data/dayReports";
+import {
+  finalizeDayLogEntry,
+  trainMailBodyLines,
+  trainedDayEntry,
+} from "../data/dayReports";
+import { fightReportPayload } from "../data/fightReportMail";
 import { withRivalNames } from "../data/fightHistory";
+import {
+  canFlushDailyTrainMail,
+  detectBrowserTimezone,
+  localDateInTimezone,
+  queueTrainReports,
+  resolvePlayerTimezone,
+  trainBoxerReportFromDayLog,
+  type PendingTrainMail,
+} from "../data/playerTimezone";
 import { rivalDefaultPopularity, seedRivals } from "../data/rivals";
 import type {
   BoxerBodyFields,
@@ -278,6 +294,11 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     scouting: emptyScouting(),
     story: emptyStoryState(),
     tutorial: emptyTutorialState(),
+    playerTimezone: resolvePlayerTimezone({
+      browserTz: detectBrowserTimezone(),
+    }),
+    lastDailyTrainMailOn: null,
+    pendingTrainMail: null,
     updatedAt: now,
   };
 }
@@ -737,6 +758,12 @@ type ManagerState = {
   scouting: ScoutingState;
   /** Mafia loan, popularity offers and temporary story buffs. */
   story: StoryState;
+  /** Player real-world IANA timezone for daily training mails. */
+  playerTimezone: string;
+  /** Real local date of the last daily training mail. */
+  lastDailyTrainMailOn: string | null;
+  /** Training digest waiting for the next local midnight. */
+  pendingTrainMail: PendingTrainMail | null;
   /** Skippable post-onboarding tutorial tournament. */
   tutorial: TutorialState;
   hydrated: boolean;
@@ -750,7 +777,16 @@ type ManagerState = {
     cityId?: string | null;
     logoUrl?: string | null;
     logo?: ManagerGym["logo"];
+    /** Explicit IANA timezone; otherwise browser + country/city. */
+    playerTimezone?: string | null;
   }) => ManagerGym | null;
+  /** Persist / refresh player timezone (browser or country+city). */
+  setPlayerTimezone: (tz: string) => void;
+  /**
+   * Send pending daily train report if local midnight passed in player TZ.
+   * `now` is injectable for tests.
+   */
+  flushDailyTrainMail: (now?: Date) => boolean;
   addBoxer: (input: Omit<ManagerBoxer, "id" | "createdAt" | "isRival" | "wins" | "losses" | "draws" | "difficulty" | keyof BoxerTrainingFields | keyof BoxerEconomyFields | keyof BoxerBodyFields | keyof BoxerNutritionFields> & Partial<BoxerTrainingFields> & Partial<BoxerBodyFields> & {
     wins?: number;
     losses?: number;
@@ -952,6 +988,8 @@ type ManagerState = {
     | { ok: false; reason: string };
   /** Player tapped the calendar T marker — completes the tutorial bubble. */
   discoverTutorialCalendar: () => { ok: true } | { ok: false; reason: string };
+  /** Finish the forced first-sponsor tutorial step. */
+  acknowledgeTutorialSponsor: () => { ok: true } | { ok: false; reason: string };
   /** Sync rival style on fight 2 when the player picks a style. */
   syncTutorialRivalStyle: (
     playerStyle: string,
@@ -1020,6 +1058,9 @@ function commit(
       | "scouting"
       | "story"
       | "tutorial"
+      | "playerTimezone"
+      | "lastDailyTrainMailOn"
+      | "pendingTrainMail"
     >
   >,
 ): boolean {
@@ -1038,6 +1079,9 @@ function commit(
     scouting,
     story,
     tutorial,
+    playerTimezone,
+    lastDailyTrainMailOn,
+    pendingTrainMail,
   } = get();
   // Without a uid, persist would write under a null key and leave React
   // state unchanged — callers (e.g. CreateGymPage) would look like a no-op.
@@ -1061,6 +1105,15 @@ function commit(
     scouting: patch.scouting ?? scouting,
     story: patch.story ?? story,
     tutorial: patch.tutorial ?? tutorial,
+    playerTimezone: patch.playerTimezone ?? playerTimezone,
+    lastDailyTrainMailOn:
+      patch.lastDailyTrainMailOn !== undefined
+        ? patch.lastDailyTrainMailOn
+        : lastDailyTrainMailOn,
+    pendingTrainMail:
+      patch.pendingTrainMail !== undefined
+        ? patch.pendingTrainMail
+        : pendingTrainMail,
     mailbox: withAlertMail(
       patch.mailbox ?? mailbox,
       gymIdOf(nextGym),
@@ -1087,6 +1140,9 @@ function commit(
     scouting: next.scouting,
     story: next.story,
     tutorial: next.tutorial,
+    playerTimezone: next.playerTimezone ?? playerTimezone,
+    lastDailyTrainMailOn: next.lastDailyTrainMailOn ?? null,
+    pendingTrainMail: next.pendingTrainMail ?? null,
   });
   return true;
 }
@@ -1106,6 +1162,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   scouting: emptyScouting(),
   story: emptyStoryState(),
   tutorial: emptyTutorialState(),
+  playerTimezone: resolvePlayerTimezone({
+    browserTz: detectBrowserTimezone(),
+  }),
+  lastDailyTrainMailOn: null,
+  pendingTrainMail: null,
   hydrated: false,
 
   loadForUid: (uid) => {
@@ -1114,6 +1175,14 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const gameTime = snap.gameTime ?? DAY_START_TIME;
     const dayLog = snap.dayLog ?? [];
     const pendingTraining = snap.pendingTraining ?? [];
+    const playerTimezone = resolvePlayerTimezone({
+      existing: snap.playerTimezone,
+      browserTz: detectBrowserTimezone(),
+      countryId: snap.gym?.countryId,
+      cityId: snap.gym?.cityId,
+    });
+    const lastDailyTrainMailOn = snap.lastDailyTrainMailOn ?? null;
+    const pendingTrainMail = snap.pendingTrainMail ?? null;
     set({
       uid,
       gym: snap.gym,
@@ -1129,9 +1198,23 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       scouting: snap.scouting ?? emptyScouting(),
       story: normalizeStoryState(snap.story),
       tutorial: normalizeTutorialState(snap.tutorial),
+      playerTimezone,
+      lastDailyTrainMailOn,
+      pendingTrainMail,
       hydrated: true,
     });
-    persist({ ...snap, gameDate, gameTime, dayLog, pendingTraining });
+    persist({
+      ...snap,
+      gameDate,
+      gameTime,
+      dayLog,
+      pendingTraining,
+      playerTimezone,
+      lastDailyTrainMailOn,
+      pendingTrainMail,
+    });
+    // After hydrate, flush any digest waiting past local midnight.
+    get().flushDailyTrainMail();
   },
 
   clear: () => {
@@ -1150,7 +1233,46 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       scouting: emptyScouting(),
       story: emptyStoryState(),
       tutorial: emptyTutorialState(),
+      playerTimezone: resolvePlayerTimezone({
+        browserTz: detectBrowserTimezone(),
+      }),
+      lastDailyTrainMailOn: null,
+      pendingTrainMail: null,
       hydrated: false,
+    });
+  },
+
+  setPlayerTimezone: (tz) => {
+    const next = tz.trim();
+    if (!next) return;
+    commit(set, get, { playerTimezone: next });
+  },
+
+  flushDailyTrainMail: (now = new Date()) => {
+    const pending = get().pendingTrainMail;
+    const tz = get().playerTimezone;
+    const localDate = localDateInTimezone(now, tz);
+    if (
+      !canFlushDailyTrainMail(pending, localDate, get().lastDailyTrainMailOn)
+    ) {
+      return false;
+    }
+    const gymId = gymIdOf(get().gym);
+    const boxers = pending!.boxers;
+    const mail = trainMail(
+      {
+        body: trainMailBodyLines(boxers),
+        localDate,
+        ...(pending!.gameDate ? { gameDate: pending!.gameDate } : {}),
+        boxers,
+      },
+      gymId,
+      get().gameDate,
+    );
+    return commit(set, get, {
+      mailbox: addMail(get().mailbox, [mail]),
+      pendingTrainMail: null,
+      lastDailyTrainMailOn: localDate,
     });
   },
 
@@ -1167,6 +1289,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       logo: input.logo ?? null,
       createdAt: get().gym?.createdAt ?? new Date().toISOString(),
     };
+    const playerTimezone = resolvePlayerTimezone({
+      existing: input.playerTimezone,
+      browserTz: detectBrowserTimezone(),
+      countryId: input.countryId,
+      cityId: input.cityId,
+    });
     const { sponsorship, mailbox } = get();
     const rekeyed =
       gym.id === previousId
@@ -1184,7 +1312,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
               ),
             },
           };
-    if (!commit(set, get, { gym, ...rekeyed })) return null;
+    if (!commit(set, get, { gym, playerTimezone, ...rekeyed })) return null;
     return gym;
   },
 
@@ -1992,6 +2120,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     // Apply pending plans that start on the new day (no clock jump).
     let pendingTraining = get().pendingTraining;
     let gymState = synced.gymState;
+    let pendingTrainMail = get().pendingTrainMail;
+    const trainLocalDate = localDateInTimezone(
+      new Date(),
+      get().playerTimezone,
+    );
     for (const plan of pendingTraining.filter((p) => p.nextDate === toDate)) {
       const boxer = boxers.find((b) => b.id === plan.boxerId && !b.isRival);
       if (!boxer || plan.days.length === 0) {
@@ -2020,12 +2153,22 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       boxers = boxers.map((b) =>
         b.id === boxer.id ? fromProfile(b, res.profile) : b,
       );
+      const trained = trainedDayEntry(boxer, res.report);
       dayLog = mergeDayLog(dayLog, [
         {
           date: toDate,
-          training: [trainedDayEntry(boxer, res.report)],
+          training: [trained],
         },
       ]);
+      const reportLine = trainBoxerReportFromDayLog(trained);
+      if (reportLine) {
+        pendingTrainMail = queueTrainReports(
+          pendingTrainMail,
+          [reportLine],
+          trainLocalDate,
+          toDate,
+        );
+      }
       pendingTraining = upsertPending(
         pendingTraining,
         rest.length > 0
@@ -2058,6 +2201,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         gameTime,
         dayLog,
         pendingTraining,
+        pendingTrainMail,
         gymState: synced.gymState,
         sponsorship: office.sponsorship,
         mailbox: synced.mailbox,
@@ -2067,6 +2211,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     ) {
       return { ok: false, reason: "Sin sesión activa" };
     }
+    get().flushDailyTrainMail();
     return {
       ok: true,
       gameDate: toDate,
@@ -2231,8 +2376,15 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       }
     }
 
-    // Passive sponsor offer after a relevant fight.
-    {
+    let tutorial = get().tutorial;
+    const fightIndex =
+      tutorial.status === "active" ? fightIndexOfEvent(tutorial, id) : null;
+    const isTutorialFight = fightIndex === 1 || fightIndex === 2;
+    // Tutorial bubble: never advance the normal gameDate for these fights.
+    const freezeDate = isTutorialFight;
+
+    // Passive sponsor offer after a relevant fight (never during tutorial fights).
+    if (!isTutorialFight) {
       const postOffers = offerAfterEvent({
         seedKey: gymId,
         gymId,
@@ -2250,6 +2402,35 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       }
     }
 
+    // Detailed fight report to correo (keeps the on-screen post-fight summary).
+    {
+      const closedEvent = closed.find((e) => e.id === id);
+      const playerName =
+        boxers.find((b) => b.id === event.boxerId)?.name ?? "Boxeador";
+      const rivalName =
+        closedEvent?.result?.rivalName ??
+        rival?.name ??
+        "Rival";
+      const payload = closedEvent
+        ? fightReportPayload(closedEvent, {
+            boxerName: playerName,
+            rivalName,
+          })
+        : null;
+      if (payload) {
+        office = {
+          ...office,
+          mailbox: addMail(office.mailbox, [
+            fightMail(
+              payload,
+              gymId,
+              freezeDate ? get().gameDate : fightDate,
+            ),
+          ]),
+        };
+      }
+    }
+
     let synced = syncStoryWorld({
       story: get().story,
       gymState,
@@ -2258,12 +2439,6 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gymId,
       date: fightDate,
     });
-    let tutorial = get().tutorial;
-    const fightIndex =
-      tutorial.status === "active" ? fightIndexOfEvent(tutorial, id) : null;
-    const isTutorialFight = fightIndex === 1 || fightIndex === 2;
-    // Tutorial bubble: never advance the normal gameDate for these fights.
-    const freezeDate = isTutorialFight;
     if (fightIndex === 1) {
       tutorial = {
         ...tutorial,
@@ -2761,13 +2936,58 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     ) {
       return { ok: false, reason: "Todavía no toca descubrir el calendario" };
     }
+    const gymId = gymIdOf(get().gym);
+    const date = get().gameDate;
+    // Forced first sponsorship mail as the last tutorial step.
+    const postOffers = offerAfterEvent({
+      seedKey: gymId,
+      gymId,
+      date,
+      roster: sponsorRoster(get().boxers),
+      gymPopularity: get().gymState.popularity,
+      contracts: get().sponsorship.contracts,
+      pending: openOffers(get().mailbox, gymId).map((m) => m.offer),
+    });
+    let mailbox = get().mailbox;
+    if (postOffers.length > 0) {
+      mailbox = addMail(mailbox, postOffers.map(offerMail));
+    } else {
+      // Guaranteed drop even if the roster/popularity gate would skip.
+      const forced = seedOffers(
+        { sponsorship: get().sponsorship, mailbox },
+        date,
+        officeContext(gymId, get().boxers, get().gymState),
+      );
+      mailbox = forced.mailbox;
+    }
+    if (
+      !commit(set, get, {
+        mailbox,
+        tutorial: {
+          ...tutorial,
+          status: "active",
+          phase: "sponsor_mail",
+          calendarDiscovered: true,
+          nutritionLocked: false,
+        },
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true };
+  },
+
+  acknowledgeTutorialSponsor: () => {
+    const tutorial = get().tutorial;
+    if (tutorial.status !== "active" || tutorial.phase !== "sponsor_mail") {
+      return { ok: false, reason: "No hay paso de patrocinio pendiente" };
+    }
     if (
       !commit(set, get, {
         tutorial: {
           ...tutorial,
           status: "completed",
           phase: "done",
-          calendarDiscovered: true,
           nutritionLocked: false,
         },
       })
@@ -2958,8 +3178,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const boxers = get().boxers.map((b) =>
       b.id === boxerId ? fromProfile(b, res.profile) : b,
     );
+    const trained = trainedDayEntry(boxer, res.report);
     const dayLog = mergeDayLog(get().dayLog, [
-      { date: fromDate, training: [trainedDayEntry(boxer, res.report)] },
+      { date: fromDate, training: [trained] },
     ]);
     const remaining = days.slice(1);
     const pendingTraining = upsertPending(
@@ -2973,6 +3194,16 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         : null,
       boxerId,
     );
+    const reportLine = trainBoxerReportFromDayLog(trained);
+    const localDate = localDateInTimezone(new Date(), get().playerTimezone);
+    const pendingTrainMail = reportLine
+      ? queueTrainReports(
+          get().pendingTrainMail,
+          [reportLine],
+          localDate,
+          fromDate,
+        )
+      : get().pendingTrainMail;
 
     if (
       !commit(set, get, {
@@ -2980,10 +3211,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         dayLog,
         pendingTraining,
         gymState: paid.state,
+        pendingTrainMail,
       })
     ) {
       return { ok: false, reason: "Sin sesión activa" };
     }
+    get().flushDailyTrainMail();
     return {
       ok: true,
       report,

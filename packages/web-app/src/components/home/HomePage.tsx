@@ -30,6 +30,9 @@ export function HomePage() {
     (s) => s.acknowledgeTutorialPostFight1,
   );
   const discoverTutorialCalendar = useManagerStore((s) => s.discoverTutorialCalendar);
+  const acknowledgeTutorialSponsor = useManagerStore(
+    (s) => s.acknowledgeTutorialSponsor,
+  );
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
   const advanceToNextDay = useManagerStore((s) => s.advanceToNextDay);
   const gymId = useManagerStore((s) => s.gymId());
@@ -310,6 +313,35 @@ export function HomePage() {
         >
           <h2 className="font-display text-lg">Descubrí el calendario</h2>
           <p className="mt-2 text-sm">{tutorialConfig.copy.calendarDiscover}</p>
+        </article>
+      )}
+
+      {tutorial.status === "active" && tutorial.phase === "sponsor_mail" && (
+        <article
+          className="rounded-md border border-brand/40 bg-brand/10 p-4"
+          data-testid="home-tutorial-sponsor"
+        >
+          <h2 className="font-display text-lg">Primer patrocinio</h2>
+          <p className="mt-2 text-sm">{tutorialConfig.copy.sponsorMailTip}</p>
+          <div className="mt-3 flex flex-col gap-2">
+            <Link
+              to="/correo"
+              className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+              data-testid="tutorial-sponsor-mail"
+            >
+              Abrir correo
+            </Link>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                acknowledgeTutorialSponsor();
+                navigate("/");
+              }}
+              data-testid="tutorial-sponsor-done"
+            >
+              Listo, terminé el tutorial
+            </Button>
+          </div>
         </article>
       )}
 

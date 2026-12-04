@@ -36,6 +36,8 @@ export function mailSender(m: MailItem): string {
     case "historia":
     case "tutorial":
     case "marketing":
+    case "pelea":
+    case "entreno":
       return m.sender;
     default:
       return GYM_OFFICE;
@@ -72,6 +74,8 @@ export function mailSubject(m: MailItem): string {
     case "historia":
     case "tutorial":
     case "marketing":
+    case "pelea":
+    case "entreno":
       return m.subject;
   }
 }
@@ -105,5 +109,9 @@ export function mailPreview(m: MailItem): string {
       return m.payload.tournamentLabel;
     case "marketing":
       return m.offer.body.slice(0, 100);
+    case "pelea":
+      return m.report.summary;
+    case "entreno":
+      return m.payload.body.slice(0, 100);
   }
 }

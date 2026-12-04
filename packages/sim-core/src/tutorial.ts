@@ -61,6 +61,7 @@ const TutorialConfigSchema = z.object({
     prizeSubject: z.string(),
     prizeBody: z.string(),
     calendarDiscover: z.string(),
+    sponsorMailTip: z.string(),
     nutritionLocked: z.string(),
     navLocked: z.string(),
     guardStanceExplain: z.string(),
@@ -101,6 +102,7 @@ export type TutorialStatus =
  * train1 → entrenar 2 básicos restantes
  * fight2 → prep / pelea 2 (+ estilo)
  * calendar_discover → forzar tap en calendario T
+ * sponsor_mail → primer correo de patrocinio forzado
  * done → terminado
  */
 export type TutorialPhase =
@@ -111,6 +113,7 @@ export type TutorialPhase =
   | "train1"
   | "fight2"
   | "calendar_discover"
+  | "sponsor_mail"
   | "done"
   // Legacy v1 phases kept for normalize / old saves
   | "intro"
@@ -427,6 +430,7 @@ export function isTutorialNavUnlocked(
     tutorial.phase === "train1" ||
     tutorial.phase === "fight2" ||
     tutorial.phase === "calendar_discover" ||
+    tutorial.phase === "sponsor_mail" ||
     tutorial.phase === "post_fight1"
   );
 }

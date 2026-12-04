@@ -8,6 +8,10 @@ import {
   citiesForCountry,
 } from "../../data/gymLocations";
 import { emptyGymLogo, logoPreviewUrl, type GymLogoSpec } from "../../data/gymLogo";
+import {
+  detectBrowserTimezone,
+  resolvePlayerTimezone,
+} from "../../data/playerTimezone";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
@@ -27,6 +31,16 @@ export function CreateGymPage() {
   const [cityId, setCityId] = useState(cities[0]?.id ?? "");
   const [logo, setLogo] = useState<GymLogoSpec>(() => emptyGymLogo());
   const [error, setError] = useState<string | null>(null);
+  const browserTz = useMemo(() => detectBrowserTimezone(), []);
+  const playerTimezone = useMemo(
+    () =>
+      resolvePlayerTimezone({
+        browserTz,
+        countryId,
+        cityId,
+      }),
+    [browserTz, countryId, cityId],
+  );
 
   function onCountry(next: string) {
     setCountryId(next);
@@ -66,6 +80,7 @@ export function CreateGymPage() {
         cityId,
         logoUrl: preview,
         logo,
+        playerTimezone,
       });
 
       if (!saved) {
@@ -140,6 +155,17 @@ export function CreateGymPage() {
             ))}
           </select>
         </label>
+
+        <p
+          className="rounded-md border border-white/10 bg-white/5 px-3 py-2 text-xs text-[var(--color-muted)]"
+          data-testid="gym-timezone"
+        >
+          Zona horaria para informes diarios:{" "}
+          <span className="font-semibold text-white">{playerTimezone}</span>
+          {browserTz
+            ? " (navegador + país/ciudad)."
+            : " (según país y ciudad)."}
+        </p>
 
         <div>
           <p className="mb-2 text-sm text-[var(--color-muted)]">Logo (3 capas)</p>
