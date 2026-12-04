@@ -45,7 +45,7 @@ vi.mock("../src/hooks/useStorage", () => ({
   }),
 }));
 
-const NAV_LABELS = [
+const SIDE_NAV_LABELS = [
   "Inicio",
   "Correo",
   "Boxeadores",
@@ -55,6 +55,15 @@ const NAV_LABELS = [
   "Tienda",
   "Ojeador",
   "Patrocinadores",
+];
+
+const BOTTOM_NAV_LABELS = [
+  "Inicio",
+  "Entrenamiento",
+  "Boxeadores",
+  "Finanzas",
+  "Tienda",
+  "Pelea",
 ];
 
 function renderShell(path = "/") {
@@ -73,6 +82,7 @@ function renderShell(path = "/") {
 
 describe("App layout mobile-first", () => {
   beforeEach(() => {
+    window.localStorage.clear();
     useManagerStore.setState({
       uid: "u1",
       gym: {
@@ -90,32 +100,51 @@ describe("App layout mobile-first", () => {
     });
   });
 
-  it("renderiza marca, menú lateral español e inicio", () => {
+  it("renderiza marca, barra inferior, menú lateral completo e inicio", () => {
     renderShell("/");
     expect(screen.getByText("Boxing Manager")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Principal" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Inicio" })).toBeInTheDocument();
     expect(screen.getByTestId("menu-toggle")).toBeInTheDocument();
+    expect(screen.getByTestId("sidebar-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("menu-drawer")).toBeInTheDocument();
+    expect(screen.getByTestId("app-bottom-nav")).toBeInTheDocument();
 
-    const nav = screen.getByRole("navigation", { name: "Principal" });
-    for (const label of NAV_LABELS) {
-      expect(nav).toHaveTextContent(label);
+    const sideNav = screen.getByRole("navigation", { name: "Secciones" });
+    for (const label of SIDE_NAV_LABELS) {
+      expect(sideNav).toHaveTextContent(label);
     }
-    expect(nav).not.toHaveTextContent("Gym");
-    expect(nav).not.toHaveTextContent("Nutrición");
+    expect(sideNav).not.toHaveTextContent("Gym");
+    expect(sideNav).not.toHaveTextContent("Nutrición");
 
-    const labels = [...nav.querySelectorAll("a")].map((a) => a.textContent ?? "");
-    expect(labels).toHaveLength(NAV_LABELS.length);
-    expect(labels[0]).toMatch(/Inicio/);
-    expect(labels[1]).toMatch(/Correo/);
-    expect(labels[2]).toMatch(/Boxeadores/);
-    expect(labels[3]).toMatch(/Entrenamiento/);
-    expect(labels[4]).toMatch(/Pelea/);
-    expect(labels[5]).toMatch(/Finanzas/);
-    expect(labels[6]).toMatch(/Tienda/);
-    expect(labels[7]).toMatch(/Ojeador/);
-    expect(labels[8]).toMatch(/Patrocinadores/);
+    const sideLabels = [...sideNav.querySelectorAll("a")].map(
+      (a) => a.textContent ?? "",
+    );
+    expect(sideLabels).toHaveLength(SIDE_NAV_LABELS.length);
+    expect(sideLabels[0]).toMatch(/Inicio/);
+    expect(sideLabels[1]).toMatch(/Correo/);
+    expect(sideLabels[2]).toMatch(/Boxeadores/);
+    expect(sideLabels[3]).toMatch(/Entrenamiento/);
+    expect(sideLabels[4]).toMatch(/Pelea/);
+    expect(sideLabels[5]).toMatch(/Finanzas/);
+    expect(sideLabels[6]).toMatch(/Tienda/);
+    expect(sideLabels[7]).toMatch(/Ojeador/);
+    expect(sideLabels[8]).toMatch(/Patrocinadores/);
+
+    const bottomNav = screen.getByRole("navigation", { name: "Principal" });
+    expect(bottomNav).toHaveAttribute("data-testid", "app-bottom-nav");
+    const bottomLabels = [...bottomNav.querySelectorAll("a")].map(
+      (a) => a.textContent ?? "",
+    );
+    expect(bottomLabels).toHaveLength(BOTTOM_NAV_LABELS.length);
+    expect(bottomLabels[0]).toMatch(/Inicio/);
+    expect(bottomLabels[1]).toMatch(/Entrenamiento/);
+    expect(bottomLabels[2]).toMatch(/Boxeadores/);
+    expect(bottomLabels[3]).toMatch(/Finanzas/);
+    expect(bottomLabels[4]).toMatch(/Tienda/);
+    expect(bottomLabels[5]).toMatch(/Pelea/);
+    expect(bottomNav).not.toHaveTextContent("Correo");
+    expect(bottomNav).not.toHaveTextContent("Ojeador");
+    expect(bottomNav).not.toHaveTextContent("Patrocinadores");
   });
 
   it("abre y cierra el drawer móvil", async () => {
@@ -141,12 +170,33 @@ describe("App layout mobile-first", () => {
     await user.click(screen.getByTestId("menu-toggle"));
     expect(screen.getByTestId("menu-drawer")).toHaveClass("is-open");
 
-    const nav = screen.getByRole("navigation", { name: "Principal" });
-    await user.click(within(nav).getByRole("link", { name: /Finanzas/i }));
+    const sideNav = screen.getByRole("navigation", { name: "Secciones" });
+    await user.click(within(sideNav).getByRole("link", { name: /Finanzas/i }));
     expect(screen.getByTestId("menu-drawer")).not.toHaveClass("is-open");
     expect(
       within(document.querySelector("main")!).getByText("Finanzas"),
     ).toBeInTheDocument();
+  });
+
+  it("colapsa y muestra el sidebar de escritorio", async () => {
+    const user = userEvent.setup();
+    renderShell("/");
+    const shell = screen.getByTestId("app-shell");
+    const toggle = screen.getByTestId("sidebar-toggle");
+
+    expect(shell).not.toHaveClass("sidebar-collapsed");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(toggle);
+    expect(shell).toHaveClass("sidebar-collapsed");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAttribute("aria-label", "Mostrar menú lateral");
+    expect(window.localStorage.getItem("bm-sidebar-collapsed")).toBe("1");
+
+    await user.click(toggle);
+    expect(shell).not.toHaveClass("sidebar-collapsed");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(window.localStorage.getItem("bm-sidebar-collapsed")).toBe("0");
   });
 
   it("durante tutorial offered bloquea secciones excepto Inicio y Correo", () => {
@@ -160,7 +210,8 @@ describe("App layout mobile-first", () => {
     });
     renderShell("/");
 
-    expect(screen.getByRole("link", { name: /Inicio/i })).toBeInTheDocument();
+    const sideNav = screen.getByRole("navigation", { name: "Secciones" });
+    expect(within(sideNav).getByRole("link", { name: /Inicio/i })).toBeInTheDocument();
     expect(screen.getByTestId("mail-link")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-B")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
@@ -170,6 +221,14 @@ describe("App layout mobile-first", () => {
     expect(screen.getByTestId("nav-locked-O")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-R")).toBeInTheDocument();
     expect(screen.getByTestId("tutorial-header-mail-tip")).toBeInTheDocument();
+
+    const bottomNav = screen.getByRole("navigation", { name: "Principal" });
+    expect(within(bottomNav).getByRole("link", { name: /Inicio/i })).toBeInTheDocument();
+    expect(screen.getByTestId("nav-bottom-locked-E")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-bottom-locked-B")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-bottom-locked-F")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-bottom-locked-T")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-bottom-locked-P")).toBeInTheDocument();
   });
 
   it("en fase train1 desbloquea Boxeadores y Entrenamiento", () => {
@@ -184,14 +243,21 @@ describe("App layout mobile-first", () => {
     });
     renderShell("/");
 
-    const nav = screen.getByRole("navigation", { name: "Principal" });
-    expect(within(nav).getByRole("link", { name: /Boxeadores/i })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: /Entrenamiento/i })).toBeInTheDocument();
+    const sideNav = screen.getByRole("navigation", { name: "Secciones" });
+    expect(within(sideNav).getByRole("link", { name: /Boxeadores/i })).toBeInTheDocument();
+    expect(within(sideNav).getByRole("link", { name: /Entrenamiento/i })).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-F")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-T")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-P")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-O")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-R")).toBeInTheDocument();
+
+    const bottomNav = screen.getByRole("navigation", { name: "Principal" });
+    expect(within(bottomNav).getByRole("link", { name: /Boxeadores/i })).toBeInTheDocument();
+    expect(within(bottomNav).getByRole("link", { name: /Entrenamiento/i })).toBeInTheDocument();
+    expect(screen.getByTestId("nav-bottom-locked-F")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-bottom-locked-T")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-bottom-locked-P")).toBeInTheDocument();
   });
 
   it("botón confirmar prep tiene touch target ≥44px", () => {
