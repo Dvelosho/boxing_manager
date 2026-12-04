@@ -283,4 +283,27 @@ describe("class changes", () => {
     });
     expect(short.some((c) => c.id === "pesado")).toBe(false);
   });
+
+  it("contextura blocks class changes outside the build's range", () => {
+    const thin = feasibleClassChanges({
+      currentClass: "ligero",
+      heightCm: 178,
+      age: 24,
+      complexion: "ligera",
+    });
+    expect(thin.some((c) => c.id === "welter" || c.id === "mediano" || c.id === "pesado")).toBe(
+      false,
+    );
+    expect(thin.some((c) => c.id === "pluma")).toBe(true);
+    const strong = feasibleClassChanges({
+      currentClass: "ligero",
+      heightCm: 178,
+      age: 24,
+      complexion: "robusta",
+    });
+    expect(strong.some((c) => c.id === "mosca" || c.id === "gallo" || c.id === "pluma")).toBe(
+      false,
+    );
+    expect(strong.some((c) => c.id === "welter")).toBe(true);
+  });
 });

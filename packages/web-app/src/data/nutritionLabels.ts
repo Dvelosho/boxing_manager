@@ -8,6 +8,7 @@ import {
   type NutritionStop,
 } from "@boxing-manager/sim-core/nutrition";
 import { daysBetween } from "@boxing-manager/sim-core/training";
+import { weighInConfig } from "@boxing-manager/sim-core/weighIn";
 import { formatKg } from "./bodyLabels";
 import type { ManagerBoxer, ManagerEvent } from "./types";
 
@@ -94,14 +95,18 @@ export function weighStatus(
     daysLeft: Math.max(0, daysBetween(gameDate, event.date)),
     projectedKg,
     overKg,
-    makesWeight: overKg <= 0,
+    makesWeight: overKg <= weighInConfig.toleranceKg,
   };
 }
 
 export function weighStatusText(s: WeighStatus): string {
   if (s.limitKg === null) return "Categoría abierta: no hay peso que dar.";
   const need = Math.abs(s.overKg).toFixed(1).replace(".", ",");
-  return s.makesWeight
-    ? `Das el peso con ${need} kg de margen (${formatKg(s.projectedKg)} de ${s.limitKg} kg).`
-    : `Te faltan ${need} kg para dar el peso (${formatKg(s.projectedKg)} de ${s.limitKg} kg).`;
+  if (!s.makesWeight) {
+    return `Te faltan ${need} kg para dar el peso (${formatKg(s.projectedKg)} de ${s.limitKg} kg).`;
+  }
+  if (s.overKg > 0) {
+    return `Das el peso dentro de la tolerancia (${formatKg(s.projectedKg)} de ${s.limitKg} kg).`;
+  }
+  return `Das el peso con ${need} kg de margen (${formatKg(s.projectedKg)} de ${s.limitKg} kg).`;
 }

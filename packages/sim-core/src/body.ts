@@ -45,6 +45,8 @@ const BodyConfigSchema = z.object({
   openCapKg: z.number().positive(),
   /** Generated weights stay this far from the edges of their class (kg). */
   edgeMarginKg: z.number().nonnegative(),
+  /** Generated weights stay within this many kg of the category ideal. */
+  idealBandKg: z.number().positive(),
   /** Boxers still growing are shorter: below `belowAge` the top of the range drops. */
   young: z.object({
     belowAge: z.number().int().positive(),
@@ -59,6 +61,10 @@ const BodyConfigSchema = z.object({
         bmi: RangeSchema,
         /** Relative frequency when a complexion is drawn at random. */
         weight: z.number().positive(),
+        /** Lightest class this build may fight in (inclusive); omit = no floor. */
+        lightestClassId: z.string().min(1).optional(),
+        /** Heaviest class this build may fight in (inclusive); omit = no cap. */
+        heaviestClassId: z.string().min(1).optional(),
       }),
     )
     .min(1),
@@ -111,6 +117,18 @@ export const bodyConfig: BodyConfig = BodyConfigSchema.parse(bodyJson);
   }
   for (const alias of Object.values(bodyConfig.legacyAliases)) {
     if (!ids.includes(alias)) throw new Error(`body.json: alias to unknown class ${alias}`);
+  }
+  for (const c of bodyConfig.complexions) {
+    for (const bound of [c.lightestClassId, c.heaviestClassId]) {
+      if (bound !== undefined && !ids.includes(bound)) {
+        throw new Error(`body.json: ${c.id} references unknown class ${bound}`);
+      }
+    }
+    if (c.lightestClassId && c.heaviestClassId) {
+      const lo = ids.indexOf(c.lightestClassId);
+      const hi = ids.indexOf(c.heaviestClassId);
+      if (lo > hi) throw new Error(`body.json: ${c.id} class bounds are inverted`);
+    }
   }
 }
 
@@ -216,9 +234,19 @@ export function getComplexion(id: string): ComplexionDef {
 }
 
 /**
- * Base weight of a build: mid body mass index of the complexion at that
- * height (or `bmiFraction` between its limits), kept inside the class so a
- * created boxer never starts over its limit.
+ * Category ideal (kg): a safe weigh-in target just inside the class limit.
+ * Open class aims just above the previous limit (no ceiling to make).
+ */
+export function classIdealKg(classId: string): number {
+  return classLimitKg(classId) === null
+    ? classGoalKg(classId, "up")
+    : classGoalKg(classId, "down");
+}
+
+/**
+ * Base weight of a build: body mass index of the complexion at that height
+ * (or `bmiFraction` between its limits), then clamped to ±`idealBandKg` of
+ * the category ideal so a created boxer starts near the weigh-in target.
  */
 export function baseWeight(
   heightCm: number,
@@ -231,8 +259,30 @@ export function baseWeight(
   const m = heightCm / 100;
   const { minKg, maxKg } = classWeightRange(classId);
   const margin = bodyConfig.edgeMarginKg;
+  const band = bodyConfig.idealBandKg;
+  const ideal = classIdealKg(classId);
   const raw = bmi * m * m;
-  return round1(Math.min(maxKg - margin, Math.max(minKg + margin, raw)));
+  const loBand = Math.max(minKg + margin, ideal - band);
+  const hiBand = Math.min(maxKg - margin, ideal + band);
+  const low = Math.min(loBand, hiBand);
+  const high = Math.max(loBand, hiBand);
+  return round1(Math.min(high, Math.max(low, raw)));
+}
+
+/** Weight classes this complexion (contextura) may enter. */
+export function allowedWeightClasses(complexion: string): WeightClassId[] {
+  const def = getComplexion(complexion);
+  const classes = bodyConfig.weightClasses;
+  const ids = classes.map((c) => c.id);
+  const lo = def.lightestClassId ? ids.indexOf(def.lightestClassId) : 0;
+  const hi = def.heaviestClassId ? ids.indexOf(def.heaviestClassId) : ids.length - 1;
+  if (lo < 0 || hi < 0) return ids;
+  return ids.slice(Math.min(lo, hi), Math.max(lo, hi) + 1);
+}
+
+/** Whether this complexion may fight in `classId`. */
+export function complexionAllowsClass(complexion: string, classId: string): boolean {
+  return allowedWeightClasses(complexion).includes(classId);
 }
 
 /**
@@ -279,7 +329,8 @@ export type FeasibleClassChange = {
 };
 
 /**
- * Weight classes a boxer may head to given height/age and healthy BMI bounds.
+ * Weight classes a boxer may head to given height/age, healthy BMI bounds,
+ * and (when set) complexion gates (thin builds stay in lighter classes).
  * Adjacent classes only need a reachable goal weight (previous behaviour).
  * Non-adjacent jumps also require the boxer's height to fit the target class
  * (e.g. tall middleweight → heavy).
@@ -288,14 +339,20 @@ export function feasibleClassChanges(input: {
   currentClass: string;
   heightCm: number;
   age: number;
+  complexion?: string;
 }): FeasibleClassChange[] {
   const current = bodyConfig.weightClasses.findIndex((c) => c.id === input.currentClass);
   if (current < 0) return [];
   const { minKg, maxKg } = weightBounds(input.heightCm);
+  const allowed =
+    input.complexion !== undefined
+      ? new Set(allowedWeightClasses(input.complexion))
+      : null;
   const out: FeasibleClassChange[] = [];
   for (let i = 0; i < bodyConfig.weightClasses.length; i++) {
     if (i === current) continue;
     const def = bodyConfig.weightClasses[i]!;
+    if (allowed && !allowed.has(def.id)) continue;
     const direction: "down" | "up" = i < current ? "down" : "up";
     const steps = Math.abs(i - current);
     if (steps > 1) {
@@ -311,14 +368,19 @@ export function feasibleClassChanges(input: {
 
 /* ------------------------------- generation --------------------------- */
 
-function pickComplexion(rng: RNG): string {
-  const total = bodyConfig.complexions.reduce((a, c) => a + c.weight, 0);
+function pickComplexion(rng: RNG, classId?: string): string {
+  const pool =
+    classId === undefined
+      ? bodyConfig.complexions
+      : bodyConfig.complexions.filter((c) => complexionAllowsClass(c.id, classId));
+  const choices = pool.length > 0 ? pool : bodyConfig.complexions;
+  const total = choices.reduce((a, c) => a + c.weight, 0);
   let roll = rng.next() * total;
-  for (const c of bodyConfig.complexions) {
+  for (const c of choices) {
     roll -= c.weight;
     if (roll < 0) return c.id;
   }
-  return bodyConfig.complexions[bodyConfig.complexions.length - 1]!.id;
+  return choices[choices.length - 1]!.id;
 }
 
 /** A body for a boxer of the class and age, drawn from `rng`. */
@@ -327,7 +389,7 @@ export function randomBody(rng: RNG, classId: string, age: number): BoxerBody {
   const heightCm = Math.round(minCm + rng.next() * (maxCm - minCm));
   const { min, max } = bodyConfig.reach.ratio;
   const reachCm = clampReach(heightCm, heightCm * (min + rng.next() * (max - min)));
-  const complexion = pickComplexion(rng);
+  const complexion = pickComplexion(rng, classId);
   const weightKg = baseWeight(heightCm, complexion, classId, rng.next());
   return { heightCm, reachCm, weightKg, complexion };
 }

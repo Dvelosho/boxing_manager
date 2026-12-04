@@ -1656,10 +1656,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       currentClass: boxer.weightClass,
       heightCm: boxer.heightCm,
       age: boxer.age,
+      complexion: boxer.complexion,
     });
     const option = feasible.find((f) => f.id === targetClass);
     if (!option) {
-      return { ok: false, reason: "Esa categoría no es viable con su altura" };
+      return { ok: false, reason: "Esa categoría no es viable con su contextura o altura" };
     }
     const rankingOpen = openRankingEvents(get().events, id);
     if (rankingOpen.length > 0 && !opts?.confirmLeaveRanking) {

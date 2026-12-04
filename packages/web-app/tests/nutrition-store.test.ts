@@ -108,7 +108,8 @@ describe("plan de nutrición del boxeador", () => {
   });
 
   it("cambiar de plan descarta la meta de categoría; cambiar la calidad no", () => {
-    const b = addBoxer();
+    // Pin media: random bodyForId can roll ligera (~37%), which cannot move up to welter.
+    const b = addBoxer({ heightCm: 175, complexion: "media" });
     const start = store().startClassChange(b.id, "welter");
     expect(start.ok).toBe(true);
     expect(boxerNow(b.id).nutrition).toMatchObject({ plan: "subir", targetClass: "welter" });
@@ -217,6 +218,13 @@ describe("cambio de categoría", () => {
     expect(store().changeWeightClass(b.id, "welter").ok).toBe(false);
   });
 
+  it("rechaza subir de categoría si la contextura es ligera", () => {
+    const b = addBoxer({ heightCm: 178, complexion: "ligera" });
+    const res = store().startClassChange(b.id, "welter");
+    expect(res.ok).toBe(false);
+    expect(store().startClassChange(b.id, "pluma").ok).toBe(true);
+  });
+
   it("bajar de categoría: se llega por peso y recién entonces se confirma", () => {
     const b = addBoxer({ weightClass: "welter" });
     const start = store().startClassChange(b.id, "ligero");
@@ -252,14 +260,15 @@ describe("cambio de categoría", () => {
   });
 
   it("cancelar deja el peso como está y vuelve a mantener", () => {
-    const b = addBoxer();
+    const b = addBoxer({ heightCm: 175, complexion: "media" });
     store().startClassChange(b.id, "welter");
     store().cancelClassChange(b.id);
     expect(boxerNow(b.id).nutrition).toEqual({ plan: "mantener", quality: "basica" });
   });
 
   it("subir de categoría llega a la meta", () => {
-    const b = addBoxer();
+    // Pin media so startClassChange(welter) is not blocked by a ligera roll.
+    const b = addBoxer({ heightCm: 175, complexion: "media" });
     const start = store().startClassChange(b.id, "welter");
     if (!start.ok) throw new Error("reason" in start ? start.reason : start.message);
     expect(start.days).toBeGreaterThan(0);

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   bodyConfig,
+  classIdealKg,
   classLimitKg,
   heightRange,
   reachRange,
@@ -9,6 +10,7 @@ import {
 import { fighterRating, rivalLevel } from "@boxing-manager/sim-core/career";
 import { simulateBout } from "@boxing-manager/sim-core/bout";
 import { rivalsConfig } from "@boxing-manager/sim-core/rivals";
+import { weighInConfig } from "@boxing-manager/sim-core/weighIn";
 import { boutFighter, boutInputFor, startEnergyOf } from "../src/data/fightSetup";
 import { DEFAULT_RIVALS, seedRivals } from "../src/data/rivals";
 import { useManagerStore } from "../src/stores/managerStore";
@@ -47,7 +49,7 @@ function addBoxer(weightClass = "ligero", extra: Record<string, unknown> = {}) {
 describe("cuerpo del boxeador", () => {
   beforeEach(() => seed());
 
-  it("al crear usa altura, alcance y complexión dadas y calcula el peso dentro de la categoría", () => {
+  it("al crear usa altura, alcance y complexión dadas y calcula el peso cerca del ideal", () => {
     const range = heightRange("ligero", 22);
     const b = addBoxer("ligero", { heightCm: range.maxCm, reachCm: reachRange(range.maxCm).maxCm, complexion: "robusta" });
     expect(b.heightCm).toBe(range.maxCm);
@@ -55,6 +57,9 @@ describe("cuerpo del boxeador", () => {
     expect(b.complexion).toBe("robusta");
     expect(weightClassOfWeight(b.weightKg)).toBe("ligero");
     expect(b.weightKg).toBeLessThanOrEqual(classLimitKg("ligero")!);
+    expect(Math.abs(b.weightKg - classIdealKg("ligero"))).toBeLessThanOrEqual(
+      bodyConfig.idealBandKg + 1e-9,
+    );
   });
 
   it("acepta las categorías con la etiqueta antigua y las guarda como id", () => {
@@ -192,6 +197,17 @@ describe("pesaje del evento", () => {
     const b = addBoxer("ligero");
     const e = schedule(b.id, store().rivals()[0]!.id, { weightClass: "welter" });
     expect(e.weightLimit).toEqual({ classId: "welter", rule: "fine" });
+    const res = store().weighInEvent(e.id);
+    expect(res.ok && res.result.outcome).toBe("ok");
+    expect(store().gymState.cash).toBe(5000);
+  });
+
+  it("pelea normal: un exceso dentro de la tolerancia también pasa", () => {
+    const limit = classLimitKg("ligero")!;
+    const near = limit + weighInConfig.toleranceKg;
+    const b = addBoxer("ligero", { weightKg: near, complexion: "media" });
+    expect(b.weightKg).toBe(near);
+    const e = schedule(b.id, store().rivals()[0]!.id, { weightClass: "ligero" });
     const res = store().weighInEvent(e.id);
     expect(res.ok && res.result.outcome).toBe("ok");
     expect(store().gymState.cash).toBe(5000);
