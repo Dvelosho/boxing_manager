@@ -26,6 +26,7 @@ import { resetRitmo, ritmoMax, spendRitmo } from "./ritmo.js";
 import { createRng, type RNG } from "./rng.js";
 import { resolveHit } from "./resolve.js";
 import { initFighterState } from "./stats.js";
+import { normalizeTactic } from "./tactics.js";
 import type {
   Action,
   FighterState,
@@ -345,6 +346,8 @@ function resolveAction(
       phase,
       knockdownRules: rules,
       distance,
+      tacticSelf: normalizeTactic(actor.engine.plan.tactica),
+      tacticRival: normalizeTactic(opponent.engine.plan.tactica),
       ...(combo ? { combo } : {}),
     });
 

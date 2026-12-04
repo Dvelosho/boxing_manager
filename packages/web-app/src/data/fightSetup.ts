@@ -8,6 +8,7 @@ import {
   type BoutFighter,
   type BoutInput,
 } from "@boxing-manager/sim-core/bout";
+import { assignAiTactics } from "@boxing-manager/sim-core/tactics";
 import type { RoundPlan } from "@boxing-manager/sim-core/types";
 import { emptyRoundPlan } from "../stores/preparationStore";
 import type { FightSummary } from "../utils/fightPlayback";
@@ -20,13 +21,17 @@ import type {
   ManagerEvent,
 } from "./types";
 
-/** Plan for every round: first learned stance and guard, slots left to the AI. */
+/** Plan for every round: orthodox + first guard; AI picks per-round tactics. */
 export function defaultPlans(boxer: ManagerBoxer, rounds: number): RoundPlan[] {
-  const plan = emptyRoundPlan(
-    boxer.learnedStances?.[0] ?? "orthodox",
+  const base = emptyRoundPlan(
+    "orthodox",
     boxer.learnedGuards?.[0] ?? "alta",
   );
-  return Array.from({ length: rounds }, () => ({ ...plan }));
+  const plans = Array.from({ length: rounds }, () => ({ ...base }));
+  return assignAiTactics(
+    plans,
+    boxer.style || DEFAULT_BOXER_STYLE,
+  );
 }
 
 function preparedPlans(
@@ -36,7 +41,12 @@ function preparedPlans(
 ): RoundPlan[] {
   const fallback = defaultPlans(boxer, rounds);
   if (!prep) return fallback;
-  return fallback.map((plan, i) => prep.plansByRound[String(i + 1)] ?? plan);
+  return fallback.map((plan, i) => {
+    const fromPrep = prep.plansByRound[String(i + 1)];
+    if (!fromPrep) return plan;
+    // Postura is no longer a player choice — always orthodox for the sim.
+    return { ...fromPrep, postura: "orthodox" };
+  });
 }
 
 export function boutFighter(

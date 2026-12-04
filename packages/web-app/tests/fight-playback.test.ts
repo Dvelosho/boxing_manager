@@ -88,13 +88,16 @@ describe("semilla y reproducibilidad", () => {
     );
     expect(input.rounds).toBe(3);
     expect(input.fighter1.style).toBe("fajador");
-    expect(input.fighter1.plans[0]).toMatchObject({ postura: "southpaw", guardia: "baja", slot1: "hook" });
+    expect(input.fighter1.plans[0]).toMatchObject({ postura: "orthodox", guardia: "baja", slot1: "hook" });
     expect(input.fighter1.plans[1]).toMatchObject({ postura: "orthodox", guardia: "alta", slot1: null });
     expect(input.fighter1.plans[2]).toMatchObject({ guardia: "alta", slot1: "jab" });
     expect(input.fighter1.primaries).toEqual({ fuerza: 60, agilidad: 58, vitalidad: 58 });
     expect(input.fighter2.style).toBe("fajador");
     expect(input.fighter2.primaries.fuerza).toBe(72);
     expect(input.fighter2.plans[0]?.guardia).toBe("alta");
+    expect(["ofensiva", "normal", "defensiva"]).toContain(
+      input.fighter2.plans[0]?.tactica,
+    );
   });
 });
 

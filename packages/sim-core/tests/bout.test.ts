@@ -27,7 +27,8 @@ function plan(guardia = "alta", slot1: string | null = null): RoundPlan {
 const player: BoutFighter = {
   primaries: { fuerza: 55, agilidad: 50, vitalidad: 55 },
   style: "estilista",
-  skills: { jab: 20, cross: 20 },
+  // Skill 50 matches the former flat catalog skill so reach/seed fixtures stay useful.
+  skills: { jab: 50, cross: 50 },
   combosSkill: 10,
   learnedCombos: [],
   plans: [plan("alta", "jab")],
@@ -135,15 +136,16 @@ describe("body in the bout", () => {
   });
 
   it("an equal reach is the same fight as no reach; a different one changes it", () => {
-    const base = simulateBout(input(11, 3));
+    // Seed 3: reach bonus actually flips at least one jab roll (seed 11 no longer does).
+    const base = simulateBout(input(3, 3));
     const equal = simulateBout({
-      ...input(11, 3),
+      ...input(3, 3),
       fighter1: { ...player, reachCm: 180 },
       fighter2: { ...rival, reachCm: 180 },
     });
     expect(equal.eventLog).toEqual(base.eventLog);
     const longer = simulateBout({
-      ...input(11, 3),
+      ...input(3, 3),
       fighter1: { ...player, reachCm: 195 },
       fighter2: { ...rival, reachCm: 175 },
     });

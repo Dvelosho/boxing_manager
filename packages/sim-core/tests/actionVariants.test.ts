@@ -62,6 +62,6 @@ describe("strong / defense action variants", () => {
   });
 
   it("does not require ENGINE_VERSION bump (new action ids only)", () => {
-    expect(ENGINE_VERSION).toBe(2);
+    expect(ENGINE_VERSION).toBe(3);
   });
 });

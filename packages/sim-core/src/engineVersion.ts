@@ -8,13 +8,16 @@
  *  - 1: original engine. A downed boxer could still be hit while the count ran.
  *  - 2: a downed boxer cannot be hit; the standing boxer waits until the
  *       get-up sequence ends (stands, KO or end of round).
+ *  - 3: per-round tactics RPS (ofensiva/normal/defensiva) alter damage,
+ *       accuracy, mitigation and AI scoring; DecisionEngine uses the fighter's
+ *       move skills instead of a flat 50 for punches.
  *
  * Adding purely descriptive events (no RNG draw, no state change, such as
  * COUNTER_HIT and STAGGER) keeps outcomes and does not need a bump.
  *
  * Fights saved before this field existed carry no version and count as 1.
  */
-export const ENGINE_VERSION = 2;
+export const ENGINE_VERSION = 3;
 
 /** Version assumed for fights saved without an `engineVersion`. */
 export const LEGACY_ENGINE_VERSION = 1;

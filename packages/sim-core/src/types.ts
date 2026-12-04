@@ -336,14 +336,21 @@ export const ROUND_PLAN_SLOT_COUNT = 7 as const;
 export const OFFENSE_SLOT_COUNT = 4 as const;
 export const DEFENSE_SLOT_COUNT = 2 as const;
 
+/** Per-round fight tactic (RPS): ofensiva > normal > defensiva > ofensiva. */
+export const TacticIdSchema = z.enum(["ofensiva", "normal", "defensiva"]);
+export type TacticId = z.infer<typeof TacticIdSchema>;
+
 /**
- * Per-round plan: postura, guardia, up to 7 action slots, and optional combo.
+ * Per-round plan: postura (internal default), guardia, tactic, up to 7 action
+ * slots, and optional combo.
  * slot1…slot4 = offense; slot5…slot6 = defense; slot7 = unused (legacy).
  * `combo` = preferred combo id from unlocked learnedCombos (null → AI chooses).
+ * `tactica` = ofensiva | normal | defensiva (default normal).
  * Slots 4–7 and combo default to null so legacy 3-slot plans still parse.
+ * Postura defaults to orthodox — no longer a player choice (Lote 4).
  */
 export const RoundPlanSchema = z.object({
-  postura: z.string().min(1),
+  postura: z.string().min(1).default("orthodox"),
   guardia: z.string().min(1),
   slot1: z.string().min(1).nullable(),
   slot2: z.string().min(1).nullable(),
@@ -353,6 +360,7 @@ export const RoundPlanSchema = z.object({
   slot6: z.string().min(1).nullable().default(null),
   slot7: z.string().min(1).nullable().default(null),
   combo: z.string().min(1).nullable().default(null),
+  tactica: TacticIdSchema.default("normal"),
 });
 export type RoundPlan = z.infer<typeof RoundPlanSchema>;
 

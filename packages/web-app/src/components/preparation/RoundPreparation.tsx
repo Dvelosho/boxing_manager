@@ -10,6 +10,14 @@ import {
 import { canPlaceActionInSlot } from "@boxing-manager/sim-core/preparation";
 import type { RoundPlanSlotKey } from "@boxing-manager/sim-core/types";
 import {
+  assignAiTactics,
+  TACTIC_IDS,
+  tacticBlurb,
+  tacticLabel,
+} from "@boxing-manager/sim-core/tactics";
+import { estimateWinProbability } from "@boxing-manager/sim-core/winProbability";
+import type { TacticId } from "@boxing-manager/sim-core/types";
+import {
   DEFENSE_SLOT_KEYS,
   OFFENSE_SLOT_KEYS,
 } from "@boxing-manager/sim-core/types";
@@ -22,27 +30,28 @@ import {
   type PrepActionOption,
 } from "../../data/prepActions";
 import {
+  emptyRoundPlan,
   isSlotInteractive,
   usePreparationStore,
   type ConfirmedPreparation,
   type PrepFighterCard,
 } from "../../stores/preparationStore";
-import { CREATE_GUARDS, CREATE_STANCES } from "../../data/boxerCreate";
+import { CREATE_GUARDS } from "../../data/boxerCreate";
 import {
   prepRoundTintBackground,
   prepRoundTintToken,
 } from "../../data/prepRoundTint";
 
-const STANCE_LABELS: Record<string, string> = {
-  orthodox: "Ortodoxa",
-  southpaw: "Zurda",
-  peekaboo: "Peek-a-boo",
+const TACTIC_LABELS: Record<TacticId, string> = {
+  ofensiva: tacticLabel("ofensiva"),
+  normal: tacticLabel("normal"),
+  defensiva: tacticLabel("defensiva"),
 };
 
-const STANCE_BLURBS: Record<string, string> = {
-  orthodox: "Derecho adelante · más alcance / defensa de cabeza",
-  southpaw: "Zurdo adelante · sesgo al cuerpo, un poco menos velocidad",
-  peekaboo: "Manos altas · defensa de cabeza alta, menos alcance",
+const TACTIC_BLURBS: Record<TacticId, string> = {
+  ofensiva: tacticBlurb("ofensiva"),
+  normal: tacticBlurb("normal"),
+  defensiva: tacticBlurb("defensiva"),
 };
 
 const GUARD_LABELS: Record<string, string> = {
@@ -320,7 +329,7 @@ function SlotButton({
   );
 }
 
-/** Mobile fight-prep ficha: dual profiles + per-round stance/guard + 4+2+combo. */
+/** Mobile fight-prep ficha: dual profiles + per-round tactic/guard + 4+2+combo. */
 export function RoundPreparation({ onConfirm }: Props) {
   const {
     plan,
@@ -351,6 +360,7 @@ export function RoundPreparation({ onConfirm }: Props) {
   const applyPreset = usePreparationStore((s) => s.applyPreset);
   const clearMoveSlots = usePreparationStore((s) => s.clearMoveSlots);
   const tutorial = usePreparationStore((s) => s.tutorial);
+  const plansByRound = usePreparationStore((s) => s.plansByRound);
 
   const profile = createFighterProfile({
     skills: player.skills,
@@ -367,18 +377,43 @@ export function RoundPreparation({ onConfirm }: Props) {
     learnedCombos: player.learnedCombos,
   });
 
-  const stanceAllow = new Set(CREATE_STANCES.map((s) => s.id));
   const guardAllow = new Set(CREATE_GUARDS.map((g) => g.id));
-  const stanceOptions = player.learnedStances.filter((id) =>
-    stanceAllow.has(id as (typeof CREATE_STANCES)[number]["id"]),
-  );
   const guardOptions = player.learnedGuards.filter((id) =>
     guardAllow.has(id as (typeof CREATE_GUARDS)[number]["id"]),
   );
-  const stanceList =
-    stanceOptions.length > 0 ? stanceOptions : player.learnedStances;
   const guardList =
     guardOptions.length > 0 ? guardOptions : player.learnedGuards;
+
+  const playerPlans = Array.from({ length: totalRounds }, (_, i) => {
+    const p = plansByRound[String(i + 1)];
+    return p
+      ? { ...p, postura: "orthodox" as const }
+      : emptyRoundPlan();
+  });
+  const rivalPlans = assignAiTactics(
+    Array.from({ length: totalRounds }, () =>
+      emptyRoundPlan("orthodox", rival.learnedGuards[0] ?? "alta"),
+    ),
+    rival.style,
+  );
+  const winPreview = estimateWinProbability(
+    {
+      fuerza: player.fuerza,
+      agilidad: player.agilidad,
+      vitalidad: player.vitalidad,
+      skills: player.skills,
+      style: player.style,
+      plans: playerPlans,
+    },
+    {
+      fuerza: rival.fuerza,
+      agilidad: rival.agilidad,
+      vitalidad: rival.vitalidad,
+      skills: rival.skills,
+      style: rival.style,
+      plans: rivalPlans,
+    },
+  );
 
   const pickerKind =
     activeSlotKind === "defense"
@@ -519,14 +554,18 @@ export function RoundPreparation({ onConfirm }: Props) {
 
         <div className="flex flex-col gap-4">
           <OptionGrid
-            label="Postura"
-            options={stanceList}
-            value={plan.postura}
-            labels={STANCE_LABELS}
-            blurbs={STANCE_BLURBS}
-            locked={Boolean(tutorial?.lockStanceGuard)}
-            onPick={(id) => patchCurrentPlan({ postura: id })}
-            testId="stance-picker"
+            label="Táctica"
+            options={[...TACTIC_IDS]}
+            value={plan.tactica ?? "normal"}
+            labels={TACTIC_LABELS}
+            blurbs={TACTIC_BLURBS}
+            onPick={(id) =>
+              patchCurrentPlan({
+                tactica: id as TacticId,
+                postura: "orthodox",
+              })
+            }
+            testId="tactic-picker"
           />
           <OptionGrid
             label="Guardia"
@@ -657,6 +696,15 @@ export function RoundPreparation({ onConfirm }: Props) {
       </div>
 
       <div className="fixed bottom-nav left-0 right-0 z-30 border-t border-white/10 bg-[var(--color-surface)] p-3 lg:static lg:border-0 lg:bg-transparent lg:p-0">
+        <p
+          className="mb-2 text-center text-sm text-[var(--color-muted)]"
+          data-testid="win-percent-preview"
+        >
+          Victoria estimada:{" "}
+          <span className="font-semibold text-white">
+            {winPreview.winPercent.toFixed(0)}%
+          </span>
+        </p>
         <Button
           className="h-16 w-full !min-h-[64px] text-base"
           onClick={confirm}

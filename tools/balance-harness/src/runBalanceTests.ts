@@ -68,6 +68,7 @@ function adaptivePlan(): RoundPlan {
     slot6: null,
     slot7: null,
     combo: null,
+    tactica: "normal",
   };
 }
 

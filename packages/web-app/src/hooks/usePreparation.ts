@@ -23,14 +23,6 @@ export function usePreparation(
   const setPlayerStyle = usePreparationStore((s) => s.setPlayerStyle);
   const confirmFight = usePreparationStore((s) => s.confirmFight);
 
-  const selectStance = useCallback(
-    (postura: string) => {
-      haptic("tap");
-      patchCurrentPlan({ postura });
-    },
-    [patchCurrentPlan],
-  );
-
   const selectGuard = useCallback(
     (guardia: string) => {
       haptic("tap");
@@ -39,15 +31,12 @@ export function usePreparation(
     [patchCurrentPlan],
   );
 
-  const cycleStance = useCallback(
-    (direction: 1 | -1, options: string[]) => {
-      if (options.length === 0) return;
+  const selectTactic = useCallback(
+    (tactica: RoundPlan["tactica"]) => {
       haptic("tap");
-      const idx = Math.max(0, options.indexOf(plan.postura));
-      const next = options[(idx + direction + options.length) % options.length]!;
-      patchCurrentPlan({ postura: next });
+      patchCurrentPlan({ tactica, postura: "orthodox" });
     },
-    [plan.postura, patchCurrentPlan],
+    [patchCurrentPlan],
   );
 
   const cycleGuard = useCallback(
@@ -102,9 +91,8 @@ export function usePreparation(
     totalRounds,
     modalOpen,
     activeSlot,
-    selectStance,
     selectGuard,
-    cycleStance,
+    selectTactic,
     cycleGuard,
     cycleStyle,
     openSlotModal,

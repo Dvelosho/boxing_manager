@@ -258,6 +258,7 @@ export {
   GameEventCategorySchema,
   MatchConfigSchema,
   RoundPlanSchema,
+  TacticIdSchema,
   ROUND_PLAN_SLOT_COUNT,
   ROUND_PLAN_SLOT_KEYS,
   OFFENSE_SLOT_COUNT,
@@ -304,6 +305,7 @@ export {
   type MatchConfig,
   type RoundPlan,
   type RoundPlanSlotKey,
+  type TacticId,
   type MatchEventType,
   type KnockdownRules,
   type KnockdownType,
@@ -311,6 +313,30 @@ export {
   type FightSchedule,
   type PreparationSession,
 } from "./types.js";
+
+export {
+  TACTIC_IDS,
+  isTacticId,
+  normalizeTactic,
+  tacticRelation,
+  tacticCombatMods,
+  tacticLabel,
+  tacticBlurb,
+  chooseAiTactic,
+  withTactic,
+  assignAiTactics,
+  type TacticRelation,
+  type TacticCombatMods,
+} from "./tactics.js";
+
+export {
+  estimateWinProbability,
+  monteCarloWinRate,
+  withPlans,
+  type WinProbFighter,
+  type WinProbEstimate,
+  type MonteCarloWinRate,
+} from "./winProbability.js";
 
 // CombatDistance / PunchTarget runtime types come from distance.ts / targets.ts.
 

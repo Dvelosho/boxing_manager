@@ -45,13 +45,14 @@ export type ConfirmedPreparation = {
   confirmedAt: string;
 };
 
-/** Empty round plan: postura/guardia defaults; action slots + combo null → AI. */
+/** Empty round plan: orthodox postura (internal), guardia, normal tactic; slots null → AI. */
 export function emptyRoundPlan(
   postura = "orthodox",
   guardia = "alta",
+  tactica: RoundPlan["tactica"] = "normal",
 ): RoundPlan {
   return {
-    postura,
+    postura: postura || "orthodox",
     guardia,
     slot1: null,
     slot2: null,
@@ -61,17 +62,17 @@ export function emptyRoundPlan(
     slot6: null,
     slot7: null,
     combo: null,
+    tactica,
   };
 }
 
 function buildPlans(
   rounds: number,
-  postura = "orthodox",
   guardia = "alta",
 ): Record<string, RoundPlan> {
   const out: Record<string, RoundPlan> = {};
   for (let r = 1; r <= rounds; r++) {
-    out[String(r)] = emptyRoundPlan(postura, guardia);
+    out[String(r)] = emptyRoundPlan("orthodox", guardia);
   }
   return out;
 }
@@ -399,24 +400,21 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
     tutorial = null,
   }) => {
     const totalRounds = Math.min(12, Math.max(1, rounds));
-    const postura =
-      tutorial?.defaultStance ??
-      primaryPreset?.plan.postura ??
-      player.learnedStances[0] ??
-      "orthodox";
     const guardia =
       tutorial?.defaultGuard ??
       primaryPreset?.plan.guardia ??
       player.learnedGuards[0] ??
       "alta";
-    let plansByRound = buildPlans(totalRounds, postura, guardia);
+    let plansByRound = buildPlans(totalRounds, guardia);
     if (primaryPreset && !tutorial?.lockStanceGuard) {
       plansByRound = {};
       for (let r = 1; r <= totalRounds; r++) {
         plansByRound[String(r)] = {
           ...emptyRoundPlan(),
           ...primaryPreset.plan,
+          postura: "orthodox",
           combo: primaryPreset.plan.combo ?? null,
+          tactica: primaryPreset.plan.tactica ?? "normal",
         };
       }
     } else if (primaryPreset && tutorial?.lockStanceGuard) {
@@ -425,9 +423,10 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
         plansByRound[String(r)] = {
           ...emptyRoundPlan(),
           ...primaryPreset.plan,
-          postura,
+          postura: "orthodox",
           guardia,
           combo: primaryPreset.plan.combo ?? null,
+          tactica: primaryPreset.plan.tactica ?? "normal",
         };
       }
     }
