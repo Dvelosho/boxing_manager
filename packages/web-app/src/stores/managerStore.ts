@@ -791,7 +791,7 @@ type ManagerState = {
     wins?: number;
     losses?: number;
     draws?: number;
-    /** Moves picked at tutorial first-boxer create. */
+    /** Offensive basics at tutorial first-boxer create (all 4 when fixed). */
     tutorialChosenMoves?: string[];
   }) => ManagerBoxer;
   updateBoxer: (

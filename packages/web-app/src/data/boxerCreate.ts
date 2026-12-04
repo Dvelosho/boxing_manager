@@ -1,6 +1,7 @@
 /**
  * Catalog + helpers for novice boxer creation (web-app).
- * Moves chosen here become the only unlocked options in fight-1 prep.
+ * Create grants fixed starter skills (no pickers); fight-1 prep visibility
+ * still reads tutorial.chosenMoves / basicMoves.
  * Tutorial UX exposes 4 guards + 2 stances from sim-core tutorial config.
  */
 
@@ -19,11 +20,12 @@ export const CREATE_MOVES = [
 export type CreateMoveId = (typeof CREATE_MOVES)[number]["id"];
 
 /**
- * Defensive picks at create — 4 UI labels → real catalog ids (no invented ids).
- * - Evasión → `juegoPies` (defensive; description “Evasión con juego de pies”;
- *   no bare `evasion` action exists)
- * - Juego de pies → `footwork_out` (basic movement; narrator “juego de pies afuera”)
- * - Esquivar → `esquiva`
+ * Defensive catalog ids historically offered at create (labels → real ids).
+ * Create no longer picks among these; starter defense is always `esquiva`.
+ * Kept for scout/copy helpers and older tests.
+ * - Evasión → `juegoPies`
+ * - Juego de pies → `footwork_out`
+ * - Esquivar → `esquiva` (create default)
  * - Clinch → `clinch`
  */
 export const CREATE_DEFENSES = [
@@ -34,6 +36,9 @@ export const CREATE_DEFENSES = [
 ] as const;
 
 export type CreateDefenseId = (typeof CREATE_DEFENSES)[number]["id"];
+
+/** Defensive root granted at create (skill tree: esquiva / evadir). */
+export const CREATE_DEFAULT_DEFENSE: CreateDefenseId = "esquiva";
 
 /** Create-time / tutorial UI guards (4). */
 export const CREATE_GUARDS = [
@@ -62,8 +67,9 @@ export const CREATE_STANCES = [
 
 export type CreateStanceId = (typeof CREATE_STANCES)[number]["id"];
 
-export const CREATE_MOVE_COUNT = 2;
-/** Exactly one defensive move at create. */
+/** @deprecated Pickers removed; create always grants all 4 basics. */
+export const CREATE_MOVE_COUNT = 4;
+/** @deprecated Pickers removed; create always grants esquiva. */
 export const CREATE_DEFENSE_COUNT = 1;
 /** Guards are no longer picked at create; tutorial unlocks the curated 4. */
 export const CREATE_GUARD_COUNT = 0;
@@ -191,6 +197,19 @@ export function skillsFromMoves(
     skills[id] = level;
   }
   return skills;
+}
+
+/**
+ * Fixed starter skills at create: 4 offensive basics + esquiva (evadir) at 20.
+ * Other catalog skills stay absent (= 0 / locked until trained).
+ */
+export function defaultCreateSkills(
+  level = NOVICE_MOVE_SKILL,
+): Record<string, number> {
+  return skillsFromMoves(
+    [...CREATE_MOVES.map((m) => m.id), CREATE_DEFAULT_DEFENSE],
+    level,
+  );
 }
 
 export function togglePick<T extends string>(
