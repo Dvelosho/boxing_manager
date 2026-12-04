@@ -22,6 +22,7 @@ import { EventWeighInPage } from "./components/event/EventWeighInPage";
 import { EventFightPage } from "./components/event/EventFightPage";
 import { EventResultPage } from "./components/event/EventResultPage";
 import { EventReplayPage } from "./components/event/EventReplayPage";
+import { SettingsPage } from "./components/settings/SettingsPage";
 
 export function App() {
   return (
@@ -63,6 +64,7 @@ export function App() {
                 element={<EventResultPage />}
               />
               <Route path="evento/:id/repeticion" element={<EventReplayPage />} />
+              <Route path="configuracion" element={<SettingsPage />} />
             </Route>
           </Route>
 

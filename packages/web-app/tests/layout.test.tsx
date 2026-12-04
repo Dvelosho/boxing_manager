@@ -55,6 +55,7 @@ const SIDE_NAV_LABELS = [
   "Tienda",
   "Ojeador",
   "Patrocinadores",
+  "Configuración",
 ];
 
 const BOTTOM_NAV_LABELS = [
@@ -74,6 +75,7 @@ function renderShell(path = "/") {
           <Route index element={<HomePage />} />
           <Route path="correo" element={<div>Correo</div>} />
           <Route path="finanzas" element={<div>Finanzas</div>} />
+          <Route path="configuracion" element={<div>Configuración</div>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -129,6 +131,7 @@ describe("App layout mobile-first", () => {
     expect(sideLabels[6]).toMatch(/Tienda/);
     expect(sideLabels[7]).toMatch(/Ojeador/);
     expect(sideLabels[8]).toMatch(/Patrocinadores/);
+    expect(sideLabels[9]).toMatch(/Configuración/);
 
     const bottomNav = screen.getByRole("navigation", { name: "Principal" });
     expect(bottomNav).toHaveAttribute("data-testid", "app-bottom-nav");
@@ -145,6 +148,7 @@ describe("App layout mobile-first", () => {
     expect(bottomNav).not.toHaveTextContent("Correo");
     expect(bottomNav).not.toHaveTextContent("Ojeador");
     expect(bottomNav).not.toHaveTextContent("Patrocinadores");
+    expect(bottomNav).not.toHaveTextContent("Configuración");
   });
 
   it("abre y cierra el drawer móvil", async () => {
@@ -214,7 +218,11 @@ describe("App layout mobile-first", () => {
     expect(within(sideNav).getByRole("link", { name: /Inicio/i })).toBeInTheDocument();
     expect(screen.getByTestId("mail-link")).toBeInTheDocument();
     expect(within(sideNav).getByRole("link", { name: /Boxeadores/i })).toBeInTheDocument();
+    expect(
+      within(sideNav).getByRole("link", { name: /Configuración/i }),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId("nav-locked-B")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("nav-locked-A")).not.toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-P")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-F")).toBeInTheDocument();
@@ -226,6 +234,7 @@ describe("App layout mobile-first", () => {
     const bottomNav = screen.getByRole("navigation", { name: "Principal" });
     expect(within(bottomNav).getByRole("link", { name: /Inicio/i })).toBeInTheDocument();
     expect(within(bottomNav).getByRole("link", { name: /Boxeadores/i })).toBeInTheDocument();
+    expect(within(bottomNav).queryByRole("link", { name: /Configuración/i })).toBeNull();
     expect(screen.queryByTestId("nav-bottom-locked-B")).not.toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-E")).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-F")).toBeInTheDocument();

@@ -356,6 +356,8 @@ export function tutorialRouteAllowed(
   const path = pathname.split("?")[0] ?? pathname;
   if (path.startsWith("/correo")) return true;
   if (path.startsWith("/evento/")) return true;
+  // Settings / logout always reachable during the tutorial bubble.
+  if (path.startsWith("/configuracion")) return true;
 
   if (tutorial.status === "offered" || tutorial.phase === "offered") {
     // Keep /boxeadores* so the post-create tip (perfil + correo) can show
@@ -423,6 +425,13 @@ export function tutorialNavItems(): {
       label: "Patrocinadores",
       mark: "R",
       unlockWhen: "never",
+    },
+    // Sidebar/drawer only — not in BOTTOM_NAV_PATHS.
+    {
+      to: "/configuracion",
+      label: "Configuración",
+      mark: "A",
+      unlockWhen: "always",
     },
   ];
 }

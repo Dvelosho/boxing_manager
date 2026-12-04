@@ -1,0 +1,45 @@
+/**
+ * Audio preference stubs (Configuración).
+ * Persist enable/disable for music and SFX; no audio wiring yet.
+ */
+
+const MUSIC_KEY = "bm.musicEnabled";
+const SOUNDS_KEY = "bm.soundsEnabled";
+
+function readFlag(key: string, defaultValue: boolean): boolean {
+  if (typeof window === "undefined") return defaultValue;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return defaultValue;
+    return raw === "1";
+  } catch {
+    return defaultValue;
+  }
+}
+
+function writeFlag(key: string, enabled: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, enabled ? "1" : "0");
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
+/** Whether background music should play when tracks are wired. Default on. */
+export function isMusicEnabled(): boolean {
+  return readFlag(MUSIC_KEY, true);
+}
+
+export function setMusicEnabled(enabled: boolean): void {
+  writeFlag(MUSIC_KEY, enabled);
+}
+
+/** Whether sound effects should play when tracks are wired. Default on. */
+export function isSoundsEnabled(): boolean {
+  return readFlag(SOUNDS_KEY, true);
+}
+
+export function setSoundsEnabled(enabled: boolean): void {
+  writeFlag(SOUNDS_KEY, enabled);
+}

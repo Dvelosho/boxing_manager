@@ -149,6 +149,7 @@ describe("tutorial config v2", () => {
       "Tienda",
       "Ojeador",
       "Patrocinadores",
+      "Configuración",
     ]);
     expect(items.map((i) => i.to)).toEqual([
       "/",
@@ -160,7 +161,10 @@ describe("tutorial config v2", () => {
       "/tienda",
       "/ojeador",
       "/patrocinadores",
+      "/configuracion",
     ]);
+    const settingsItem = items.find((i) => i.to === "/configuracion")!;
+    expect(settingsItem.unlockWhen).toBe("always");
 
     const inactive = emptyTutorialState();
     for (const item of items) {
