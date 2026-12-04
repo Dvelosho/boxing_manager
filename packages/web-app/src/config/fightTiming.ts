@@ -1,7 +1,7 @@
 /**
  * Fight playback pacing (UI only — never touches sim-core results).
  * All durations are real milliseconds at playback speed ×1; faster speeds
- * (×2, ×4) divide them proportionally.
+ * (×2) divide them proportionally.
  */
 
 /** Time each event stays on screen before the next one (was 100 ms). */
@@ -29,7 +29,8 @@ export const NARRATOR_MAX_QUEUE = 3;
 /** React state refresh rate for playback / countdown (Hz). */
 export const PLAYBACK_STATE_HZ = 10;
 
-export const PLAYBACK_SPEEDS = [1, 2, 4] as const;
+/** Speeds exposed in the fight UI (×4 removed — use Adelantar round/pelea). */
+export const PLAYBACK_SPEEDS = [1, 2] as const;
 export const DEFAULT_PLAYBACK_SPEED = 1;
 
 /** Hits in a row (rival never connects in between) that trigger the push-in. */

@@ -218,7 +218,7 @@ export function Narrator({
 
   return (
     <div
-      className="pointer-events-none flex min-h-[4.5rem] w-full flex-col items-stretch gap-1 rounded-sm border border-white/10 bg-black/35 px-2 py-2"
+      className="flex h-24 w-full shrink-0 flex-col items-stretch gap-1 overflow-x-hidden overflow-y-auto rounded-sm border border-white/10 bg-black/35 px-2 py-2"
       data-testid="narrator"
       aria-live="polite"
       aria-label="Narrador"

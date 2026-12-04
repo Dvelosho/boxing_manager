@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { simulateBout, type BoutInput } from "@boxing-manager/sim-core/bout";
 import { weightClassLabel } from "@boxing-manager/sim-core/body";
@@ -6,6 +6,7 @@ import { fightIndexOfEvent } from "@boxing-manager/sim-core/tutorial";
 import { MatchPlayer } from "../match/MatchPlayer";
 import { FightIntro } from "../match/FightIntro";
 import { useManagerStore } from "../../stores/managerStore";
+import { useMatchStore } from "../../stores/matchStore";
 import { boutInputFor, fightEventResult } from "../../data/fightSetup";
 import { isFightReady } from "../../data/fightClock";
 import { buildFightPlayback } from "../../utils/fightPlayback";
@@ -89,6 +90,11 @@ export function EventFightPage() {
 
   const onIntroDone = useCallback(() => setIntroDone(true), []);
 
+  // Keep the warmed-up MatchPlayer paused under the intro (no seek drift).
+  useEffect(() => {
+    if (!introDone) useMatchStore.getState().setPlaying(false);
+  }, [introDone]);
+
   if (!event || !player || !rival || !fight) {
     return <Navigate to="/evento/nuevo" replace />;
   }
@@ -103,40 +109,55 @@ export function EventFightPage() {
     return <Navigate to={`/evento/${event.id}/pesaje`} replace />;
   }
 
-  if (!introDone) {
-    const rankingLabel =
-      event.eventType === "ranking"
-        ? `ranking ${weightClassLabel(player.weightClass)}`
-        : null;
-    return (
-      <FightIntro
-        player={{
-          name: player.name,
-          nickname: player.nickname,
-          ranking: rankingLabel,
-          corner: "azul",
-        }}
-        rival={{
-          name: rival.name,
-          nickname: rival.nickname,
-          ranking: rival.isRival ? "circuito" : null,
-          corner: "roja",
-        }}
-        eventLabel={
-          event.eventType === "ranking" ? "una pelea de ranking" : "una pelea amistosa"
-        }
-        onDone={onIntroDone}
-      />
-    );
-  }
+  const rankingLabel =
+    event.eventType === "ranking"
+      ? `ranking ${weightClassLabel(player.weightClass)}`
+      : null;
 
+  /**
+   * Mount MatchPlayer under the intro (invisible) so Pixi can size the canvas
+   * and load art before the live fight is shown — avoids the desktop black
+   * screen after intro→fight. Playback stays paused until introDone.
+   */
   return (
-    <MatchPlayer
-      eventLog={fight.events}
-      totalRounds={event.rounds}
-      fighterAName={fight.names.a}
-      fighterBName={fight.names.b}
-      onComplete={onComplete}
-    />
+    <div className={`relative ${introDone ? "" : "min-h-[70vh]"}`} data-testid="event-fight-page">
+      <div
+        className={introDone ? undefined : "invisible pointer-events-none"}
+        aria-hidden={introDone ? undefined : true}
+        data-testid="fight-stage"
+        data-ready={introDone ? "true" : "false"}
+      >
+        <MatchPlayer
+          eventLog={fight.events}
+          totalRounds={event.rounds}
+          fighterAName={fight.names.a}
+          fighterBName={fight.names.b}
+          onComplete={onComplete}
+          autoPlay={introDone}
+        />
+      </div>
+      {!introDone ? (
+        <div className="absolute inset-0 z-10">
+          <FightIntro
+            player={{
+              name: player.name,
+              nickname: player.nickname,
+              ranking: rankingLabel,
+              corner: "azul",
+            }}
+            rival={{
+              name: rival.name,
+              nickname: rival.nickname,
+              ranking: rival.isRival ? "circuito" : null,
+              corner: "roja",
+            }}
+            eventLabel={
+              event.eventType === "ranking" ? "una pelea de ranking" : "una pelea amistosa"
+            }
+            onDone={onIntroDone}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 }

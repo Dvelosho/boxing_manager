@@ -2,10 +2,10 @@ import { useEffect, useRef } from "react";
 import { Application, Container, Graphics, Sprite, Text, type Texture } from "pixi.js";
 import type { CombatDistance, GameEvent } from "@boxing-manager/sim-core/types";
 import {
+  advanceAnim,
   applyCue,
   createAnimState,
   eventCues,
-  followUp,
   tickAnim,
   type AnimState,
 } from "./animations";
@@ -122,7 +122,14 @@ export function PixiRenderer({
     for (const side of SIDES) {
       const cue = cues[side];
       const fighter = s[side];
-      fighter.anim = applyCue(fighter.anim, cue.anim, framesOf, cue.next ?? null);
+      fighter.anim = applyCue(
+        fighter.anim,
+        cue.anim,
+        framesOf,
+        cue.next ?? null,
+        cue.queue ?? [],
+      );
+      // Combo announce must not flash; only explicit hit flashes.
       if (cue.flash) fighter.flash = 1;
       if (cue.bleed) fighter.bleed = true;
     }
@@ -147,8 +154,26 @@ export function PixiRenderer({
       resizeTo: host,
     });
     const canvas = app.view as unknown as HTMLCanvasElement;
-    host.appendChild(canvas);
+    if (!host.contains(canvas)) host.appendChild(canvas);
     app.ticker.maxFPS = 60;
+
+    /** Guard against 0×0 canvas after intro→fight mount (desktop black screen). */
+    const forceResize = () => {
+      if (destroyed) return;
+      const w = Math.max(1, Math.floor(host.clientWidth));
+      const h = Math.max(1, Math.floor(host.clientHeight));
+      if (w > 1 && h > 1) {
+        app.renderer.resize(w, h);
+      }
+    };
+    forceResize();
+    const ro =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => forceResize()) : null;
+    ro?.observe(host);
+    const resizeRaf = requestAnimationFrame(() => {
+      forceResize();
+      requestAnimationFrame(forceResize);
+    });
 
     const root = new Container();
     app.stage.addChild(root);
@@ -343,8 +368,8 @@ export function PixiRenderer({
       for (const side of SIDES) {
         const v = s[side];
         v.anim = tickAnim(v.anim, dt);
-        const next = followUp(v.anim);
-        if (next) v.anim = createAnimState(next, framesOf(next));
+        const advanced = advanceAnim(v.anim, framesOf);
+        if (advanced) v.anim = advanced;
         v.flash = Math.max(0, v.flash - realMs / 250);
         v.x = approach(
           v.x,
@@ -425,6 +450,8 @@ export function PixiRenderer({
 
     return () => {
       destroyed = true;
+      cancelAnimationFrame(resizeRaf);
+      ro?.disconnect();
       app.destroy(true, { children: true });
       if (host.contains(canvas)) {
         host.removeChild(canvas);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 import { PixiRenderer } from "../../render/PixiRenderer";
 import { HUD } from "./HUD";
@@ -29,6 +29,12 @@ type Props = {
   fighterBName?: string;
   /** Rounds of the event (friendly 3, ranking 5); shown during breaks. */
   totalRounds?: number;
+  /**
+   * When true, playback starts (or resumes) automatically. Used after the
+   * fight intro so the ring is already warm and the fight advances without a
+   * manual Play tap.
+   */
+  autoPlay?: boolean;
 };
 
 const SPEEDS: readonly PlaybackSpeed[] = PLAYBACK_SPEEDS;
@@ -62,8 +68,9 @@ export function MatchPlayer({
   fighterAName = "Tú",
   fighterBName = "Rival",
   totalRounds,
+  autoPlay = false,
 }: Props) {
-  const { playing, speed, seekIndex, currentEvent, progress, rest, skipRest, down, slowMo } =
+  const { playing, speed, seekIndex, currentEvent, progress, rest, skipRest, skipToNextRound, skipToFightEnd, down, slowMo } =
     useMatch(eventLog, onComplete);
   const reduced = usePrefersReducedMotion();
   const [vibration, setVibration] = useState(() => !isReduceVibration());
@@ -72,6 +79,11 @@ export function MatchPlayer({
   const togglePlaying = useMatchStore((s) => s.togglePlaying);
   const setSpeed = useMatchStore((s) => s.setSpeed);
   const setSeekIndex = useMatchStore((s) => s.setSeekIndex);
+  const setPlaying = useMatchStore((s) => s.setPlaying);
+
+  useEffect(() => {
+    if (autoPlay) setPlaying(true);
+  }, [autoPlay, setPlaying]);
 
   const names = { a: fighterAName, b: fighterBName };
   const baseHud =
@@ -111,6 +123,8 @@ export function MatchPlayer({
     [currentEvent],
   );
 
+  const comboActive = currentEvent?.type === "combo";
+
   return (
     <section className="flex w-full flex-col gap-3" data-testid="match-player">
       <div className={`relative ${major ? "ring-2 ring-amber-400" : ""}`}>
@@ -127,6 +141,14 @@ export function MatchPlayer({
             />
           </CountZoom>
         </StreakZoom>
+        {comboActive ? (
+          <div
+            className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-sm border border-white/25 bg-black/75 px-3 py-1 font-display text-sm font-semibold uppercase tracking-[0.2em] text-[#f5f5f7]"
+            data-testid="combo-label"
+          >
+            COMBO
+          </div>
+        ) : null}
         {counting && down ? (
           <RefereeCount
             count={down.count}
@@ -164,7 +186,7 @@ export function MatchPlayer({
 
       <HUD hud={hud} />
 
-      <div className="flex items-center justify-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
         <Button
           aria-label={playing ? "Pausa" : "Reproducir"}
           className="!h-16 !w-16 !min-h-[64px] !min-w-[64px] rounded-full text-xl"
@@ -188,6 +210,28 @@ export function MatchPlayer({
             </Button>
           ))}
         </div>
+        <Button
+          variant="secondary"
+          className="!min-h-touch px-3 text-sm"
+          data-testid="skip-round"
+          onClick={() => {
+            haptic("tap");
+            skipToNextRound();
+          }}
+        >
+          Adelantar round
+        </Button>
+        <Button
+          variant="secondary"
+          className="!min-h-touch px-3 text-sm"
+          data-testid="skip-fight"
+          onClick={() => {
+            haptic("tap");
+            skipToFightEnd();
+          }}
+        >
+          Adelantar pelea
+        </Button>
       </div>
 
       {canVibrate ? (
