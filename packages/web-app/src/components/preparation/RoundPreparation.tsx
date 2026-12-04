@@ -28,6 +28,10 @@ import {
   type PrepFighterCard,
 } from "../../stores/preparationStore";
 import { CREATE_GUARDS, CREATE_STANCES } from "../../data/boxerCreate";
+import {
+  prepRoundTintBackground,
+  prepRoundTintToken,
+} from "../../data/prepRoundTint";
 
 const STANCE_LABELS: Record<string, string> = {
   orthodox: "Ortodoxa",
@@ -477,161 +481,178 @@ export function RoundPreparation({ onConfirm }: Props) {
       </div>
 
       <div
-        className="flex items-center justify-between gap-2 border-y border-white/10 py-1"
-        data-testid="round-nav"
+        className="-mx-1 flex flex-col gap-4 rounded-md px-2 py-3 transition-[background-color] duration-200"
+        style={{ backgroundColor: prepRoundTintBackground(round) }}
+        data-testid="round-tint-panel"
+        data-round={round}
+        data-round-tint={prepRoundTintToken(round)}
       >
-        <button
-          type="button"
-          className="touch-target flex min-w-[48px] items-center justify-center text-2xl font-bold disabled:opacity-30"
-          aria-label="Round anterior"
-          disabled={round <= 1}
-          onClick={goPrevRound}
-        >
-          ‹
-        </button>
-        <h2 className="font-display text-xl tracking-wide">
-          Round {round}
-          <span className="ml-2 text-sm font-body text-[var(--color-muted)]">
-            / {totalRounds}
-          </span>
-        </h2>
-        <button
-          type="button"
-          className="touch-target flex min-w-[48px] items-center justify-center text-2xl font-bold disabled:opacity-30"
-          aria-label="Round siguiente"
-          disabled={round >= totalRounds}
-          onClick={goNextRound}
-        >
-          ›
-        </button>
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <OptionGrid
-          label="Postura"
-          options={stanceList}
-          value={plan.postura}
-          labels={STANCE_LABELS}
-          blurbs={STANCE_BLURBS}
-          locked={Boolean(tutorial?.lockStanceGuard)}
-          onPick={(id) => patchCurrentPlan({ postura: id })}
-          testId="stance-picker"
-        />
-        <OptionGrid
-          label="Guardia"
-          options={guardList}
-          value={plan.guardia}
-          labels={GUARD_LABELS}
-          blurbs={GUARD_BLURBS}
-          locked={Boolean(tutorial?.lockStanceGuard)}
-          onPick={(id) => patchCurrentPlan({ guardia: id })}
-          testId="guard-picker"
-        />
-      </div>
-
-      <div className="flex flex-wrap gap-2" data-testid="preset-actions">
-        {availablePresets.map((p) => (
-          <Button
-            key={p.id}
-            variant="secondary"
-            className="!min-h-touch text-xs"
-            onClick={() => applyPreset(p)}
-          >
-            Usar {p.name}
-          </Button>
-        ))}
-        <Button
-          variant="secondary"
-          className="!min-h-touch text-xs"
-          onClick={clearMoveSlots}
-          data-testid="clear-slots"
-        >
-          Reiniciar a vacío
-        </Button>
-      </div>
-
-      <div>
-        <h2 className="mb-2 font-display text-base tracking-wide">Ofensivos</h2>
-        <p className="mb-2 text-xs text-[var(--color-muted)]">
-          4 slots de golpes aprendidos. Cada movimiento como máximo una vez.
-        </p>
         <div
-          className="flex gap-2 overflow-x-auto pb-1"
-          data-testid="offense-slots"
+          className="flex items-center justify-between gap-2 border-y border-white/10 py-1"
+          data-testid="round-nav"
         >
-          {OFFENSE_SLOT_KEYS.map((key, i) => {
-            const n = i + 1;
-            const locked = !isSlotInteractive(key, tutorial);
-            return (
-              <SlotButton
-                key={key}
-                label={`O${n}`}
-                value={plan[key]}
-                locked={locked}
-                onClick={() => openSlotModal(n, "offense")}
-                ariaLabel={`Elegir golpe ofensivo slot ${n}`}
-                testId={locked ? `slot-locked-offense-${n}` : `offense-slot-${n}`}
-              />
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        <h2 className="mb-2 font-display text-base tracking-wide">Defensivos</h2>
-        <p className="mb-2 text-xs text-[var(--color-muted)]">
-          2 slots de evasión / clinch / juego de pies aprendidos.
-        </p>
-        <div
-          className="flex gap-2 overflow-x-auto pb-1"
-          data-testid="defense-slots"
-        >
-          {DEFENSE_SLOT_KEYS.map((key, i) => {
-            const n = i + 1;
-            const slotNumber = 5 + i;
-            const locked = !isSlotInteractive(key, tutorial);
-            return (
-              <SlotButton
-                key={key}
-                label={`D${n}`}
-                value={plan[key]}
-                locked={locked}
-                onClick={() => openSlotModal(slotNumber, "defense")}
-                ariaLabel={`Elegir movimiento defensivo slot ${n}`}
-                testId={
-                  locked ? `slot-locked-defense-${n}` : `defense-slot-${n}`
-                }
-              />
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        <h2 className="mb-2 font-display text-base tracking-wide">Combo</h2>
-        <p className="mb-2 text-xs text-[var(--color-muted)]">
-          Elige un combo desbloqueado (no se arma a mano).
-        </p>
-        <div className="flex gap-2 overflow-x-auto pb-1" data-testid="combo-slot-row">
           <button
             type="button"
-            disabled={!comboEnabled}
-            className="flex h-[72px] min-w-[88px] shrink-0 flex-col items-center justify-center rounded-md border border-dashed border-amber-300/50 bg-amber-500/10 px-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
-            onClick={() => openComboModal()}
-            aria-label="Elegir combo"
-            data-testid="combo-slot"
+            className="touch-target flex min-w-[48px] items-center justify-center text-2xl font-bold disabled:opacity-30"
+            aria-label="Round anterior"
+            disabled={round <= 1}
+            onClick={goPrevRound}
           >
-            <span className="text-[10px] text-amber-200/80">Combo</span>
-            <span className="mt-1 max-w-full truncate px-1 text-[10px]">
-              {!comboEnabled
-                ? "Bloq."
-                : comboName
-                  ? comboName
-                  : unlockedCombos.length === 0
-                    ? "Sin combos"
-                    : "—"}
-            </span>
+            ‹
           </button>
+          <h2 className="font-display text-xl tracking-wide">
+            Round {round}
+            <span className="ml-2 text-sm font-body text-[var(--color-muted)]">
+              / {totalRounds}
+            </span>
+          </h2>
+          <button
+            type="button"
+            className="touch-target flex min-w-[48px] items-center justify-center text-2xl font-bold disabled:opacity-30"
+            aria-label="Round siguiente"
+            disabled={round >= totalRounds}
+            onClick={goNextRound}
+          >
+            ›
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <OptionGrid
+            label="Postura"
+            options={stanceList}
+            value={plan.postura}
+            labels={STANCE_LABELS}
+            blurbs={STANCE_BLURBS}
+            locked={Boolean(tutorial?.lockStanceGuard)}
+            onPick={(id) => patchCurrentPlan({ postura: id })}
+            testId="stance-picker"
+          />
+          <OptionGrid
+            label="Guardia"
+            options={guardList}
+            value={plan.guardia}
+            labels={GUARD_LABELS}
+            blurbs={GUARD_BLURBS}
+            locked={Boolean(tutorial?.lockStanceGuard)}
+            onPick={(id) => patchCurrentPlan({ guardia: id })}
+            testId="guard-picker"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-2" data-testid="preset-actions">
+          {availablePresets.map((p) => (
+            <Button
+              key={p.id}
+              variant="secondary"
+              className="!min-h-touch text-xs"
+              onClick={() => applyPreset(p)}
+            >
+              Usar {p.name}
+            </Button>
+          ))}
+          <Button
+            variant="secondary"
+            className="!min-h-touch text-xs"
+            onClick={clearMoveSlots}
+            data-testid="clear-slots"
+          >
+            Reiniciar a vacío
+          </Button>
+        </div>
+
+        <div>
+          <h2 className="mb-2 font-display text-base tracking-wide">
+            Ofensivos
+          </h2>
+          <p className="mb-2 text-xs text-[var(--color-muted)]">
+            4 slots de golpes aprendidos. Cada movimiento como máximo una vez.
+          </p>
+          <div
+            className="flex gap-2 overflow-x-auto pb-1"
+            data-testid="offense-slots"
+          >
+            {OFFENSE_SLOT_KEYS.map((key, i) => {
+              const n = i + 1;
+              const locked = !isSlotInteractive(key, tutorial);
+              return (
+                <SlotButton
+                  key={key}
+                  label={`O${n}`}
+                  value={plan[key]}
+                  locked={locked}
+                  onClick={() => openSlotModal(n, "offense")}
+                  ariaLabel={`Elegir golpe ofensivo slot ${n}`}
+                  testId={
+                    locked ? `slot-locked-offense-${n}` : `offense-slot-${n}`
+                  }
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <h2 className="mb-2 font-display text-base tracking-wide">
+            Defensivos
+          </h2>
+          <p className="mb-2 text-xs text-[var(--color-muted)]">
+            2 slots de evasión / clinch / juego de pies aprendidos.
+          </p>
+          <div
+            className="flex gap-2 overflow-x-auto pb-1"
+            data-testid="defense-slots"
+          >
+            {DEFENSE_SLOT_KEYS.map((key, i) => {
+              const n = i + 1;
+              const slotNumber = 5 + i;
+              const locked = !isSlotInteractive(key, tutorial);
+              return (
+                <SlotButton
+                  key={key}
+                  label={`D${n}`}
+                  value={plan[key]}
+                  locked={locked}
+                  onClick={() => openSlotModal(slotNumber, "defense")}
+                  ariaLabel={`Elegir movimiento defensivo slot ${n}`}
+                  testId={
+                    locked ? `slot-locked-defense-${n}` : `defense-slot-${n}`
+                  }
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <h2 className="mb-2 font-display text-base tracking-wide">Combo</h2>
+          <p className="mb-2 text-xs text-[var(--color-muted)]">
+            Elige un combo desbloqueado (no se arma a mano).
+          </p>
+          <div
+            className="flex gap-2 overflow-x-auto pb-1"
+            data-testid="combo-slot-row"
+          >
+            <button
+              type="button"
+              disabled={!comboEnabled}
+              className="flex h-[72px] min-w-[88px] shrink-0 flex-col items-center justify-center rounded-md border border-dashed border-amber-300/50 bg-amber-500/10 px-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
+              onClick={() => openComboModal()}
+              aria-label="Elegir combo"
+              data-testid="combo-slot"
+            >
+              <span className="text-[10px] text-amber-200/80">Combo</span>
+              <span className="mt-1 max-w-full truncate px-1 text-[10px]">
+                {!comboEnabled
+                  ? "Bloq."
+                  : comboName
+                    ? comboName
+                    : unlockedCombos.length === 0
+                      ? "Sin combos"
+                      : "—"}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 

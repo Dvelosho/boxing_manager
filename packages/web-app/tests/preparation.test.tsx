@@ -61,6 +61,29 @@ describe("RoundPreparation", () => {
     expect(usePreparationStore.getState().plan.postura).toBe("southpaw");
   });
 
+  it("cambia el tinte de fondo por round desde la sección Round", async () => {
+    const user = userEvent.setup();
+    render(<RoundPreparation />);
+
+    const panel = screen.getByTestId("round-tint-panel");
+    expect(panel).toHaveAttribute("data-round", "1");
+    expect(panel).toHaveAttribute("data-round-tint", "round-1");
+    const tint1 = panel.style.backgroundColor;
+    expect(tint1).toBeTruthy();
+    expect(within(panel).getByTestId("round-nav")).toBeInTheDocument();
+    expect(within(panel).getByTestId("offense-slots")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Round siguiente/i }));
+    expect(panel).toHaveAttribute("data-round", "2");
+    expect(panel).toHaveAttribute("data-round-tint", "round-2");
+    expect(panel.style.backgroundColor).not.toBe(tint1);
+
+    await user.click(screen.getByRole("button", { name: /Round siguiente/i }));
+    expect(panel).toHaveAttribute("data-round", "3");
+    expect(panel).toHaveAttribute("data-round-tint", "round-3");
+    expect(panel.style.backgroundColor).not.toBe(tint1);
+  });
+
   it("permite cambiar estilo activo del jugador", async () => {
     const user = userEvent.setup();
     render(<RoundPreparation />);

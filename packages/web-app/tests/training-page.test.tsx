@@ -101,13 +101,24 @@ describe("TrainingPage", () => {
     expect(screen.getByTestId("training-tab-nutricion")).toBeInTheDocument();
   });
 
-  it("secciones Stats / Movimientos / Postura y árboles con nodos bloqueados", async () => {
+  it("subnav de entrada Stats / Movimientos / Guardia/postura y árboles", async () => {
     const user = userEvent.setup();
     seed(null);
     const b = useManagerStore.getState().roster()[0]!;
     renderPage(`/entrenamiento?boxeador=${b.id}`);
 
-    expect(screen.getByTestId("training-sections")).toBeInTheDocument();
+    const subnav = screen.getByTestId("training-sections");
+    expect(subnav).toBeInTheDocument();
+    expect(within(subnav).getByRole("tab", { name: "Stats" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(
+      within(subnav).getByRole("tab", { name: "Movimientos" }),
+    ).toBeInTheDocument();
+    expect(
+      within(subnav).getByRole("tab", { name: "Guardia/postura" }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("training-section-body-stats")).toBeInTheDocument();
     expect(screen.getByTestId("stat-row-fuerza")).toBeInTheDocument();
 
@@ -129,6 +140,17 @@ describe("TrainingPage", () => {
     expect(screen.getByTestId("training-section-body-postura")).toBeInTheDocument();
     expect(screen.getByTestId("stance-row-orthodox")).toBeInTheDocument();
     expect(screen.getByTestId("guard-row-alta")).toBeInTheDocument();
+  });
+
+  it("abre Guardia/postura desde ?seccion=postura al entrar", () => {
+    seed(null);
+    const b = useManagerStore.getState().roster()[0]!;
+    renderPage(`/entrenamiento?boxeador=${b.id}&seccion=postura`);
+    expect(screen.getByTestId("training-section-postura")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByTestId("training-section-body-postura")).toBeInTheDocument();
   });
 
   it("bloquea agregar sesiones si ya hay entrenamiento en curso hoy", async () => {

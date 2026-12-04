@@ -12,12 +12,19 @@ import {
 import { SkillTreesPanel } from "./SkillTreesPanel";
 
 export const TRAINING_SECTIONS = [
-  { id: "stats", label: "Stats básicos" },
+  { id: "stats", label: "Stats" },
   { id: "movimientos", label: "Movimientos" },
-  { id: "postura", label: "Postura / guardia" },
+  { id: "postura", label: "Guardia/postura" },
 ] as const;
 
 export type TrainingSectionId = (typeof TRAINING_SECTIONS)[number]["id"];
+
+export function parseTrainingSection(
+  value: string | null | undefined,
+): TrainingSectionId {
+  const match = TRAINING_SECTIONS.find((s) => s.id === value);
+  return match?.id ?? "stats";
+}
 
 type Props = {
   section: TrainingSectionId;
@@ -47,10 +54,10 @@ export function TrainingSectionNav({
   onSectionChange: (id: TrainingSectionId) => void;
 }) {
   return (
-    <div
+    <nav
       role="tablist"
       aria-label="Áreas de entrenamiento"
-      className="grid grid-cols-3 gap-1 rounded-md bg-white/5 p-1"
+      className="grid grid-cols-3 gap-1 rounded-md border border-white/10 bg-white/5 p-1"
       data-testid="training-sections"
     >
       {TRAINING_SECTIONS.map((s) => (
@@ -70,7 +77,7 @@ export function TrainingSectionNav({
           {s.label}
         </button>
       ))}
-    </div>
+    </nav>
   );
 }
 
@@ -83,7 +90,7 @@ export function TrainingSectionBody({ section, profile }: Props) {
         aria-labelledby="train-stats-section-title"
       >
         <h2 id="train-stats-section-title" className="font-display text-lg">
-          Stats básicos
+          Stats
         </h2>
         <p className="mt-1 text-xs text-[var(--color-muted)]">
           Pesas (fuerza), cuerda (agilidad) y cardio (vitalidad) en el plan de
@@ -135,7 +142,7 @@ export function TrainingSectionBody({ section, profile }: Props) {
       aria-labelledby="train-posture-section-title"
     >
       <h2 id="train-posture-section-title" className="font-display text-lg">
-        Postura / guardia
+        Guardia/postura
       </h2>
       <p className="mt-1 text-xs text-[var(--color-muted)]">
         Sombra para posturas; sparring o drills para guardias.
