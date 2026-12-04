@@ -63,3 +63,20 @@ export function roundAt(log: GameEvent[], index: number): number {
   }
   return 1;
 }
+
+/**
+ * Index of the next `round_start` after `index`, or the last event when the
+ * current round is the final one (Adelantar round → end of fight).
+ */
+export function nextRoundSeekIndex(log: readonly GameEvent[], index: number): number {
+  if (log.length === 0) return 0;
+  for (let i = Math.max(0, index) + 1; i < log.length; i++) {
+    if (log[i]?.type === "round_start") return i;
+  }
+  return log.length - 1;
+}
+
+/** Index of the last event (match_end / fight result). */
+export function fightEndSeekIndex(log: readonly GameEvent[]): number {
+  return Math.max(0, log.length - 1);
+}

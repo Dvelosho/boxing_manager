@@ -10,6 +10,8 @@ import {
 import { downCountAt, downHoldMs, downSequenceAt, isSlowMoAt, type DownCountState } from "../utils/downCount";
 import {
   eventHoldMs,
+  fightEndSeekIndex,
+  nextRoundSeekIndex,
   roundBreakAt,
   type RoundBreakInfo,
 } from "../utils/playbackTiming";
@@ -148,6 +150,22 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
     }
   }, [playing]);
 
+  /** Jump to the next round_start (or fight end if this is the last round). */
+  const skipToNextRound = useCallback(() => {
+    if (eventLog.length === 0) return;
+    skipRequested.current = false;
+    setSeekIndex(nextRoundSeekIndex(eventLog, seekIndex));
+    if (!playing) useMatchStore.getState().setPlaying(true);
+  }, [eventLog, playing, seekIndex, setSeekIndex]);
+
+  /** Jump to the last event and finish the fight as soon as the hold elapses. */
+  const skipToFightEnd = useCallback(() => {
+    if (eventLog.length === 0) return;
+    setSeekIndex(fightEndSeekIndex(eventLog));
+    skipRequested.current = true;
+    if (!playing) useMatchStore.getState().setPlaying(true);
+  }, [eventLog, playing, setSeekIndex]);
+
   let rest: RoundRest | null = null;
   if (roundBreak && breakKey !== null) {
     const elapsedMs =
@@ -168,6 +186,8 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
     progress: eventLog.length ? seekIndex / (eventLog.length - 1 || 1) : 0,
     rest,
     skipRest,
+    skipToNextRound,
+    skipToFightEnd,
     down: downState,
     slowMo: isSlowMoAt(eventLog, seekIndex),
   };

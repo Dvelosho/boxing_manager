@@ -28,14 +28,25 @@ export type AnimState = {
   done: boolean;
   /** State to play when this one ends instead of `idle`. */
   next: FighterAnim | null;
+  /** Extra punches to play after `anim` (combo sequences). */
+  queue: FighterAnim[];
 };
 
 export function createAnimState(
   anim: FighterAnim = "idle",
   frames: number = ANIM_STATES[anim].frames,
   next: FighterAnim | null = null,
+  queue: readonly FighterAnim[] = [],
 ): AnimState {
-  return { anim, frames: Math.max(1, frames), frame: 0, elapsedMs: 0, done: false, next };
+  return {
+    anim,
+    frames: Math.max(1, frames),
+    frame: 0,
+    elapsedMs: 0,
+    done: false,
+    next,
+    queue: [...queue],
+  };
 }
 
 /** Base-time length of a non-looping state: its frames or its minimum, whichever is longer. */
@@ -61,14 +72,33 @@ export function tickAnim(state: AnimState, dtMs: number): AnimState {
 
 /**
  * State after `state` finished, or null when it keeps going (loops, holds
- * without a queued state, or still running).
+ * without a queued state, or still running). Combo queues play before `next`.
  */
 export function followUp(state: AnimState): FighterAnim | null {
   if (!state.done) return null;
   const end = ANIM_STATES[state.anim].end;
-  if (end === "idle") return state.next ?? "idle";
+  if (end === "idle") {
+    if (state.queue.length > 0) return state.queue[0]!;
+    return state.next ?? "idle";
+  }
   if (end === "hold") return state.next;
   return null;
+}
+
+/**
+ * Builds the next `AnimState` after `followUp` (preserves remaining combo
+ * queue). Returns null when the current state should keep going.
+ */
+export function advanceAnim(
+  state: AnimState,
+  framesOf: (anim: FighterAnim) => number,
+): AnimState | null {
+  const next = followUp(state);
+  if (!next) return null;
+  if (state.queue.length > 0 && next === state.queue[0]) {
+    return createAnimState(next, framesOf(next), state.next, state.queue.slice(1));
+  }
+  return createAnimState(next, framesOf(next));
 }
 
 const PUNCH_ANIM: Record<string, FighterAnim> = {
@@ -107,6 +137,8 @@ export type FighterCue = {
   anim?: FighterAnim;
   /** State queued after `anim` ends instead of idle (get-up → wobble). */
   next?: FighterAnim;
+  /** Further punches after `anim` (combo); played before `next`. */
+  queue?: FighterAnim[];
   flash?: boolean;
   bleed?: boolean;
 };
@@ -202,6 +234,24 @@ export function eventCues(
       }
     }
   }
+  if (event.type === "combo") {
+    const comboAttacker =
+      sideOfFighter(event.data?.attackerId, ids) ??
+      sideOfFighter(event.target, ids);
+    if (comboAttacker) {
+      const punches = Array.isArray(event.data?.punches)
+        ? (event.data.punches as unknown[])
+        : [];
+      const sequence = punches.map((id) => punchAnim(id));
+      const first = sequence[0] ?? "jab";
+      // Sequence of punches + COMBO label in the UI; no hit flash on announce.
+      cues[comboAttacker] = {
+        anim: first,
+        queue: sequence.slice(1),
+        flash: false,
+      };
+    }
+  }
   if (event.type === "CUT" && target) cues[target].bleed = true;
   if (event.type === "round_start") {
     cues.reset = true;
@@ -244,6 +294,7 @@ export function applyCue(
   cueAnim: FighterAnim | undefined,
   framesOf: (anim: FighterAnim) => number,
   next: FighterAnim | null = null,
+  queue: readonly FighterAnim[] = [],
 ): AnimState {
   if (!cueAnim) return current;
   const down = DOWN_ANIMS.has(current.anim);
@@ -252,7 +303,7 @@ export function applyCue(
   }
   if (down && cueAnim === "defeat") return current;
   if (current.anim === "ko" && cueAnim === "down_loop") return current;
-  const state = createAnimState(cueAnim, framesOf(cueAnim), next);
+  const state = createAnimState(cueAnim, framesOf(cueAnim), next, queue);
   if (cueAnim === "ko" && down) {
     return tickAnim(state, animDurationMs("ko", state.frames));
   }

@@ -60,11 +60,12 @@ describe("temblor del lienzo y velocidad de las animaciones", () => {
     expect(last().shake).toBe(false);
   });
 
-  it("la velocidad elegida llega al renderer (las animaciones van a ×4)", async () => {
+  it("la velocidad elegida llega al renderer (las animaciones van a ×2)", async () => {
     mockReducedMotion(false);
     render(<MatchPlayer eventLog={decisionLog(1)} totalRounds={1} />);
-    await userEvent.click(screen.getByRole("button", { name: "×4" }));
-    expect(last().speed).toBe(4);
+    expect(screen.queryByRole("button", { name: "×4" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "×2" }));
+    expect(last().speed).toBe(2);
     expect(last().eventKey).toBe(0);
   });
 });

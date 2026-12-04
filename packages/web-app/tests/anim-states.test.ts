@@ -7,9 +7,11 @@ import {
   type FighterAnim,
 } from "../src/render/animStates";
 import {
+  advanceAnim,
   animDurationMs,
   applyCue,
   createAnimState,
+  eventCues,
   followUp,
   tickAnim,
 } from "../src/render/animations";
@@ -124,5 +126,46 @@ describe("aplicar un cue al estado actual", () => {
   it("usa la cantidad de fotogramas del arte cargado", () => {
     const s = applyCue(createAnimState("idle"), "hook", () => 1);
     expect(s.frames).toBe(1);
+  });
+});
+
+describe("combo: secuencia de golpes sin flash", () => {
+  const frames = (a: FighterAnim) => ANIM_STATES[a].frames;
+
+  it("eventCues arma la cola de golpes del combo sin flash", () => {
+    const cues = eventCues({
+      type: "combo",
+      target: "fighter1",
+      highlight: "major",
+      data: {
+        attackerId: "fighter1",
+        punches: ["jab", "cross", "hook"],
+        name: "Uno-dos-gancho",
+      },
+    });
+    expect(cues.a).toMatchObject({
+      anim: "jab",
+      queue: ["cross", "hook"],
+      flash: false,
+    });
+    expect(cues.b.anim).toBeUndefined();
+    expect(cues.a.flash).toBe(false);
+  });
+
+  it("advanceAnim reproduce jab → cross → hook y luego idle", () => {
+    let s = applyCue(createAnimState("idle"), "jab", frames, null, ["cross", "hook"]);
+    expect(s.anim).toBe("jab");
+    s = tickAnim(s, animDurationMs("jab", s.frames));
+    expect(followUp(s)).toBe("cross");
+    s = advanceAnim(s, frames)!;
+    expect(s.anim).toBe("cross");
+    expect(s.queue).toEqual(["hook"]);
+    s = tickAnim(s, animDurationMs("cross", s.frames));
+    s = advanceAnim(s, frames)!;
+    expect(s.anim).toBe("hook");
+    expect(s.queue).toEqual([]);
+    s = tickAnim(s, animDurationMs("hook", s.frames));
+    s = advanceAnim(s, frames)!;
+    expect(s.anim).toBe("idle");
   });
 });
