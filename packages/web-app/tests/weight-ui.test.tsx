@@ -216,7 +216,7 @@ describe("pesaje", () => {
   it("con sobrepeso en un amistoso: multa, menos energía y sigue a la pelea", async () => {
     const user = userEvent.setup();
     const b = addBoxer("welter", { heightCm: 185, complexion: "robusta" });
-    const e = event(b.id, { weightClass: "ligero" });
+    const e = event(b.id, { weightClass: "ligero", allowWeightMiss: true });
     const cash = store().gymState.cash;
     renderAt(`/evento/${e.id}/pesaje`);
     expect(screen.getByTestId("weigh-in-limit")).toHaveTextContent(/Ligero/);
@@ -232,7 +232,10 @@ describe("pesaje", () => {
   it("en un torneo con sobrepeso: no pelea y pierde la inscripción", async () => {
     const user = userEvent.setup();
     const b = addBoxer("welter", { heightCm: 185, complexion: "robusta" });
-    const e = event(b.id, { specialEventId: "torneo_novatos" });
+    const e = event(b.id, {
+      specialEventId: "torneo_novatos",
+      allowWeightMiss: true,
+    });
     renderAt(`/evento/${e.id}/pesaje`);
     await user.click(screen.getByTestId("weigh-in-button"));
     expect(screen.getByTestId("weigh-in-result")).toHaveAttribute("data-outcome", "withdrawn");

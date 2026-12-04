@@ -90,6 +90,10 @@
       "types": "./dist/championships.d.ts",
       "import": "./dist/championships.js"
     },
+    "./eventWeight": {
+      "types": "./dist/eventWeight.d.ts",
+      "import": "./dist/eventWeight.js"
+    },
     "./moveMatchups": {
       "types": "./dist/moveMatchups.d.ts",
       "import": "./dist/moveMatchups.js"

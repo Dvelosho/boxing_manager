@@ -57,8 +57,10 @@ describe("championships listing", () => {
 
   it("novatos window is daysUntilStart then windowDays", () => {
     const w = novatosWindow("2026-03-02");
-    expect(w.startsOn).toBe("2026-03-05");
-    expect(w.endsOn).toBe("2026-03-07");
+    const lead = championshipsConfig.novatos.daysUntilStart;
+    expect(lead).toBeGreaterThanOrEqual(14);
+    expect(w.startsOn).toBe("2026-03-16");
+    expect(w.endsOn).toBe("2026-03-18");
     expect(novatosEligible(boxer({ popularity: 20 }))).toBe(true);
     expect(novatosEligible(boxer({ popularity: 40 }))).toBe(false);
   });

@@ -215,7 +215,10 @@ describe("pesaje del evento", () => {
 
   it("pelea normal con sobrepeso: pelea con multa y menos energía", () => {
     const b = addBoxer("welter", { heightCm: 185, complexion: "robusta" });
-    const e = schedule(b.id, store().rivals()[0]!.id, { weightClass: "ligero" });
+    const e = schedule(b.id, store().rivals()[0]!.id, {
+      weightClass: "ligero",
+      allowWeightMiss: true,
+    });
     const res = store().weighInEvent(e.id);
     if (!res.ok) throw new Error(res.reason);
     expect(res.result.outcome).toBe("fined");
@@ -234,7 +237,10 @@ describe("pesaje del evento", () => {
 
   it("el pesaje se hace una sola vez: repetirlo no cobra otra multa", () => {
     const b = addBoxer("welter", { heightCm: 185, complexion: "robusta" });
-    const e = schedule(b.id, store().rivals()[0]!.id, { weightClass: "ligero" });
+    const e = schedule(b.id, store().rivals()[0]!.id, {
+      weightClass: "ligero",
+      allowWeightMiss: true,
+    });
     store().weighInEvent(e.id);
     const cash = store().gymState.cash;
     const again = store().weighInEvent(e.id);
@@ -247,6 +253,17 @@ describe("pesaje del evento", () => {
     useManagerStore.setState({
       boxers: store().boxers.map((x) => (x.id === b.id ? { ...x, popularity: 100 } : x)),
     });
+    expect(() =>
+      store().createEvent({
+        date: "2026-03-10",
+        eventType: "friendly",
+        boxerId: b.id,
+        rivalId: store().rivals()[0]!.id,
+        specialEventId: "torneo_novatos",
+        weightClass: "pesado",
+      }),
+    ).toThrow(/peso/i);
+
     const e = store().createEvent({
       date: "2026-03-10",
       eventType: "friendly",
@@ -254,6 +271,7 @@ describe("pesaje del evento", () => {
       rivalId: store().rivals()[0]!.id,
       specialEventId: "torneo_novatos",
       weightClass: "pesado",
+      allowWeightMiss: true,
     });
     expect(e.weightLimit).toEqual({ classId: "ligero", rule: "strict" });
     const cash = store().gymState.cash;
@@ -270,6 +288,57 @@ describe("pesaje del evento", () => {
       finishedAt: "2026-03-10",
     });
     expect(store().getBoxer(b.id)!.wins).toBe(0);
+  });
+
+  it("inscripción de torneo aplica plan sensible y bloquea si el plazo no alcanza", () => {
+    const welter = addBoxer("welter", { heightCm: 175, complexion: "media" });
+    useManagerStore.setState({
+      boxers: store().boxers.map((x) =>
+        x.id === welter.id ? { ...x, popularity: 10 } : x,
+      ),
+    });
+    const listing = {
+      id: "torneo_novatos",
+      kind: "novatos" as const,
+      label: "Torneo de novatos",
+      description: "",
+      eventType: "friendly" as const,
+      rounds: 3,
+      eligible: true,
+      locked: false,
+      lockReason: null,
+      specialEventId: "torneo_novatos",
+    };
+    const ok = store().enrollInListing({
+      listing,
+      boxerId: welter.id,
+      rivalId: store().rivals()[0]!.id,
+    });
+    expect(ok.ok).toBe(true);
+    if (!ok.ok) throw new Error(ok.reason);
+    expect(ok.planApplied).toBe(true);
+    expect(store().getBoxer(welter.id)!.nutrition.plan).toBe("bajar");
+    expect(ok.event.date).toBe("2026-03-16");
+    expect(ok.event.weightLimit).toEqual({ classId: "ligero", rule: "strict" });
+
+    const mediano = addBoxer("mediano", {
+      name: "Pesado Medio",
+      heightCm: 180,
+      complexion: "robusta",
+    });
+    useManagerStore.setState({
+      boxers: store().boxers.map((x) =>
+        x.id === mediano.id ? { ...x, popularity: 10 } : x,
+      ),
+    });
+    const blocked = store().enrollInListing({
+      listing,
+      boxerId: mediano.id,
+      rivalId: store().rivals()[0]!.id,
+    });
+    expect(blocked.ok).toBe(false);
+    if (blocked.ok) throw new Error("expected block");
+    expect(blocked.reason).toMatch(/peso/i);
   });
 });
 

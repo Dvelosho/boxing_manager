@@ -3,12 +3,15 @@
   "novatos": {
     "id": "torneo_novatos",
     "bracketSize": 4,
-    "daysUntilStart": 3,
+    "daysUntilStart": 14,
     "windowDays": 3,
     "maxPopularity": 25,
     "noFatigueUntilEnd": true,
     "noInjuryUntilEnd": true,
     "npcLevel": "novato"
+  },
+  "weightGate": {
+    "specialMinLeadDays": 14
   },
   "ranking": {
     "weeklyFight": true,

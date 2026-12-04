@@ -30,6 +30,13 @@ import {
   resolveWeighIn,
   weightLimitFor,
 } from "@boxing-manager/sim-core/weighIn";
+import { assessEventWeight } from "@boxing-manager/sim-core/eventWeight";
+import {
+  assessListingWeight,
+  enrollmentFightDate,
+  enrollmentWeightLimit,
+  type EventListing,
+} from "@boxing-manager/sim-core/championships";
 import {
   generateRivalBatch,
   rivalsConfig,
@@ -843,11 +850,22 @@ type ManagerState = {
   weighInEvent: (
     id: string,
   ) => { ok: true; result: StoredWeighIn } | { ok: false; reason: string };
-  /** Change the food plan and/or quality of a boxer (a new plan drops the weight goal). */
+  /** Change the food plan and/or quality of a boxer. Pass goalKg when setting a cut/gain. */
   setNutrition: (
     id: string,
-    patch: Partial<Pick<Nutrition, "plan" | "quality">>,
+    patch: Partial<Pick<Nutrition, "plan" | "quality" | "goalKg" | "targetClass">>,
   ) => { ok: true } | { ok: false; reason: string };
+  /**
+   * Enroll a boxer in an Events-tab listing: weight gate, optional sensible
+   * nutrition plan, fight date, then createEvent.
+   */
+  enrollInListing: (input: {
+    listing: EventListing;
+    boxerId: string;
+    rivalId: string;
+  }) =>
+    | { ok: true; event: ManagerEvent; notice: string; planApplied: boolean }
+    | { ok: false; reason: string };
   /** Head for another feasible class: sets the plan and the goal weight. */
   startClassChange: (
     id: string,
@@ -916,6 +934,11 @@ type ManagerState = {
     rounds?: number;
     boxerId: string;
     rivalId: string;
+    /**
+     * Skip the enrollment weight gate (tests / rare admin). Normal UI never
+     * sets this — impossible cuts must fail with a clear Spanish error.
+     */
+    allowWeightMiss?: boolean;
     specialEventId?: string;
     /** Weight class limit of a normal fight; tournaments bring their own. */
     weightClass?: string;
@@ -1623,20 +1646,127 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     }
     const boxer = get().boxers.find((b) => b.id === id);
     if (!boxer || boxer.isRival) return { ok: false, reason: "Boxeador no encontrado" };
-    const planChanged = patch.plan !== undefined && patch.plan !== boxer.nutrition.plan;
     const next = normalizeNutrition({
       plan: patch.plan ?? boxer.nutrition.plan,
       quality: patch.quality ?? boxer.nutrition.quality,
-      ...(planChanged || boxer.nutrition.goalKg === undefined
-        ? {}
-        : {
-            goalKg: boxer.nutrition.goalKg,
-            ...(boxer.nutrition.targetClass ? { targetClass: boxer.nutrition.targetClass } : {}),
-          }),
+      ...(patch.goalKg !== undefined
+        ? {
+            goalKg: patch.goalKg,
+            ...(patch.targetClass
+              ? { targetClass: patch.targetClass }
+              : boxer.nutrition.targetClass
+                ? { targetClass: boxer.nutrition.targetClass }
+                : {}),
+          }
+        : patch.plan !== undefined && patch.plan !== boxer.nutrition.plan
+          ? {}
+          : boxer.nutrition.goalKg !== undefined
+            ? {
+                goalKg: boxer.nutrition.goalKg,
+                ...(boxer.nutrition.targetClass
+                  ? { targetClass: boxer.nutrition.targetClass }
+                  : {}),
+              }
+            : {}),
     });
     const boxers = get().boxers.map((b) => (b.id === id ? { ...b, nutrition: next } : b));
     if (!commit(set, get, { boxers })) return { ok: false, reason: "Sin sesión activa" };
     return { ok: true };
+  },
+
+  enrollInListing: (input) => {
+    const boxer = get().boxers.find((b) => b.id === input.boxerId);
+    if (!boxer || boxer.isRival) return { ok: false, reason: "Boxeador no encontrado" };
+    const { listing } = input;
+    if (listing.locked || !listing.eligible) {
+      return { ok: false, reason: listing.lockReason ?? "No cumples los requisitos" };
+    }
+    if (listing.kind === "ranking") {
+      const block = rankingEntryBlock(boxer);
+      if (block) return { ok: false, reason: block };
+    }
+
+    const gameDate = get().gameDate;
+    const assessment = assessListingWeight(
+      listing,
+      {
+        heightCm: boxer.heightCm,
+        weightKg: boxer.weightKg,
+        age: boxer.age,
+        weightClass: boxer.weightClass,
+        weightDate: boxer.weightDate,
+        nutrition: boxer.nutrition,
+      },
+      gameDate,
+    );
+    if (assessment?.status === "impossible") {
+      return { ok: false, reason: assessment.message };
+    }
+
+    let planApplied = false;
+    if (assessment?.status === "needs_plan" && assessment.recommended) {
+      const applied = get().setNutrition(boxer.id, assessment.recommended);
+      if (!applied.ok) return applied;
+      planApplied = true;
+    }
+
+    const date = enrollmentFightDate(listing.kind, gameDate, assessment);
+    const weightLimit = enrollmentWeightLimit(listing, boxer.weightClass);
+    // Re-check with the final date (specials may stretch lead beyond the default).
+    if (weightLimit) {
+      const finalDays = Math.max(0, daysBetween(gameDate, date));
+      const finalCheck = assessEventWeight({
+        body: {
+          heightCm: boxer.heightCm,
+          weightKg: get().getBoxer(boxer.id)!.weightKg,
+          age: boxer.age,
+          weightClass: boxer.weightClass,
+          weightDate: get().getBoxer(boxer.id)!.weightDate,
+          nutrition: get().getBoxer(boxer.id)!.nutrition,
+        },
+        limit: weightLimit,
+        fromDate: gameDate,
+        daysAvailable: finalDays,
+      });
+      if (finalCheck.status === "impossible") {
+        return { ok: false, reason: finalCheck.message };
+      }
+      if (finalCheck.status === "needs_plan" && finalCheck.recommended && !planApplied) {
+        const applied = get().setNutrition(boxer.id, finalCheck.recommended);
+        if (!applied.ok) return applied;
+        planApplied = true;
+      }
+    }
+
+    try {
+      const event = get().createEvent({
+        date,
+        eventType: listing.eventType,
+        rounds: listing.rounds,
+        boxerId: boxer.id,
+        rivalId: input.rivalId,
+        ...(listing.specialEventId ? { specialEventId: listing.specialEventId } : {}),
+        // Own-class limit when the special has none (verano / ranking).
+        ...(!listing.specialEventId || !getSpecialEvent(listing.specialEventId)?.weightClass
+          ? { weightClass: boxer.weightClass }
+          : {}),
+      });
+      const nov = listing.kind === "novatos" ? ` Empieza el ${date}.` : "";
+      const planNote = planApplied
+        ? ` Plan de nutrición aplicado para llegar a ${assessment?.targetKg?.toFixed(1).replace(".", ",") ?? "?"} kg.`
+        : "";
+      return {
+        ok: true,
+        event,
+        notice: `Inscrito en ${listing.label}.${nov}${planNote}`,
+        planApplied,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        reason: err instanceof Error ? err.message : "No se pudo inscribir",
+      };
+    }
   },
 
   startClassChange: (id, targetClass, opts) => {
@@ -1968,8 +2098,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       ? getSpecialEvent(input.specialEventId)
       : undefined;
     const eventType = special?.eventType ?? input.eventType;
+    const boxer = get().boxers.find((b) => b.id === input.boxerId);
     if (eventType === "ranking") {
-      const boxer = get().boxers.find((b) => b.id === input.boxerId);
       const block = rankingEntryBlock(boxer);
       if (block) throw new Error(block);
     }
@@ -1980,6 +2110,26 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       ...(special ? { specialEventId: special.id } : {}),
       ...(input.weightClass ? { weightClass: input.weightClass } : {}),
     });
+    if (weightLimit && boxer && !boxer.isRival && !input.allowWeightMiss) {
+      const gameDate = get().gameDate;
+      const daysAvailable = Math.max(0, daysBetween(gameDate, input.date));
+      const check = assessEventWeight({
+        body: {
+          heightCm: boxer.heightCm,
+          weightKg: boxer.weightKg,
+          age: boxer.age,
+          weightClass: boxer.weightClass,
+          weightDate: boxer.weightDate,
+          nutrition: boxer.nutrition,
+        },
+        limit: weightLimit,
+        fromDate: gameDate,
+        daysAvailable,
+      });
+      if (check.status === "impossible") {
+        throw new Error(check.message);
+      }
+    }
     // Same-day fights default to "now" so prep can start immediately; future
     // dates default to the evening card time (21:00).
     const time =
