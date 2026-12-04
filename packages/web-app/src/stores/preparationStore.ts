@@ -69,10 +69,11 @@ export function emptyRoundPlan(
 function buildPlans(
   rounds: number,
   guardia = "alta",
+  tactica: RoundPlan["tactica"] = "normal",
 ): Record<string, RoundPlan> {
   const out: Record<string, RoundPlan> = {};
   for (let r = 1; r <= rounds; r++) {
-    out[String(r)] = emptyRoundPlan("orthodox", guardia);
+    out[String(r)] = emptyRoundPlan("orthodox", guardia, tactica);
   }
   return out;
 }
@@ -137,8 +138,14 @@ export type PrepTutorialOpts = {
   guardStanceHint: string | null;
   /** Combo slot tutorial hint. */
   comboHint: string | null;
+  /** Táctica locked hint (fight 1) or RPS tip (fight 2). */
+  tacticHint: string | null;
   /** Lock stance/guard to the tutorial defaults (fight 1). */
   lockStanceGuard: boolean;
+  /** Lock táctica UI; value forced to fixedTactic. */
+  lockTactic: boolean;
+  /** Forced tactic when lockTactic (fight 1 = defensiva). */
+  fixedTactic: RoundPlan["tactica"];
   defaultStance: string;
   defaultGuard: string;
 };
@@ -289,10 +296,21 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   },
 
   patchCurrentPlan: (patch) => {
-    const { round, plansByRound } = get();
+    const { round, plansByRound, tutorial } = get();
     const key = String(round);
     const prev = plansByRound[key] ?? emptyRoundPlan();
-    const nextPlan = { ...prev, ...patch };
+    const nextPatch = { ...patch };
+    if (tutorial?.lockTactic) {
+      nextPatch.tactica = tutorial.fixedTactic ?? "defensiva";
+    }
+    if (tutorial?.lockStanceGuard) {
+      nextPatch.guardia = tutorial.defaultGuard;
+      nextPatch.postura = "orthodox";
+    }
+    if (tutorial && !tutorial.comboSlotEnabled) {
+      nextPatch.combo = null;
+    }
+    const nextPlan = { ...prev, ...nextPatch };
     const nextMap = { ...plansByRound, [key]: nextPlan };
     set({ plansByRound: nextMap, plan: nextPlan });
   },
@@ -351,12 +369,22 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   setAvailablePresets: (availablePresets) => set({ availablePresets }),
 
   applyPreset: (preset) => {
-    const { round, plansByRound, totalRounds } = get();
+    const { round, plansByRound, totalRounds, tutorial } = get();
     const nextMap = { ...plansByRound };
     nextMap[String(round)] = {
       ...emptyRoundPlan(),
       ...preset.plan,
-      combo: preset.plan.combo ?? null,
+      postura: "orthodox",
+      guardia: tutorial?.lockStanceGuard
+        ? tutorial.defaultGuard
+        : (preset.plan.guardia ?? "alta"),
+      combo:
+        tutorial && !tutorial.comboSlotEnabled
+          ? null
+          : (preset.plan.combo ?? null),
+      tactica: tutorial?.lockTactic
+        ? (tutorial.fixedTactic ?? "defensiva")
+        : (preset.plan.tactica ?? "normal"),
     };
     set({
       plansByRound: nextMap,
@@ -405,7 +433,14 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       primaryPreset?.plan.guardia ??
       player.learnedGuards[0] ??
       "alta";
-    let plansByRound = buildPlans(totalRounds, guardia);
+    const forcedTactic = tutorial?.lockTactic
+      ? (tutorial.fixedTactic ?? "defensiva")
+      : null;
+    let plansByRound = buildPlans(
+      totalRounds,
+      guardia,
+      forcedTactic ?? "normal",
+    );
     if (primaryPreset && !tutorial?.lockStanceGuard) {
       plansByRound = {};
       for (let r = 1; r <= totalRounds; r++) {
@@ -413,8 +448,12 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
           ...emptyRoundPlan(),
           ...primaryPreset.plan,
           postura: "orthodox",
-          combo: primaryPreset.plan.combo ?? null,
-          tactica: primaryPreset.plan.tactica ?? "normal",
+          combo:
+            tutorial && !tutorial.comboSlotEnabled
+              ? null
+              : (primaryPreset.plan.combo ?? null),
+          tactica:
+            forcedTactic ?? primaryPreset.plan.tactica ?? "normal",
         };
       }
     } else if (primaryPreset && tutorial?.lockStanceGuard) {
@@ -425,8 +464,12 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
           ...primaryPreset.plan,
           postura: "orthodox",
           guardia,
-          combo: primaryPreset.plan.combo ?? null,
-          tactica: primaryPreset.plan.tactica ?? "normal",
+          combo:
+            tutorial && !tutorial.comboSlotEnabled
+              ? null
+              : (primaryPreset.plan.combo ?? null),
+          tactica:
+            forcedTactic ?? primaryPreset.plan.tactica ?? "normal",
         };
       }
     }

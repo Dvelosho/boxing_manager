@@ -1,5 +1,6 @@
 import { FormEvent, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { useAuth } from "../../auth/AuthContext";
 import {
   cityLabel,
@@ -16,6 +17,7 @@ import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
 import { GymLogoComposer } from "./GymLogoComposer";
+import { Modal } from "../common/Modal";
 
 const PLACEHOLDER_LOGO = "/sprites/icon-192.png";
 
@@ -31,6 +33,7 @@ export function CreateGymPage() {
   const [cityId, setCityId] = useState(cities[0]?.id ?? "");
   const [logo, setLogo] = useState<GymLogoSpec>(() => emptyGymLogo());
   const [error, setError] = useState<string | null>(null);
+  const [tipOpen, setTipOpen] = useState(true);
   const browserTz = useMemo(() => detectBrowserTimezone(), []);
   const playerTimezone = useMemo(
     () =>
@@ -108,6 +111,29 @@ export function CreateGymPage() {
         Bienvenido a tu gym: ponle nombre y crea tu logo; al terminar crearás tu
         primer boxeador.
       </p>
+      <aside
+        className="mt-3 rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-sm"
+        data-testid="tutorial-gym-tip"
+      >
+        {tutorialConfig.copy.gymCreateTip}
+      </aside>
+
+      <Modal
+        open={tipOpen}
+        title="Tu gimnasio"
+        onClose={() => setTipOpen(false)}
+      >
+        <p className="text-sm leading-relaxed" data-testid="tutorial-gym-popup">
+          {tutorialConfig.copy.gymCreateTip}
+        </p>
+        <Button
+          className="mt-4 w-full"
+          onClick={() => setTipOpen(false)}
+          data-testid="tutorial-gym-popup-ok"
+        >
+          Entendido
+        </Button>
+      </Modal>
 
       <form
         className="mt-6 flex flex-col gap-4"

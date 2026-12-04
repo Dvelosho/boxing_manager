@@ -30,6 +30,7 @@ import {
 } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { Modal } from "../common/Modal";
 import { WeeklyReportCard } from "../gym/WeeklyReportCard";
 import { ProspectReport } from "../scout/ProspectReport";
 import { SponsorTerms } from "../sponsors/SponsorTerms";
@@ -417,6 +418,7 @@ function TutorialBody({ mail }: { mail: TutorialMail }) {
   const [error, setError] = useState<string | null>(null);
   const variant = mail.payload.variant ?? "intro";
   const pending = mail.status === "pendiente" && variant === "intro";
+  const [mailTipOpen, setMailTipOpen] = useState(variant === "intro");
   const prizes = tutorialConfig.prizes;
 
   function accept() {
@@ -456,6 +458,31 @@ function TutorialBody({ mail }: { mail: TutorialMail }) {
           <p className="mt-2 text-xs text-[var(--color-muted)]">
             {tutorialConfig.copy.inboxExplain}
           </p>
+          <aside
+            className="mt-3 rounded-md border border-amber-400/30 bg-amber-500/10 p-2 text-xs"
+            data-testid="tutorial-mail-step-tip"
+          >
+            {tutorialConfig.copy.mailStepTip}
+          </aside>
+          <Modal
+            open={mailTipOpen}
+            title="Correo del tutorial"
+            onClose={() => setMailTipOpen(false)}
+          >
+            <p
+              className="text-sm leading-relaxed"
+              data-testid="tutorial-mail-popup"
+            >
+              {tutorialConfig.copy.mailStepTip}
+            </p>
+            <Button
+              className="mt-4 w-full"
+              onClick={() => setMailTipOpen(false)}
+              data-testid="tutorial-mail-popup-ok"
+            >
+              Entendido
+            </Button>
+          </Modal>
         </div>
       )}
       {variant === "fight_report" && mail.payload.report && (

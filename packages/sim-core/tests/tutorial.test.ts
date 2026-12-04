@@ -43,6 +43,20 @@ describe("tutorial config v2", () => {
     expect(TUTORIAL_STANCES).toEqual(["orthodox", "southpaw"]);
     expect(tutorialConfig.defaultGuard).toBe("alta");
     expect(tutorialConfig.defaultStance).toBe("orthodox");
+    expect(tutorialConfig.defaultTactic).toBe("defensiva");
+  });
+
+  it("define slots pelea 1 (2+1) y pelea 2 (4+2) + copy de táctica", () => {
+    expect(tutorialConfig.fight1ActiveOffenseSlots).toBe(2);
+    expect(tutorialConfig.fight1ActiveDefenseSlots).toBe(1);
+    expect(tutorialConfig.fight2ActiveSlots).toBe(4);
+    expect(tutorialConfig.fight2ActiveDefenseSlots).toBe(2);
+    expect(tutorialConfig.copy.unlockLaterHint).toMatch(/desbloquea/i);
+    expect(tutorialConfig.copy.tacticRpsExplain).toMatch(/ofensiva/i);
+    expect(tutorialConfig.copy.tacticLockedHint).toMatch(/defensiva/i);
+    expect(tutorialConfig.copy.gymCreateTip.length).toBeGreaterThan(10);
+    expect(tutorialConfig.copy.boxerCreateTip.length).toBeGreaterThan(10);
+    expect(tutorialConfig.copy.mailStepTip.length).toBeGreaterThan(10);
   });
 
   it("documenta premios fijos iguales gane o pierda + bonus", () => {
