@@ -50,6 +50,7 @@ function Card({
 export function GymPage() {
   const gym = useManagerStore((s) => s.gym);
   const gymState = useManagerStore((s) => s.gymState);
+  const gameDate = useManagerStore((s) => s.gameDate);
   const roster = useManagerStore((s) => s.roster());
   const [params, setParams] = useSearchParams();
   const tab: TabId =
@@ -58,6 +59,9 @@ export function GymPage() {
   const slots = boxerSlots(gymState);
   const week = projectWeek(gymState);
   const [latest, ...older] = gymState.reports;
+  const oldestReport = gymState.reports.at(-1);
+  const ledgerBalanceStart =
+    oldestReport?.balanceStart ?? gymState.weekBalanceStart;
 
   return (
     <section className="flex flex-col gap-4 pb-8" data-testid="gym-page">
@@ -260,6 +264,8 @@ export function GymPage() {
           <LedgerSection
             ledger={gymState.ledger}
             historyLines={gymState.reports.flatMap((r) => r.lines)}
+            today={gameDate}
+            balanceStart={ledgerBalanceStart}
           />
 
           <div className="flex flex-col gap-2" data-testid="gym-reports">

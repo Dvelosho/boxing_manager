@@ -194,6 +194,62 @@ export function categoryTotals(
   return LEDGER_KINDS.map((kind) => map.get(kind)!);
 }
 
+/** One day in the Finanzas spreadsheet (fecha | gastos | ganancias | caja | total). */
+export type DailyLedgerRow = {
+  date: string;
+  /** Sum of absolute expenses that day. */
+  gastos: number;
+  /** Sum of income that day. */
+  ganancias: number;
+  /** Day net (ganancias − gastos). */
+  caja: number;
+  /** Cash on hand at end of day. */
+  total: number;
+};
+
+export type DailyLedgerSheet = {
+  today: DailyLedgerRow;
+  /** Past days with activity, newest first. */
+  history: DailyLedgerRow[];
+};
+
+/**
+ * Aggregate ledger lines into a daily spreadsheet.
+ * `balanceStart` is cash before the earliest day in `lines` (oldest retained
+ * week start, or the open week's `weekBalanceStart`).
+ * Always includes a row for `today` (zeros if no movements yet).
+ */
+export function dailyLedgerSheet(
+  lines: readonly LedgerLine[],
+  opts: { balanceStart: number; today: string },
+): DailyLedgerSheet {
+  const byDate = new Map<string, { gastos: number; ganancias: number }>();
+  for (const line of lines) {
+    if (line.date > opts.today) continue;
+    const row = byDate.get(line.date) ?? { gastos: 0, ganancias: 0 };
+    if (line.amount > 0) row.ganancias += line.amount;
+    else if (line.amount < 0) row.gastos += -line.amount;
+    byDate.set(line.date, row);
+  }
+  if (!byDate.has(opts.today)) {
+    byDate.set(opts.today, { gastos: 0, ganancias: 0 });
+  }
+
+  const dates = [...byDate.keys()].sort();
+  let cash = opts.balanceStart;
+  const rows: DailyLedgerRow[] = [];
+  for (const date of dates) {
+    const { gastos, ganancias } = byDate.get(date)!;
+    const caja = ganancias - gastos;
+    cash += caja;
+    rows.push({ date, gastos, ganancias, caja, total: cash });
+  }
+
+  const today = rows.find((r) => r.date === opts.today)!;
+  const history = rows.filter((r) => r.date < opts.today).reverse();
+  return { today, history };
+}
+
 /**
  * Wage owed and charged at the next weekly close: a boxer's fight salary, or
  * the days worked by a trainer that was fired (`trainerId`).
