@@ -298,7 +298,7 @@ describe("BoxerFormPage create redesign", () => {
     expect(shapeAfter).not.toEqual(shapeBefore);
   });
 
-  it("create solo ofrece ortodoxa; zurda queda bloqueada (stub talento)", async () => {
+  it("create no muestra postura; guarda ortodoxa por defecto (stub zurdo intacto)", async () => {
     expect(canSelectSouthpaw()).toBe(false);
     expect(createSelectableStances()).toEqual(["orthodox"]);
     expect(canSelectSouthpaw({ hasZurdoTalent: true })).toBe(true);
@@ -306,12 +306,7 @@ describe("BoxerFormPage create redesign", () => {
     const user = userEvent.setup();
     renderForm();
 
-    expect(screen.getByTestId("stance-picker")).toBeInTheDocument();
-    expect(screen.getByTestId("stance-radio-orthodox")).toBeChecked();
-    expect(screen.getByTestId("stance-radio-southpaw")).toBeDisabled();
-    expect(screen.getByTestId("stance-option-southpaw")).toHaveTextContent(
-      /talento Zurdo/i,
-    );
+    expect(screen.queryByTestId("stance-picker")).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/^Nombre$/i), "Solo Ortodoxa");
     await user.click(screen.getByRole("button", { name: /^Crear$/i }));

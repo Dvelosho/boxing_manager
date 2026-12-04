@@ -113,6 +113,14 @@
     "./actionPreview": {
       "types": "./dist/actionPreview.d.ts",
       "import": "./dist/actionPreview.js"
+    },
+    "./tactics": {
+      "types": "./dist/tactics.d.ts",
+      "import": "./dist/tactics.js"
+    },
+    "./winProbability": {
+      "types": "./dist/winProbability.d.ts",
+      "import": "./dist/winProbability.js"
     }
   },
   "files": [

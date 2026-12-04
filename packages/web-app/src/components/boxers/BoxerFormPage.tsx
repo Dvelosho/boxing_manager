@@ -6,8 +6,6 @@ import {
   CREATE_DEFENSES,
   CREATE_MOVE_COUNT,
   CREATE_MOVES,
-  CREATE_STANCES,
-  createSelectableStances,
   DEFAULT_BOXER_STYLE,
   MANUAL_CREATE_AGE,
   NOVICE_MOVE_SKILL,
@@ -184,9 +182,6 @@ export function BoxerFormPage() {
     { key: "agilidad", label: "AGI", value: agilidad },
     { key: "vitalidad", label: "VIT", value: vitalidad },
   ];
-  const selectableStances = createSelectableStances();
-  const createStanceId = selectableStances[0] ?? "orthodox";
-
   function pickClass(next: string) {
     if (isTutorialFirst) return;
     setWeightClass(next);
@@ -552,60 +547,6 @@ export function BoxerFormPage() {
                 Puntos restantes: {remaining}
               </p>
             </div>
-
-            <fieldset data-testid="stance-picker">
-              <legend className="mb-2 font-semibold">Postura</legend>
-              <p className="mb-2 text-xs text-[var(--color-muted)]">
-                Empiezas en ortodoxa. La zurda se desbloquea con el talento
-                Zurdo.
-              </p>
-              <div className="flex flex-col gap-2">
-                {CREATE_STANCES.map((s) => {
-                  const unlocked = selectableStances.includes(s.id);
-                  const checked = createStanceId === s.id;
-                  return (
-                    <label
-                      key={s.id}
-                      className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
-                        checked
-                          ? "border-brand bg-brand/20"
-                          : "border-white/15 bg-black/20"
-                      } ${unlocked ? "" : "opacity-50"}`}
-                      data-testid={`stance-option-${s.id}`}
-                      title={
-                        unlocked
-                          ? undefined
-                          : "unlockHint" in s
-                            ? s.unlockHint
-                            : undefined
-                      }
-                    >
-                      <input
-                        type="radio"
-                        name="boxer-stance"
-                        className="h-5 w-5 accent-brand"
-                        checked={checked}
-                        disabled={!unlocked}
-                        onChange={() => {
-                          /* Solo ortodoxa hasta talento zurdo (JUE-124). */
-                        }}
-                        value={s.id}
-                        aria-label={s.label}
-                        data-testid={`stance-radio-${s.id}`}
-                      />
-                      <span className="flex flex-col">
-                        <span className="font-semibold">{s.label}</span>
-                        {!unlocked && "unlockHint" in s && (
-                          <span className="text-xs text-[var(--color-muted)]">
-                            {s.unlockHint}
-                          </span>
-                        )}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
 
             <fieldset data-testid="move-picker">
               <legend className="mb-2 font-semibold">

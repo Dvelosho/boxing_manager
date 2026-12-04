@@ -21,6 +21,11 @@ import {
 import type { RNG } from "./rng.js";
 import { matchupMultiplier, matchupRelation } from "./moveMatchups.js";
 import { skillMultipliers } from "./skills.js";
+import {
+  normalizeTactic,
+  tacticCombatMods,
+  type TacticId,
+} from "./tactics.js";
 import { resolveGuardIntercept } from "./targets.js";
 import type {
   Action,
@@ -38,6 +43,10 @@ export type ResolveHitOptions = {
   distance?: DistanceInput;
   /** Set when this punch is step `step` (0-based) of a combo. */
   combo?: { id: string; step: number; modifiers: ComboModifiers };
+  /** Attacker round tactic (defaults to normal). */
+  tacticSelf?: TacticId;
+  /** Defender round tactic (defaults to normal). */
+  tacticRival?: TacticId;
 };
 
 export type ResolveHitResult = {
@@ -169,6 +178,12 @@ export function resolveHit(
   const matchupMult = matchupMultiplier(action.id, defenseId);
   dañoBruto *= matchupMult;
 
+  const tacticMods = tacticCombatMods(
+    normalizeTactic(options.tacticSelf),
+    normalizeTactic(options.tacticRival),
+  );
+  dañoBruto *= tacticMods.damageMult;
+
   // Accuracy pipeline
   let p =
     actionAccuracy(action) * curve.accuracyMult +
@@ -194,6 +209,7 @@ export function resolveHit(
   if (attacker.momentum) {
     p += attacker.momentum * 0.05;
   }
+  p *= tacticMods.accuracyMult;
 
   p = clamp(p, formulas.accuracy.min, formulas.accuracy.max);
 
@@ -235,7 +251,11 @@ export function resolveHit(
     };
   }
 
-  // Mitigation
+  // Mitigation (defender absolute tactic helps; attacker RPS already in damage)
+  const defenderTacticMods = tacticCombatMods(
+    normalizeTactic(options.tacticRival),
+    normalizeTactic(options.tacticSelf),
+  );
   let mitigación =
     defender.stats.defensa /
     (defender.stats.defensa + formulas.mitigation.defenseCoefficient);
@@ -244,6 +264,7 @@ export function resolveHit(
     mitigación += formulas.mitigation.guardBonus;
   }
   mitigación += defender.mitigationBonus ?? 0;
+  mitigación += defenderTacticMods.mitigationBonus;
   mitigación = Math.min(mitigación, formulas.mitigation.guardCap);
 
   const intercept = resolveGuardIntercept(defender, action);

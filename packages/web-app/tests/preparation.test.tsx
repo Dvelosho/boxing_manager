@@ -46,19 +46,24 @@ describe("RoundPreparation", () => {
     expect(usePreparationStore.getState().confirmed).not.toBeNull();
   });
 
-  it("navega entre rounds y guarda plan por round", async () => {
+  it("navega entre rounds y guarda táctica por round (sin postura)", async () => {
     const user = userEvent.setup();
     render(<RoundPreparation />);
 
-    await user.click(screen.getByTestId("stance-picker-southpaw"));
-    expect(usePreparationStore.getState().plan.postura).toBe("southpaw");
+    expect(screen.queryByTestId("stance-picker")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tactic-picker")).toBeInTheDocument();
+    expect(screen.getByTestId("win-percent-preview")).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("tactic-picker-ofensiva"));
+    expect(usePreparationStore.getState().plan.tactica).toBe("ofensiva");
+    expect(usePreparationStore.getState().plan.postura).toBe("orthodox");
 
     await user.click(screen.getByRole("button", { name: /Round siguiente/i }));
     expect(screen.getByTestId("round-nav")).toHaveTextContent(/Round 2/);
-    expect(usePreparationStore.getState().plan.postura).toBe("orthodox");
+    expect(usePreparationStore.getState().plan.tactica).toBe("normal");
 
     await user.click(screen.getByRole("button", { name: /Round anterior/i }));
-    expect(usePreparationStore.getState().plan.postura).toBe("southpaw");
+    expect(usePreparationStore.getState().plan.tactica).toBe("ofensiva");
   });
 
   it("cambia el tinte de fondo por round desde la sección Round", async () => {
@@ -294,12 +299,14 @@ describe("RoundPreparation", () => {
           slot6: null,
           slot7: null,
           combo: "jab_jab",
+          tactica: "ofensiva",
         },
       },
     });
     const plan = usePreparationStore.getState().plan;
-    expect(plan.postura).toBe("southpaw");
+    expect(plan.postura).toBe("orthodox");
     expect(plan.guardia).toBe("baja");
+    expect(plan.tactica).toBe("ofensiva");
     expect(plan.slot1).toBe("jab");
     expect(plan.slot5).toBe("esquiva");
     expect(plan.combo).toBe("jab_jab");

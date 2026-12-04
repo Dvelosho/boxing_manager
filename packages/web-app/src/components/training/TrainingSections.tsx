@@ -1,12 +1,8 @@
-import {
-  ALL_GUARD_IDS,
-  ALL_STANCE_IDS,
-} from "@boxing-manager/sim-core/unlocks";
+import { ALL_GUARD_IDS } from "@boxing-manager/sim-core/unlocks";
 import type { FighterProfile } from "@boxing-manager/sim-core/types";
 import {
   formatLevel,
   GUARD_LABELS,
-  STANCE_LABELS,
   STAT_LABELS,
 } from "../../data/trainingLabels";
 import { SkillTreesPanel } from "./SkillTreesPanel";
@@ -14,7 +10,7 @@ import { SkillTreesPanel } from "./SkillTreesPanel";
 export const TRAINING_SECTIONS = [
   { id: "stats", label: "Stats" },
   { id: "movimientos", label: "Movimientos" },
-  { id: "postura", label: "Guardia/postura" },
+  { id: "postura", label: "Guardia" },
 ] as const;
 
 export type TrainingSectionId = (typeof TRAINING_SECTIONS)[number]["id"];
@@ -32,18 +28,12 @@ type Props = {
   onSectionChange: (id: TrainingSectionId) => void;
 };
 
-function aptitudeLevel(
+function guardAptitudeLevel(
   profile: FighterProfile,
-  kind: "stance" | "guard",
   id: string,
 ): number | null {
-  const known =
-    kind === "stance"
-      ? profile.learnedStances.includes(id)
-      : profile.learnedGuards.includes(id);
-  if (!known) return null;
-  const key = kind === "stance" ? `stance_${id}` : `guard_${id}`;
-  return profile.aptitudes[key] ?? 0;
+  if (!profile.learnedGuards.includes(id)) return null;
+  return profile.aptitudes[`guard_${id}`] ?? 0;
 }
 
 export function TrainingSectionNav({
@@ -142,49 +132,20 @@ export function TrainingSectionBody({ section, profile }: Props) {
       aria-labelledby="train-posture-section-title"
     >
       <h2 id="train-posture-section-title" className="font-display text-lg">
-        Guardia/postura
+        Guardia
       </h2>
       <p className="mt-1 text-xs text-[var(--color-muted)]">
-        Sombra para posturas; sparring o drills para guardias.
+        Sparring o drills defensivos para subir guardias. La postura ya no se
+        elige (ortodoxa fija).
       </p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-            Posturas
-          </h3>
-          <ul className="flex flex-col gap-2">
-            {ALL_STANCE_IDS.map((id) => {
-              const level = aptitudeLevel(profile, "stance", id);
-              return (
-                <li
-                  key={id}
-                  className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${
-                    level === null
-                      ? "border-white/10 bg-black/20 opacity-60"
-                      : "border-white/15 bg-black/20"
-                  }`}
-                  data-testid={`stance-row-${id}`}
-                >
-                  <span className="font-semibold">
-                    {STANCE_LABELS[id] ?? id}
-                  </span>
-                  <span className="font-mono text-xs tabular-nums text-[var(--color-muted)]">
-                    {level === null
-                      ? "Sin aprender"
-                      : `${formatLevel(level)} / 100`}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+      <div className="mt-3">
         <div>
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
             Guardias
           </h3>
           <ul className="flex flex-col gap-2">
             {ALL_GUARD_IDS.map((id) => {
-              const level = aptitudeLevel(profile, "guard", id);
+              const level = guardAptitudeLevel(profile, id);
               return (
                 <li
                   key={id}

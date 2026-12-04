@@ -18,7 +18,12 @@ import {
   prepActionsByKind,
   type PrepActionOption,
 } from "../../data/prepActions";
-import { GUARD_LABELS, STANCE_LABELS } from "../../data/trainingLabels";
+import {
+  TACTIC_IDS,
+  tacticLabel,
+} from "@boxing-manager/sim-core/tactics";
+import type { TacticId } from "@boxing-manager/sim-core/types";
+import { GUARD_LABELS } from "../../data/trainingLabels";
 import type { ManagerBoxer, MovePreset } from "../../data/types";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -37,6 +42,10 @@ function cycle(options: string[], current: string, dir: 1 | -1): string {
   return options[next]!;
 }
 
+function cycleTactic(current: TacticId, dir: 1 | -1): TacticId {
+  return cycle([...TACTIC_IDS], current, dir) as TacticId;
+}
+
 type Props = { boxer: ManagerBoxer };
 
 /** Profile editor: up to 3 named presets, one marked principal (prep-like UI). */
@@ -51,10 +60,7 @@ export function MovePresetsSection({ boxer }: Props) {
   const [draftName, setDraftName] = useState(presets[0]?.name ?? "Plan A");
   const [draftPlan, setDraftPlan] = useState<RoundPlan>(
     presets[0]?.plan ??
-      emptyRoundPlan(
-        boxer.learnedStances[0] ?? "orthodox",
-        boxer.learnedGuards[0] ?? "alta",
-      ),
+      emptyRoundPlan("orthodox", boxer.learnedGuards[0] ?? "alta"),
   );
   const [slotModal, setSlotModal] = useState<number | null>(null);
   const [slotKind, setSlotKind] = useState<"offense" | "defense" | "combo" | null>(
@@ -105,7 +111,7 @@ export function MovePresetsSection({ boxer }: Props) {
   function loadPreset(p: MovePreset) {
     setEditingId(p.id);
     setDraftName(p.name);
-    setDraftPlan({ ...p.plan });
+    setDraftPlan({ ...p.plan, postura: "orthodox" });
     setMessage(null);
   }
 
@@ -116,12 +122,7 @@ export function MovePresetsSection({ boxer }: Props) {
     }
     setEditingId(null);
     setDraftName(`Plan ${String.fromCharCode(65 + presets.length)}`);
-    setDraftPlan(
-      emptyRoundPlan(
-        boxer.learnedStances[0] ?? "orthodox",
-        boxer.learnedGuards[0] ?? "alta",
-      ),
-    );
+    setDraftPlan(emptyRoundPlan("orthodox", boxer.learnedGuards[0] ?? "alta"));
     setMessage(null);
   }
 
@@ -150,7 +151,11 @@ export function MovePresetsSection({ boxer }: Props) {
     e.preventDefault();
     const name = draftName.trim() || "Sin nombre";
     const id = editingId ?? newId();
-    const preset: MovePreset = { id, name, plan: { ...draftPlan } };
+    const preset: MovePreset = {
+      id,
+      name,
+      plan: { ...draftPlan, postura: "orthodox" },
+    };
     let next = presets.filter((p) => p.id !== id);
     if (next.length >= MAX_PRESETS && !editingId) {
       setMessage(`Máximo ${MAX_PRESETS} presets.`);
@@ -241,9 +246,9 @@ export function MovePresetsSection({ boxer }: Props) {
           />
         </label>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2" data-testid="preset-tactic">
           <span className="w-16 shrink-0 text-xs uppercase text-[var(--color-muted)]">
-            Postura
+            Táctica
           </span>
           <button
             type="button"
@@ -251,14 +256,15 @@ export function MovePresetsSection({ boxer }: Props) {
             onClick={() =>
               setDraftPlan({
                 ...draftPlan,
-                postura: cycle(boxer.learnedStances, draftPlan.postura, -1),
+                postura: "orthodox",
+                tactica: cycleTactic(draftPlan.tactica ?? "normal", -1),
               })
             }
           >
             ‹
           </button>
           <span className="flex-1 text-center text-sm font-semibold">
-            {STANCE_LABELS[draftPlan.postura] ?? draftPlan.postura}
+            {tacticLabel(draftPlan.tactica ?? "normal")}
           </span>
           <button
             type="button"
@@ -266,7 +272,8 @@ export function MovePresetsSection({ boxer }: Props) {
             onClick={() =>
               setDraftPlan({
                 ...draftPlan,
-                postura: cycle(boxer.learnedStances, draftPlan.postura, 1),
+                postura: "orthodox",
+                tactica: cycleTactic(draftPlan.tactica ?? "normal", 1),
               })
             }
           >
@@ -399,7 +406,11 @@ export function MovePresetsSection({ boxer }: Props) {
             onClick={() => {
               const name = draftName.trim() || "Sin nombre";
               const id = editingId ?? newId();
-              const preset: MovePreset = { id, name, plan: { ...draftPlan } };
+              const preset: MovePreset = {
+                id,
+                name,
+                plan: { ...draftPlan, postura: "orthodox" },
+              };
               let next = presets.filter((p) => p.id !== id);
               if (next.length >= MAX_PRESETS && !editingId) {
                 setMessage(`Máximo ${MAX_PRESETS} presets.`);

@@ -47,14 +47,22 @@ export type TestFight = {
   playback: FightPlayback;
 };
 
+/** Neutral tactics for playback fixtures — AI RPS is covered in sim-core tests. */
+function fixturePlans(boxer: ManagerBoxer, rounds: number) {
+  return defaultPlans(boxer, rounds).map((plan) => ({
+    ...plan,
+    tactica: "normal" as const,
+  }));
+}
+
 export function fightWithSeed(seed: number, rounds = 3): TestFight {
   const player = testPlayer();
   const rival = testRival();
   const result = simulateBout({
     rounds,
     seed,
-    fighter1: boutFighter(player, defaultPlans(player, rounds)),
-    fighter2: boutFighter(rival, defaultPlans(rival, rounds)),
+    fighter1: boutFighter(player, fixturePlans(player, rounds)),
+    fighter2: boutFighter(rival, fixturePlans(rival, rounds)),
   });
   return { seed, result, playback: buildFightPlayback(result, { names: NAMES }) };
 }

@@ -101,7 +101,7 @@ describe("TrainingPage", () => {
     expect(screen.getByTestId("training-tab-nutricion")).toBeInTheDocument();
   });
 
-  it("subnav de entrada Stats / Movimientos / Guardia/postura y árboles", async () => {
+  it("subnav de entrada Stats / Movimientos / Guardia y árboles", async () => {
     const user = userEvent.setup();
     seed(null);
     const b = useManagerStore.getState().roster()[0]!;
@@ -117,7 +117,7 @@ describe("TrainingPage", () => {
       within(subnav).getByRole("tab", { name: "Movimientos" }),
     ).toBeInTheDocument();
     expect(
-      within(subnav).getByRole("tab", { name: "Guardia/postura" }),
+      within(subnav).getByRole("tab", { name: "Guardia" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("training-section-body-stats")).toBeInTheDocument();
     expect(screen.getByTestId("stat-row-fuerza")).toBeInTheDocument();
@@ -138,11 +138,11 @@ describe("TrainingPage", () => {
 
     await user.click(screen.getByTestId("training-section-postura"));
     expect(screen.getByTestId("training-section-body-postura")).toBeInTheDocument();
-    expect(screen.getByTestId("stance-row-orthodox")).toBeInTheDocument();
+    expect(screen.queryByTestId("stance-row-orthodox")).not.toBeInTheDocument();
     expect(screen.getByTestId("guard-row-alta")).toBeInTheDocument();
   });
 
-  it("abre Guardia/postura desde ?seccion=postura al entrar", () => {
+  it("abre Guardia desde ?seccion=postura al entrar", () => {
     seed(null);
     const b = useManagerStore.getState().roster()[0]!;
     renderPage(`/entrenamiento?boxeador=${b.id}&seccion=postura`);

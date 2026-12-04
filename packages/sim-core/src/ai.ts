@@ -24,6 +24,7 @@ import { calculateEnergyCost } from "./economy.js";
 import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
 import { ritmoCombosConfig, ritmoMax, type ComboWindow } from "./ritmo.js";
 import type { RNG } from "./rng.js";
+import { normalizeTactic, tacticCombatMods } from "./tactics.js";
 import type { Action, FighterState, RoundPlan } from "./types.js";
 
 const ENERGY_CRITICAL = 0.3;
@@ -354,9 +355,17 @@ export class DecisionEngine {
       const action = this.resolveId(id);
       if (!action) continue;
 
+      const tacticMods = tacticCombatMods(
+        normalizeTactic(this.plan.tactica),
+        normalizeTactic("normal"),
+      );
       let score = 1;
       if (OFFENSIVE_IDS.has(id)) {
         score += mods.aggressionBonus;
+        score += tacticMods.offenseBias;
+      }
+      if (DEFENSIVE_IDS.has(id)) {
+        score += tacticMods.defenseBias;
       }
       if (preferred.size > 0 && preferred.has(id)) {
         score += PREFERRED_ACTION_BONUS;
@@ -521,7 +530,12 @@ export class DecisionEngine {
   resolveId(id: string): Action | null {
     const entry = getCatalogAction(id);
     if (!entry || entry.id === "adaptativo") return null;
-    return catalogToAction(entry);
+    const fromProfile = this.fighter.skills?.[id];
+    const skill =
+      typeof fromProfile === "number"
+        ? fromProfile
+        : ritmoCombosConfig.combos.defaultSimSkill;
+    return catalogToAction(entry, skill);
   }
 
   private stylePreferred(): string[] {
