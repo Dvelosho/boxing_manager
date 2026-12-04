@@ -1,14 +1,14 @@
 {
-  "version": "2.0",
+  "version": "2.1",
   "tournamentLabel": "Tutorial de novatos",
   "mail": {
     "sender": "Comisión de Novatos",
     "subject": "Bienvenido al circuito",
-    "body": "Este es tu buzón: aquí llegan ofertas, informes y avisos del gym. Lee cada correo con calma. Hoy te guiamos en tu primera pelea profesional: preparación, entrenamiento y estilos. Puedes saltar el tutorial cuando quieras."
+    "body": "Este es tu buzón: aquí llegan ofertas, informes y avisos del gym. Lee cada correo con calma. Hoy te guiamos en tu primera pelea: preparación, entrenamiento y táctica. Puedes saltar el tutorial cuando quieras."
   },
-  "intro": "En la preparación eliges postura, guardia y golpes por asalto. La guardia mitiga daño (a costa de visión/energía) y la postura cambia alcance y defensa cabeza/cuerpo. En esta primera pelea usas solo tus 2 golpes y la guardia/postura normal.",
-  "managerTalk": "Esta es tu primera pelea profesional. No busques la obra maestra: entra con jab y recto, mantén la guardia alta y escucha el plan. El rival es parejo; nosotros te cuidamos el resultado para que aprendas el flujo.",
-  "postFight1": "Bien. La próxima es en dos días (tiempo del tutorial, el calendario del save no avanza). Hay que entrenar los otros dos golpes básicos antes de volver al ring.",
+  "intro": "En la preparación elegís golpes por asalto. En esta pelea: 2 ofensivos y 1 defensivo (vos elegís cuáles). Combo y táctica se ven pero están bloqueados: se desbloquean después. La táctica queda fija en defensiva.",
+  "managerTalk": "Esta es tu primera pelea profesional. Entrá con jab y recto, mantén la guardia y escuchá el plan. El rival es parejo; cuidamos el resultado para que aprendas el flujo.",
+  "postFight1": "Bien. Antes de la próxima pelea armá un plan de entrenamiento normal. Suben stats, pero el calendario del save no avanza (burbuja del tutorial).",
   "prizes": {
     "fight1": 120,
     "fight2": 180,
@@ -52,7 +52,11 @@
   ],
   "defaultGuard": "alta",
   "defaultStance": "orthodox",
-  "fight2ActiveSlots": 3,
+  "defaultTactic": "defensiva",
+  "fight1ActiveOffenseSlots": 2,
+  "fight1ActiveDefenseSlots": 1,
+  "fight2ActiveSlots": 4,
+  "fight2ActiveDefenseSlots": 2,
   "firstBoxer": {
     "age": 20,
     "heightCm": 175,
@@ -72,10 +76,13 @@
   "copy": {
     "headerMailTip": "Tenés un correo. Abrí el buzón para seguir.",
     "inboxExplain": "La bandeja junta lo importante del gym. Empezá por el correo del tutorial.",
-    "afterFight1": "Buena pelea. Entrena los 2 golpes básicos que faltan y preparate.",
-    "trainingExplain": "Elegí y entrená exactamente los 2 básicos que te faltan. Nutrición está bloqueada: más adelante. La animación de entrenamiento llega en un lote futuro.",
+    "gymCreateTip": "Tu gym es la base: nombre, ciudad y logo. Después creás tu primer boxeador.",
+    "boxerCreateTip": "Repartí FUE, AGI y VIT. Los básicos y la esquiva parten en 20; el resto se entrena.",
+    "mailStepTip": "Abrí y leé el correo: aceptarlo agenda tu primera pelea del tutorial.",
+    "afterFight1": "Buena pelea. Armá un plan de entrenamiento; el tiempo del save no avanza.",
+    "trainingExplain": "Usá la agenda normal: elegí sesiones de hoy y mañana. Al aplicar suben stats, pero el calendario del save no avanza. Después seguís a la pelea 2.",
     "trainingReportSubject": "Informe de entrenamiento (tutorial)",
-    "trainingReportBody": "Sesión lista: subieron tus 2 golpes nuevos y un poco de físico. También desbloqueaste tus primeros combos: en la pelea 2 vas a poder elegir uno en el slot de combo. Revisá el plan — ahora tenés los 4 básicos y elegís estilo (sin contragolpeador).",
+    "trainingReportBody": "Sesión lista: subieron tus básicos y un poco de físico. También desbloqueaste tus primeros combos: en la pelea 2 podés elegir uno en el slot de combo. Revisá el plan — ya tenés los 4 básicos y la táctica por asalto.",
     "fightReportSubject": "Informe de pelea (tutorial)",
     "prizeSubject": "Premio del tutorial de novatos",
     "prizeBody": "Completaste el tutorial. Aquí va el resumen de recompensas: premios de pelea, bonus, skills y combos. Tocá el calendario (marca T) para descubrirlo; el tiempo normal del juego sigue congelado hasta que termines.",
@@ -83,11 +90,14 @@
     "sponsorMailTip": "Llegó tu primer correo de patrocinio. Abrilo en el buzón: es el último paso del tutorial.",
     "nutritionLocked": "Nutrición bloqueada: más adelante.",
     "navLocked": "Eso llega más adelante en el tutorial.",
-    "guardStanceExplain": "Guardia: mitiga daño según cobertura (alta protege cabeza; shell/cruzada reparten). Cuesta visión o energía. Postura: orthodox/southpaw cambian alcance y sesgo cabeza/cuerpo en el sim.",
-    "comboSlotHint": "Slot de combo: todavía bloqueado. Tras el entrenamiento de la pelea 2 te entregamos tus primeros combos.",
-    "comboUnlockedHint": "Ya tenés combos desbloqueados. Tocá el slot Combo y elegí uno de la lista (no se arma a mano).",
-    "fight2SlotsHint": "Prep 4 ofensivos + 2 defensivos + 1 combo. En esta pelea hay 3 slots ofensivos activos y los 4 básicos visibles.",
-    "stylePickHint": "Elige un estilo (sin contragolpeador). El rival llega débil contra el tuyo.",
+    "guardStanceExplain": "Guardia: mitiga daño según cobertura (alta protege cabeza; shell/cruzada reparten). Cuesta visión o energía.",
+    "comboSlotHint": "Combo: se desbloquea después.",
+    "comboUnlockedHint": "Ya tenés combos. Tocá el slot Combo y elegí uno de la lista (no se arma a mano).",
+    "tacticLockedHint": "Táctica: se desbloquea después. En esta pelea queda fija en defensiva.",
+    "tacticRpsExplain": "Táctica por asalto (piedra-papel-tijera): ofensiva gana a normal, normal a defensiva, defensiva a ofensiva. Elegí una por round.",
+    "fight1SlotsHint": "Pelea 1: 2 slots ofensivos y 1 defensivo. Combo y táctica visibles pero bloqueados.",
+    "fight2SlotsHint": "Pelea 2: 4 ofensivos + 2 defensivos + 1 combo. Elegí táctica por asalto.",
+    "unlockLaterHint": "se desbloquea después",
     "trainAnimPlaceholder": "Animación de entrenamiento: próximamente."
   }
 }

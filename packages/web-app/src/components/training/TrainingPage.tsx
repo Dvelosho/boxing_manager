@@ -4,7 +4,6 @@ import {
   remainingBasicMoves,
   tutorialConfig,
 } from "@boxing-manager/sim-core/tutorial";
-import { CREATE_MOVES, togglePick } from "../../data/boxerCreate";
 import {
   addDays,
   daysBetween,
@@ -188,29 +187,6 @@ export function TrainingPage() {
     );
   }
 
-  if (tutorialMode) {
-    return (
-      <TutorialTrainPanel
-        boxerName={boxer.name}
-        boxerId={boxer.id}
-        remaining={tutorialRemaining}
-        onTrain={(moves) => {
-          const res = runTutorialTraining(moves);
-          if (!res.ok) {
-            setError(res.reason);
-            return;
-          }
-          navigate(`/evento/${res.nextEventId}/prep`);
-        }}
-        onSkip={() => {
-          skipTutorial();
-          navigate("/");
-        }}
-        error={error}
-      />
-    );
-  }
-
   if (report) {
     return (
       <TrainingSummary
@@ -307,6 +283,15 @@ export function TrainingPage() {
       return;
     }
     setError(null);
+    if (tutorialMode) {
+      const next = runTutorialTraining(tutorialRemaining);
+      if (!next.ok) {
+        setError(next.reason);
+        return;
+      }
+      navigate(`/evento/${next.nextEventId}/prep`);
+      return;
+    }
     setReport({
       report: res.report,
       toDate: res.toDate,
@@ -329,6 +314,29 @@ export function TrainingPage() {
         </p>
       </header>
 
+      {tutorialMode && (
+        <aside
+          className="rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-sm"
+          data-testid="tutorial-training-hint"
+        >
+          <p>{tutorialConfig.copy.trainingExplain}</p>
+          <p className="mt-2 text-xs text-[var(--color-muted)]">
+            {tutorialConfig.copy.nutritionLocked}
+          </p>
+          <Button
+            variant="secondary"
+            className="mt-3 !min-h-touch text-xs"
+            onClick={() => {
+              skipTutorial();
+              navigate("/");
+            }}
+            data-testid="tutorial-skip-train"
+          >
+            Saltar tutorial
+          </Button>
+        </aside>
+      )}
+
       <div
         role="tablist"
         aria-label="Secciones de entrenamiento"
@@ -347,11 +355,18 @@ export function TrainingPage() {
                 : "text-white/70 hover:bg-white/10"
             }`}
             onClick={() => {
+              if (tutorialMode && t.id === "nutricion") return;
               const next = new URLSearchParams(params);
               if (t.id === "plan") next.delete("tab");
               else next.set("tab", t.id);
               setParams(next, { replace: true });
             }}
+            disabled={tutorialMode && t.id === "nutricion"}
+            title={
+              tutorialMode && t.id === "nutricion"
+                ? tutorialConfig.copy.nutritionLocked
+                : undefined
+            }
           >
             {t.label}
           </button>
@@ -359,7 +374,16 @@ export function TrainingPage() {
       </div>
 
       {tab === "nutricion" ? (
-        <NutritionPage embedded />
+        tutorialMode ? (
+          <aside
+            className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+            data-testid="tutorial-nutrition-locked"
+          >
+            {tutorialConfig.copy.nutritionLocked}
+          </aside>
+        ) : (
+          <NutritionPage embedded />
+        )
       ) : (
         <>
           <TrainingSectionNav
@@ -599,8 +623,11 @@ export function TrainingPage() {
                 disabled={overBudget}
                 data-testid="confirm-training"
               >
-                Aplicar plan · {effectiveHorizon}{" "}
-                {effectiveHorizon === 1 ? "día" : "días"}
+                {tutorialMode
+                  ? "Aplicar entrenamiento y seguir"
+                  : `Aplicar plan · ${effectiveHorizon} ${
+                      effectiveHorizon === 1 ? "día" : "días"
+                    }`}
               </Button>
             </div>
           )}
@@ -638,102 +665,6 @@ export function TrainingPage() {
           />
         </>
       )}
-    </section>
-  );
-}
-
-function TutorialTrainPanel({
-  boxerName,
-  boxerId,
-  remaining,
-  onTrain,
-  onSkip,
-  error,
-}: {
-  boxerName: string;
-  boxerId: string;
-  remaining: string[];
-  onTrain: (moves: string[]) => void;
-  onSkip: () => void;
-  error: string | null;
-}) {
-  const [picked, setPicked] = useState<string[]>(remaining);
-  const ready =
-    remaining.length > 0 &&
-    remaining.every((m) => picked.includes(m)) &&
-    picked.length === remaining.length;
-
-  return (
-    <section className="flex flex-col gap-4" data-testid="tutorial-training">
-      <h1 className="font-display text-2xl">Entrenamiento (tutorial)</h1>
-      <p className="text-sm text-[var(--color-muted)]">{boxerName}</p>
-      <aside className="rounded-md border border-amber-400/30 bg-amber-500/10 p-4 text-sm">
-        <p>{tutorialConfig.copy.trainingExplain}</p>
-        <p className="mt-2 text-xs text-[var(--color-muted)]">
-          {tutorialConfig.copy.nutritionLocked}
-        </p>
-      </aside>
-      <fieldset data-testid="tutorial-train-moves">
-        <legend className="mb-2 font-semibold">
-          Básicos restantes ({picked.length}/{remaining.length})
-        </legend>
-        <div className="flex flex-col gap-2">
-          {CREATE_MOVES.filter((m) => remaining.includes(m.id)).map((m) => {
-            const checked = picked.includes(m.id);
-            return (
-              <label
-                key={m.id}
-                className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
-                  checked ? "border-brand bg-brand/20" : "border-white/15 bg-black/20"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 accent-brand"
-                  checked={checked}
-                  onChange={() =>
-                    setPicked((prev) =>
-                      togglePick(prev, m.id, remaining.length),
-                    )
-                  }
-                />
-                <span className="font-semibold">{m.label}</span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
-      <div
-        className="rounded-md border border-dashed border-white/20 bg-black/20 p-4 text-center text-sm text-[var(--color-muted)]"
-        data-testid="tutorial-train-anim-placeholder"
-      >
-        {tutorialConfig.copy.trainAnimPlaceholder}
-      </div>
-      {error && (
-        <p className="text-sm text-brand-light" role="alert">
-          {error}
-        </p>
-      )}
-      <Button
-        disabled={!ready}
-        onClick={() => onTrain(picked)}
-        data-testid="tutorial-train-confirm"
-      >
-        Guardar entrenamiento y seguir
-      </Button>
-      <Button
-        variant="secondary"
-        onClick={onSkip}
-        data-testid="tutorial-skip-train"
-      >
-        Saltar tutorial
-      </Button>
-      <Link
-        to={`/entrenamiento?boxeador=${boxerId}&tab=nutricion`}
-        className="text-sm text-[var(--color-muted)] underline"
-      >
-        Ver nutrición (bloqueada)
-      </Link>
     </section>
   );
 }

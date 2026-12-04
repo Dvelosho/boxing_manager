@@ -9,11 +9,7 @@ import {
   NOVICE_MOVE_SKILL,
   skillsFromMoves,
 } from "../../data/boxerCreate";
-import {
-  rivalStyleWeakTo,
-  tutorialConfig,
-  tutorialSelectableStyles,
-} from "../../data/tutorialFlow";
+import { tutorialConfig } from "../../data/tutorialFlow";
 import { useManagerStore } from "../../stores/managerStore";
 import {
   usePreparationStore,
@@ -63,32 +59,37 @@ function tutorialOptsFor(
     guardStanceHint: tutorialConfig.copy.guardStanceExplain,
     defaultStance: tutorialConfig.defaultStance,
     defaultGuard: tutorialConfig.defaultGuard,
+    fixedTactic: tutorialConfig.defaultTactic,
   };
   if (index === 1) {
     return {
       fightIndex: 1,
-      activeOffenseSlots: 4,
-      activeDefenseSlots: 0,
+      activeOffenseSlots: tutorialConfig.fight1ActiveOffenseSlots,
+      activeDefenseSlots: tutorialConfig.fight1ActiveDefenseSlots,
       comboSlotEnabled: false,
       visibleMoveIds:
         chosenMoves.length > 0
           ? [...chosenMoves]
           : [...tutorialConfig.basicMoves].slice(0, 2),
-      introHint: tutorialConfig.intro,
+      introHint: `${tutorialConfig.copy.fight1SlotsHint} ${tutorialConfig.intro}`,
       comboHint: tutorialConfig.copy.comboSlotHint,
+      tacticHint: tutorialConfig.copy.tacticLockedHint,
       lockStanceGuard: true,
+      lockTactic: true,
       ...defaults,
     };
   }
   return {
     fightIndex: 2,
     activeOffenseSlots: tutorialConfig.fight2ActiveSlots,
-    activeDefenseSlots: 2,
+    activeDefenseSlots: tutorialConfig.fight2ActiveDefenseSlots,
     comboSlotEnabled: true,
     visibleMoveIds: [...tutorialConfig.basicMoves],
-    introHint: `${tutorialConfig.copy.fight2SlotsHint} ${tutorialConfig.copy.stylePickHint}`,
+    introHint: tutorialConfig.copy.fight2SlotsHint,
     comboHint: tutorialConfig.copy.comboUnlockedHint,
+    tacticHint: tutorialConfig.copy.tacticRpsExplain,
     lockStanceGuard: false,
+    lockTactic: false,
     ...defaults,
   };
 }
@@ -100,7 +101,6 @@ export function EventPrepPage() {
   const updateEvent = useManagerStore((s) => s.updateEvent);
   const tutorial = useManagerStore((s) => s.tutorial);
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
-  const syncTutorialRivalStyle = useManagerStore((s) => s.syncTutorialRivalStyle);
   const gameDate = useManagerStore((s) => s.gameDate);
   const gameTime = useManagerStore((s) => s.gameTime);
   const navigate = useNavigate();
@@ -114,7 +114,6 @@ export function EventPrepPage() {
   const ready = event ? isFightReady(event, gameDate, gameTime) : false;
 
   const setAvailablePresets = usePreparationStore((s) => s.setAvailablePresets);
-  const playerStyle = usePreparationStore((s) => s.player.style);
 
   useEffect(() => {
     if (!event || !player || !rival) return;
@@ -123,17 +122,8 @@ export function EventPrepPage() {
     const presets = player.movePresets ?? [];
     const primary =
       presets.find((p) => p.id === player.primaryMovePresetId) ?? null;
-    // Fight 2: style pick (sin contragolpeador) + 4 basics visibles.
-    const styles =
-      fightIndex === 2
-        ? tutorialSelectableStyles()
-        : undefined;
-    const playerCard = toPrepCard(player, styles);
-    if (fightIndex === 2 && styles && styles.length > 0) {
-      playerCard.style = styles.includes(player.style)
-        ? player.style
-        : styles[0]!;
-      playerCard.availableStyles = styles;
+    const playerCard = toPrepCard(player);
+    if (fightIndex === 2) {
       const skills = { ...playerCard.skills };
       for (const move of tutorialConfig.basicMoves) {
         if (!(move in skills)) skills[move] = NOVICE_MOVE_SKILL;
@@ -155,9 +145,6 @@ export function EventPrepPage() {
     if (event.status === "scheduled") {
       updateEvent(event.id, { status: "prep" });
     }
-    if (fightIndex === 2) {
-      syncTutorialRivalStyle(playerCard.style);
-    }
   }, [
     event,
     player,
@@ -166,17 +153,8 @@ export function EventPrepPage() {
     updateEvent,
     setAvailablePresets,
     fightIndex,
-    syncTutorialRivalStyle,
+    tutorial.chosenMoves,
   ]);
-
-  useEffect(() => {
-    if (fightIndex !== 2) return;
-    syncTutorialRivalStyle(playerStyle);
-    const rivalStore = usePreparationStore.getState().rival;
-    usePreparationStore.setState({
-      rival: { ...rivalStore, style: rivalStyleWeakTo(playerStyle) },
-    });
-  }, [fightIndex, playerStyle, syncTutorialRivalStyle]);
 
   if (!event || !player || !rival) {
     return <Navigate to="/evento/nuevo" replace />;
@@ -259,9 +237,6 @@ export function EventPrepPage() {
       )}
       <RoundPreparation
         onConfirm={(confirmed) => {
-          if (fightIndex === 3) {
-            syncTutorialRivalStyle(confirmed.playerStyle);
-          }
           const preparation = {
             playerStyle: confirmed.playerStyle,
             plansByRound: confirmed.plansByRound,

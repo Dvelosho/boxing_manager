@@ -2834,14 +2834,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const boxerId = tutorial.boxerId;
     if (!boxerId) return { ok: false, reason: "Sin boxeador de tutorial" };
     const needed = remainingBasicMoves(tutorial.chosenMoves);
+    // Normal training UI may already have applied session gains; still ensure
+    // remaining basics exist, then grant combos and schedule fight 2.
     const picked =
       trainedMoves && trainedMoves.length > 0 ? trainedMoves : needed;
-    if (needed.some((m) => !picked.includes(m)) || picked.length < needed.length) {
-      return {
-        ok: false,
-        reason: "Debes entrenar exactamente los 2 básicos que faltan",
-      };
-    }
+    const ensureMoves = [...new Set([...needed, ...picked])];
     const fromDate = get().gameDate;
     const gymId = gymIdOf(get().gym);
     const now = new Date().toISOString();
@@ -2855,11 +2852,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         skills: {
           ...boxer.skills,
           ...Object.fromEntries(
-            needed.map((m) => [m, boxer.skills[m] ?? NOVICE_MOVE_SKILL]),
+            ensureMoves.map((m) => [m, boxer.skills[m] ?? NOVICE_MOVE_SKILL]),
           ),
         },
       },
-      needed,
+      ensureMoves,
     );
     const { boxer: withCombos, granted } = grantTutorialCombos(trained);
     const boxers = get().boxers.map((b) =>

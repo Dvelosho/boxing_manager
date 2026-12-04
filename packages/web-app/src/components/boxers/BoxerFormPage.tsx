@@ -1,5 +1,6 @@
 import { FormEvent, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import {
   CREATE_DEFAULT_STANCES,
   CREATE_MOVES,
@@ -35,6 +36,7 @@ import {
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
+import { Modal } from "../common/Modal";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
 import { StatRadar } from "./StatRadar";
 
@@ -43,6 +45,7 @@ export function BoxerFormPage() {
   const [params] = useSearchParams();
   const isNew = !id || id === "nuevo";
   const isTutorialFirst = isNew && params.get("primer") === "1";
+  const [createTipOpen, setCreateTipOpen] = useState(isTutorialFirst);
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const addBoxer = useManagerStore((s) => s.addBoxer);
   const updateBoxer = useManagerStore((s) => s.updateBoxer);
@@ -264,7 +267,37 @@ export function BoxerFormPage() {
               ? `Primarios base ${PRIMARY_BASE}; reparte ${PRIMARY_POOL} puntos extra. Novato: jab/cross/hook/uppercut + esquiva en 20.`
               : "Stats, golpes y guardias evolucionan con el entrenamiento."}
         </p>
+        {isTutorialFirst && (
+          <aside
+            className="mt-3 rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-sm"
+            data-testid="tutorial-boxer-create-tip"
+          >
+            {tutorialConfig.copy.boxerCreateTip}
+          </aside>
+        )}
       </div>
+
+      {isTutorialFirst && (
+        <Modal
+          open={createTipOpen}
+          title="Tu primer boxeador"
+          onClose={() => setCreateTipOpen(false)}
+        >
+          <p
+            className="text-sm leading-relaxed"
+            data-testid="tutorial-boxer-create-popup"
+          >
+            {tutorialConfig.copy.boxerCreateTip}
+          </p>
+          <Button
+            className="mt-4 w-full"
+            onClick={() => setCreateTipOpen(false)}
+            data-testid="tutorial-boxer-create-popup-ok"
+          >
+            Entendido
+          </Button>
+        </Modal>
+      )}
 
       <div className="flex flex-col items-center gap-2">
         <BoxerFacePortrait faceId={faceId} />

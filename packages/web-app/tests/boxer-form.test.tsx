@@ -138,6 +138,8 @@ describe("BoxerFormPage create redesign", () => {
     const user = userEvent.setup();
     renderForm("/boxeadores/nuevo?primer=1");
 
+    expect(screen.getByTestId("tutorial-boxer-create-tip")).toBeInTheDocument();
+    await user.click(screen.getByTestId("tutorial-boxer-create-popup-ok"));
     expect(screen.getByTestId("tutorial-boxer-fixed")).toHaveTextContent(/Welter/);
     expect(screen.getByTestId("tutorial-boxer-fixed")).toHaveTextContent(/20 años/);
     expect(screen.queryByTestId("guard-picker")).not.toBeInTheDocument();

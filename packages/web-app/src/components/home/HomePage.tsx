@@ -235,6 +235,9 @@ export function HomePage() {
         >
           <h2 className="font-display text-lg">Charla con tu boxeador</h2>
           <p className="mt-2 text-sm">{tutorialConfig.managerTalk}</p>
+          <p className="mt-2 text-xs text-[var(--color-muted)]">
+            {tutorialConfig.copy.fight1SlotsHint}
+          </p>
           <div className="mt-3 flex flex-col gap-2">
             <Button
               onClick={() => {

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   availableCombos,
   getCombo,
@@ -21,6 +22,7 @@ import {
   DEFENSE_SLOT_KEYS,
   OFFENSE_SLOT_KEYS,
 } from "@boxing-manager/sim-core/types";
+import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 import { usePreparation } from "../../hooks/usePreparation";
@@ -203,6 +205,7 @@ function OptionGrid({
   blurbs,
   onPick,
   locked,
+  lockedSuffix = "fija (tutorial)",
   testId,
 }: {
   label: string;
@@ -212,13 +215,14 @@ function OptionGrid({
   blurbs: Record<string, string>;
   onPick: (id: string) => void;
   locked?: boolean;
+  lockedSuffix?: string;
   testId?: string;
 }) {
   return (
     <div data-testid={testId}>
       <p className="mb-2 text-xs uppercase tracking-wide text-[var(--color-muted)]">
         {label}
-        {locked ? " · fija (tutorial)" : ""}
+        {locked ? ` · ${lockedSuffix}` : ""}
       </p>
       <div className="grid grid-cols-2 gap-2">
         {options.map((id) => {
@@ -254,12 +258,14 @@ function FighterStrip({
   fighter,
   side,
   styleEditable,
+  hideStyle,
   onStylePrev,
   onStyleNext,
 }: {
   fighter: PrepFighterCard;
   side: "player" | "rival";
   styleEditable?: boolean;
+  hideStyle?: boolean;
   onStylePrev?: () => void;
   onStyleNext?: () => void;
 }) {
@@ -269,24 +275,25 @@ function FighterStrip({
       <FighterPlaceholder name={fighter.name} side={side} />
       <div className="min-w-0 flex-1">
         <div className="font-display text-lg leading-tight">{fighter.name}</div>
-        {styleEditable && multiStyle ? (
-          <div className="mt-1">
-            <CycleControl
-              label="Estilo"
-              value={labelOf(STYLE_LABELS, fighter.style)}
-              onPrev={() => onStylePrev?.()}
-              onNext={() => onStyleNext?.()}
-              testId={`${side}-style-picker`}
-            />
-          </div>
-        ) : (
-          <p className="mt-0.5 text-sm text-[var(--color-muted)]">
-            Estilo:{" "}
-            <span className="text-white">
-              {labelOf(STYLE_LABELS, fighter.style)}
-            </span>
-          </p>
-        )}
+        {!hideStyle &&
+          (styleEditable && multiStyle ? (
+            <div className="mt-1">
+              <CycleControl
+                label="Estilo"
+                value={labelOf(STYLE_LABELS, fighter.style)}
+                onPrev={() => onStylePrev?.()}
+                onNext={() => onStyleNext?.()}
+                testId={`${side}-style-picker`}
+              />
+            </div>
+          ) : (
+            <p className="mt-0.5 text-sm text-[var(--color-muted)]">
+              Estilo:{" "}
+              <span className="text-white">
+                {labelOf(STYLE_LABELS, fighter.style)}
+              </span>
+            </p>
+          ))}
         <div className="mt-2 space-y-0.5">
           <StatRow label="Fuerza" value={fighter.fuerza} />
           <StatRow label="Agilidad" value={fighter.agilidad} />
@@ -361,6 +368,15 @@ export function RoundPreparation({ onConfirm }: Props) {
   const clearMoveSlots = usePreparationStore((s) => s.clearMoveSlots);
   const tutorial = usePreparationStore((s) => s.tutorial);
   const plansByRound = usePreparationStore((s) => s.plansByRound);
+  const [tipOpen, setTipOpen] = useState(false);
+
+  useEffect(() => {
+    if (!tutorial?.introHint && !tutorial?.tacticHint) {
+      setTipOpen(false);
+      return;
+    }
+    setTipOpen(true);
+  }, [tutorial?.fightIndex, tutorial?.introHint, tutorial?.tacticHint]);
 
   const profile = createFighterProfile({
     skills: player.skills,
@@ -456,6 +472,9 @@ export function RoundPreparation({ onConfirm }: Props) {
   const comboName = plan.combo
     ? (getCombo(plan.combo)?.name ?? plan.combo)
     : null;
+  const tipBody = tutorial
+    ? [tutorial.introHint, tutorial.tacticHint].filter(Boolean).join(" ")
+    : "";
 
   return (
     <section
@@ -481,6 +500,15 @@ export function RoundPreparation({ onConfirm }: Props) {
         </aside>
       )}
 
+      {tutorial?.tacticHint && (
+        <aside
+          className="rounded-md border border-teal-400/30 bg-teal-500/10 p-3 text-sm"
+          data-testid="tutorial-tactic-hint"
+        >
+          {tutorial.tacticHint}
+        </aside>
+      )}
+
       {tutorial?.guardStanceHint && (
         <aside
           className="rounded-md border border-sky-400/30 bg-sky-500/10 p-3 text-sm"
@@ -502,7 +530,8 @@ export function RoundPreparation({ onConfirm }: Props) {
       <FighterStrip
         fighter={player}
         side="player"
-        styleEditable={!tutorial || tutorial.fightIndex >= 2}
+        hideStyle={Boolean(tutorial)}
+        styleEditable={!tutorial}
         onStylePrev={() =>
           cycleStyle(-1, player.availableStyles, player.style)
         }
@@ -512,7 +541,7 @@ export function RoundPreparation({ onConfirm }: Props) {
       />
 
       <div className="border-t border-white/10 pt-4">
-        <FighterStrip fighter={rival} side="rival" />
+        <FighterStrip fighter={rival} side="rival" hideStyle={Boolean(tutorial)} />
       </div>
 
       <div
@@ -556,9 +585,15 @@ export function RoundPreparation({ onConfirm }: Props) {
           <OptionGrid
             label="Táctica"
             options={[...TACTIC_IDS]}
-            value={plan.tactica ?? "normal"}
+            value={
+              tutorial?.lockTactic
+                ? (tutorial.fixedTactic ?? "defensiva")
+                : (plan.tactica ?? "normal")
+            }
             labels={TACTIC_LABELS}
             blurbs={TACTIC_BLURBS}
+            locked={Boolean(tutorial?.lockTactic)}
+            lockedSuffix={tutorialConfig.copy.unlockLaterHint}
             onPick={(id) =>
               patchCurrentPlan({
                 tactica: id as TacticId,
@@ -712,6 +747,25 @@ export function RoundPreparation({ onConfirm }: Props) {
           Confirmar pelea
         </Button>
       </div>
+
+      {tutorial && tipBody && (
+        <Modal
+          open={tipOpen}
+          title={`Tutorial · pelea ${tutorial.fightIndex}`}
+          onClose={() => setTipOpen(false)}
+        >
+          <p className="text-sm leading-relaxed" data-testid="tutorial-prep-popup">
+            {tipBody}
+          </p>
+          <Button
+            className="mt-4 w-full"
+            onClick={() => setTipOpen(false)}
+            data-testid="tutorial-prep-popup-ok"
+          >
+            Entendido
+          </Button>
+        </Modal>
+      )}
 
       <Modal
         open={modalOpen}

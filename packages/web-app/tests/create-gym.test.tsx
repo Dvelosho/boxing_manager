@@ -80,6 +80,8 @@ describe("CreateGymPage flow", () => {
     expect(screen.getByTestId("gym-create-welcome")).toHaveTextContent(
       /Bienvenido a tu gym.*primer boxeador/i,
     );
+    expect(screen.getByTestId("tutorial-gym-tip")).toBeInTheDocument();
+    await user.click(screen.getByTestId("tutorial-gym-popup-ok"));
     expect(screen.getByTestId("gym-logo-composer")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Norte");
@@ -102,6 +104,7 @@ describe("CreateGymPage flow", () => {
   it("submit vacío muestra error visible (no validación HTML silenciosa)", async () => {
     const user = userEvent.setup();
     renderFlow();
+    await user.click(screen.getByTestId("tutorial-gym-popup-ok"));
 
     await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
 
@@ -116,6 +119,7 @@ describe("CreateGymPage flow", () => {
     const user = userEvent.setup();
     useManagerStore.setState({ uid: null, hydrated: true, gym: null });
     renderFlow();
+    await user.click(screen.getByTestId("tutorial-gym-popup-ok"));
 
     await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Sur");
     await user.selectOptions(screen.getByTestId("gym-country"), "CL");
@@ -137,6 +141,7 @@ describe("CreateGymPage flow", () => {
     });
     try {
       renderFlow();
+      await user.click(screen.getByTestId("tutorial-gym-popup-ok"));
 
       await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Bloqueado");
       await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
@@ -160,6 +165,7 @@ describe("CreateGymPage flow", () => {
       .mockReturnValue(null);
     try {
       renderFlow();
+      await user.click(screen.getByTestId("tutorial-gym-popup-ok"));
 
       await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "X");
       await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
