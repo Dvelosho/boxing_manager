@@ -63,8 +63,8 @@ export const MOVE_LABELS: Record<string, string> = {
 };
 
 export const STANCE_LABELS: Record<string, string> = {
-  orthodox: "Orthodox",
-  southpaw: "Southpaw",
+  orthodox: "Ortodoxa",
+  southpaw: "Zurda",
   peekaboo: "Peek-a-boo",
 };
 

@@ -1,9 +1,14 @@
-import type { StatAxis } from "../../data/boxerStats";
-
 const SIZE = { w: 320, h: 270 };
 const CENTER = { x: SIZE.w / 2, y: SIZE.h / 2 };
 const RADIUS = 88;
 const RINGS = [0.25, 0.5, 0.75, 1];
+
+/** Axis row for StatRadar (profile secondaries or create primaries). */
+export type RadarAxis = {
+  key: string;
+  label: string;
+  value: number;
+};
 
 function point(i: number, count: number, ratio: number): { x: number; y: number } {
   const angle = -Math.PI / 2 + (i * 2 * Math.PI) / count;
@@ -25,8 +30,16 @@ function anchor(x: number): "start" | "middle" | "end" {
   return x > CENTER.x ? "start" : "end";
 }
 
-/** Hexagonal radar of the derived stats, drawn in plain SVG. */
-export function StatRadar({ stats, max }: { stats: readonly StatAxis[]; max: number }) {
+/** Polygon radar (hex for 6 secondaries, triangle for 3 primaries), plain SVG. */
+export function StatRadar({
+  stats,
+  max,
+  testId = "stat-radar",
+}: {
+  stats: readonly RadarAxis[];
+  max: number;
+  testId?: string;
+}) {
   const n = stats.length;
   const ratio = (i: number) => Math.min(1, Math.max(0, stats[i]!.value / max));
   return (
@@ -35,7 +48,7 @@ export function StatRadar({ stats, max }: { stats: readonly StatAxis[]; max: num
       className="mx-auto block w-full max-w-[340px]"
       role="img"
       aria-label={`Radar de stats: ${stats.map((s) => `${s.label} ${Math.round(s.value)}`).join(", ")}`}
-      data-testid="stat-radar"
+      data-testid={testId}
     >
       {RINGS.map((r) => (
         <polygon

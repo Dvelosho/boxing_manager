@@ -30,8 +30,8 @@ import {
 import { CREATE_GUARDS, CREATE_STANCES } from "../../data/boxerCreate";
 
 const STANCE_LABELS: Record<string, string> = {
-  orthodox: "Orthodox",
-  southpaw: "Southpaw",
+  orthodox: "Ortodoxa",
+  southpaw: "Zurda",
   peekaboo: "Peek-a-boo",
 };
 

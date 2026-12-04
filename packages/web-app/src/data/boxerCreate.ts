@@ -6,7 +6,6 @@
 
 import {
   TUTORIAL_GUARDS,
-  TUTORIAL_STANCES,
   tutorialConfig,
 } from "@boxing-manager/sim-core/tutorial";
 
@@ -46,10 +45,22 @@ export const CREATE_GUARDS = [
 
 export type CreateGuardId = (typeof CREATE_GUARDS)[number]["id"];
 
+/**
+ * Stances known at create / early prep.
+ * Southpaw stays in the catalog for prep when unlocked (talento zurdo),
+ * but create UI only offers ortodoxa until that talent exists (JUE-124).
+ */
 export const CREATE_STANCES = [
-  { id: "orthodox", label: "Orthodox" },
-  { id: "southpaw", label: "Southpaw" },
+  { id: "orthodox", label: "Ortodoxa", lockedAtCreate: false },
+  {
+    id: "southpaw",
+    label: "Zurda",
+    lockedAtCreate: true,
+    unlockHint: "Se desbloquea con el talento Zurdo",
+  },
 ] as const;
+
+export type CreateStanceId = (typeof CREATE_STANCES)[number]["id"];
 
 export const CREATE_MOVE_COUNT = 2;
 /** Exactly one defensive move at create. */
@@ -60,6 +71,29 @@ export const CREATE_GUARD_COUNT = 0;
 /** Primary attrs start here; pool is spent on top (max one attr = base+pool). */
 export const PRIMARY_BASE = 35;
 export const PRIMARY_POOL = 30;
+/** Absolute ceiling for one primary at create (base + full pool). */
+export const PRIMARY_MAX = PRIMARY_BASE + PRIMARY_POOL;
+
+/**
+ * Stub for talento “zurdo” (scout / traits backlog JUE-124).
+ * Create never unlocks southpaw until this returns true.
+ */
+export function canSelectSouthpaw(opts?: {
+  hasZurdoTalent?: boolean;
+}): boolean {
+  return Boolean(opts?.hasZurdoTalent);
+}
+
+/** Stances selectable on the create form (ortodoxa only until zurdo talent). */
+export function createSelectableStances(opts?: {
+  hasZurdoTalent?: boolean;
+}): CreateStanceId[] {
+  return CREATE_STANCES.filter((s) => {
+    if (!s.lockedAtCreate) return true;
+    if (s.id === "southpaw") return canSelectSouthpaw(opts);
+    return false;
+  }).map((s) => s.id);
+}
 
 /** Novice skill level when a move is unlocked at creation. */
 export const NOVICE_MOVE_SKILL = 20;
@@ -74,9 +108,16 @@ export const TUTORIAL_FIRST_BOXER = {
   weightClass: tutorialConfig.firstBoxer.weightClass,
 } as const;
 
-/** Default learned guards / stances for tutorial boxers. */
+/** Default learned guards for tutorial / create boxers. */
 export const TUTORIAL_LEARNED_GUARDS = [...TUTORIAL_GUARDS];
-export const TUTORIAL_LEARNED_STANCES = [...TUTORIAL_STANCES];
+
+/**
+ * Default learned stances at create: ortodoxa only.
+ * Southpaw (from TUTORIAL_STANCES) is gated behind talento zurdo — not granted here.
+ */
+export const CREATE_DEFAULT_STANCES: CreateStanceId[] = ["orthodox"];
+/** @deprecated Prefer CREATE_DEFAULT_STANCES; kept as alias for create/tutorial. */
+export const TUTORIAL_LEARNED_STANCES = [...CREATE_DEFAULT_STANCES];
 
 /** Default internal style (UI picker removed for novices). */
 export const DEFAULT_BOXER_STYLE = "estilista";

@@ -1,15 +1,19 @@
 import { FormEvent, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
+  CREATE_DEFAULT_STANCES,
   CREATE_DEFENSE_COUNT,
   CREATE_DEFENSES,
   CREATE_MOVE_COUNT,
   CREATE_MOVES,
+  CREATE_STANCES,
+  createSelectableStances,
   DEFAULT_BOXER_STYLE,
   MANUAL_CREATE_AGE,
   NOVICE_MOVE_SKILL,
   pickRandom,
   PRIMARY_BASE,
+  PRIMARY_MAX,
   PRIMARY_POOL,
   RANDOM_MALE_NAMES,
   RANDOM_NICKNAMES,
@@ -18,7 +22,6 @@ import {
   togglePick,
   TUTORIAL_FIRST_BOXER,
   TUTORIAL_LEARNED_GUARDS,
-  TUTORIAL_LEARNED_STANCES,
 } from "../../data/boxerCreate";
 import { randomFaceId } from "../../data/boxerFaces";
 import { targetLabel, formatLevel } from "../../data/trainingLabels";
@@ -39,6 +42,7 @@ import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
+import { StatRadar } from "./StatRadar";
 
 export function BoxerFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -175,6 +179,13 @@ export function BoxerFormPage() {
   const heights = heightRange(weightClass, age);
   const reachCm = reachFromHeight(heightCm);
   const weightKg = baseWeight(heightCm, complexion, weightClass);
+  const primaryRadar = [
+    { key: "fuerza", label: "FUE", value: fuerza },
+    { key: "agilidad", label: "AGI", value: agilidad },
+    { key: "vitalidad", label: "VIT", value: vitalidad },
+  ];
+  const selectableStances = createSelectableStances();
+  const createStanceId = selectableStances[0] ?? "orthodox";
 
   function pickClass(next: string) {
     if (isTutorialFirst) return;
@@ -236,9 +247,9 @@ export function BoxerFormPage() {
       learnedGuards: isTutorialFirst
         ? TUTORIAL_LEARNED_GUARDS
         : (existing?.learnedGuards ?? TUTORIAL_LEARNED_GUARDS),
-      learnedStances: isTutorialFirst
-        ? TUTORIAL_LEARNED_STANCES
-        : (existing?.learnedStances ?? TUTORIAL_LEARNED_STANCES),
+      learnedStances: isNew
+        ? [...CREATE_DEFAULT_STANCES]
+        : (existing?.learnedStances ?? [...CREATE_DEFAULT_STANCES]),
       skills: skillsFromMoves(skillIds, NOVICE_MOVE_SKILL),
       ...(isTutorialFirst ? { tutorialChosenMoves: moves } : {}),
     };
@@ -475,43 +486,126 @@ export function BoxerFormPage() {
 
         {isNew && (
           <>
-            <StatSlider
-              label="Fuerza"
-              value={fuerza}
-              onChange={(n) => setFuerza(clampStat(n, [agilidad, vitalidad]))}
-              infoOpen={statInfoOpen === "Fuerza"}
-              onToggleInfo={() =>
-                setStatInfoOpen((s) => (s === "Fuerza" ? null : "Fuerza"))
-              }
-              max={PRIMARY_BASE + (fuerza - PRIMARY_BASE) + Math.max(0, remaining)}
-            />
-            <StatSlider
-              label="Agilidad"
-              value={agilidad}
-              onChange={(n) => setAgilidad(clampStat(n, [fuerza, vitalidad]))}
-              infoOpen={statInfoOpen === "Agilidad"}
-              onToggleInfo={() =>
-                setStatInfoOpen((s) => (s === "Agilidad" ? null : "Agilidad"))
-              }
-              max={PRIMARY_BASE + (agilidad - PRIMARY_BASE) + Math.max(0, remaining)}
-            />
-            <StatSlider
-              label="Vitalidad"
-              value={vitalidad}
-              onChange={(n) => setVitalidad(clampStat(n, [fuerza, agilidad]))}
-              infoOpen={statInfoOpen === "Vitalidad"}
-              onToggleInfo={() =>
-                setStatInfoOpen((s) => (s === "Vitalidad" ? null : "Vitalidad"))
-              }
-              max={PRIMARY_BASE + (vitalidad - PRIMARY_BASE) + Math.max(0, remaining)}
-            />
-
-            <p
-              className={`text-sm ${remaining < 0 ? "text-brand-light" : "text-[var(--color-muted)]"}`}
-              data-testid="attr-points-remaining"
+            <div
+              className="flex flex-col gap-3 rounded-md border border-white/10 bg-white/5 p-3"
+              data-testid="primary-stats-panel"
             >
-              Puntos restantes: {remaining}
-            </p>
+              <StatRadar
+                stats={primaryRadar}
+                max={PRIMARY_MAX}
+                testId="create-stat-radar"
+              />
+              <StatStepper
+                label="Fuerza"
+                value={fuerza}
+                onChange={(n) => setFuerza(clampStat(n, [agilidad, vitalidad]))}
+                infoOpen={statInfoOpen === "Fuerza"}
+                onToggleInfo={() =>
+                  setStatInfoOpen((s) => (s === "Fuerza" ? null : "Fuerza"))
+                }
+                max={
+                  PRIMARY_BASE +
+                  (fuerza - PRIMARY_BASE) +
+                  Math.max(0, remaining)
+                }
+              />
+              <StatStepper
+                label="Agilidad"
+                value={agilidad}
+                onChange={(n) =>
+                  setAgilidad(clampStat(n, [fuerza, vitalidad]))
+                }
+                infoOpen={statInfoOpen === "Agilidad"}
+                onToggleInfo={() =>
+                  setStatInfoOpen((s) =>
+                    s === "Agilidad" ? null : "Agilidad",
+                  )
+                }
+                max={
+                  PRIMARY_BASE +
+                  (agilidad - PRIMARY_BASE) +
+                  Math.max(0, remaining)
+                }
+              />
+              <StatStepper
+                label="Vitalidad"
+                value={vitalidad}
+                onChange={(n) =>
+                  setVitalidad(clampStat(n, [fuerza, agilidad]))
+                }
+                infoOpen={statInfoOpen === "Vitalidad"}
+                onToggleInfo={() =>
+                  setStatInfoOpen((s) =>
+                    s === "Vitalidad" ? null : "Vitalidad",
+                  )
+                }
+                max={
+                  PRIMARY_BASE +
+                  (vitalidad - PRIMARY_BASE) +
+                  Math.max(0, remaining)
+                }
+              />
+              <p
+                className={`text-sm ${remaining < 0 ? "text-brand-light" : "text-[var(--color-muted)]"}`}
+                data-testid="attr-points-remaining"
+              >
+                Puntos restantes: {remaining}
+              </p>
+            </div>
+
+            <fieldset data-testid="stance-picker">
+              <legend className="mb-2 font-semibold">Postura</legend>
+              <p className="mb-2 text-xs text-[var(--color-muted)]">
+                Empiezas en ortodoxa. La zurda se desbloquea con el talento
+                Zurdo.
+              </p>
+              <div className="flex flex-col gap-2">
+                {CREATE_STANCES.map((s) => {
+                  const unlocked = selectableStances.includes(s.id);
+                  const checked = createStanceId === s.id;
+                  return (
+                    <label
+                      key={s.id}
+                      className={`flex min-h-touch items-center gap-3 rounded-md border px-3 py-2 text-sm ${
+                        checked
+                          ? "border-brand bg-brand/20"
+                          : "border-white/15 bg-black/20"
+                      } ${unlocked ? "" : "opacity-50"}`}
+                      data-testid={`stance-option-${s.id}`}
+                      title={
+                        unlocked
+                          ? undefined
+                          : "unlockHint" in s
+                            ? s.unlockHint
+                            : undefined
+                      }
+                    >
+                      <input
+                        type="radio"
+                        name="boxer-stance"
+                        className="h-5 w-5 accent-brand"
+                        checked={checked}
+                        disabled={!unlocked}
+                        onChange={() => {
+                          /* Solo ortodoxa hasta talento zurdo (JUE-124). */
+                        }}
+                        value={s.id}
+                        aria-label={s.label}
+                        data-testid={`stance-radio-${s.id}`}
+                      />
+                      <span className="flex flex-col">
+                        <span className="font-semibold">{s.label}</span>
+                        {!unlocked && "unlockHint" in s && (
+                          <span className="text-xs text-[var(--color-muted)]">
+                            {s.unlockHint}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
 
             <fieldset data-testid="move-picker">
               <legend className="mb-2 font-semibold">
@@ -602,7 +696,7 @@ export function BoxerFormPage() {
   );
 }
 
-function StatSlider({
+function StatStepper({
   label,
   value,
   onChange,
@@ -617,8 +711,14 @@ function StatSlider({
   onToggleInfo: () => void;
   max: number;
 }) {
+  const hi = Math.max(
+    PRIMARY_BASE,
+    Math.min(PRIMARY_MAX, max),
+  );
+  const canDec = value > PRIMARY_BASE;
+  const canInc = value < hi;
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div className="flex flex-col gap-1 text-sm" data-testid={`stat-stepper-${label}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 font-semibold">
           {label}
@@ -632,7 +732,6 @@ function StatSlider({
             i
           </button>
         </span>
-        <span>{value}</span>
       </div>
       {infoOpen && (
         <p
@@ -642,15 +741,35 @@ function StatSlider({
           {STAT_INFO[label]}
         </p>
       )}
-      <input
-        type="range"
-        min={PRIMARY_BASE}
-        max={Math.max(PRIMARY_BASE, Math.min(PRIMARY_BASE + PRIMARY_POOL, max))}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="min-h-touch accent-brand"
-        aria-label={label}
-      />
+      <div className="flex items-center justify-center gap-3">
+        <button
+          type="button"
+          className="touch-target inline-flex min-h-touch min-w-touch items-center justify-center rounded-md border border-white/20 bg-black/30 text-lg font-semibold disabled:opacity-35"
+          aria-label={`Bajar ${label}`}
+          disabled={!canDec}
+          onClick={() => onChange(value - 1)}
+          data-testid={`stat-dec-${label}`}
+        >
+          {"<"}
+        </button>
+        <span
+          className="min-w-[3ch] text-center font-display text-xl tabular-nums"
+          aria-label={label}
+          data-testid={`stat-value-${label}`}
+        >
+          {value}
+        </span>
+        <button
+          type="button"
+          className="touch-target inline-flex min-h-touch min-w-touch items-center justify-center rounded-md border border-white/20 bg-black/30 text-lg font-semibold disabled:opacity-35"
+          aria-label={`Subir ${label}`}
+          disabled={!canInc}
+          onClick={() => onChange(value + 1)}
+          data-testid={`stat-inc-${label}`}
+        >
+          {">"}
+        </button>
+      </div>
     </div>
   );
 }
