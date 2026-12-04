@@ -176,5 +176,7 @@ describe("colores de esquina en la UI", () => {
     expect(screen.getByTestId("hud-side-red")).toHaveTextContent("Beto");
     expect(screen.getByTestId("hud-side-blue")).toHaveTextContent("Esquina azul");
     expect(screen.getByTestId("hud-side-red")).toHaveTextContent("Esquina roja");
+    // Lote B: equilibrium stays in the snapshot/sim, not as a fight HUD bar.
+    expect(screen.queryByRole("group", { name: "Eq" })).toBeNull();
   });
 });

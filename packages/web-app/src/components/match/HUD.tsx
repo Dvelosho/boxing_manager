@@ -14,8 +14,6 @@ function Side({
   hpMax,
   energy,
   energyMax,
-  equilibrium,
-  equilibriumMax,
   punches,
   ritmo,
   ritmoMax,
@@ -28,8 +26,6 @@ function Side({
   hpMax: number;
   energy: number;
   energyMax: number;
-  equilibrium: number;
-  equilibriumMax: number;
   punches: number;
   ritmo: number | undefined;
   ritmoMax: number | undefined;
@@ -66,13 +62,6 @@ function Side({
         tone="energy"
         className="w-full"
       />
-      <ProgressBar
-        value={equilibrium}
-        max={equilibriumMax}
-        label="Eq"
-        tone="eq"
-        className="w-full"
-      />
       {ritmo !== undefined && ritmoMax !== undefined ? (
         <ProgressBar
           value={ritmo}
@@ -106,8 +95,6 @@ export function HUD({ hud }: Props) {
         hpMax={hud.fighterA.hpMax}
         energy={hud.fighterA.energy}
         energyMax={hud.fighterA.energyMax}
-        equilibrium={hud.fighterA.equilibrium}
-        equilibriumMax={hud.fighterA.equilibriumMax}
         punches={hud.fighterA.punchesLanded}
         ritmo={hud.fighterA.ritmo}
         ritmoMax={hud.fighterA.ritmoMax}
@@ -128,8 +115,6 @@ export function HUD({ hud }: Props) {
         hpMax={hud.fighterB.hpMax}
         energy={hud.fighterB.energy}
         energyMax={hud.fighterB.energyMax}
-        equilibrium={hud.fighterB.equilibrium}
-        equilibriumMax={hud.fighterB.equilibriumMax}
         punches={hud.fighterB.punchesLanded}
         ritmo={hud.fighterB.ritmo}
         ritmoMax={hud.fighterB.ritmoMax}

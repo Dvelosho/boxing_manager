@@ -145,12 +145,6 @@ export function MatchPlayer({
             Cámara lenta
           </div>
         ) : null}
-        <Narrator
-          event={currentEvent}
-          cue={cue}
-          fighterAName={fighterAName}
-          fighterBName={fighterBName}
-        />
         {rest ? (
           <RoundRestOverlay
             rest={rest}
@@ -160,6 +154,13 @@ export function MatchPlayer({
           />
         ) : null}
       </div>
+
+      <Narrator
+        event={currentEvent}
+        cue={cue}
+        fighterAName={fighterAName}
+        fighterBName={fighterBName}
+      />
 
       <HUD hud={hud} />
 

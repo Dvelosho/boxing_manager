@@ -145,9 +145,9 @@ type Props = {
 };
 
 /**
- * Floating Spanish narrator (ÉPICA 8 B.7). Each line takes the colour of the
- * corner of the boxer it is about (blue = A, red = B); round and result lines
- * stay neutral.
+ * Spanish fight narrator (ÉPICA 8 B.7). Lives in a panel under the ring.
+ * Each line takes the colour of the corner of the boxer it is about
+ * (blue = A, red = B); round and result lines stay neutral.
  */
 export function Narrator({
   event,
@@ -218,9 +218,10 @@ export function Narrator({
 
   return (
     <div
-      className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex w-[92%] -translate-x-1/2 flex-col items-stretch gap-1"
+      className="pointer-events-none flex min-h-[4.5rem] w-full flex-col items-stretch gap-1 rounded-sm border border-white/10 bg-black/35 px-2 py-2"
       data-testid="narrator"
       aria-live="polite"
+      aria-label="Narrador"
     >
       {items.map((item) => {
         const palette = paletteFor(item.corner);
