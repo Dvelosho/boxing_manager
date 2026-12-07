@@ -89,14 +89,14 @@ describe("RoundPreparation", () => {
     expect(panel.style.backgroundColor).not.toBe(tint1);
   });
 
-  it("permite cambiar estilo activo del jugador", async () => {
-    const user = userEvent.setup();
+  it("muestra el estilo del jugador sin selector para cambiarlo", () => {
     render(<RoundPreparation />);
     expect(usePreparationStore.getState().player.style).toBe("estilista");
-    await user.click(
-      screen.getByRole("button", { name: /Estilo siguiente/i }),
-    );
-    expect(usePreparationStore.getState().player.style).toBe("fajador");
+    expect(screen.getByTestId("player-ficha")).toHaveTextContent(/Estilo:/i);
+    expect(screen.queryByTestId("player-style-picker")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Estilo siguiente/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("modal ofensivo solo lista moves ofensivos learned; defensivos aparte", async () => {
