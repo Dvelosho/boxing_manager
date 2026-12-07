@@ -41,21 +41,24 @@ describe("temblor del lienzo y velocidad de las animaciones", () => {
     vi.unstubAllGlobals();
   });
 
-  it("con movimiento normal y vibración activa el lienzo puede temblar", () => {
+  it("con movimiento normal y vibración activa el lienzo puede temblar", async () => {
     mockReducedMotion(false);
     render(<MatchPlayer eventLog={decisionLog(1)} totalRounds={1} />);
+    await screen.findByTestId("pixi-stub");
     expect(last()).toMatchObject({ shake: true, reducedMotion: false, speed: 1 });
   });
 
-  it("prefers-reduced-motion apaga el temblor", () => {
+  it("prefers-reduced-motion apaga el temblor", async () => {
     mockReducedMotion(true);
     render(<MatchPlayer eventLog={decisionLog(1)} totalRounds={1} />);
+    await screen.findByTestId("pixi-stub");
     expect(last()).toMatchObject({ shake: false, reducedMotion: true });
   });
 
   it("el toggle de vibración también apaga el temblor", async () => {
     mockReducedMotion(false);
     render(<MatchPlayer eventLog={decisionLog(1)} totalRounds={1} />);
+    await screen.findByTestId("pixi-stub");
     await userEvent.click(screen.getByRole("button", { name: /Vibración: sí/ }));
     expect(last().shake).toBe(false);
   });
@@ -63,6 +66,7 @@ describe("temblor del lienzo y velocidad de las animaciones", () => {
   it("la velocidad elegida llega al renderer (las animaciones van a ×2)", async () => {
     mockReducedMotion(false);
     render(<MatchPlayer eventLog={decisionLog(1)} totalRounds={1} />);
+    await screen.findByTestId("pixi-stub");
     expect(screen.queryByRole("button", { name: "×4" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "×2" }));
     expect(last().speed).toBe(2);

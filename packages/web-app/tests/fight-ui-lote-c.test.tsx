@@ -204,7 +204,7 @@ describe("Lote C — intro → pelea sin pantalla negra", () => {
     await user.click(screen.getByTestId("fight-intro-skip"));
     expect(screen.getByTestId("fight-stage")).toHaveAttribute("data-ready", "true");
     expect(screen.getByTestId("match-player")).toBeInTheDocument();
-    expect(screen.getByTestId("pixi-stub")).toBeInTheDocument();
+    expect(await screen.findByTestId("pixi-stub")).toBeInTheDocument();
     expect(screen.getByTestId("match-hud")).toBeInTheDocument();
     expect(useMatchStore.getState().playing).toBe(true);
   });

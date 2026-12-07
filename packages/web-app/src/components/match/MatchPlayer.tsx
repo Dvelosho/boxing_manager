@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
-import { PixiRenderer } from "../../render/PixiRenderer";
 import { HUD } from "./HUD";
 import { Button } from "../common/Button";
+import { RouteFallback } from "../common/RouteFallback";
 import { useMatch } from "../../hooks/useMatch";
 import { useMatchStore, type PlaybackSpeed, type MatchHudSnapshot } from "../../stores/matchStore";
 import { RoundRestOverlay } from "./RoundRestOverlay";
@@ -21,6 +21,11 @@ import { isStandEvent } from "../../utils/downCount";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import { hudAt } from "../../utils/fightPlayback";
 import { DEFAULT_FIGHTER_IDS } from "../../utils/corners";
+
+/** Pixi is heavy; keep it out of the first-load graph until a fight mounts. */
+const PixiRenderer = lazy(() =>
+  import("../../render/PixiRenderer").then((m) => ({ default: m.PixiRenderer })),
+);
 
 type Props = {
   eventLog: GameEvent[];
@@ -130,15 +135,17 @@ export function MatchPlayer({
       <div className={`relative ${major ? "ring-2 ring-amber-400" : ""}`}>
         <StreakZoom streak={streak} eventKey={seekIndex} speed={speed}>
           <CountZoom side={countSide} count={counting ? (down?.count ?? 0) : 0} speed={speed}>
-            <PixiRenderer
-              event={currentEvent}
-              eventKey={seekIndex}
-              fighterAName={fighterAName}
-              fighterBName={fighterBName}
-              speed={speed * (slowMo && !rest ? GETUP_SLOWMO_FACTOR : 1)}
-              shake={!reduced && vibration}
-              reducedMotion={reduced}
-            />
+            <Suspense fallback={<RouteFallback label="Cargando ring…" />}>
+              <PixiRenderer
+                event={currentEvent}
+                eventKey={seekIndex}
+                fighterAName={fighterAName}
+                fighterBName={fighterBName}
+                speed={speed * (slowMo && !rest ? GETUP_SLOWMO_FACTOR : 1)}
+                shake={!reduced && vibration}
+                reducedMotion={reduced}
+              />
+            </Suspense>
           </CountZoom>
         </StreakZoom>
         {comboActive ? (
