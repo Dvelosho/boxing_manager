@@ -26,25 +26,6 @@ vi.mock("../src/render/PixiRenderer", () => ({
   PixiRenderer: () => <div data-testid="pixi-renderer" />,
 }));
 
-vi.mock("../src/hooks/useStorage", () => ({
-  useStorage: () => ({
-    ready: true,
-    error: null,
-    fighters: [],
-    settings: {
-      id: "settings",
-      reduceVibration: false,
-      reduceMotion: false,
-      locale: "es",
-      updatedAt: "",
-    },
-    refresh: vi.fn(),
-    updateSettings: vi.fn(),
-    backup: vi.fn(),
-    restore: vi.fn(),
-  }),
-}));
-
 const SIDE_NAV_LABELS = [
   "Inicio",
   "Correo",

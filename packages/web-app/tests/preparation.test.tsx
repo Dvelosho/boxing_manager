@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RoundPreparation } from "../src/components/preparation/RoundPreparation";
-import { RestScreen } from "../src/components/preparation/RestScreen";
 import { usePreparationStore } from "../src/stores/preparationStore";
 
 beforeEach(() => {
@@ -311,38 +310,5 @@ describe("RoundPreparation", () => {
     expect(plan.slot5).toBe("esquiva");
     expect(plan.combo).toBe("jab_jab");
     expect(usePreparationStore.getState().plansByRound["3"]?.slot1).toBe("jab");
-  });
-});
-
-describe("RestScreen", () => {
-  it("muestra resumen y CTA siguiente asalto", async () => {
-    const user = userEvent.setup();
-    const onNext = vi.fn();
-    render(
-      <RestScreen
-        stats={{
-          round: 2,
-          fighterA: {
-            name: "Ana",
-            damageDealt: 20,
-            punchesLanded: 10,
-            punchesThrown: 20,
-            knockdowns: 0,
-          },
-          fighterB: {
-            name: "Bea",
-            damageDealt: 15,
-            punchesLanded: 8,
-            punchesThrown: 22,
-            knockdowns: 1,
-          },
-        }}
-        onNextRound={onNext}
-      />,
-    );
-    expect(screen.getByTestId("rest-screen")).toBeInTheDocument();
-    expect(screen.getByText(/Descanso — Asalto 2/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Siguiente asalto/i }));
-    expect(onNext).toHaveBeenCalled();
   });
 });

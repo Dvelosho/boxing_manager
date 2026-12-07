@@ -349,5 +349,3 @@ export type ManagerSnapshot = {
 };
 
 export type { TutorialState };
-
-export const BOXER_STYLES = ["estilista", "fajador", "contragolpeador"] as const;
