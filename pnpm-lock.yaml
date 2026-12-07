@@ -199,9 +199,6 @@ importers:
       firebase:
         specifier: ^13.4.0
         version: 13.4.0(@types/react@18.3.31)(react-router-dom@7.18.6(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react@18.3.1)(supports-color@7.2.0)
-      idb:
-        specifier: ^7.1.1
-        version: 7.1.1
       pixi.js:
         specifier: ^7.3.3
         version: 7.4.3

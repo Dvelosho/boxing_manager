@@ -31,7 +31,6 @@ const ACTION_ES: Record<string, string> = {
   gancho: "gancho",
   hook: "gancho",
   uppercut: "uppercut",
-  body_shot: "golpe al cuerpo",
   jab_body: "jab al cuerpo",
   hook_body: "gancho al cuerpo",
   overhand: "overhand",

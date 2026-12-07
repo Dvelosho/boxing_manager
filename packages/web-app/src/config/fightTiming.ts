@@ -31,7 +31,6 @@ export const PLAYBACK_STATE_HZ = 10;
 
 /** Speeds exposed in the fight UI (×4 removed — use Adelantar round/pelea). */
 export const PLAYBACK_SPEEDS = [1, 2] as const;
-export const DEFAULT_PLAYBACK_SPEED = 1;
 
 /** Hits in a row (rival never connects in between) that trigger the push-in. */
 export const STREAK_ZOOM_MIN_HITS = 2;
