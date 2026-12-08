@@ -42,7 +42,7 @@ describe("Lote B — pelea UI", () => {
     expect(within(hud).getAllByRole("group", { name: "Energía" })).toHaveLength(2);
   });
 
-  it("el narrador vive bajo el ring, entre animación y stats (sin duplicar)", () => {
+  it("el narrador vive bajo el ring, entre animación y stats (sin duplicar)", async () => {
     const events: GameEvent[] = [
       {
         type: "info",
@@ -57,7 +57,9 @@ describe("Lote B — pelea UI", () => {
     act(() => useMatchStore.getState().setSeekIndex(0));
 
     const player = screen.getByTestId("match-player");
-    const ring = within(player).getByTestId("pixi-stub").parentElement!;
+    // PixiRenderer is lazy; wait for the chunk stub past Suspense.
+    const stub = await within(player).findByTestId("pixi-stub");
+    const ring = stub.parentElement!;
     const narrator = screen.getByTestId("narrator");
     const hud = screen.getByTestId("match-hud");
 
@@ -66,7 +68,7 @@ describe("Lote B — pelea UI", () => {
     expect(ring.contains(narrator)).toBe(false);
 
     const children = Array.from(player.children);
-    const ringIdx = children.findIndex((el) => el.contains(within(player).getByTestId("pixi-stub")));
+    const ringIdx = children.findIndex((el) => el.contains(stub));
     const narratorIdx = children.indexOf(narrator);
     const hudIdx = children.indexOf(hud);
     expect(ringIdx).toBeGreaterThanOrEqual(0);

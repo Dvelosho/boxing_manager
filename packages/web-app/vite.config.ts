@@ -23,6 +23,58 @@ export default defineConfig({
   build: {
     target: "es2020",
     chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules")) {
+            if (
+              id.includes("/pixi.js/") ||
+              id.includes("\\pixi.js\\") ||
+              id.includes("/@pixi/") ||
+              id.includes("\\@pixi\\")
+            ) {
+              return "pixi";
+            }
+            if (
+              id.includes("/firebase/") ||
+              id.includes("\\firebase\\") ||
+              id.includes("/@firebase/") ||
+              id.includes("\\@firebase\\")
+            ) {
+              return "firebase";
+            }
+            if (
+              id.includes("/react-router") ||
+              id.includes("\\react-router") ||
+              id.includes("/@remix-run/")
+            ) {
+              return "react-router";
+            }
+            if (
+              id.includes("/react-dom/") ||
+              id.includes("\\react-dom\\") ||
+              id.includes("/react/") ||
+              id.includes("\\react\\") ||
+              id.includes("/scheduler/")
+            ) {
+              return "react-vendor";
+            }
+            if (id.includes("/zod/") || id.includes("\\zod\\")) {
+              return "zod";
+            }
+          }
+          // Workspace / linked sim-core (source or built dist).
+          if (
+            id.includes("/packages/sim-core/") ||
+            id.includes("\\packages\\sim-core\\") ||
+            id.includes("@boxing-manager/sim-core")
+          ) {
+            return "sim-core";
+          }
+          return undefined;
+        },
+      },
+    },
   },
   test: {
     environment: "jsdom",
