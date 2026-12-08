@@ -20,7 +20,6 @@ export function usePreparation(
   const assignSlotStore = usePreparationStore((s) => s.assignSlot);
   const nextRound = usePreparationStore((s) => s.nextRound);
   const prevRound = usePreparationStore((s) => s.prevRound);
-  const setPlayerStyle = usePreparationStore((s) => s.setPlayerStyle);
   const confirmFight = usePreparationStore((s) => s.confirmFight);
 
   const selectGuard = useCallback(
@@ -37,28 +36,6 @@ export function usePreparation(
       patchCurrentPlan({ tactica, postura: "orthodox" });
     },
     [patchCurrentPlan],
-  );
-
-  const cycleGuard = useCallback(
-    (direction: 1 | -1, options: string[]) => {
-      if (options.length === 0) return;
-      haptic("tap");
-      const idx = Math.max(0, options.indexOf(plan.guardia));
-      const next = options[(idx + direction + options.length) % options.length]!;
-      patchCurrentPlan({ guardia: next });
-    },
-    [plan.guardia, patchCurrentPlan],
-  );
-
-  const cycleStyle = useCallback(
-    (direction: 1 | -1, options: string[], current: string) => {
-      if (options.length <= 1) return;
-      haptic("tap");
-      const idx = Math.max(0, options.indexOf(current));
-      const next = options[(idx + direction + options.length) % options.length]!;
-      setPlayerStyle(next);
-    },
-    [setPlayerStyle],
   );
 
   const assignSlot = useCallback(
@@ -93,8 +70,6 @@ export function usePreparation(
     activeSlot,
     selectGuard,
     selectTactic,
-    cycleGuard,
-    cycleStyle,
     openSlotModal,
     closeModal,
     assignSlot,

@@ -136,21 +136,32 @@ describe("TrainingPage", () => {
     );
     expect(screen.getByTestId("skill-progress-jab")).toHaveTextContent(/20\s*\/\s*100/);
 
-    await user.click(screen.getByTestId("training-section-postura"));
-    expect(screen.getByTestId("training-section-body-postura")).toBeInTheDocument();
+    await user.click(screen.getByTestId("training-section-guardia"));
+    expect(screen.getByTestId("training-section-body-guardia")).toBeInTheDocument();
     expect(screen.queryByTestId("stance-row-orthodox")).not.toBeInTheDocument();
     expect(screen.getByTestId("guard-row-alta")).toBeInTheDocument();
   });
 
-  it("abre Guardia desde ?seccion=postura al entrar", () => {
+  it("abre Guardia desde ?seccion=guardia al entrar", () => {
     seed(null);
     const b = useManagerStore.getState().roster()[0]!;
-    renderPage(`/entrenamiento?boxeador=${b.id}&seccion=postura`);
-    expect(screen.getByTestId("training-section-postura")).toHaveAttribute(
+    renderPage(`/entrenamiento?boxeador=${b.id}&seccion=guardia`);
+    expect(screen.getByTestId("training-section-guardia")).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    expect(screen.getByTestId("training-section-body-postura")).toBeInTheDocument();
+    expect(screen.getByTestId("training-section-body-guardia")).toBeInTheDocument();
+  });
+
+  it("acepta el alias legacy ?seccion=postura → Guardia", () => {
+    seed(null);
+    const b = useManagerStore.getState().roster()[0]!;
+    renderPage(`/entrenamiento?boxeador=${b.id}&seccion=postura`);
+    expect(screen.getByTestId("training-section-guardia")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByTestId("training-section-body-guardia")).toBeInTheDocument();
   });
 
   it("bloquea agregar sesiones si ya hay entrenamiento en curso hoy", async () => {

@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 
-/** UI speeds are 1|2; 4 remains valid for tests / internal callers. */
-export type PlaybackSpeed = 1 | 2 | 4;
+/** Speeds exposed in the fight UI (matches PLAYBACK_SPEEDS). */
+export type PlaybackSpeed = 1 | 2;
 
 export type MatchHudSnapshot = {
   round: number;

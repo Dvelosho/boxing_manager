@@ -86,8 +86,8 @@ const defaultPlayer = (): PrepFighterCard => ({
   agilidad: 55,
   vitalidad: 58,
   style: "estilista",
-  // New boxers start with one style; demo allows two to exercise the selector.
-  availableStyles: ["estilista", "fajador"],
+  // One style per boxer (create / roster); no in-prep style picker.
+  availableStyles: ["estilista"],
   learnedStances: ["orthodox", "southpaw"],
   learnedGuards: ["alta", "philly_shell", "peek_a_boo", "cruzada"],
   skills: {

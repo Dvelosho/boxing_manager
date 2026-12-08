@@ -95,9 +95,9 @@ describe("MatchPlayer pacing", () => {
     advance(400);
     expect(useMatchStore.getState().seekIndex).toBe(1);
 
-    act(() => useMatchStore.getState().setSpeed(4));
+    act(() => useMatchStore.getState().setSpeed(2));
     const before = useMatchStore.getState().seekIndex;
-    advance(eventHoldMs(log[before]) / 4 + 150);
+    advance(eventHoldMs(log[before]) / 2 + 150);
     expect(useMatchStore.getState().seekIndex).toBeGreaterThan(before);
   });
 
@@ -133,10 +133,10 @@ describe("MatchPlayer pacing", () => {
     render(<MatchPlayer eventLog={log} totalRounds={2} />);
     act(() => {
       useMatchStore.getState().setSeekIndex(endIdx);
-      useMatchStore.getState().setSpeed(4);
+      useMatchStore.getState().setSpeed(2);
       useMatchStore.getState().setPlaying(true);
     });
-    advance(ROUND_BREAK_MS / 4 + 200);
+    advance(ROUND_BREAK_MS / 2 + 200);
     expect(useMatchStore.getState().seekIndex).toBe(endIdx + 1);
   });
 

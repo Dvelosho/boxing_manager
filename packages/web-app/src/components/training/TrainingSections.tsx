@@ -10,14 +10,22 @@ import { SkillTreesPanel } from "./SkillTreesPanel";
 export const TRAINING_SECTIONS = [
   { id: "stats", label: "Stats" },
   { id: "movimientos", label: "Movimientos" },
-  { id: "postura", label: "Guardia" },
+  { id: "guardia", label: "Guardia" },
 ] as const;
 
 export type TrainingSectionId = (typeof TRAINING_SECTIONS)[number]["id"];
 
+/** Legacy query `?seccion=postura` maps to the Guardia tab. */
+const SECTION_ALIASES: Record<string, TrainingSectionId> = {
+  postura: "guardia",
+};
+
 export function parseTrainingSection(
   value: string | null | undefined,
 ): TrainingSectionId {
+  if (!value) return "stats";
+  const aliased = SECTION_ALIASES[value];
+  if (aliased) return aliased;
   const match = TRAINING_SECTIONS.find((s) => s.id === value);
   return match?.id ?? "stats";
 }
@@ -128,15 +136,14 @@ export function TrainingSectionBody({ section, profile }: Props) {
   return (
     <section
       className="rounded-md border border-white/10 bg-white/5 p-3"
-      data-testid="training-section-body-postura"
-      aria-labelledby="train-posture-section-title"
+      data-testid="training-section-body-guardia"
+      aria-labelledby="train-guard-section-title"
     >
-      <h2 id="train-posture-section-title" className="font-display text-lg">
+      <h2 id="train-guard-section-title" className="font-display text-lg">
         Guardia
       </h2>
       <p className="mt-1 text-xs text-[var(--color-muted)]">
-        Sparring o drills defensivos para subir guardias. La postura ya no se
-        elige (ortodoxa fija).
+        Sparring o drills defensivos para subir guardias.
       </p>
       <div className="mt-3">
         <div>

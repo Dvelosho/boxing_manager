@@ -150,53 +150,6 @@ function StatRow({ label, value }: { label: string; value: number }) {
   );
 }
 
-function CycleControl({
-  label,
-  value,
-  onPrev,
-  onNext,
-  disabled,
-  testId,
-}: {
-  label: string;
-  value: string;
-  onPrev: () => void;
-  onNext: () => void;
-  disabled?: boolean;
-  testId?: string;
-}) {
-  return (
-    <div className="flex items-center gap-2" data-testid={testId}>
-      <span className="w-16 shrink-0 text-xs uppercase tracking-wide text-[var(--color-muted)]">
-        {label}
-      </span>
-      <div className="flex min-h-touch flex-1 items-center justify-between gap-1 rounded-md bg-white/5 px-1">
-        <button
-          type="button"
-          className="touch-target flex items-center justify-center rounded-md px-2 text-lg font-bold disabled:opacity-30"
-          aria-label={`${label} anterior`}
-          disabled={disabled}
-          onClick={onPrev}
-        >
-          ‹
-        </button>
-        <span className="flex-1 truncate text-center text-sm font-semibold">
-          {value}
-        </span>
-        <button
-          type="button"
-          className="touch-target flex items-center justify-center rounded-md px-2 text-lg font-bold disabled:opacity-30"
-          aria-label={`${label} siguiente`}
-          disabled={disabled}
-          onClick={onNext}
-        >
-          ›
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function OptionGrid({
   label,
   options,
@@ -257,43 +210,25 @@ function OptionGrid({
 function FighterStrip({
   fighter,
   side,
-  styleEditable,
   hideStyle,
-  onStylePrev,
-  onStyleNext,
 }: {
   fighter: PrepFighterCard;
   side: "player" | "rival";
-  styleEditable?: boolean;
   hideStyle?: boolean;
-  onStylePrev?: () => void;
-  onStyleNext?: () => void;
 }) {
-  const multiStyle = fighter.availableStyles.length > 1;
   return (
     <div className="flex gap-3" data-testid={`${side}-ficha`}>
       <FighterPlaceholder name={fighter.name} side={side} />
       <div className="min-w-0 flex-1">
         <div className="font-display text-lg leading-tight">{fighter.name}</div>
-        {!hideStyle &&
-          (styleEditable && multiStyle ? (
-            <div className="mt-1">
-              <CycleControl
-                label="Estilo"
-                value={labelOf(STYLE_LABELS, fighter.style)}
-                onPrev={() => onStylePrev?.()}
-                onNext={() => onStyleNext?.()}
-                testId={`${side}-style-picker`}
-              />
-            </div>
-          ) : (
-            <p className="mt-0.5 text-sm text-[var(--color-muted)]">
-              Estilo:{" "}
-              <span className="text-white">
-                {labelOf(STYLE_LABELS, fighter.style)}
-              </span>
-            </p>
-          ))}
+        {!hideStyle && (
+          <p className="mt-0.5 text-sm text-[var(--color-muted)]">
+            Estilo:{" "}
+            <span className="text-white">
+              {labelOf(STYLE_LABELS, fighter.style)}
+            </span>
+          </p>
+        )}
         <div className="mt-2 space-y-0.5">
           <StatRow label="Fuerza" value={fighter.fuerza} />
           <StatRow label="Agilidad" value={fighter.agilidad} />
@@ -344,7 +279,6 @@ export function RoundPreparation({ onConfirm }: Props) {
     totalRounds,
     modalOpen,
     activeSlot,
-    cycleStyle,
     openSlotModal,
     closeModal,
     assignSlot,
@@ -531,13 +465,6 @@ export function RoundPreparation({ onConfirm }: Props) {
         fighter={player}
         side="player"
         hideStyle={Boolean(tutorial)}
-        styleEditable={!tutorial}
-        onStylePrev={() =>
-          cycleStyle(-1, player.availableStyles, player.style)
-        }
-        onStyleNext={() =>
-          cycleStyle(1, player.availableStyles, player.style)
-        }
       />
 
       <div className="border-t border-white/10 pt-4">
