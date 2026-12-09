@@ -40,7 +40,15 @@ import {
   NOVICE_MOVE_SKILL,
   skillsFromMoves,
 } from "./boxerCreate";
+import { resolveBoxerFace, type BoxerFaceSpec } from "./boxerFaces";
 import type { BoxerBodyFields, LegacyBoxer, ManagerBoxer, MovePreset } from "./types";
+
+/** Face for saves: stored parts, legacy faceId, or stable id-derived default. */
+function resolveSavedFace(
+  b: Pick<LegacyBoxer, "id" | "face" | "faceId">,
+): BoxerFaceSpec {
+  return resolveBoxerFace({ id: b.id, face: b.face, faceId: b.faceId });
+}
 
 export const DEFAULT_LEARNED_STANCES = [...CORE_STANCES] as const;
 
@@ -84,6 +92,7 @@ export function withTrainingDefaults(
       ([k]) => !k.startsWith("stance:"),
     ),
   );
+  const face = resolveSavedFace(b);
   const base: ManagerBoxer = {
     ...b,
     weightClass,
@@ -104,6 +113,9 @@ export function withTrainingDefaults(
     learningProgress,
     popularity: b.popularity ?? initialPopularity(),
     lastFightDate: b.lastFightDate ?? gameDate,
+    face,
+    // Keep legacy id when present; otherwise leave unset (face is source of truth).
+    ...(b.faceId ? { faceId: b.faceId } : {}),
   };
   const profile = ensureTrainingFields(toProfile(base));
   return { ...base, aptitudes: profile.aptitudes };

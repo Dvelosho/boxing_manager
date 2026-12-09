@@ -157,6 +157,18 @@ describe("radar de stats", () => {
     renderProfile(b.id);
     expect(screen.queryByRole("link", { name: /^Editar$/i })).not.toBeInTheDocument();
   });
+
+  it("muestra la cara y permite editarla desde el perfil", () => {
+    const b = setup();
+    renderProfile(b.id);
+    expect(screen.getByTestId("boxer-face-portrait")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("boxer-face-edit"));
+    expect(screen.getByTestId("boxer-face-edit-modal")).toBeInTheDocument();
+    expect(screen.getByTestId("boxer-face-editor")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("face-option-scar-cicatriz-frente"));
+    fireEvent.click(screen.getByTestId("boxer-face-edit-save"));
+    expect(state().getBoxer(b.id)!.face?.scar).toBe("cicatriz-frente");
+  });
 });
 
 describe("historial de peleas", () => {

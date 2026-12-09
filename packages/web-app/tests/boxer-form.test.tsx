@@ -19,7 +19,7 @@ import {
   createSelectableStances,
   defaultCreateSkills,
 } from "../src/data/boxerCreate";
-import { isBoxerFaceId } from "../src/data/boxerFaces";
+import { normalizeFaceSpec } from "../src/data/boxerFaces";
 import { radarStats } from "../src/data/boxerStats";
 
 const authState = vi.hoisted(() => ({
@@ -102,12 +102,21 @@ describe("BoxerFormPage create redesign", () => {
     });
   });
 
-  it("muestra cara del pool, sin estilo ni complexión, y límite kg al elegir categoría", async () => {
+  it("muestra editor de cara por partes, sin estilo ni complexión, y límite kg al elegir categoría", async () => {
     const user = userEvent.setup();
     renderForm();
 
+    expect(screen.getByTestId("boxer-face-editor")).toBeInTheDocument();
     expect(screen.getByTestId("boxer-face-portrait")).toBeInTheDocument();
-    expect(screen.getByTestId("boxer-face-random")).toBeInTheDocument();
+    expect(screen.getByTestId("boxer-face-random")).toHaveTextContent(/Aleatorio/i);
+    expect(screen.getByTestId("face-part-skin")).toBeInTheDocument();
+    expect(screen.getByTestId("face-part-hair")).toBeInTheDocument();
+    expect(screen.getByTestId("face-part-eyes")).toBeInTheDocument();
+    expect(screen.getByTestId("face-part-brows")).toBeInTheDocument();
+    expect(screen.getByTestId("face-part-nose")).toBeInTheDocument();
+    expect(screen.getByTestId("face-part-mouth")).toBeInTheDocument();
+    expect(screen.getByTestId("face-part-beard")).toBeInTheDocument();
+    expect(screen.getByTestId("face-part-scar")).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Estilo$/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId("boxer-complexion")).not.toBeInTheDocument();
     expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 61 kg/);
@@ -168,7 +177,8 @@ describe("BoxerFormPage create redesign", () => {
     expect(boxer.heightCm).toBe(175);
     expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
     expect(boxer.learnedStances).toEqual([...CREATE_DEFAULT_STANCES]);
-    expect(isBoxerFaceId(boxer.faceId ?? "")).toBe(true);
+    expect(boxer.face).toBeTruthy();
+    expect(normalizeFaceSpec(boxer.face)).toEqual(boxer.face);
     expect(Object.keys(boxer.skills).sort()).toEqual(EXPECTED_STARTER_SKILLS);
     expect(boxer.skills.jab).toBe(NOVICE_MOVE_SKILL);
     expect(boxer.skills.cross).toBe(NOVICE_MOVE_SKILL);
@@ -226,7 +236,7 @@ describe("BoxerFormPage create redesign", () => {
     expect(boxer.reachCm).toBe(Math.round(boxer.heightCm * 1.02));
   });
 
-  it("Random rellena nombre y apodo; Generar cara cambia faceId", async () => {
+  it("Random rellena nombre y apodo; Aleatorio / partes cambian la cara", async () => {
     const user = userEvent.setup();
     renderForm();
     await user.click(screen.getByRole("button", { name: /Nombre aleatorio/i }));
@@ -236,11 +246,21 @@ describe("BoxerFormPage create redesign", () => {
 
     const before = screen.getByTestId("boxer-face-portrait").getAttribute("data-face-id");
     await user.click(screen.getByTestId("boxer-face-random"));
-    const after = screen.getByTestId("boxer-face-portrait").getAttribute("data-face-id");
-    expect(after).toBeTruthy();
-    // With a pool of 6, exclude makes same-id rare; allow equal only if pool exhausted path.
-    expect(isBoxerFaceId(after ?? "")).toBe(true);
-    if (before) expect(isBoxerFaceId(before)).toBe(true);
+    const afterRandom = screen.getByTestId("boxer-face-portrait").getAttribute("data-face-id");
+    expect(afterRandom).toBeTruthy();
+    expect(before).toBeTruthy();
+
+    const scarOption =
+      afterRandom?.includes("cicatriz-frente")
+        ? "face-option-scar-cicatriz-mejilla"
+        : "face-option-scar-cicatriz-frente";
+    const expectedScar = scarOption.includes("mejilla")
+      ? "cicatriz-mejilla"
+      : "cicatriz-frente";
+    await user.click(screen.getByTestId(scarOption));
+    const afterPart = screen.getByTestId("boxer-face-portrait").getAttribute("data-face-id");
+    expect(afterPart).toContain(expectedScar);
+    expect(afterPart).not.toBe(afterRandom);
   });
 
   it("steppers reparte el pool sin pasarse y actualiza radar + derivados", async () => {
