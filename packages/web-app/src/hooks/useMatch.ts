@@ -44,6 +44,9 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
   const seekIndex = useMatchStore((s) => s.seekIndex);
   const setSeekIndex = useMatchStore((s) => s.setSeekIndex);
   const completed = useRef(false);
+  /** Keep latest callback without tearing down the rAF loop on identity churn. */
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
   /** Elapsed base-ms (speed ×1 time) on the current event / break. */
   const elapsed = useRef({ index: -1, ms: 0 });
   const countRef = useRef({ seq: -1, count: 0 });
@@ -124,7 +127,7 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
         }
         if (!completed.current) {
           completed.current = true;
-          onComplete?.();
+          onCompleteRef.current?.();
         }
         return;
       }
@@ -133,7 +136,7 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, speed, seekIndex, eventLog, setSeekIndex, onComplete]);
+  }, [playing, speed, seekIndex, eventLog, setSeekIndex]);
 
   const down = downCountAt(eventLog, seekIndex, 0);
   const downState: DownCountState | null = down

@@ -30,6 +30,7 @@ import {
 } from "../../data/trainingLabels";
 import { formatMoney } from "../../data/economyLabels";
 import { radarStats, RADAR_MAX } from "../../data/boxerStats";
+import { useRoster } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { EconomyStrip } from "../economy/EconomyStrip";
 import { bodyLine, weightClassLabel } from "../../data/bodyLabels";
@@ -82,7 +83,7 @@ function trainedToday(
 export function TrainingPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const roster = useManagerStore((s) => s.roster());
+  const roster = useRoster();
   const gameDate = useManagerStore((s) => s.gameDate);
   const dayLog = useManagerStore((s) => s.dayLog);
   const events = useManagerStore((s) => s.events);

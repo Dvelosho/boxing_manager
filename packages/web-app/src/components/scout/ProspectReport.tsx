@@ -8,6 +8,7 @@ import { CREATE_GUARDS, CREATE_MOVES } from "../../data/boxerCreate";
 import { daysLeftText } from "../../data/economyLabels";
 import { prospectAgeText } from "../../data/scoutLabels";
 import { formatGameDate } from "../../data/trainingLabels";
+import { useRosterSize } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { RangeBar } from "./RangeBar";
@@ -57,7 +58,7 @@ export function ProspectReport({ mail }: { mail: ScoutMail }) {
   const signProspect = useManagerStore((s) => s.signProspect);
   const full = useManagerStore((s) => s.rosterFull());
   const slots = useManagerStore((s) => boxerSlots(s.gymState));
-  const rosterSize = useManagerStore((s) => s.roster().length);
+  const rosterSize = useRosterSize();
   const [error, setError] = useState<string | null>(null);
   const { report } = mail;
   const open = mail.status === "abierto";

@@ -10,13 +10,14 @@ import { mailPath, mailSubject } from "../../data/mailLabels";
 import { weekCalendar } from "../../data/calendarEvents";
 import { buildHomeNews } from "../../data/homeNews";
 import { eventTime } from "../../data/fightClock";
+import { useRoster } from "../../hooks/useRoster";
 import { Button } from "../common/Button";
 import { WeekCalendar } from "./WeekCalendar";
 
 export function HomePage() {
   const navigate = useNavigate();
   const gym = useManagerStore((s) => s.gym);
-  const roster = useManagerStore((s) => s.roster());
+  const roster = useRoster();
   const events = useManagerStore((s) => s.events);
   const gameDate = useManagerStore((s) => s.gameDate);
   const gameTime = useManagerStore((s) => s.gameTime);
