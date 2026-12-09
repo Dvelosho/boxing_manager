@@ -213,6 +213,7 @@ import {
   type PendingTrainMail,
 } from "../data/playerTimezone";
 import { rivalDefaultPopularity, seedRivals } from "../data/rivals";
+import { normalizeGymLogo } from "../data/gymLogo";
 import type {
   BoxerBodyFields,
   BoxerEconomyFields,
@@ -701,9 +702,20 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       parsed.sponsorship && parsed.mailbox
         ? { sponsorship: parsed.sponsorship, mailbox: parsed.mailbox }
         : migrateOffice(gymId, legacy, normalized, gymState, gameDate);
+    const gym =
+      parsed.gym == null
+        ? parsed.gym
+        : {
+            ...parsed.gym,
+            logo:
+              parsed.gym.logo == null
+                ? parsed.gym.logo
+                : normalizeGymLogo(parsed.gym.logo),
+          };
     return {
       ...parsed,
       gameDate,
+      gym,
       gymState,
       boxers: normalized,
       events: withRivalNames(parsed.events ?? [], normalized),
@@ -1302,7 +1314,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       countryId: input.countryId ?? null,
       cityId: input.cityId ?? null,
       logoUrl: input.logoUrl?.trim() || null,
-      logo: input.logo ?? null,
+      logo: input.logo == null ? null : normalizeGymLogo(input.logo),
       createdAt: get().gym?.createdAt ?? new Date().toISOString(),
     };
     const playerTimezone = resolvePlayerTimezone({
