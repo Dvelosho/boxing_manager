@@ -392,14 +392,18 @@ export const DEFAULT_ROUND_PLAN_POSTURA = "orthodox";
 
 /**
  * Per-round plan: postura (internal default), guardia, tactic, up to 7 action
- * slots, and optional combo.
+ * slots, optional combo, and per-group slot percentages (ENGINE_VERSION 4).
  * slot1…slot4 = offense; slot5…slot6 = defense; slot7 = unused (legacy).
  * `combo` = preferred combo id from unlocked learnedCombos (null → AI chooses).
  * `tactica` = ofensiva | normal | defensiva (default normal).
+ * `pct1`…`pct4` sum to 100 (offense frequency); `pct5`…`pct6` sum to 100
+ * (defense frequency). Omitted percents → equal share among filled slots.
  * Slots 4–7 and combo default to null so legacy 3-slot plans still parse.
  * Postura is always orthodox (no longer a player choice). Legacy slot ids
  * `directo`/`gancho` are rewritten to `cross`/`hook` on parse / normalize.
  */
+const OptionalPctSchema = z.number().min(0).max(100).optional();
+
 const RoundPlanFieldsSchema = z.object({
   postura: z.string().min(1).default(DEFAULT_ROUND_PLAN_POSTURA),
   guardia: z.string().min(1),
@@ -412,30 +416,85 @@ const RoundPlanFieldsSchema = z.object({
   slot7: z.string().min(1).nullable().default(null),
   combo: z.string().min(1).nullable().default(null),
   tactica: TacticIdSchema.default("normal"),
+  pct1: OptionalPctSchema,
+  pct2: OptionalPctSchema,
+  pct3: OptionalPctSchema,
+  pct4: OptionalPctSchema,
+  pct5: OptionalPctSchema,
+  pct6: OptionalPctSchema,
 });
 export type RoundPlan = z.infer<typeof RoundPlanFieldsSchema>;
 
+/** Equal integer shares of 100 across filled slots (or all slots if none filled). */
+function equalPctFill(
+  ids: Array<string | null>,
+  slotCount: number,
+): number[] {
+  const filled: number[] = [];
+  ids.forEach((id, i) => {
+    if (id && id !== "adaptativo") filled.push(i);
+  });
+  const targets =
+    filled.length > 0 ? filled : Array.from({ length: slotCount }, (_, i) => i);
+  const base = Math.floor(100 / targets.length);
+  const rem = 100 - base * targets.length;
+  const out = Array.from({ length: slotCount }, () => 0);
+  targets.forEach((slotIdx, i) => {
+    out[slotIdx] = base + (i < rem ? 1 : 0);
+  });
+  return out;
+}
+
 /**
  * Apply RoundPlan defaults without Zod (sim hot path): freeze postura to
- * orthodox, fill missing slots/combo/tactica, and remap legacy `directo`/`gancho`
- * to `cross`/`hook`. Idempotent on already-normalized plans.
+ * orthodox, fill missing slots/combo/tactica/percents, and remap legacy
+ * `directo`/`gancho` to `cross`/`hook`. Idempotent on already-normalized plans.
  */
 export function normalizeRoundPlan(
   plan: Partial<RoundPlan> &
     Pick<RoundPlan, "guardia" | "slot1" | "slot2" | "slot3">,
 ): RoundPlan {
+  const slot1 = canonicalActionIdOrNull(plan.slot1);
+  const slot2 = canonicalActionIdOrNull(plan.slot2);
+  const slot3 = canonicalActionIdOrNull(plan.slot3);
+  const slot4 = canonicalActionIdOrNull(plan.slot4 ?? null);
+  const slot5 = canonicalActionIdOrNull(plan.slot5 ?? null);
+  const slot6 = canonicalActionIdOrNull(plan.slot6 ?? null);
+  const hasOff =
+    plan.pct1 !== undefined ||
+    plan.pct2 !== undefined ||
+    plan.pct3 !== undefined ||
+    plan.pct4 !== undefined;
+  const hasDef = plan.pct5 !== undefined || plan.pct6 !== undefined;
+  const off = hasOff
+    ? [
+        plan.pct1 ?? 0,
+        plan.pct2 ?? 0,
+        plan.pct3 ?? 0,
+        plan.pct4 ?? 0,
+      ]
+    : equalPctFill([slot1, slot2, slot3, slot4], 4);
+  const def = hasDef
+    ? [plan.pct5 ?? 0, plan.pct6 ?? 0]
+    : equalPctFill([slot5, slot6], 2);
   return {
     postura: DEFAULT_ROUND_PLAN_POSTURA,
     guardia: plan.guardia,
-    slot1: canonicalActionIdOrNull(plan.slot1),
-    slot2: canonicalActionIdOrNull(plan.slot2),
-    slot3: canonicalActionIdOrNull(plan.slot3),
-    slot4: canonicalActionIdOrNull(plan.slot4 ?? null),
-    slot5: canonicalActionIdOrNull(plan.slot5 ?? null),
-    slot6: canonicalActionIdOrNull(plan.slot6 ?? null),
+    slot1,
+    slot2,
+    slot3,
+    slot4,
+    slot5,
+    slot6,
     slot7: canonicalActionIdOrNull(plan.slot7 ?? null),
     combo: plan.combo ?? null,
     tactica: plan.tactica ?? "normal",
+    pct1: off[0],
+    pct2: off[1],
+    pct3: off[2],
+    pct4: off[3],
+    pct5: def[0],
+    pct6: def[1],
   };
 }
 

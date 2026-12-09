@@ -11,13 +11,17 @@
  *  - 3: per-round tactics RPS (ofensiva/normal/defensiva) alter damage,
  *       accuracy, mitigation and AI scoring; DecisionEngine uses the fighter's
  *       move skills instead of a flat 50 for punches.
+ *  - 4: per-round offensive/defensive slot percentages weight action selection
+ *       (replacing fixed slot1>slot2 priority); energy fallback to cheaper moves;
+ *       rival AI assigns percents with tactics. Legacy plans without pct fields
+ *       parse as equal share among filled slots.
  *
  * Adding purely descriptive events (no RNG draw, no state change, such as
  * COUNTER_HIT and STAGGER) keeps outcomes and does not need a bump.
  *
  * Fights saved before this field existed carry no version and count as 1.
  */
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
 
 /** Version assumed for fights saved without an `engineVersion`. */
 export const LEGACY_ENGINE_VERSION = 1;

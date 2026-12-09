@@ -76,6 +76,33 @@ export {
   isCurrentEngine,
 } from "./engineVersion.js";
 
+export {
+  OFFENSE_PCT_KEYS,
+  DEFENSE_PCT_KEYS,
+  equalPercents,
+  equalPercentsForSlots,
+  resolveOffensePercents,
+  resolveDefensePercents,
+  normalizeTo100,
+  rebalancePercents,
+  withResolvedPercents,
+  copyPercents,
+  summarizeRoundPercents,
+  percentsForPreset,
+  chooseAiSlotPercents,
+  weightedIndex,
+  offenseWeightsForPlan,
+  defenseWeightsForPlan,
+  pctKeyForSlot,
+  slotKeyForPct,
+  type SlotPctKey,
+  type OffensePctKey,
+  type DefensePctKey,
+  type SlotPctGroup,
+  type SlotPctPreset,
+  type RoundEnergySummary,
+} from "./slotPercents.js";
+
 export { EventLog } from "./eventLog.js";
 
 export {

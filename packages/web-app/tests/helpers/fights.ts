@@ -47,11 +47,17 @@ export type TestFight = {
   playback: FightPlayback;
 };
 
-/** Neutral tactics for playback fixtures — AI RPS is covered in sim-core tests. */
+/** Neutral tactics / equal percents for playback fixtures (RPS covered in sim-core). */
 function fixturePlans(boxer: ManagerBoxer, rounds: number) {
   return defaultPlans(boxer, rounds).map((plan) => ({
     ...plan,
     tactica: "normal" as const,
+    pct1: 25,
+    pct2: 25,
+    pct3: 25,
+    pct4: 25,
+    pct5: 50,
+    pct6: 50,
   }));
 }
 
@@ -93,11 +99,15 @@ const has = (events: GameEvent[], type: string) => events.some((e) => e.type ===
 
 /** Fight that goes the distance, with a combo and a knockdown along the way. */
 export function decisionFight(rounds = 3): TestFight {
-  return findFight("decision", rounds, ({ playback }) =>
-    playback.summary.method === "decision" &&
-    playback.summary.winner !== "draw" &&
-    has(playback.events, "combo") &&
-    has(playback.events, "KNOCKDOWN"),
+  return findFight(
+    "decision",
+    rounds,
+    ({ playback }) =>
+      playback.summary.method === "decision" &&
+      playback.summary.winner !== "draw" &&
+      has(playback.events, "combo") &&
+      has(playback.events, "KNOCKDOWN"),
+    20_000,
   );
 }
 

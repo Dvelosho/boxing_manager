@@ -25,14 +25,24 @@ import { calculateEnergyCost } from "./economy.js";
 import { getPhase, getPhaseModifiers, Phase } from "./phase.js";
 import { ritmoCombosConfig, ritmoMax, type ComboWindow } from "./ritmo.js";
 import type { RNG } from "./rng.js";
+import {
+  defenseWeightsForPlan,
+  offenseWeightsForPlan,
+  weightedIndex,
+} from "./slotPercents.js";
 import { normalizeTactic, tacticCombatMods } from "./tactics.js";
-import type { Action, FighterState, RoundPlan } from "./types.js";
+import {
+  DEFENSE_SLOT_KEYS,
+  OFFENSE_SLOT_KEYS,
+  type Action,
+  type FighterState,
+  type RoundPlan,
+} from "./types.js";
 
 const ENERGY_CRITICAL = 0.3;
 const HP_CRITICAL = 0.4;
 const HP_SURVIVAL_BONUS = 0.3;
 const PREFERRED_ACTION_BONUS = 0.2;
-const FOOTWORK_TOWARD_BONUS = 0.45;
 
 const OFFENSIVE_IDS = new Set(
   Object.values(actionsCatalog.actions)
@@ -186,16 +196,12 @@ export class DecisionEngine {
       if (survival) return survival;
     }
 
-    // Score-based selection over slots + phase preferred actions.
-    // Argmax keeps slot priority deterministic (ÉPICA 0–2); RNG breaks ties.
-    const scored = this.scoreCandidates(context, phase, mods, distance);
-    if (scored.length > 0) {
-      let best = scored[0]!.score;
-      for (const c of scored) best = Math.max(best, c.score);
-      const top = scored.filter((c) => Math.abs(c.score - best) < 1e-9);
-      const idx = Math.floor(this.rng.next() * top.length);
-      return top[Math.min(idx, top.length - 1)]!.action;
-    }
+    // Percent-weighted selection over plan slots (ENGINE_VERSION 4).
+    // Offense vs defense lean uses tactic/phase biases; within a group,
+    // slot percents are the selection weights. Unaffordable picks fall back
+    // to a cheaper viable move in the same group.
+    const picked = this.chooseWeightedSlots(context, phase, mods, distance);
+    if (picked) return picked;
 
     // No viable offensive at this distance → try footwork toward preference
     const footwork = this.chooseFootwork(context, mods, distance);
@@ -304,100 +310,118 @@ export class DecisionEngine {
     });
   }
 
-  private scoreCandidates(
+  /**
+   * Pick from plan slots using per-group percentages as weights.
+   * Returns null when no plan slots are usable (caller falls back to adaptive).
+   */
+  private chooseWeightedSlots(
     context: CombatContext,
     phase: Phase,
     mods: ReturnType<typeof getPhaseModifiers>,
     distance: CombatDistance,
-  ): Array<{ action: Action; score: number }> {
-    const preferred = new Set(mods.preferredActions);
-    const ids: string[] = [];
-    const style = getStyleEntry(this.fighter.style);
-    const preferredDist = style?.aiBehavior?.distancePreference;
+  ): Action | null {
+    const tacticMods = tacticCombatMods(
+      normalizeTactic(this.plan.tactica),
+      normalizeTactic("normal"),
+    );
+    const offenseIds = OFFENSE_SLOT_KEYS.map((k) => this.plan[k]);
+    const defenseIds = DEFENSE_SLOT_KEYS.map((k) => this.plan[k]);
+    const offenseWeights = offenseWeightsForPlan(this.plan);
+    const defenseWeights = defenseWeightsForPlan(this.plan);
 
-    for (const slot of this.slotIds()) {
-      if (!slot || slot === "adaptativo") continue;
-      if (
-        !this.isSlotViable(slot, context, {
-          rivalStaggering: false,
-          energyCostMod: mods.energyCostMod,
-        })
-      ) {
-        continue;
-      }
-      ids.push(slot);
+    const offenseViable = this.viableWeighted(
+      offenseIds,
+      offenseWeights,
+      context,
+      mods,
+      distance,
+      "offense",
+    );
+    const defenseViable = this.viableWeighted(
+      defenseIds,
+      defenseWeights,
+      context,
+      mods,
+      distance,
+      "defense",
+    );
+
+    if (offenseViable.length === 0 && defenseViable.length === 0) {
+      return null;
     }
 
-    // Adaptive fallback pool when slots empty
-    if (ids.length === 0) {
-      ids.push(...this.stylePreferred());
-      if (ids.length === 0) ids.push("jab", "guardia");
+    let offenseBias =
+      1 + mods.aggressionBonus + tacticMods.offenseBias + PREFERRED_ACTION_BONUS * 0.25;
+    let defenseBias = 1 + tacticMods.defenseBias;
+    if (phase === Phase.FINAL) offenseBias += 0.15;
+    if (phase === Phase.INITIAL) defenseBias += 0.05;
+    offenseBias = Math.max(0.05, offenseBias);
+    defenseBias = Math.max(0.05, defenseBias);
+
+    const canOffense = offenseViable.length > 0;
+    const canDefense = defenseViable.length > 0;
+    let pickOffense = canOffense;
+    if (canOffense && canDefense) {
+      const total = offenseBias + defenseBias;
+      pickOffense = this.rng.next() * total < offenseBias;
+    } else if (!canOffense) {
+      pickOffense = false;
     }
 
-    // Ensure phase preferred actions are in the pool when present
-    for (const p of mods.preferredActions) {
-      if (!ids.includes(p)) ids.push(p);
-    }
+    const pool = pickOffense ? offenseViable : defenseViable;
+    return this.pickFromWeightedPool(pool, mods);
+  }
 
-    // Footwork is only scored when already in plan/preferred — not injected
-    // over defensive slots (keeps slot priority + clinch fallback intact).
-    const want = footworkDeltaToward(distance, preferredDist);
-
-    const out: Array<{ action: Action; score: number }> = [];
-    for (const id of ids) {
+  private viableWeighted(
+    ids: Array<string | null | undefined>,
+    weights: number[],
+    context: CombatContext,
+    mods: ReturnType<typeof getPhaseModifiers>,
+    _distance: CombatDistance,
+    _group: "offense" | "defense",
+  ): Array<{ action: Action; weight: number; cost: number }> {
+    const out: Array<{ action: Action; weight: number; cost: number }> = [];
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (!id || id === "adaptativo") continue;
       if (
         !this.isSlotViable(id, context, {
           rivalStaggering: false,
           energyCostMod: mods.energyCostMod,
+          ignoreEnergy: true,
         })
       ) {
         continue;
       }
       const action = this.resolveId(id);
       if (!action) continue;
-
-      const tacticMods = tacticCombatMods(
-        normalizeTactic(this.plan.tactica),
-        normalizeTactic("normal"),
-      );
-      let score = 1;
-      if (OFFENSIVE_IDS.has(id)) {
-        score += mods.aggressionBonus;
-        score += tacticMods.offenseBias;
-      }
-      if (DEFENSIVE_IDS.has(id)) {
-        score += tacticMods.defenseBias;
-      }
-      if (preferred.size > 0 && preferred.has(id)) {
-        score += PREFERRED_ACTION_BONUS;
-      }
-      // FINAL: extra nudge toward gancho/uppercut (preferred already covers this)
-      if (
-        phase === Phase.FINAL &&
-        (id === "gancho" || id === "hook" || id === "uppercut")
-      ) {
-        score += 0.1;
-      }
-      // Slot priority: earlier slots score higher (slot1…slot7)
-      const slotIndex = this.slotIds().indexOf(id);
-      if (slotIndex === 0) score += 0.35;
-      else if (slotIndex === 1) score += 0.2;
-      else if (slotIndex === 2) score += 0.1;
-      else if (slotIndex >= 3 && slotIndex <= 6) score += 0.05;
-
-      // Mild footwork nudge only if the id is already a candidate
-      if (FOOTWORK_IDS.has(id) && action.distanceDelta) {
-        const delta = action.distanceDelta;
-        if (want !== 0 && Math.sign(delta) === Math.sign(want)) {
-          score += FOOTWORK_TOWARD_BONUS;
-        } else if (want !== 0 && Math.sign(delta) === -Math.sign(want)) {
-          score -= 0.2;
-        }
-      }
-
-      out.push({ action, score: Math.max(0.01, score) });
+      const cost = calculateEnergyCost(action, this.fighter, {
+        phaseEnergyCostMod: mods.energyCostMod,
+      });
+      out.push({
+        action,
+        weight: Math.max(0, weights[i] ?? 0),
+        cost,
+      });
     }
     return out;
+  }
+
+  private pickFromWeightedPool(
+    pool: Array<{ action: Action; weight: number; cost: number }>,
+    _mods: ReturnType<typeof getPhaseModifiers>,
+  ): Action | null {
+    if (pool.length === 0) return null;
+    const affordable = pool.filter((c) => this.fighter.energy >= c.cost);
+    if (affordable.length === 0) {
+      // Nothing in the group is affordable — let caller try footwork/adaptive.
+      return null;
+    }
+    const idx = weightedIndex(
+      affordable.map((c) => c.weight),
+      this.rng.next(),
+    );
+    return (affordable[idx] ?? affordable[0]!).action;
   }
 
   private chooseFootwork(
@@ -492,19 +516,26 @@ export class DecisionEngine {
   isSlotViable(
     slotId: string,
     context: CombatContext,
-    opts: { rivalStaggering: boolean; energyCostMod?: number },
+    opts: {
+      rivalStaggering: boolean;
+      energyCostMod?: number;
+      /** When true, skip the energy affordability check (fallback path). */
+      ignoreEnergy?: boolean;
+    },
   ): boolean {
     if (slotId === "adaptativo") return true;
     const entry = getCatalogAction(slotId);
     if (!entry) return false;
 
-    const probe = this.resolveId(slotId);
-    const cost = probe
-      ? calculateEnergyCost(probe, this.fighter, {
-          phaseEnergyCostMod: opts.energyCostMod ?? 1,
-        })
-      : (entry.baseEnergyCost ?? 0) * (opts.energyCostMod ?? 1);
-    if (this.fighter.energy < cost) return false;
+    if (!opts.ignoreEnergy) {
+      const probe = this.resolveId(slotId);
+      const cost = probe
+        ? calculateEnergyCost(probe, this.fighter, {
+            phaseEnergyCostMod: opts.energyCostMod ?? 1,
+          })
+        : (entry.baseEnergyCost ?? 0) * (opts.energyCostMod ?? 1);
+      if (this.fighter.energy < cost) return false;
+    }
 
     if (context.rivalInClinch && OFFENSIVE_IDS.has(slotId)) {
       return false;

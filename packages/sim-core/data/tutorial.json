@@ -95,8 +95,9 @@
     "comboUnlockedHint": "Ya tenés combos. Tocá el slot Combo y elegí uno de la lista (no se arma a mano).",
     "tacticLockedHint": "Táctica: se desbloquea después. En esta pelea queda fija en defensiva.",
     "tacticRpsExplain": "Táctica por asalto (piedra-papel-tijera): ofensiva gana a normal, normal a defensiva, defensiva a ofensiva. Elegí una por round.",
-    "fight1SlotsHint": "Pelea 1: 2 slots ofensivos y 1 defensivo. Combo y táctica visibles pero bloqueados.",
-    "fight2SlotsHint": "Pelea 2: 4 ofensivos + 2 defensivos + 1 combo. Elegí táctica por asalto.",
+    "slotPercentsExplain": "Porcentajes por golpe: repartís con qué frecuencia se usa cada movimiento en el asalto (ofensivos suman 100%, defensivos otro 100%). Más % en golpes fuertes gasta más energía; podés bajar el ritmo al round siguiente.",
+    "fight1SlotsHint": "Pelea 1: 2 slots ofensivos y 1 defensivo. Combo, táctica y porcentajes visibles pero bloqueados o fijos.",
+    "fight2SlotsHint": "Pelea 2: 4 ofensivos + 2 defensivos + 1 combo. Elegí táctica y porcentajes por asalto.",
     "unlockLaterHint": "se desbloquea después",
     "trainAnimPlaceholder": "Animación de entrenamiento: próximamente."
   }

@@ -76,6 +76,7 @@ const TutorialConfigSchema = z.object({
     comboUnlockedHint: z.string(),
     tacticLockedHint: z.string(),
     tacticRpsExplain: z.string(),
+    slotPercentsExplain: z.string(),
     fight1SlotsHint: z.string(),
     fight2SlotsHint: z.string(),
     unlockLaterHint: z.string(),

@@ -42,12 +42,21 @@ function ctx(
   };
 }
 
-describe("DecisionEngine slot priority", () => {
-  it("respects slots 1-2-3 in priority when all are viable", () => {
+describe("DecisionEngine slot percents", () => {
+  it("favors the slot with 100% offense weight", () => {
     const fighter = initFighterState(BASE, "estilista", "orthodox", "media", "a");
     const engine = new DecisionEngine(
       fighter,
-      plan("jab", "directo", "gancho"),
+      {
+        ...plan("jab", "directo", "gancho"),
+        pct1: 100,
+        pct2: 0,
+        pct3: 0,
+        pct4: 0,
+        pct5: 50,
+        pct6: 50,
+        tactica: "ofensiva",
+      },
       createRng(1),
     );
 
@@ -55,7 +64,7 @@ describe("DecisionEngine slot priority", () => {
     expect(action.id).toBe("jab");
   });
 
-  it("falls through to slot2 when slot1 is not affordable", () => {
+  it("falls through to cheaper slot when heavy move is not affordable", () => {
     const fighter = initFighterState(BASE, "estilista", "orthodox", "media", "a");
     // calculateEnergyCost applies skill+vit multipliers, so raw
     // uppercut catalog cost 15 becomes ~9.75. Keep energy ≥ 30% of max (no
@@ -64,7 +73,16 @@ describe("DecisionEngine slot priority", () => {
     fighter.energy = 9;
     const engine = new DecisionEngine(
       fighter,
-      plan("uppercut", "jab", "gancho"),
+      {
+        ...plan("uppercut", "jab", "gancho"),
+        pct1: 100,
+        pct2: 0,
+        pct3: 0,
+        pct4: 0,
+        pct5: 50,
+        pct6: 50,
+        tactica: "ofensiva",
+      },
       createRng(2),
     );
     expect(engine.chooseAction(ctx("a")).id).toBe("jab");
@@ -74,7 +92,16 @@ describe("DecisionEngine slot priority", () => {
     const fighter = initFighterState(BASE, "fajador", "orthodox", "media", "a");
     const engine = new DecisionEngine(
       fighter,
-      plan("jab", "directo", "guardia"),
+      {
+        ...plan("jab", "directo", "guardia"),
+        pct1: 0,
+        pct2: 0,
+        pct3: 100,
+        pct4: 0,
+        pct5: 50,
+        pct6: 50,
+        tactica: "defensiva",
+      },
       createRng(3),
     );
     expect(

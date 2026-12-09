@@ -122,6 +122,10 @@
       "types": "./dist/tactics.d.ts",
       "import": "./dist/tactics.js"
     },
+    "./slotPercents": {
+      "types": "./dist/slotPercents.d.ts",
+      "import": "./dist/slotPercents.js"
+    },
     "./winProbability": {
       "types": "./dist/winProbability.d.ts",
       "import": "./dist/winProbability.js"
