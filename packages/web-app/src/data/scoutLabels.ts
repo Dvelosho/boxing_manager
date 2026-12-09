@@ -16,6 +16,11 @@ export function scoutLabel(id: string): string {
   return getScout(id)?.label ?? "Ojeador";
 }
 
+/** Sidebar / tabs: available to search vs already out. */
+export function scoutNavStatus(missionCount: number): string {
+  return missionCount > 0 ? "en búsqueda" : "disponible para buscar";
+}
+
 export function formatRange([lo, hi]: Range): string {
   return `${lo}–${hi}`;
 }

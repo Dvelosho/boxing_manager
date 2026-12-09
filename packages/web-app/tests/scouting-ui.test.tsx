@@ -79,6 +79,10 @@ function renderAt(path: string) {
           <Route path="/ojeador" element={<OjeadorPage />} />
           <Route path="/boxeadores" element={<BoxersPage />} />
           <Route path="/boxeadores/:id" element={<div data-testid="boxer-form" />} />
+          <Route
+            path="/boxeadores/:id/perfil"
+            element={<div data-testid="boxer-profile" />}
+          />
           <Route path="/correo" element={<MailPage />} />
           <Route path="/correo/:id" element={<MailDetailPage />} />
           <Route path="/tienda" element={<div data-testid="shop-page" />} />
@@ -138,15 +142,41 @@ describe("pantalla del ojeador", () => {
     expect(screen.getByTestId("scout-send-barrio")).toBeDisabled();
   });
 
-  it("hay accesos desde Boxeadores y desde el Inicio", () => {
+  it("hay accesos desde Boxeadores y desde el Inicio", async () => {
+    const user = userEvent.setup();
     renderAt("/boxeadores");
-    expect(screen.getByTestId("boxers-to-scout")).toHaveAttribute("href", "/ojeador");
+    expect(screen.getByTestId("tab-ojeador")).toBeInTheDocument();
+    expect(screen.getByTestId("tab-ojeador-status")).toHaveTextContent(
+      /disponible para buscar/i,
+    );
+    expect(screen.queryByTestId("boxers-to-shop")).toBeNull();
+    expect(screen.queryByTestId("boxers-to-shop-slot")).toBeNull();
+    await user.click(screen.getByTestId("tab-ojeador"));
+    expect(screen.getByTestId("scout-page")).toBeInTheDocument();
   });
 
-  it("en la plantilla no aparece el botón Editar", () => {
+  it("en la plantilla no aparece el botón Editar ni comprar cupo", () => {
     addBoxer();
     renderAt("/boxeadores");
     expect(screen.queryByRole("link", { name: /^Editar$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /comprar cupo/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId("roster-empty-slot")).toBeInTheDocument();
+    expect(screen.getByTestId("roster-empty-to-scout")).toHaveAttribute("href", "/ojeador");
+  });
+
+  it("muestra tarjeta vacía de ojeador cuando hay cupo de búsqueda", () => {
+    renderAt("/ojeador");
+    expect(screen.getByTestId("scout-empty-slot")).toBeInTheDocument();
+  });
+
+  it("al enviar ojeador, la nav de Boxeadores pasa a en búsqueda", async () => {
+    const user = userEvent.setup();
+    const first = renderAt("/ojeador");
+    await user.click(screen.getByTestId("scout-send-barrio"));
+    expect(screen.queryByTestId("scout-empty-slot")).toBeNull();
+    first.unmount();
+    renderAt("/boxeadores");
+    expect(screen.getByTestId("tab-ojeador-status")).toHaveTextContent(/en búsqueda/i);
   });
 
   it("el Inicio avisa del prospecto por fichar", () => {
@@ -257,9 +287,14 @@ describe("informe del ojeador en el Correo", () => {
     expect(sheet).toHaveTextContent(p.name);
     expect(sheet).toHaveTextContent(String(p.fuerza));
     expect(screen.getByTestId("prospect-signed")).toBeInTheDocument();
-    expect(screen.getByTestId("prospect-to-boxer")).toHaveAttribute("href", `/boxeadores/${p.id}`);
+    expect(screen.getByTestId("prospect-to-boxer")).toHaveAttribute(
+      "href",
+      `/boxeadores/${p.id}/perfil`,
+    );
     expect(screen.queryByTestId("prospect-sign")).toBeNull();
     expect(store().roster().some((b) => b.id === p.id)).toBe(true);
+    await user.click(screen.getByTestId("prospect-to-boxer"));
+    expect(screen.getByTestId("boxer-profile")).toBeInTheDocument();
   });
 
   it("sin cupo no deja fichar y manda a comprar uno", async () => {

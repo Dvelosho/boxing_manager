@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import { planLabel, qualityLabel } from "@boxing-manager/sim-core/nutrition";
 import { injuryBlocksTraining } from "@boxing-manager/sim-core/storyEvents";
 import { bodyLine, complexionLabel, difficultyLabel, weightClassLabel } from "../../data/bodyLabels";
+import { scoutNavStatus } from "../../data/scoutLabels";
 import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -18,9 +19,13 @@ export function BoxersPage() {
   const freeBoxerUsed = useManagerStore((s) => s.freeBoxerUsed());
   const gameDate = useManagerStore((s) => s.gameDate);
   const slots = useManagerStore((s) => boxerSlots(s.gymState));
+  const missions = useManagerStore((s) => s.scouting.missions);
+  const navigate = useNavigate();
   const [fired, setFired] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("plantilla");
   const [eventsBoxerId, setEventsBoxerId] = useState(roster[0]?.id ?? "");
+  const freeSlots = Math.max(0, slots - roster.length);
+  const scoutStatus = scoutNavStatus(missions.length);
 
   function fire(id: string, name: string) {
     if (
@@ -42,14 +47,7 @@ export function BoxersPage() {
             Plantilla, rivales y eventos del circuito.
           </p>
           <p className="mt-1 text-xs" data-testid="roster-slots">
-            Cupos {roster.length}/{slots} ·{" "}
-            <Link
-              to="/tienda"
-              className="text-brand-light underline"
-              data-testid="boxers-to-shop-slot"
-            >
-              comprar cupo en Tienda
-            </Link>
+            Cupos {roster.length}/{slots}
           </p>
         </div>
         <div className="flex shrink-0 flex-col gap-2">
@@ -62,20 +60,6 @@ export function BoxersPage() {
               Nuevo
             </Link>
           )}
-          <Link
-            to="/tienda"
-            className="touch-target rounded-md bg-white/10 px-3 py-2 text-center text-sm font-semibold"
-            data-testid="boxers-to-shop"
-          >
-            Comprar cupo
-          </Link>
-          <Link
-            to="/ojeador"
-            className="touch-target rounded-md bg-white/10 px-3 py-2 text-center text-sm font-semibold"
-            data-testid="boxers-to-scout"
-          >
-            Ojeador
-          </Link>
         </div>
       </div>
 
@@ -84,6 +68,22 @@ export function BoxersPage() {
         role="tablist"
         data-testid="boxers-tabs"
       >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={false}
+          className="touch-target flex min-w-0 flex-1 flex-col items-center justify-center rounded-md bg-white/10 px-2 py-1.5 text-sm font-semibold"
+          onClick={() => navigate("/ojeador")}
+          data-testid="tab-ojeador"
+        >
+          <span>Ojeador</span>
+          <span
+            className="mt-0.5 text-[10px] font-normal leading-tight text-[var(--color-muted)]"
+            data-testid="tab-ojeador-status"
+          >
+            {scoutStatus}
+          </span>
+        </button>
         <button
           type="button"
           role="tab"
@@ -185,7 +185,7 @@ export function BoxersPage() {
                 data-testid={`roster-card-${b.id}`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="font-display text-lg">
                       {injured && (
                         <span
@@ -217,28 +217,48 @@ export function BoxersPage() {
                       {Math.floor(b.vitalidad)}
                     </p>
                   </div>
-                  <div className="flex flex-col gap-1">
-                    <Link
-                      to={`/boxeadores/${b.id}/perfil`}
-                      className="text-sm text-brand-light underline"
-                      data-testid="boxer-profile-link"
-                    >
-                      Perfil
-                    </Link>
-                    <Button
-                      variant="ghost"
-                      className="min-h-0 px-0 py-1 text-xs text-red-300"
-                      onClick={() => {
-                        fire(b.id, b.name);
-                      }}
-                    >
-                      Despedir
-                    </Button>
-                  </div>
+                  <Link
+                    to={`/boxeadores/${b.id}/perfil`}
+                    className="touch-target shrink-0 rounded-md bg-white/10 px-3 py-2 text-center text-sm font-semibold"
+                    data-testid="boxer-profile-link"
+                  >
+                    Perfil
+                  </Link>
                 </div>
+                <Button
+                  variant="secondary"
+                  className="mt-3 w-full"
+                  data-testid={`fire-boxer-${b.id}`}
+                  onClick={() => {
+                    fire(b.id, b.name);
+                  }}
+                >
+                  Despedir
+                </Button>
               </article>
               );
             })}
+            {Array.from({ length: freeSlots }, (_, i) => (
+              <article
+                key={`empty-slot-${i}`}
+                className="flex flex-col items-start gap-2 rounded-md border border-dashed border-white/20 bg-white/[0.03] p-3"
+                data-testid="roster-empty-slot"
+              >
+                <p className="font-display text-base text-[var(--color-muted)]">
+                  Cupo libre
+                </p>
+                <p className="text-xs text-[var(--color-muted)]">
+                  Contrata un ojeador para buscar un prospecto.
+                </p>
+                <Link
+                  to="/ojeador"
+                  className="touch-target inline-flex w-full items-center justify-center rounded-md bg-brand px-3 py-2 text-center text-sm font-semibold text-white"
+                  data-testid="roster-empty-to-scout"
+                >
+                  Contratar ojeador
+                </Link>
+              </article>
+            ))}
           </div>
 
           <div>

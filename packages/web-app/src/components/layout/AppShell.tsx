@@ -9,6 +9,7 @@ import {
 } from "@boxing-manager/sim-core/tutorial";
 import { useAuth } from "../../auth/AuthContext";
 import { formatMoney } from "../../data/economyLabels";
+import { scoutNavStatus } from "../../data/scoutLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 
@@ -44,6 +45,7 @@ type NavItemProps = {
   unlocked: boolean;
   highlight?: boolean;
   unread?: number;
+  status?: string;
   layout: "side" | "bottom";
   onNavigate?: () => void;
 };
@@ -56,14 +58,37 @@ function NavItem({
   unlocked,
   highlight,
   unread = 0,
+  status,
   layout,
   onNavigate,
 }: NavItemProps) {
   const isMail = to === "/correo";
+  const isScout = to === "/ojeador";
   const markClass =
     layout === "side"
       ? "relative flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-white/10 font-display text-[10px] tracking-wide"
       : "relative flex h-6 w-6 items-center justify-center rounded-sm bg-white/10 font-display text-[10px] tracking-wide";
+  const labelBlock = (
+    <span
+      className={
+        layout === "side"
+          ? "flex min-w-0 flex-col leading-tight"
+          : "flex flex-col items-center leading-tight"
+      }
+    >
+      <span className={layout === "side" ? "truncate" : undefined}>{label}</span>
+      {status ? (
+        <span
+          className="truncate text-[10px] font-normal text-[var(--color-muted)]"
+          data-testid={
+            layout === "side" ? "nav-ojeador-status" : "nav-bottom-ojeador-status"
+          }
+        >
+          {status}
+        </span>
+      ) : null}
+    </span>
+  );
 
   if (!unlocked) {
     return (
@@ -80,7 +105,7 @@ function NavItem({
         <span className={markClass} aria-hidden>
           {mark}
         </span>
-        <span className={layout === "side" ? "truncate" : undefined}>{label}</span>
+        {labelBlock}
       </span>
     );
   }
@@ -96,15 +121,19 @@ function NavItem({
         } ${highlight ? "animate-pulse bg-brand/30 text-white" : ""}`
       }
       aria-label={
-        isMail && unread > 0 ? `Correo (${unread} sin leer)` : undefined
+        isMail && unread > 0
+          ? `Correo (${unread} sin leer)`
+          : isScout && status
+            ? `Ojeador (${status})`
+            : undefined
       }
-      data-testid={isMail ? "mail-link" : undefined}
+      data-testid={isMail ? "mail-link" : isScout ? "nav-ojeador" : undefined}
     >
       <span className={markClass} aria-hidden>
         {mark}
         {isMail ? <MailBadge unread={unread} /> : null}
       </span>
-      <span className={layout === "side" ? "truncate" : undefined}>{label}</span>
+      {labelBlock}
     </NavLink>
   );
 }
@@ -146,6 +175,8 @@ export function AppShell() {
   const cash = useManagerStore((s) => s.gymState.cash);
   const tutorial = useManagerStore((s) => s.tutorial);
   const unread = useManagerStore((s) => s.unreadMail());
+  const scoutMissions = useManagerStore((s) => s.scouting.missions.length);
+  const scoutStatus = scoutNavStatus(scoutMissions);
   const location = useLocation();
   const navigate = useNavigate();
   const inTutorial = tutorialActive(tutorial);
@@ -300,6 +331,7 @@ export function AppShell() {
                 unlocked={unlocked}
                 highlight={mailOnly && item.to === "/correo"}
                 unread={item.to === "/correo" ? unread : 0}
+                status={item.to === "/ojeador" ? scoutStatus : undefined}
                 layout="side"
                 onNavigate={() => setMenuOpen(false)}
               />

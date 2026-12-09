@@ -80,6 +80,9 @@ describe("CreateGymPage flow", () => {
     expect(screen.getByTestId("gym-create-welcome")).toHaveTextContent(
       /Bienvenido a tu gym.*primer boxeador/i,
     );
+    expect(screen.getByTestId("tutorial-gym-popup")).toHaveTextContent(
+      "Bienvenido a Mochero Boxing Manager, sigue los pasos para aprender lo básico del juego. ¡Buena suerte!",
+    );
     expect(screen.getByTestId("tutorial-gym-tip")).toBeInTheDocument();
     await user.click(screen.getByTestId("tutorial-gym-popup-ok"));
     expect(screen.getByTestId("gym-logo-composer")).toBeInTheDocument();
