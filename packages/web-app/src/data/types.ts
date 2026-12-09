@@ -17,12 +17,18 @@ import type {
 import type { TrainingDay } from "@boxing-manager/sim-core/training";
 import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
 
-/** 3-layer gym logo (silhouette / upload + size/color on layers 1–2). */
+/** 3-layer gym logo (silhouette / upload + size/color; layers 2–3 also transform). */
 export type ManagerGymLogoLayer = {
   sourceId: string;
   imageUrl: string | null;
   scale: number;
   color: string;
+  /** % of preview box; omitted in legacy saves → 0. */
+  offsetX?: number;
+  /** % of preview box; omitted in legacy saves → 0. */
+  offsetY?: number;
+  /** Degrees; omitted in legacy saves → 0. */
+  rotation?: number;
 };
 
 export type ManagerGymLogo = {
