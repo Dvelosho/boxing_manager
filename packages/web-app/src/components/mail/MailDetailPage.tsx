@@ -662,7 +662,7 @@ function TutorialBody({ mail }: { mail: TutorialMail }) {
           {mail.status === "saltada"
             ? "Saltaste el tutorial."
             : variant === "intro"
-              ? "Seguí en Inicio: charla con tu boxeador."
+              ? "Sigue en Inicio: charla con tu boxeador."
               : "Correo del tutorial."}
         </p>
       )}

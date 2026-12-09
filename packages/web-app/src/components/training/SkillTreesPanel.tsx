@@ -105,7 +105,7 @@ export function SkillTreesPanel({ skills }: Props) {
   return (
     <div className="flex flex-col gap-4" data-testid="skill-trees-panel">
       <p className="text-xs text-[var(--color-muted)]">
-        Completá el padre a {TREE_UNLOCK_THRESHOLD} para desbloquear variantes.
+        Completa el padre a {TREE_UNLOCK_THRESHOLD} para desbloquear variantes.
         Los nodos bloqueados no se pueden entrenar.
       </p>
       <section aria-labelledby="trees-offense-title" className="flex flex-col gap-3">

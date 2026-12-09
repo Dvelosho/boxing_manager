@@ -124,7 +124,7 @@ export function TrainingSectionBody({ section, profile }: Props) {
             Movimientos
           </h2>
           <p className="mt-1 text-xs text-[var(--color-muted)]">
-            Árboles ofensivos y defensivos. Entrená con saco, sparring o drills
+            Árboles ofensivos y defensivos. Entrena con saco, sparring o drills
             defensivos.
           </p>
         </div>

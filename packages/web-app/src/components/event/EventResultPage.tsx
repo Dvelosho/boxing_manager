@@ -79,7 +79,7 @@ export function EventResultPage() {
           <p>{tutorialCopy}</p>
           {last === 2 && tutorial.tournamentBonusPaid && (
             <p className="mt-2 text-xs text-[var(--color-muted)]">
-              Bonus tutorial: {formatMoney(tournamentBonusAmount())} · revisá el
+              Bonus tutorial: {formatMoney(tournamentBonusAmount())} · revisa el
               correo-premio
             </p>
           )}
