@@ -115,7 +115,10 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
   fuerza: number;
   agilidad: number;
   vitalidad: number;
-  /** Internal combat style; create UI no longer picks this for novices. */
+  /**
+   * Fighting style catalog id, or "" when undefined yet.
+   * New boxers start without a style; existing saves keep theirs.
+   */
   style: string;
   /** Guard ids unlocked for prep (novice: exactly 2). */
   learnedGuards: string[];

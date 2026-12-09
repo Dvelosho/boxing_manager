@@ -4,6 +4,7 @@ import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import { planLabel, qualityLabel } from "@boxing-manager/sim-core/nutrition";
 import { injuryBlocksTraining } from "@boxing-manager/sim-core/storyEvents";
 import { bodyLine, complexionLabel, difficultyLabel, weightClassLabel } from "../../data/bodyLabels";
+import { styleDisplayLabel } from "../../data/boxerCreate";
 import { scoutNavStatus } from "../../data/scoutLabels";
 import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
@@ -204,7 +205,8 @@ export function BoxersPage() {
                       </p>
                     )}
                     <p className="mt-1 text-xs text-[var(--color-muted)]">
-                      {b.age} años · {weightClassLabel(b.weightClass)} · {b.style} · {b.wins}-{b.losses}-{b.draws}
+                      {b.age} años · {weightClassLabel(b.weightClass)} ·{" "}
+                      {styleDisplayLabel(b.style)} · {b.wins}-{b.losses}-{b.draws}
                     </p>
                     <p className="mt-1 text-xs" data-testid="boxer-body">
                       {bodyLine(b)} · {complexionLabel(b.complexion)}
@@ -274,7 +276,7 @@ export function BoxersPage() {
                   </Link>
                   {r.nickname ? ` «${r.nickname}»` : ""} · {weightClassLabel(r.weightClass)} ·{" "}
                   {r.difficulty ? `${difficultyLabel(r.difficulty)} · ` : ""}
-                  {r.style}
+                  {styleDisplayLabel(r.style)}
                   <span className="block text-xs text-[var(--color-muted)]">{bodyLine(r)}</span>
                 </li>
               ))}

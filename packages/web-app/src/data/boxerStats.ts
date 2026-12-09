@@ -11,7 +11,6 @@ import {
   type SecondaryModKey,
 } from "@boxing-manager/sim-core/stats";
 import { trainingConfig } from "@boxing-manager/sim-core/training";
-import { DEFAULT_BOXER_STYLE } from "./boxerCreate";
 import type { ManagerBoxer } from "./types";
 
 /** Radar scale: the primaries' training cap, which also bounds the secondaries (± style). */
@@ -53,7 +52,8 @@ function styleModText(style: string, mod: number | undefined): string {
 export function radarStats(
   boxer: Pick<ManagerBoxer, "fuerza" | "agilidad" | "vitalidad" | "style">,
 ): StatAxis[] {
-  const style = boxer.style || DEFAULT_BOXER_STYLE;
+  // Empty style → no secondary mods (same as the fight engine).
+  const style = boxer.style ?? "";
   const derived = deriveSecondaries(
     { fuerza: boxer.fuerza, agilidad: boxer.agilidad, vitalidad: boxer.vitalidad },
     style,

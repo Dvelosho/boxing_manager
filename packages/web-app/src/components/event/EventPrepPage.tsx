@@ -5,7 +5,7 @@ import { daysBetween } from "@boxing-manager/sim-core/training";
 import { fightIndexOfEvent } from "@boxing-manager/sim-core/tutorial";
 import { RoundPreparation } from "../preparation/RoundPreparation";
 import {
-  DEFAULT_BOXER_STYLE,
+  availableStylesFor,
   NOVICE_MOVE_SKILL,
   skillsFromMoves,
 } from "../../data/boxerCreate";
@@ -24,7 +24,7 @@ export function toPrepCard(
   b: ManagerBoxer,
   availableStyles?: string[],
 ): PrepFighterCard {
-  const style = b.style || DEFAULT_BOXER_STYLE;
+  const style = b.style ?? "";
   const learnedGuards =
     b.learnedGuards?.length > 0 ? b.learnedGuards : ["alta", "baja"];
   const skills =
@@ -40,8 +40,8 @@ export function toPrepCard(
     agilidad: b.agilidad,
     vitalidad: b.vitalidad,
     style,
-    // Novice: single style only (no create-time style picker).
-    availableStyles: availableStyles ?? [style],
+    // Empty style → no available styles until assigned later.
+    availableStyles: availableStyles ?? availableStylesFor(style),
     learnedStances: ["orthodox"],
     learnedGuards,
     skills,

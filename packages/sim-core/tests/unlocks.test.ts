@@ -73,8 +73,20 @@ describe("createFighterProfile", () => {
     expect(fighter.learnedGuards).toEqual(
       expect.arrayContaining(["alta", "media", "baja", "flexible"]),
     );
-    expect(fighter.style).toBe("estilista");
-    expect(fighter.availableStyles).toEqual(["estilista"]);
+    expect(fighter.style).toBe("");
+    expect(fighter.availableStyles).toEqual([]);
+  });
+
+  it("acepta estilo vacío explícito sin inventar estilista", () => {
+    const fighter = createFighterProfile({ style: "", skills: { jab: 20 } });
+    expect(fighter.style).toBe("");
+    expect(fighter.availableStyles).toEqual([]);
+  });
+
+  it("con estilo concreto sigue listando availableStyles por defecto", () => {
+    const fighter = createFighterProfile({ style: "fajador" });
+    expect(fighter.style).toBe("fajador");
+    expect(fighter.availableStyles).toEqual(["fajador"]);
   });
 
   it("permite varios estilos disponibles y uno activo", () => {

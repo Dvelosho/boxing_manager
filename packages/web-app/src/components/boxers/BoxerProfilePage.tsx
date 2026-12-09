@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { bodyLine, weightClassLabel } from "../../data/bodyLabels";
+import { styleDisplayLabel } from "../../data/boxerCreate";
 import { RADAR_MAX, radarStats } from "../../data/boxerStats";
 import { formatDelta, formatMoney, formatPopularity } from "../../data/economyLabels";
 import {
@@ -152,7 +153,8 @@ export function BoxerProfilePage() {
           )}
           <p className="mt-1 text-xs text-[var(--color-muted)]">
             {boxer.isRival ? "Rival del circuito" : (gym?.name ?? "Tu gym")} ·{" "}
-            {weightClassLabel(boxer.weightClass)} · {boxer.style}
+            {weightClassLabel(boxer.weightClass)} ·{" "}
+            <span data-testid="profile-style">{styleDisplayLabel(boxer.style)}</span>
           </p>
           <p className="mt-1 text-xs">
             {boxer.age} años · {bodyLine(boxer)}
@@ -190,7 +192,10 @@ export function BoxerProfilePage() {
           Stats de combate
         </h2>
         <p className="text-xs text-[var(--color-muted)]">
-          Derivados de FUE, AGI y VIT con el estilo, igual que en la pelea.
+          Derivados de FUE, AGI y VIT
+          {boxer.style
+            ? " con el estilo, igual que en la pelea."
+            : " (sin estilo definido aún); igual que en la pelea."}
         </p>
         <StatRadar stats={stats} max={RADAR_MAX} />
         <ul className="mt-2 flex flex-col gap-2" data-testid="stat-list">

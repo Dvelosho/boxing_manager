@@ -78,7 +78,7 @@ export function MovePresetsSection({ boxer }: Props) {
           vitalidad: boxer.vitalidad,
         },
         style: boxer.style,
-        availableStyles: [boxer.style],
+        availableStyles: boxer.style ? [boxer.style] : [],
         learnedStances: boxer.learnedStances,
         learnedGuards: boxer.learnedGuards,
         combosSkill: boxer.combosSkill ?? 0,
