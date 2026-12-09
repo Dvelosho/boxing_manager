@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { simulateBout } from "@boxing-manager/sim-core/bout";
 import { useManagerStore } from "../src/stores/managerStore";
 import { boutInputFor, fightEventResult } from "../src/data/fightSetup";
+import type { ManagerEvent } from "../src/data/types";
 import {
   canFlushDailyTrainMail,
   localDateInTimezone,
@@ -10,9 +11,46 @@ import {
   timezoneFromLocation,
 } from "../src/data/playerTimezone";
 import { fightReportPayload } from "../src/data/fightReportMail";
-import { summarizeBout } from "../src/utils/fightPlayback";
+import { summarizeBout, type FightSummary } from "../src/utils/fightPlayback";
 
 const store = () => useManagerStore.getState();
+
+/** createEvent ids are random → seed-dependent damage; pin until A lands a blow. */
+function renameEvent(fromId: string, toId: string): ManagerEvent {
+  useManagerStore.setState({
+    events: store().events.map((e) => (e.id === fromId ? { ...e, id: toId } : e)),
+  });
+  return store().getEvent(toId)!;
+}
+
+function boutWithPlayerDamage(
+  boxerId: string,
+  rivalId: string,
+): {
+  event: ManagerEvent;
+  summary: FightSummary;
+  bout: ReturnType<typeof simulateBout>;
+  input: ReturnType<typeof boutInputFor>;
+} {
+  let event = store().createEvent({
+    date: "2026-06-01",
+    eventType: "friendly",
+    boxerId,
+    rivalId,
+  });
+  const boxer = store().getBoxer(boxerId)!;
+  const rival = store().getBoxer(rivalId)!;
+  for (let n = 1; n <= 500; n++) {
+    event = renameEvent(event.id, `event-lote-e-${n}`);
+    const input = boutInputFor(event, boxer, rival);
+    const bout = simulateBout(input);
+    const summary = summarizeBout(bout);
+    if (Object.keys(summary.damageByMove.a).length > 0) {
+      return { event, summary, bout, input };
+    }
+  }
+  throw new Error("no bout with player damageByMove in 500 seeds");
+}
 
 function seedGym(tz = "America/Santiago") {
   localStorage.clear();
@@ -104,16 +142,10 @@ describe("lote E fight report mail", () => {
   it("finishEvent manda correo pelea con daño por golpe", () => {
     const boxer = addBoxer();
     const rival = store().rivals()[0]!;
-    const event = store().createEvent({
-      date: "2026-06-01",
-      eventType: "friendly",
-      boxerId: boxer.id,
-      rivalId: rival.id,
-    });
-
-    const input = boutInputFor(event, store().getBoxer(boxer.id)!, rival);
-    const bout = simulateBout(input);
-    const summary = summarizeBout(bout);
+    const { event, summary, bout, input } = boutWithPlayerDamage(
+      boxer.id,
+      rival.id,
+    );
     expect(Object.keys(summary.damageByMove.a).length).toBeGreaterThan(0);
 
     store().finishEvent(event.id, {
