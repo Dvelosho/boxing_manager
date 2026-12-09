@@ -9,6 +9,7 @@ import { scoutNavStatus } from "../../data/scoutLabels";
 import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { BoxerFacePortrait } from "./BoxerFacePortrait";
 import { EventsTab } from "./EventsTab";
 
 type Tab = "plantilla" | "eventos";
@@ -186,38 +187,48 @@ export function BoxersPage() {
                 data-testid={`roster-card-${b.id}`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="font-display text-lg">
-                      {injured && (
-                        <span
-                          className="mr-1.5 inline-block text-red-300/90"
-                          aria-label="Lesionado"
-                          data-testid={`roster-injury-mark-${b.id}`}
-                        >
-                          ✕
-                        </span>
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <BoxerFacePortrait
+                      face={b.face}
+                      faceId={b.faceId}
+                      boxerId={b.id}
+                      size="sm"
+                      className="mx-0 shrink-0"
+                      testId={`roster-face-${b.id}`}
+                    />
+                    <div className="min-w-0">
+                      <h2 className="font-display text-lg">
+                        {injured && (
+                          <span
+                            className="mr-1.5 inline-block text-red-300/90"
+                            aria-label="Lesionado"
+                            data-testid={`roster-injury-mark-${b.id}`}
+                          >
+                            ✕
+                          </span>
+                        )}
+                        {b.name}
+                      </h2>
+                      {b.nickname && (
+                        <p className="text-xs text-[var(--color-muted)]">
+                          «{b.nickname}»
+                        </p>
                       )}
-                      {b.name}
-                    </h2>
-                    {b.nickname && (
-                      <p className="text-xs text-[var(--color-muted)]">
-                        «{b.nickname}»
+                      <p className="mt-1 text-xs text-[var(--color-muted)]">
+                        {b.age} años · {weightClassLabel(b.weightClass)} ·{" "}
+                        {styleDisplayLabel(b.style)} · {b.wins}-{b.losses}-{b.draws}
                       </p>
-                    )}
-                    <p className="mt-1 text-xs text-[var(--color-muted)]">
-                      {b.age} años · {weightClassLabel(b.weightClass)} ·{" "}
-                      {styleDisplayLabel(b.style)} · {b.wins}-{b.losses}-{b.draws}
-                    </p>
-                    <p className="mt-1 text-xs" data-testid="boxer-body">
-                      {bodyLine(b)} · {complexionLabel(b.complexion)}
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--color-muted)]" data-testid="boxer-nutrition">
-                      {planLabel(b.nutrition.plan)} · comida {qualityLabel(b.nutrition.quality).toLowerCase()}
-                    </p>
-                    <p className="mt-1 text-xs">
-                      FUE {Math.floor(b.fuerza)} · AGI {Math.floor(b.agilidad)} · VIT{" "}
-                      {Math.floor(b.vitalidad)}
-                    </p>
+                      <p className="mt-1 text-xs" data-testid="boxer-body">
+                        {bodyLine(b)} · {complexionLabel(b.complexion)}
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--color-muted)]" data-testid="boxer-nutrition">
+                        {planLabel(b.nutrition.plan)} · comida {qualityLabel(b.nutrition.quality).toLowerCase()}
+                      </p>
+                      <p className="mt-1 text-xs">
+                        FUE {Math.floor(b.fuerza)} · AGI {Math.floor(b.agilidad)} · VIT{" "}
+                        {Math.floor(b.vitalidad)}
+                      </p>
+                    </div>
                   </div>
                   <Link
                     to={`/boxeadores/${b.id}/perfil`}
@@ -269,15 +280,25 @@ export function BoxersPage() {
               {rivals.map((r) => (
                 <li
                   key={r.id}
-                  className="rounded-md border border-dashed border-white/15 px-3 py-2 text-sm"
+                  className="flex items-center gap-3 rounded-md border border-dashed border-white/15 px-3 py-2 text-sm"
                 >
-                  <Link to={`/boxeadores/${r.id}/perfil`} className="font-semibold underline">
-                    {r.name}
-                  </Link>
-                  {r.nickname ? ` «${r.nickname}»` : ""} · {weightClassLabel(r.weightClass)} ·{" "}
-                  {r.difficulty ? `${difficultyLabel(r.difficulty)} · ` : ""}
-                  {styleDisplayLabel(r.style)}
-                  <span className="block text-xs text-[var(--color-muted)]">{bodyLine(r)}</span>
+                  <BoxerFacePortrait
+                    face={r.face}
+                    faceId={r.faceId}
+                    boxerId={r.id}
+                    size="sm"
+                    className="mx-0 shrink-0"
+                    testId={`rival-face-${r.id}`}
+                  />
+                  <div className="min-w-0">
+                    <Link to={`/boxeadores/${r.id}/perfil`} className="font-semibold underline">
+                      {r.name}
+                    </Link>
+                    {r.nickname ? ` «${r.nickname}»` : ""} · {weightClassLabel(r.weightClass)} ·{" "}
+                    {r.difficulty ? `${difficultyLabel(r.difficulty)} · ` : ""}
+                    {styleDisplayLabel(r.style)}
+                    <span className="block text-xs text-[var(--color-muted)]">{bodyLine(r)}</span>
+                  </div>
                 </li>
               ))}
             </ul>

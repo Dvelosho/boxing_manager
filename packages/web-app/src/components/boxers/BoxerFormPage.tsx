@@ -17,7 +17,7 @@ import {
   TUTORIAL_FIRST_BOXER,
   TUTORIAL_LEARNED_GUARDS,
 } from "../../data/boxerCreate";
-import { randomFaceId } from "../../data/boxerFaces";
+import { randomFace, resolveBoxerFace } from "../../data/boxerFaces";
 import { radarStats } from "../../data/boxerStats";
 import { targetLabel, formatLevel } from "../../data/trainingLabels";
 import {
@@ -38,6 +38,7 @@ import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
 import { Modal } from "../common/Modal";
+import { BoxerFaceEditor } from "./BoxerFaceEditor";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
 import { StatRadar } from "./StatRadar";
 
@@ -77,8 +78,10 @@ export function BoxerFormPage() {
   const age = fixedAge;
   const [heightCm, setHeightCm] = useState(fixedHeight);
   const complexion = existing?.complexion ?? bodyConfig.defaultComplexion;
-  const [faceId, setFaceId] = useState(
-    existing?.faceId ?? randomFaceId(),
+  const [face, setFace] = useState(() =>
+    existing
+      ? resolveBoxerFace(existing)
+      : randomFace(),
   );
   const [fuerza, setFuerza] = useState(existing?.fuerza ?? PRIMARY_BASE);
   const [agilidad, setAgilidad] = useState(
@@ -110,7 +113,7 @@ export function BoxerFormPage() {
           Ahora tienes a tu primer boxeador en tu gym; si quieres ver detalles
           entra a la sección Boxeador; luego ve a tu correo para continuar.
         </p>
-        <BoxerFacePortrait faceId={faceId} />
+        <BoxerFacePortrait face={face} />
         <div className="flex flex-col gap-2">
           <Link
             to={`/boxeadores/${createdBoxerId}`}
@@ -210,7 +213,7 @@ export function BoxerFormPage() {
         isTutorialFirst ? TUTORIAL_FIRST_BOXER.heightCm : heightCm,
       ),
       complexion,
-      faceId,
+      face,
       style: existing?.style ?? NO_BOXER_STYLE,
       age: isTutorialFirst ? TUTORIAL_FIRST_BOXER.age : age,
       fuerza,
@@ -242,7 +245,7 @@ export function BoxerFormPage() {
         nickname: nickname.trim(),
         heightCm,
         reachCm,
-        faceId,
+        face,
       });
       navigate("/boxeadores");
     }
@@ -300,21 +303,9 @@ export function BoxerFormPage() {
         </Modal>
       )}
 
-      <div className="flex flex-col items-center gap-2">
-        <BoxerFacePortrait faceId={faceId} />
-        {(isNew || existing) && (
-          <Button
-            type="button"
-            variant="secondary"
-            className="!min-h-touch"
-            onClick={() => setFaceId(randomFaceId(faceId))}
-            data-testid="boxer-face-random"
-            aria-label="Generar cara aleatoria"
-          >
-            Generar cara
-          </Button>
-        )}
-      </div>
+      {(isNew || existing) && (
+        <BoxerFaceEditor value={face} onChange={setFace} />
+      )}
 
       <form className="flex flex-col gap-4" onSubmit={onSubmit}>
         <div className="flex items-end gap-2">

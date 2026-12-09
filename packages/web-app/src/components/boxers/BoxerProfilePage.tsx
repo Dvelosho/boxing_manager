@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { bodyLine, weightClassLabel } from "../../data/bodyLabels";
 import { styleDisplayLabel } from "../../data/boxerCreate";
+import { resolveBoxerFace, type BoxerFaceSpec } from "../../data/boxerFaces";
 import { RADAR_MAX, radarStats } from "../../data/boxerStats";
 import { formatDelta, formatMoney, formatPopularity } from "../../data/economyLabels";
 import {
@@ -12,6 +13,8 @@ import {
 } from "../../data/fightHistory";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { Modal } from "../common/Modal";
+import { BoxerFaceEditor } from "./BoxerFaceEditor";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
 import { MovePresetsSection } from "./MovePresetsSection";
 import { StatRadar } from "./StatRadar";
@@ -105,15 +108,22 @@ function FightRow({ fight }: { fight: FightHistoryEntry }) {
 export function BoxerProfilePage() {
   const { id } = useParams<{ id: string }>();
   const boxer = useManagerStore((s) => (id ? s.getBoxer(id) : undefined));
+  const updateBoxer = useManagerStore((s) => s.updateBoxer);
   const gym = useManagerStore((s) => s.gym);
   const gameDate = useManagerStore((s) => s.gameDate);
   const events = useManagerStore((s) => s.events);
   const boxers = useManagerStore((s) => s.boxers);
+  const [faceEditOpen, setFaceEditOpen] = useState(false);
+  const [draftFace, setDraftFace] = useState<BoxerFaceSpec | null>(null);
 
   const stats = useMemo(() => (boxer ? radarStats(boxer) : []), [boxer]);
   const history = useMemo(
     () => (boxer ? boxerFightHistory(events, boxers, boxer.id) : []),
     [events, boxers, boxer],
+  );
+  const face = useMemo(
+    () => (boxer ? resolveBoxerFace(boxer) : null),
+    [boxer],
   );
 
   const { hash } = useLocation();
@@ -122,15 +132,60 @@ export function BoxerProfilePage() {
     if (hasBoxer && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [hasBoxer, hash]);
 
-  if (!boxer) return <Navigate to="/boxeadores" replace />;
+  if (!boxer || !face) return <Navigate to="/boxeadores" replace />;
 
   const injured = Boolean(boxer.injury && gameDate < boxer.injury.untilDate);
+  const canEditFace = !boxer.isRival;
+
+  function openFaceEditor() {
+    setDraftFace(resolveBoxerFace(boxer!));
+    setFaceEditOpen(true);
+  }
+
+  function saveFace() {
+    if (!draftFace || !boxer) return;
+    updateBoxer(boxer.id, { face: draftFace });
+    setFaceEditOpen(false);
+    setDraftFace(null);
+  }
 
   return (
     <section className="flex flex-col gap-6" data-testid="boxer-profile">
-      {boxer.faceId ? (
-        <BoxerFacePortrait faceId={boxer.faceId} className="mx-0" />
-      ) : null}
+      <div className="flex flex-col items-start gap-2">
+        <BoxerFacePortrait face={face} boxerId={boxer.id} className="mx-0" />
+        {canEditFace && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="!min-h-touch"
+            onClick={openFaceEditor}
+            data-testid="boxer-face-edit"
+          >
+            Editar cara
+          </Button>
+        )}
+      </div>
+      {canEditFace && draftFace && (
+        <Modal
+          open={faceEditOpen}
+          title="Editar cara"
+          onClose={() => {
+            setFaceEditOpen(false);
+            setDraftFace(null);
+          }}
+        >
+          <div className="overflow-y-auto px-4 py-3" data-testid="boxer-face-edit-modal">
+            <BoxerFaceEditor value={draftFace} onChange={setDraftFace} compact />
+            <Button
+              className="mt-4 w-full"
+              onClick={saveFace}
+              data-testid="boxer-face-edit-save"
+            >
+              Guardar cara
+            </Button>
+          </div>
+        </Modal>
+      )}
       <header
         className={
           injured

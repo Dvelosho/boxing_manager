@@ -16,6 +16,7 @@ import type {
 } from "@boxing-manager/sim-core/storyEvents";
 import type { TrainingDay } from "@boxing-manager/sim-core/training";
 import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
+import type { BoxerFaceSpec } from "./boxerFaces";
 
 /** 3-layer gym logo (silhouette / upload + size/color; layers 2–3 also transform). */
 export type ManagerGymLogoLayer = {
@@ -147,8 +148,13 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
   lefty?: boolean;
   /** Bonus to move-learning sessions (legend). */
   trainMovesBonus?: number;
-  /** Cartoon face id from the fixed create pool (`boxerFaces`). */
+  /**
+   * Legacy whole-face id from the fixed create pool (`cara-01`…`cara-06`).
+   * Still read for old saves; new edits prefer `face`.
+   */
   faceId?: string | null;
+  /** Layered cartoon face (piel, pelo, ojos, …). */
+  face?: BoxerFaceSpec | null;
   createdAt: string;
 };
 
