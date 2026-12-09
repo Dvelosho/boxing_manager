@@ -1,3 +1,4 @@
+import { actionIdFamily } from "./actionAliases.js";
 import {
   actionsCatalog,
   getCatalogAction,
@@ -530,7 +531,17 @@ export class DecisionEngine {
   resolveId(id: string): Action | null {
     const entry = getCatalogAction(id);
     if (!entry || entry.id === "adaptativo") return null;
-    const fromProfile = this.fighter.skills?.[id];
+    const skills = this.fighter.skills;
+    let fromProfile: number | undefined;
+    if (skills) {
+      for (const key of actionIdFamily(id)) {
+        const value = skills[key];
+        if (typeof value === "number") {
+          fromProfile = value;
+          break;
+        }
+      }
+    }
     const skill =
       typeof fromProfile === "number"
         ? fromProfile

@@ -212,6 +212,7 @@ export {
   createFighterProfile,
   DEFAULT_SKILL_ACTIONS,
   DEFAULT_SKILL_CONFIG,
+  DEFAULT_LEARNED_STANCES,
   ALL_STANCE_IDS,
   ALL_GUARD_IDS,
   PRIMARY_GUARD_IDS,
@@ -223,6 +224,14 @@ export {
   type UnlockStatus,
   type UnlockResult,
 } from "./unlocks.js";
+
+export {
+  ACTION_ID_ALIASES,
+  canonicalActionId,
+  canonicalActionIdOrNull,
+  actionIdFamily,
+  canonicalizeSkills,
+} from "./actionAliases.js";
 
 export {
   TREE_UNLOCK_THRESHOLD,
@@ -258,6 +267,7 @@ export {
   GameEventCategorySchema,
   MatchConfigSchema,
   RoundPlanSchema,
+  normalizeRoundPlan,
   TacticIdSchema,
   ROUND_PLAN_SLOT_COUNT,
   ROUND_PLAN_SLOT_KEYS,
@@ -368,6 +378,7 @@ export {
   sessionsToLearn,
   learningKey,
   sessionTargetOptions,
+  normalizeTrainingSession,
   validateSession,
   validateDay,
   applySession,

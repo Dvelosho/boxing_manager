@@ -163,8 +163,12 @@ export const STANCE_SKILL_KEYS = [
   "stance_peekaboo",
 ] as const;
 
+/** Postura fija del modelo (ya no es elección del jugador). */
+export const DEFAULT_LEARNED_STANCES = ["orthodox"] as const;
+
 /**
- * Create a FighterProfile with all stances/guards learned (compat with existing tests).
+ * Create a FighterProfile. Guards default to the full catalog for sims/tests;
+ * stances default to orthodox only (E1 — postura congelada).
  * New boxers start with a low combos skill and the combos made only of their
  * starting moves (e.g. jab+cross → Uno-dos) whose requirements they meet.
  */
@@ -187,7 +191,7 @@ export function createFighterProfile(
     },
     age: partial.age ?? 22,
     careerDays: partial.careerDays ?? 0,
-    learnedStances: partial.learnedStances ?? [...ALL_STANCE_IDS],
+    learnedStances: partial.learnedStances ?? [...DEFAULT_LEARNED_STANCES],
     learnedGuards: partial.learnedGuards ?? [...ALL_GUARD_IDS],
     skills: partial.skills ?? {},
     style,

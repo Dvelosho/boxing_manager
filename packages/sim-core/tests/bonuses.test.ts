@@ -218,7 +218,10 @@ describe("sessionBonusChannels", () => {
       gain: ["move", "combo"],
       learn: ["move", "combo"],
     });
-    expect(sessionBonusChannels("sombra").learn).toEqual(["stance"]);
+    expect(sessionBonusChannels("sombra")).toEqual({
+      gain: ["defense", "guard"],
+      learn: [],
+    });
     expect(sessionBonusChannels("defensivo").gain).toEqual([
       "defense",
       "guard",

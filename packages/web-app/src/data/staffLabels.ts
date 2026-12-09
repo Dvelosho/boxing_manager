@@ -6,7 +6,7 @@ import { formatMoney } from "./economyLabels";
 const CHANNEL_LABELS: Record<BonusChannel, string> = {
   move: "golpes",
   combo: "combos",
-  stance: "posturas",
+  stance: "posturas (retirado)",
   guard: "guardias",
   defense: "defensa",
   stat: "fuerza, agilidad y vitalidad",

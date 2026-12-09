@@ -9,7 +9,7 @@ import {
   type BoutInput,
 } from "@boxing-manager/sim-core/bout";
 import { assignAiTactics } from "@boxing-manager/sim-core/tactics";
-import type { RoundPlan } from "@boxing-manager/sim-core/types";
+import { normalizeRoundPlan, type RoundPlan } from "@boxing-manager/sim-core/types";
 import { emptyRoundPlan } from "../stores/preparationStore";
 import type { FightSummary } from "../utils/fightPlayback";
 import { DEFAULT_BOXER_STYLE } from "./boxerCreate";
@@ -44,8 +44,8 @@ function preparedPlans(
   return fallback.map((plan, i) => {
     const fromPrep = prep.plansByRound[String(i + 1)];
     if (!fromPrep) return plan;
-    // Postura is no longer a player choice — always orthodox for the sim.
-    return { ...fromPrep, postura: "orthodox" };
+    // Postura fija + aliases legacy directo/gancho → cross/hook.
+    return normalizeRoundPlan(fromPrep);
   });
 }
 

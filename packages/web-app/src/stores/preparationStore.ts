@@ -88,7 +88,7 @@ const defaultPlayer = (): PrepFighterCard => ({
   style: "estilista",
   // One style per boxer (create / roster); no in-prep style picker.
   availableStyles: ["estilista"],
-  learnedStances: ["orthodox", "southpaw"],
+  learnedStances: ["orthodox"],
   learnedGuards: ["alta", "philly_shell", "peek_a_boo", "cruzada"],
   skills: {
     jab: 40,
@@ -113,7 +113,7 @@ const defaultRival = (): PrepFighterCard => ({
   vitalidad: 54,
   style: "contragolpeador",
   availableStyles: ["contragolpeador"],
-  learnedStances: ["orthodox", "southpaw"],
+  learnedStances: ["orthodox"],
   learnedGuards: ["alta", "philly_shell"],
   skills: {
     jab: 35,

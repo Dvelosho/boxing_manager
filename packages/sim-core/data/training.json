@@ -153,12 +153,11 @@
       "cost": 60,
       "costLabel": "Sparring con rival externo",
       "label": "Sparring",
-      "description": "Sube varios skills y postura/guardia; opcionalmente aprende algo nuevo.",
+      "description": "Sube varios skills y guardia; opcionalmente aprende algo nuevo.",
       "target": "optional",
       "targetKinds": [
         "move",
         "combo",
-        "stance",
         "guard"
       ],
       "learnProgress": 0.5,
@@ -166,7 +165,7 @@
       "spread": {
         "moves": 0.35,
         "combos": 0.3,
-        "stances": 0.3,
+        "stances": 0,
         "guards": 0.3
       }
     },
@@ -219,13 +218,13 @@
     },
     "sombra": {
       "label": "Pelea de sombra",
-      "description": "Entrena una postura conocida o aprende una nueva.",
-      "target": "required",
-      "targetKinds": [
-        "stance"
-      ],
-      "learnProgress": 1,
-      "focusMult": 1
+      "description": "Repasa movimiento y guardia sin contacto (la postura ya no se entrena).",
+      "target": "none",
+      "aptitudes": {
+        "defense_esquiva": 0.4,
+        "defense_juego_pies": 0.4
+      },
+      "guards": 0.25
     },
     "descanso": {
       "label": "Descanso",
