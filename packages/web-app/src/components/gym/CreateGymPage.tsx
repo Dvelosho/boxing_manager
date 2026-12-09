@@ -124,7 +124,8 @@ export function CreateGymPage() {
         onClose={() => setTipOpen(false)}
       >
         <p className="text-sm leading-relaxed" data-testid="tutorial-gym-popup">
-          {tutorialConfig.copy.gymCreateTip}
+          Bienvenido a Mochero Boxing Manager, sigue los pasos para aprender lo
+          básico del juego. ¡Buena suerte!
         </p>
         <Button
           className="mt-4 w-full"

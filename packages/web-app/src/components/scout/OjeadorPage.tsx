@@ -146,35 +146,44 @@ export function OjeadorPage() {
         </p>
       )}
 
-      {(scouting.missions.length > 0 || waiting.length > 0) && (
-        <section className="flex flex-col gap-2" data-testid="scout-active">
-          <h2 className="font-display text-lg">En marcha</h2>
-          {scouting.missions.map((m) => (
-            <article
-              key={m.id}
-              className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
-              data-testid="scout-mission"
-            >
-              <p className="font-semibold">{scoutLabel(m.scoutId)} está buscando</p>
-              <p className="text-xs text-[var(--color-muted)]">
-                {missionTarget(m)} · {missionDaysLeft(m, gameDate)}
-              </p>
-            </article>
-          ))}
-          {waiting.map((m) => (
-            <Link
-              key={m.id}
-              to={mailPath(m.id)}
-              className="rounded-md border border-brand/50 bg-brand/10 p-3 text-sm"
-              data-testid="scout-waiting"
-            >
-              <p className="font-semibold">Informe por responder</p>
-              <p className="mt-0.5 line-clamp-2 text-xs text-white/80">{m.report.description}</p>
-              <p className="mt-1 text-xs text-brand-light">Ver informe en el Correo →</p>
-            </Link>
-          ))}
-        </section>
-      )}
+      <section className="flex flex-col gap-2" data-testid="scout-active">
+        <h2 className="font-display text-lg">En marcha</h2>
+        {scouting.missions.map((m) => (
+          <article
+            key={m.id}
+            className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+            data-testid="scout-mission"
+          >
+            <p className="font-semibold">{scoutLabel(m.scoutId)} está buscando</p>
+            <p className="text-xs text-[var(--color-muted)]">
+              {missionTarget(m)} · {missionDaysLeft(m, gameDate)}
+            </p>
+          </article>
+        ))}
+        {waiting.map((m) => (
+          <Link
+            key={m.id}
+            to={mailPath(m.id)}
+            className="rounded-md border border-brand/50 bg-brand/10 p-3 text-sm"
+            data-testid="scout-waiting"
+          >
+            <p className="font-semibold">Informe por responder</p>
+            <p className="mt-0.5 line-clamp-2 text-xs text-white/80">{m.report.description}</p>
+            <p className="mt-1 text-xs text-brand-light">Ver informe en el Correo →</p>
+          </Link>
+        ))}
+        {!full && (
+          <article
+            className="rounded-md border border-dashed border-white/20 bg-white/[0.03] p-3 text-sm"
+            data-testid="scout-empty-slot"
+          >
+            <p className="font-semibold text-[var(--color-muted)]">Cupo de ojeador libre</p>
+            <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+              Contrata una búsqueda abajo para mandar un ojeador.
+            </p>
+          </article>
+        )}
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-lg">Contratar una búsqueda</h2>

@@ -80,6 +80,7 @@ describe("App layout mobile-first", () => {
       events: [],
       hydrated: true,
       tutorial: emptyTutorialState(),
+      scouting: { missions: [], sent: 0, lastFreeSearchOn: null },
     });
   });
 
@@ -111,8 +112,13 @@ describe("App layout mobile-first", () => {
     expect(sideLabels[5]).toMatch(/Finanzas/);
     expect(sideLabels[6]).toMatch(/Tienda/);
     expect(sideLabels[7]).toMatch(/Ojeador/);
+    expect(sideLabels[7]).toMatch(/disponible para buscar/);
     expect(sideLabels[8]).toMatch(/Patrocinadores/);
     expect(sideLabels[9]).toMatch(/Configuración/);
+    expect(screen.getByTestId("nav-ojeador")).toHaveAttribute("href", "/ojeador");
+    expect(screen.getByTestId("nav-ojeador-status")).toHaveTextContent(
+      /disponible para buscar/i,
+    );
 
     const bottomNav = screen.getByRole("navigation", { name: "Principal" });
     expect(bottomNav).toHaveAttribute("data-testid", "app-bottom-nav");
