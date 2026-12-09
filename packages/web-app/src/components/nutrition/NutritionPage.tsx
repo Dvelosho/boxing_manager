@@ -33,6 +33,7 @@ import {
 } from "../../data/nutritionLabels";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { formatGameDate } from "../../data/trainingLabels";
+import { useRoster } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { WeightChart } from "./WeightChart";
@@ -90,7 +91,7 @@ function Choice({
 
 export function NutritionPage({ embedded = false }: NutritionPageProps) {
   const [params] = useSearchParams();
-  const roster = useManagerStore((s) => s.roster());
+  const roster = useRoster();
   const events = useManagerStore((s) => s.events);
   const gameDate = useManagerStore((s) => s.gameDate);
   const cash = useManagerStore((s) => s.gymState.cash);

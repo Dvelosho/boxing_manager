@@ -20,6 +20,7 @@ import {
 } from "../../data/economyLabels";
 import { mailPath } from "../../data/mailLabels";
 import { formatGameDate } from "../../data/trainingLabels";
+import { useRoster } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { EconomyStrip } from "../economy/EconomyStrip";
@@ -126,7 +127,7 @@ export function SponsorsPage({ embedded = false }: { embedded?: boolean }) {
   const sponsorship = useManagerStore((s) => s.sponsorship);
   const mailbox = useManagerStore((s) => s.mailbox);
   const gymId = useManagerStore((s) => s.gymId());
-  const roster = useManagerStore((s) => s.roster());
+  const roster = useRoster();
   const cash = useManagerStore((s) => s.gymState.cash);
   const gymPopularity = useManagerStore((s) => s.gymState.popularity);
   const renewContract = useManagerStore((s) => s.renewContract);

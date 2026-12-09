@@ -90,16 +90,21 @@ export function MatchPlayer({
     if (autoPlay) setPlaying(true);
   }, [autoPlay, setPlaying]);
 
-  const names = { a: fighterAName, b: fighterBName };
-  const baseHud =
-    hudAt(eventLog, seekIndex, names) ??
-    emptyHud(names, roundAt(eventLog, seekIndex));
-  const ritmo = ritmoAt(eventLog, seekIndex);
-  const hud: MatchHudSnapshot = {
-    ...baseHud,
-    fighterA: { ...baseHud.fighterA, ritmo: ritmo.a, ritmoMax: ritmo.max },
-    fighterB: { ...baseHud.fighterB, ritmo: ritmo.b, ritmoMax: ritmo.max },
-  };
+  const names = useMemo(
+    () => ({ a: fighterAName, b: fighterBName }),
+    [fighterAName, fighterBName],
+  );
+  const hud = useMemo<MatchHudSnapshot>(() => {
+    const baseHud =
+      hudAt(eventLog, seekIndex, names) ??
+      emptyHud(names, roundAt(eventLog, seekIndex));
+    const ritmo = ritmoAt(eventLog, seekIndex);
+    return {
+      ...baseHud,
+      fighterA: { ...baseHud.fighterA, ritmo: ritmo.a, ritmoMax: ritmo.max },
+      fighterB: { ...baseHud.fighterB, ritmo: ritmo.b, ritmoMax: ritmo.max },
+    };
+  }, [eventLog, seekIndex, names]);
 
   const streak = useMemo(
     () => detectHitStreak(eventLog, seekIndex),

@@ -10,6 +10,7 @@ import {
 } from "@boxing-manager/sim-core/gym";
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
 import { formatGameDate } from "../../data/trainingLabels";
+import { useRoster } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { SponsorsPage } from "../sponsors/SponsorsPage";
 import { FacilitiesSection } from "./FacilitiesSection";
@@ -51,7 +52,7 @@ export function GymPage() {
   const gym = useManagerStore((s) => s.gym);
   const gymState = useManagerStore((s) => s.gymState);
   const gameDate = useManagerStore((s) => s.gameDate);
-  const roster = useManagerStore((s) => s.roster());
+  const roster = useRoster();
   const [params, setParams] = useSearchParams();
   const tab: TabId =
     TABS.find((t) => t.id === params.get("tab"))?.id ?? "resumen";

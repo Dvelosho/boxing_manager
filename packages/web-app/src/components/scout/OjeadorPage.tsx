@@ -24,6 +24,7 @@ import {
 } from "../../data/scoutLabels";
 import { formatGameDate } from "../../data/trainingLabels";
 import { mailPath } from "../../data/mailLabels";
+import { useRosterSize } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { QualityCapCard } from "./QualityCapCard";
@@ -36,7 +37,7 @@ export function OjeadorPage() {
   const scouting = useManagerStore((s) => s.scouting);
   const mailbox = useManagerStore((s) => s.mailbox);
   const gymId = useManagerStore((s) => s.gymId());
-  const rosterSize = useManagerStore((s) => s.roster().length);
+  const rosterSize = useRosterSize();
   const hireScout = useManagerStore((s) => s.hireScout);
   const freeScoutSearch = useManagerStore((s) => s.freeScoutSearch);
   const [target, setTarget] = useState(ANY);

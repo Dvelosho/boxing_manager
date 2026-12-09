@@ -31,6 +31,7 @@ import {
 import { formatMoney } from "../../data/economyLabels";
 import { DEFAULT_FIGHT_TIME } from "../../data/fightClock";
 import type { ManagerBoxer } from "../../data/types";
+import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 
@@ -62,8 +63,8 @@ function estimatePrize(
 }
 
 export function NewEventPage() {
-  const roster = useManagerStore((s) => s.roster());
-  const rivals = useManagerStore((s) => s.rivals());
+  const roster = useRoster();
+  const rivals = useRivals();
   const createEvent = useManagerStore((s) => s.createEvent);
   const setNutrition = useManagerStore((s) => s.setNutrition);
   const rankingEntryBlock = useManagerStore((s) => s.rankingEntryBlock);

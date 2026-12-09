@@ -7,6 +7,7 @@ import {
 } from "@boxing-manager/sim-core/championships";
 import { formatMoney } from "../../data/economyLabels";
 import { weightClassLabel } from "../../data/bodyLabels";
+import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 
@@ -16,8 +17,8 @@ type Props = {
 
 export function EventsTab({ boxerId }: Props) {
   const navigate = useNavigate();
-  const roster = useManagerStore((s) => s.roster());
-  const rivals = useManagerStore((s) => s.rivals());
+  const roster = useRoster();
+  const rivals = useRivals();
   const gameDate = useManagerStore((s) => s.gameDate);
   const enrollInListing = useManagerStore((s) => s.enrollInListing);
   const generateRivals = useManagerStore((s) => s.generateRivals);

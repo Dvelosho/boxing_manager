@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { BoxerFormPage } from "../src/components/boxers/BoxerFormPage";
 import { ProtectedRoute } from "../src/components/auth/ProtectedRoute";
+import { useRoster } from "../src/hooks/useRoster";
 import { useManagerStore } from "../src/stores/managerStore";
 import { toPrepCard } from "../src/components/event/EventPrepPage";
 import {
@@ -50,7 +51,7 @@ vi.mock("../src/lib/firebase", () => ({
 }));
 
 function RosterStub() {
-  const roster = useManagerStore((s) => s.roster());
+  const roster = useRoster();
   return (
     <div data-testid="roster">
       {roster.map((b) => (

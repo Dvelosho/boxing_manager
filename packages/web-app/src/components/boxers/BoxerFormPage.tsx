@@ -33,6 +33,7 @@ import {
   formatKg,
   weightClassOptions,
 } from "../../data/bodyLabels";
+import { useRosterEmpty } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
@@ -50,7 +51,7 @@ export function BoxerFormPage() {
   const addBoxer = useManagerStore((s) => s.addBoxer);
   const updateBoxer = useManagerStore((s) => s.updateBoxer);
   const rosterFull = useManagerStore((s) => s.rosterFull());
-  const rosterEmpty = useManagerStore((s) => s.roster().length === 0);
+  const rosterEmpty = useRosterEmpty();
   const navigate = useNavigate();
 
   const existing = useMemo(

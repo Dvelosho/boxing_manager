@@ -29,6 +29,7 @@ import {
   MOVE_LABELS,
   STAT_LABELS,
 } from "../../data/trainingLabels";
+import { useRoster } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
@@ -302,7 +303,7 @@ function OfferBody({ mail }: { mail: OfferMail }) {
 
 function MafiaBody({ mail }: { mail: MafiaMail }) {
   const cash = useManagerStore((s) => s.gymState.cash);
-  const roster = useManagerStore((s) => s.roster());
+  const roster = useRoster();
   const payMafia = useManagerStore((s) => s.payMafia);
   const fightMafia = useManagerStore((s) => s.fightMafia);
   const [error, setError] = useState<string | null>(null);

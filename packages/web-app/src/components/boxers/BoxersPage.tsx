@@ -4,6 +4,7 @@ import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import { planLabel, qualityLabel } from "@boxing-manager/sim-core/nutrition";
 import { injuryBlocksTraining } from "@boxing-manager/sim-core/storyEvents";
 import { bodyLine, complexionLabel, difficultyLabel, weightClassLabel } from "../../data/bodyLabels";
+import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { EventsTab } from "./EventsTab";
@@ -11,8 +12,8 @@ import { EventsTab } from "./EventsTab";
 type Tab = "plantilla" | "eventos";
 
 export function BoxersPage() {
-  const roster = useManagerStore((s) => s.roster());
-  const rivals = useManagerStore((s) => s.rivals());
+  const roster = useRoster();
+  const rivals = useRivals();
   const deleteBoxer = useManagerStore((s) => s.deleteBoxer);
   const freeBoxerUsed = useManagerStore((s) => s.freeBoxerUsed());
   const gameDate = useManagerStore((s) => s.gameDate);

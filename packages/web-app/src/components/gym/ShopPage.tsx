@@ -30,6 +30,7 @@ import {
 import { formatMoney } from "../../data/economyLabels";
 import { shopBlockText } from "../../data/gymLabels";
 import { facilityEffectText, upkeepText } from "../../data/staffLabels";
+import { useRoster } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 
@@ -141,7 +142,7 @@ function ShopFacilityCard({
 /** Manager shop: cupos, gym level, áreas, implementos y marketing. */
 export function ShopPage() {
   const gymState = useManagerStore((s) => s.gymState);
-  const roster = useManagerStore((s) => s.roster());
+  const roster = useRoster();
   const buyGymSlot = useManagerStore((s) => s.buyGymSlot);
   const upgradeGymLevel = useManagerStore((s) => s.upgradeGymLevel);
   const hireAreaStaff = useManagerStore((s) => s.hireAreaStaff);
