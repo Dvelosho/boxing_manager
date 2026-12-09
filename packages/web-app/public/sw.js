@@ -12,9 +12,9 @@ const CACHE_STATIC = `bm-static-${CACHE_VERSION}`;
 const CACHE_DYNAMIC = `bm-dynamic-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
 
+// Do NOT precache "/" or "/index.html": a stale shell after deploy points at
+// deleted hashed chunks and React.lazy then paints a black empty screen.
 const PRECACHE = [
-  "/",
-  "/index.html",
   "/offline.html",
   "/manifest.json",
   "/sprites/icon-192.png",
