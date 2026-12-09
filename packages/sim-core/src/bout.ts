@@ -9,7 +9,11 @@ export {
   isCurrentEngine,
 } from "./engineVersion.js";
 import { initFighterState, type PrimaryStats } from "./stats.js";
-import { MatchConfigSchema, RoundPlanSchema, type RoundPlan } from "./types.js";
+import {
+  matchConfigFromParts,
+  normalizeRoundPlan,
+  type RoundPlan,
+} from "./types.js";
 
 export type {
   EventVitals,
@@ -45,12 +49,25 @@ export type BoutInput = {
   fighter2: BoutFighter;
 };
 
-function planFor(fighter: BoutFighter, round0: number): RoundPlan {
+/**
+ * Resolve the RoundPlan for a 0-based round index.
+ * Normalizes defaults once per distinct plan object (no Zod in the hot path).
+ */
+function planFor(
+  fighter: BoutFighter,
+  round0: number,
+  cache: Map<RoundPlan, RoundPlan>,
+): RoundPlan {
   const plan =
     fighter.plans[Math.min(round0, fighter.plans.length - 1)] ??
     fighter.plans[0];
   if (!plan) throw new Error("BoutFighter needs at least one RoundPlan");
-  return RoundPlanSchema.parse(plan);
+  let normalized = cache.get(plan);
+  if (!normalized) {
+    normalized = normalizeRoundPlan(plan);
+    cache.set(plan, normalized);
+  }
+  return normalized;
 }
 
 /**
@@ -58,13 +75,15 @@ function planFor(fighter: BoutFighter, round0: number): RoundPlan {
  * `data.vitals` so a player can draw HP / energy / equilibrium per event.
  */
 export function simulateBout(input: BoutInput): SimulateMatchResult {
-  const config = MatchConfigSchema.parse({
+  const config = matchConfigFromParts({
     rounds: input.rounds,
     seed: input.seed,
   });
+  const cache1 = new Map<RoundPlan, RoundPlan>();
+  const cache2 = new Map<RoundPlan, RoundPlan>();
   const plans = Array.from({ length: config.rounds }, (_, r) => ({
-    plan1: planFor(input.fighter1, r),
-    plan2: planFor(input.fighter2, r),
+    plan1: planFor(input.fighter1, r, cache1),
+    plan2: planFor(input.fighter2, r, cache2),
   }));
   const build = (f: BoutFighter, plan: RoundPlan, id: string) => {
     const state = initFighterState(f.primaries, f.style, plan.postura, plan.guardia, id, {

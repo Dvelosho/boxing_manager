@@ -322,6 +322,11 @@ export const KnockdownRulesSchema = z.object({
 });
 export type KnockdownRules = z.infer<typeof KnockdownRulesSchema>;
 
+/** Defaults aligned with data/tuning.json combat block (also Zod MatchConfigSchema). */
+export const DEFAULT_TICKS_PER_ROUND = 300;
+export const DEFAULT_TICK_DURATION_MS = 100;
+export const DEFAULT_REST_TICKS_BETWEEN_ROUNDS = 150;
+
 /**
  * Bout configuration.
  * Defaults align with data/tuning.json combat block (300 ticks / round).
@@ -329,15 +334,44 @@ export type KnockdownRules = z.infer<typeof KnockdownRulesSchema>;
 export const MatchConfigSchema = z.object({
   rounds: z.number().int().min(1).max(15),
   /** Discrete ticks simulated per round (tuning: roundDurationTicks). */
-  ticksPerRound: z.number().int().positive().default(300),
+  ticksPerRound: z.number().int().positive().default(DEFAULT_TICKS_PER_ROUND),
   /** Milliseconds represented by one tick (tuning: tickDurationMs). */
-  tickDurationMs: z.number().positive().default(100),
+  tickDurationMs: z.number().positive().default(DEFAULT_TICK_DURATION_MS),
   seed: z.number().int(),
   /** Rest ticks between rounds (tuning: restDurationTicks). */
-  restTicksBetweenRounds: z.number().int().nonnegative().default(150),
+  restTicksBetweenRounds: z.number()
+    .int()
+    .nonnegative()
+    .default(DEFAULT_REST_TICKS_BETWEEN_ROUNDS),
   knockdownRules: KnockdownRulesSchema.optional(),
 });
 export type MatchConfig = z.infer<typeof MatchConfigSchema>;
+
+/**
+ * Build a MatchConfig without Zod (sim hot path).
+ * Applies the same defaults as MatchConfigSchema; callers must pass valid ints.
+ */
+export function matchConfigFromParts(input: {
+  rounds: number;
+  seed: number;
+  ticksPerRound?: number;
+  tickDurationMs?: number;
+  restTicksBetweenRounds?: number;
+  knockdownRules?: KnockdownRules;
+}): MatchConfig {
+  const config: MatchConfig = {
+    rounds: input.rounds,
+    seed: input.seed,
+    ticksPerRound: input.ticksPerRound ?? DEFAULT_TICKS_PER_ROUND,
+    tickDurationMs: input.tickDurationMs ?? DEFAULT_TICK_DURATION_MS,
+    restTicksBetweenRounds:
+      input.restTicksBetweenRounds ?? DEFAULT_REST_TICKS_BETWEEN_ROUNDS,
+  };
+  if (input.knockdownRules !== undefined) {
+    config.knockdownRules = input.knockdownRules;
+  }
+  return config;
+}
 
 /** Max action slots per round in RoundPlan schema (legacy flat layout). */
 export const ROUND_PLAN_SLOT_COUNT = 7 as const;
@@ -353,6 +387,9 @@ export const DEFENSE_SLOT_COUNT = 2 as const;
 export const TacticIdSchema = z.enum(["ofensiva", "normal", "defensiva"]);
 export type TacticId = z.infer<typeof TacticIdSchema>;
 
+/** Default / frozen postura for RoundPlan (same as RoundPlanSchema). */
+export const DEFAULT_ROUND_PLAN_POSTURA = "orthodox";
+
 /**
  * Per-round plan: postura (internal default), guardia, tactic, up to 7 action
  * slots, and optional combo.
@@ -361,10 +398,10 @@ export type TacticId = z.infer<typeof TacticIdSchema>;
  * `tactica` = ofensiva | normal | defensiva (default normal).
  * Slots 4–7 and combo default to null so legacy 3-slot plans still parse.
  * Postura is always orthodox (no longer a player choice). Legacy slot ids
- * `directo`/`gancho` are rewritten to `cross`/`hook` on parse.
+ * `directo`/`gancho` are rewritten to `cross`/`hook` on parse / normalize.
  */
 const RoundPlanFieldsSchema = z.object({
-  postura: z.string().min(1).default("orthodox"),
+  postura: z.string().min(1).default(DEFAULT_ROUND_PLAN_POSTURA),
   guardia: z.string().min(1),
   slot1: z.string().min(1).nullable(),
   slot2: z.string().min(1).nullable(),
@@ -378,19 +415,26 @@ const RoundPlanFieldsSchema = z.object({
 });
 export type RoundPlan = z.infer<typeof RoundPlanFieldsSchema>;
 
-/** Freeze postura and remap legacy slot aliases; safe on already-normalized plans. */
-export function normalizeRoundPlan(plan: RoundPlan): RoundPlan {
+/**
+ * Apply RoundPlan defaults without Zod (sim hot path): freeze postura to
+ * orthodox, fill missing slots/combo/tactica, and remap legacy `directo`/`gancho`
+ * to `cross`/`hook`. Idempotent on already-normalized plans.
+ */
+export function normalizeRoundPlan(
+  plan: Partial<RoundPlan> &
+    Pick<RoundPlan, "guardia" | "slot1" | "slot2" | "slot3">,
+): RoundPlan {
   return {
-    ...plan,
-    postura: "orthodox",
+    postura: DEFAULT_ROUND_PLAN_POSTURA,
+    guardia: plan.guardia,
     slot1: canonicalActionIdOrNull(plan.slot1),
     slot2: canonicalActionIdOrNull(plan.slot2),
     slot3: canonicalActionIdOrNull(plan.slot3),
-    slot4: canonicalActionIdOrNull(plan.slot4),
-    slot5: canonicalActionIdOrNull(plan.slot5),
-    slot6: canonicalActionIdOrNull(plan.slot6),
-    slot7: canonicalActionIdOrNull(plan.slot7),
-    combo: plan.combo,
+    slot4: canonicalActionIdOrNull(plan.slot4 ?? null),
+    slot5: canonicalActionIdOrNull(plan.slot5 ?? null),
+    slot6: canonicalActionIdOrNull(plan.slot6 ?? null),
+    slot7: canonicalActionIdOrNull(plan.slot7 ?? null),
+    combo: plan.combo ?? null,
     tactica: plan.tactica ?? "normal",
   };
 }
