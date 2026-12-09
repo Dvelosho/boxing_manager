@@ -61,7 +61,8 @@ describe("strong / defense action variants", () => {
     expect(preview.energy).toBe(7);
   });
 
-  it("does not require ENGINE_VERSION bump (new action ids only)", () => {
-    expect(ENGINE_VERSION).toBe(3);
+  it("does not require ENGINE_VERSION bump for new action ids alone", () => {
+    // Slot percents bumped the engine to 4; variants remain additive ids.
+    expect(ENGINE_VERSION).toBeGreaterThanOrEqual(3);
   });
 });

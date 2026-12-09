@@ -16,6 +16,12 @@ import {
   tacticBlurb,
   tacticLabel,
 } from "@boxing-manager/sim-core/tactics";
+import {
+  resolveDefensePercents,
+  resolveOffensePercents,
+  summarizeRoundPercents,
+  type SlotPctPreset,
+} from "@boxing-manager/sim-core/slotPercents";
 import { estimateWinProbability } from "@boxing-manager/sim-core/winProbability";
 import type { TacticId } from "@boxing-manager/sim-core/types";
 import {
@@ -23,6 +29,7 @@ import {
   OFFENSE_SLOT_KEYS,
 } from "@boxing-manager/sim-core/types";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
+import { actionPreview } from "@boxing-manager/sim-core/actionPreview";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 import { usePreparation } from "../../hooks/usePreparation";
@@ -246,20 +253,68 @@ function SlotButton({
   testId?: string;
   ariaLabel: string;
 }) {
+  const preview = value ? actionPreview(value) : null;
   return (
     <button
       type="button"
       disabled={locked}
-      className="flex h-[72px] w-[64px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 text-xs font-semibold active:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35"
+      className="flex min-h-[72px] w-[76px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 px-1 py-1.5 text-xs font-semibold active:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35"
       onClick={onClick}
       aria-label={ariaLabel}
       data-testid={testId}
     >
       <span className="text-[10px] text-[var(--color-muted)]">{label}</span>
-      <span className="mt-1 max-w-full truncate px-1 capitalize">
+      <span className="mt-1 max-w-full truncate px-0.5 capitalize">
         {locked ? "Bloq." : value ? actionLabel(value) : "—"}
       </span>
+      {!locked && preview && (
+        <span
+          className="mt-1 text-[9px] font-normal leading-tight text-[var(--color-muted)]"
+          data-testid={`${testId}-stats`}
+        >
+          {preview.damage != null ? `Daño ${preview.damage}` : "Defensa"}
+          <br />
+          Energía {preview.energy}
+        </span>
+      )}
     </button>
+  );
+}
+
+function PercentSlider({
+  label,
+  value,
+  disabled,
+  onChange,
+  testId,
+}: {
+  label: string;
+  value: number;
+  disabled?: boolean;
+  onChange: (v: number) => void;
+  testId: string;
+}) {
+  return (
+    <label
+      className="flex min-w-[76px] flex-1 flex-col gap-1 text-[10px] text-[var(--color-muted)]"
+      data-testid={testId}
+    >
+      <span className="flex items-center justify-between gap-1">
+        <span className="truncate">{label}</span>
+        <span className="font-semibold tabular-nums text-white">{value}%</span>
+      </span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="h-8 w-full accent-[var(--color-brand,theme(colors.amber.400))] disabled:opacity-40"
+        aria-label={`Porcentaje ${label}`}
+      />
+    </label>
   );
 }
 
@@ -292,17 +347,27 @@ export function RoundPreparation({ onConfirm }: Props) {
   const availablePresets = usePreparationStore((s) => s.availablePresets);
   const applyPreset = usePreparationStore((s) => s.applyPreset);
   const clearMoveSlots = usePreparationStore((s) => s.clearMoveSlots);
+  const setSlotPercent = usePreparationStore((s) => s.setSlotPercent);
+  const applyPercentPreset = usePreparationStore((s) => s.applyPercentPreset);
+  const copyPercentsFromPreviousRound = usePreparationStore(
+    (s) => s.copyPercentsFromPreviousRound,
+  );
   const tutorial = usePreparationStore((s) => s.tutorial);
   const plansByRound = usePreparationStore((s) => s.plansByRound);
   const [tipOpen, setTipOpen] = useState(false);
 
   useEffect(() => {
-    if (!tutorial?.introHint && !tutorial?.tacticHint) {
+    if (!tutorial?.introHint && !tutorial?.tacticHint && !tutorial?.percentsHint) {
       setTipOpen(false);
       return;
     }
     setTipOpen(true);
-  }, [tutorial?.fightIndex, tutorial?.introHint, tutorial?.tacticHint]);
+  }, [
+    tutorial?.fightIndex,
+    tutorial?.introHint,
+    tutorial?.tacticHint,
+    tutorial?.percentsHint,
+  ]);
 
   const profile = createFighterProfile({
     skills: player.skills,
@@ -399,8 +464,19 @@ export function RoundPreparation({ onConfirm }: Props) {
     ? (getCombo(plan.combo)?.name ?? plan.combo)
     : null;
   const tipBody = tutorial
-    ? [tutorial.introHint, tutorial.tacticHint].filter(Boolean).join(" ")
+    ? [tutorial.introHint, tutorial.tacticHint, tutorial.percentsHint]
+        .filter(Boolean)
+        .join(" ")
     : "";
+  const percentsEnabled = tutorial ? tutorial.percentsEnabled : true;
+  const offensePct = resolveOffensePercents(plan);
+  const defensePct = resolveDefensePercents(plan);
+  const roundSummary = summarizeRoundPercents(plan);
+  const percentPresets: Array<{ id: SlotPctPreset; label: string }> = [
+    { id: "equilibrado", label: "Equilibrado" },
+    { id: "mas_dano", label: "Más daño" },
+    { id: "economico", label: "Económico" },
+  ];
 
   return (
     <section
@@ -432,6 +508,15 @@ export function RoundPreparation({ onConfirm }: Props) {
           data-testid="tutorial-tactic-hint"
         >
           {tutorial.tacticHint}
+        </aside>
+      )}
+
+      {tutorial?.percentsHint && percentsEnabled && (
+        <aside
+          className="rounded-md border border-orange-400/30 bg-orange-500/10 p-3 text-sm"
+          data-testid="tutorial-percents-hint"
+        >
+          {tutorial.percentsHint}
         </aside>
       )}
 
@@ -554,12 +639,59 @@ export function RoundPreparation({ onConfirm }: Props) {
           </Button>
         </div>
 
+        {percentsEnabled && (
+          <div
+            className="flex flex-col gap-2"
+            data-testid="percent-round-controls"
+          >
+            <div className="flex flex-wrap gap-2">
+              {percentPresets.map((p) => (
+                <Button
+                  key={p.id}
+                  variant="secondary"
+                  className="!min-h-touch text-xs"
+                  onClick={() => applyPercentPreset(p.id)}
+                  data-testid={`percent-preset-${p.id}`}
+                >
+                  {p.label}
+                </Button>
+              ))}
+              <Button
+                variant="secondary"
+                className="!min-h-touch text-xs"
+                disabled={round <= 1}
+                onClick={copyPercentsFromPreviousRound}
+                data-testid="copy-percents-prev-round"
+              >
+                Copiar porcentajes previos
+              </Button>
+            </div>
+            <p
+              className="text-xs text-[var(--color-muted)]"
+              data-testid="round-energy-summary"
+            >
+              Resumen del round: daño esperado{" "}
+              <span className="font-semibold text-white">
+                {roundSummary.expectedDamage}
+              </span>
+              {" · "}
+              costo energético estimado{" "}
+              <span className="font-semibold text-white">
+                {roundSummary.expectedEnergy}
+              </span>
+            </p>
+          </div>
+        )}
+
         <div>
           <h2 className="mb-2 font-display text-base tracking-wide">
             Ofensivos
           </h2>
           <p className="mb-2 text-xs text-[var(--color-muted)]">
             4 slots de golpes aprendidos. Cada movimiento como máximo una vez.
+            {percentsEnabled
+              ? " Los % suman 100 y marcan la frecuencia de cada golpe."
+              : ""}
           </p>
           <div
             className="flex gap-2 overflow-x-auto pb-1"
@@ -583,6 +715,22 @@ export function RoundPreparation({ onConfirm }: Props) {
               );
             })}
           </div>
+          {percentsEnabled && (
+            <div
+              className="mt-2 flex gap-2 overflow-x-auto pb-1"
+              data-testid="offense-percent-sliders"
+            >
+              {OFFENSE_SLOT_KEYS.map((key, i) => (
+                <PercentSlider
+                  key={`pct-off-${key}`}
+                  label={plan[key] ? actionLabel(plan[key]!) : `O${i + 1}`}
+                  value={offensePct[i] ?? 0}
+                  onChange={(v) => setSlotPercent("offense", i, v)}
+                  testId={`offense-pct-${i + 1}`}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         <div>
@@ -591,6 +739,9 @@ export function RoundPreparation({ onConfirm }: Props) {
           </h2>
           <p className="mb-2 text-xs text-[var(--color-muted)]">
             2 slots de evasión / clinch / juego de pies aprendidos.
+            {percentsEnabled
+              ? " Los % suman 100 entre defensas."
+              : ""}
           </p>
           <div
             className="flex gap-2 overflow-x-auto pb-1"
@@ -615,6 +766,22 @@ export function RoundPreparation({ onConfirm }: Props) {
               );
             })}
           </div>
+          {percentsEnabled && (
+            <div
+              className="mt-2 flex gap-2 overflow-x-auto pb-1"
+              data-testid="defense-percent-sliders"
+            >
+              {DEFENSE_SLOT_KEYS.map((key, i) => (
+                <PercentSlider
+                  key={`pct-def-${key}`}
+                  label={plan[key] ? actionLabel(plan[key]!) : `D${i + 1}`}
+                  value={defensePct[i] ?? 0}
+                  onChange={(v) => setSlotPercent("defense", i, v)}
+                  testId={`defense-pct-${i + 1}`}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         <div>

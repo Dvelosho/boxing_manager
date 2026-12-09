@@ -1,5 +1,13 @@
 import { create } from "zustand";
 import { canPlaceActionInSlot } from "@boxing-manager/sim-core/preparation";
+import {
+  percentsForPreset,
+  rebalancePercents,
+  resolveDefensePercents,
+  resolveOffensePercents,
+  withResolvedPercents,
+  type SlotPctPreset,
+} from "@boxing-manager/sim-core/slotPercents";
 import type {
   MatchEventType,
   RoundPlan,
@@ -51,7 +59,7 @@ export function emptyRoundPlan(
   guardia = "alta",
   tactica: RoundPlan["tactica"] = "normal",
 ): RoundPlan {
-  return {
+  return withResolvedPercents({
     postura: postura || "orthodox",
     guardia,
     slot1: null,
@@ -63,7 +71,7 @@ export function emptyRoundPlan(
     slot7: null,
     combo: null,
     tactica,
-  };
+  });
 }
 
 function buildPlans(
@@ -140,6 +148,10 @@ export type PrepTutorialOpts = {
   comboHint: string | null;
   /** Táctica locked hint (fight 1) or RPS tip (fight 2). */
   tacticHint: string | null;
+  /** Slot-percent tip (fight 2+); null hides percent UI on fight 1. */
+  percentsHint: string | null;
+  /** Show and edit per-slot percentages (false on tutorial fight 1). */
+  percentsEnabled: boolean;
   /** Lock stance/guard to the tutorial defaults (fight 1). */
   lockStanceGuard: boolean;
   /** Lock táctica UI; value forced to fixedTactic. */
@@ -182,6 +194,16 @@ type PreparationStore = {
   closeModal: () => void;
   assignSlot: (actionId: string | null) => void;
   setComboSlot: (comboId: string | null) => void;
+  /** Set one offense/defense percent and rebalance the group to 100. */
+  setSlotPercent: (
+    group: "offense" | "defense",
+    index: number,
+    value: number,
+  ) => void;
+  /** Apply Equilibrado / Más daño / Económico to the current round. */
+  applyPercentPreset: (preset: SlotPctPreset) => void;
+  /** Copy percents from the previous round onto the current round. */
+  copyPercentsFromPreviousRound: () => void;
   setActionFilter: (filter: string) => void;
   setSearch: (search: string) => void;
   /**
@@ -348,7 +370,8 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       activeSlot,
       activeSlotKind,
       plan,
-      patchCurrentPlan,
+      plansByRound,
+      round,
       closeModal,
       setComboSlot,
     } = get();
@@ -360,8 +383,63 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
     if (!activeSlot || !activeSlotKind) return;
     const key = ROUND_PLAN_SLOT_KEYS[activeSlot - 1] as RoundPlanSlotKey;
     if (!canPlaceActionInSlot(plan, key, actionId)) return;
-    patchCurrentPlan({ [key]: actionId });
+    // Move slots are shared for the whole fight; percents stay per-round.
+    const nextMap: Record<string, RoundPlan> = {};
+    for (const [k, p] of Object.entries(plansByRound)) {
+      nextMap[k] = withResolvedPercents({ ...p, [key]: actionId });
+    }
+    set({
+      plansByRound: nextMap,
+      plan: nextMap[String(round)] ?? emptyRoundPlan(),
+    });
     closeModal();
+  },
+
+  setSlotPercent: (group, index, value) => {
+    const { tutorial, plan, patchCurrentPlan } = get();
+    if (tutorial && !tutorial.percentsEnabled) return;
+    if (group === "offense") {
+      const current = resolveOffensePercents(plan);
+      if (index < 0 || index >= current.length) return;
+      const next = rebalancePercents(current, index, value);
+      patchCurrentPlan({
+        pct1: next[0],
+        pct2: next[1],
+        pct3: next[2],
+        pct4: next[3],
+      });
+      return;
+    }
+    const current = resolveDefensePercents(plan);
+    if (index < 0 || index >= current.length) return;
+    const next = rebalancePercents(current, index, value);
+    patchCurrentPlan({
+      pct5: next[0],
+      pct6: next[1],
+    });
+  },
+
+  applyPercentPreset: (preset) => {
+    const { tutorial, plan, patchCurrentPlan } = get();
+    if (tutorial && !tutorial.percentsEnabled) return;
+    patchCurrentPlan(percentsForPreset(plan, preset));
+  },
+
+  copyPercentsFromPreviousRound: () => {
+    const { tutorial, round, plansByRound, patchCurrentPlan } = get();
+    if (tutorial && !tutorial.percentsEnabled) return;
+    if (round <= 1) return;
+    const prev = plansByRound[String(round - 1)];
+    if (!prev) return;
+    const resolved = withResolvedPercents(prev);
+    patchCurrentPlan({
+      pct1: resolved.pct1,
+      pct2: resolved.pct2,
+      pct3: resolved.pct3,
+      pct4: resolved.pct4,
+      pct5: resolved.pct5,
+      pct6: resolved.pct6,
+    });
   },
 
   setActionFilter: (actionFilter) => set({ actionFilter }),
@@ -370,8 +448,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
 
   applyPreset: (preset) => {
     const { round, plansByRound, totalRounds, tutorial } = get();
-    const nextMap = { ...plansByRound };
-    nextMap[String(round)] = {
+    const built = withResolvedPercents({
       ...emptyRoundPlan(),
       ...preset.plan,
       postura: "orthodox",
@@ -385,21 +462,56 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       tactica: tutorial?.lockTactic
         ? (tutorial.fixedTactic ?? "defensiva")
         : (preset.plan.tactica ?? "normal"),
-    };
+    });
+    // Move slots + guard/combo sync to every round; percents only on current.
+    const nextMap: Record<string, RoundPlan> = {};
+    for (const [key, prev] of Object.entries(plansByRound)) {
+      if (key === String(round)) {
+        nextMap[key] = built;
+      } else {
+        nextMap[key] = withResolvedPercents({
+          ...prev,
+          slot1: built.slot1,
+          slot2: built.slot2,
+          slot3: built.slot3,
+          slot4: built.slot4,
+          slot5: built.slot5,
+          slot6: built.slot6,
+          slot7: built.slot7,
+          combo: built.combo,
+          postura: "orthodox",
+          guardia: built.guardia,
+        });
+      }
+    }
     set({
       plansByRound: nextMap,
-      plan: nextMap[String(round)]!,
+      plan: built,
       totalRounds,
     });
   },
 
   clearMoveSlots: () => {
-    const { patchCurrentPlan } = get();
-    const cleared: Partial<RoundPlan> = { combo: null };
-    for (const key of ROUND_PLAN_SLOT_KEYS) {
-      cleared[key] = null;
+    const { plansByRound, round } = get();
+    const nextMap: Record<string, RoundPlan> = {};
+    for (const [k, p] of Object.entries(plansByRound)) {
+      const cleared: RoundPlan = withResolvedPercents({
+        ...p,
+        slot1: null,
+        slot2: null,
+        slot3: null,
+        slot4: null,
+        slot5: null,
+        slot6: null,
+        slot7: null,
+        combo: null,
+      });
+      nextMap[k] = cleared;
     }
-    patchCurrentPlan(cleared);
+    set({
+      plansByRound: nextMap,
+      plan: nextMap[String(round)] ?? emptyRoundPlan(),
+    });
   },
 
   confirmFight: () => {
@@ -444,7 +556,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
     if (primaryPreset && !tutorial?.lockStanceGuard) {
       plansByRound = {};
       for (let r = 1; r <= totalRounds; r++) {
-        plansByRound[String(r)] = {
+        plansByRound[String(r)] = withResolvedPercents({
           ...emptyRoundPlan(),
           ...primaryPreset.plan,
           postura: "orthodox",
@@ -454,12 +566,12 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
               : (primaryPreset.plan.combo ?? null),
           tactica:
             forcedTactic ?? primaryPreset.plan.tactica ?? "normal",
-        };
+        });
       }
     } else if (primaryPreset && tutorial?.lockStanceGuard) {
       plansByRound = {};
       for (let r = 1; r <= totalRounds; r++) {
-        plansByRound[String(r)] = {
+        plansByRound[String(r)] = withResolvedPercents({
           ...emptyRoundPlan(),
           ...primaryPreset.plan,
           postura: "orthodox",
@@ -470,7 +582,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
               : (primaryPreset.plan.combo ?? null),
           tactica:
             forcedTactic ?? primaryPreset.plan.tactica ?? "normal",
-        };
+        });
       }
     }
     set({

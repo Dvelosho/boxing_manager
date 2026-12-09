@@ -5,6 +5,7 @@
  */
 
 import type { RNG } from "./rng.js";
+import { chooseAiSlotPercents, withResolvedPercents } from "./slotPercents.js";
 import type { RoundPlan } from "./types.js";
 
 export const TACTIC_IDS = ["ofensiva", "normal", "defensiva"] as const;
@@ -157,13 +158,23 @@ export function withTactic(plan: RoundPlan, tactica: TacticId): RoundPlan {
   return { ...plan, tactica };
 }
 
-/** Assign AI tactics to every round plan (rival default plans). */
+/** Assign AI tactics + slot percents to every round plan (rival defaults). */
 export function assignAiTactics(
   plans: RoundPlan[],
   style: string,
   rng?: RNG,
 ): RoundPlan[] {
-  return plans.map((plan, i) =>
-    withTactic(plan, chooseAiTactic(style, i, rng)),
-  );
+  return plans.map((plan, i) => {
+    const tactica = chooseAiTactic(style, i, rng);
+    const withTac = withTactic(plan, tactica);
+    const pcts = chooseAiSlotPercents(
+      withTac,
+      style,
+      tactica,
+      i,
+      plans.length,
+      rng,
+    );
+    return withResolvedPercents({ ...withTac, ...pcts });
+  });
 }

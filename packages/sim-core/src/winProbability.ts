@@ -6,6 +6,7 @@
 
 import { simulateBout, type BoutFighter, type BoutInput } from "./bout.js";
 import { createRng } from "./rng.js";
+import { summarizeRoundPercents } from "./slotPercents.js";
 import {
   normalizeTactic,
   tacticRelation,
@@ -64,7 +65,13 @@ function slotSkill(
   }
   // Empty plan → mild AI baseline; filled high-skill plan → real edge.
   if (filled === 0) return 28;
-  return skillSum / filled + filled * 3;
+  const base = skillSum / filled + filled * 3;
+  // Percent bias: higher expected damage (weighted) nudges plan quality.
+  const summary = summarizeRoundPercents(plan);
+  const damageBias = summary.expectedDamage * 0.35;
+  // Mild penalty for very expensive mixes (energy mismanagement).
+  const energyPenalty = Math.max(0, summary.expectedEnergy - 8) * 0.15;
+  return base + damageBias - energyPenalty;
 }
 
 function planQuality(f: WinProbFighter): number {

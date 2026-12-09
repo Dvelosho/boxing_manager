@@ -67,6 +67,8 @@ describe("tutorial prep lote B", () => {
         guardStanceHint: tutorialConfig.copy.guardStanceExplain,
         comboHint: tutorialConfig.copy.comboSlotHint,
         tacticHint: tutorialConfig.copy.tacticLockedHint,
+        percentsHint: null,
+        percentsEnabled: false,
         lockStanceGuard: true,
         lockTactic: true,
         fixedTactic: tutorialConfig.defaultTactic,
@@ -88,6 +90,7 @@ describe("tutorial prep lote B", () => {
     expect(screen.getByTestId("slot-locked-offense-4")).toBeInTheDocument();
     expect(screen.getByTestId("defense-slot-1")).toBeInTheDocument();
     expect(screen.getByTestId("slot-locked-defense-2")).toBeInTheDocument();
+    expect(screen.queryByTestId("percent-round-controls")).not.toBeInTheDocument();
 
     expect(screen.getByTestId("combo-slot")).toBeDisabled();
     expect(screen.getByTestId("tactic-picker")).toHaveTextContent(
@@ -117,6 +120,8 @@ describe("tutorial prep lote B", () => {
         guardStanceHint: tutorialConfig.copy.guardStanceExplain,
         comboHint: tutorialConfig.copy.comboUnlockedHint,
         tacticHint: tutorialConfig.copy.tacticRpsExplain,
+        percentsHint: tutorialConfig.copy.slotPercentsExplain,
+        percentsEnabled: true,
         lockStanceGuard: false,
         lockTactic: false,
         fixedTactic: "normal",

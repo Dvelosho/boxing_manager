@@ -85,11 +85,38 @@ describe("tactics / plans / stats influence fight outcomes", () => {
 
   it("RPS advantage raises win rate in Monte Carlo", () => {
     const rounds = 3;
+    // Explicit heavy-offense percents so weighted selection does not dilute RPS.
     const offensePlans = Array.from({ length: rounds }, () =>
-      withTactic(basePlan({ slot1: "jab", slot2: "cross", slot3: "hook" }), "ofensiva"),
+      withTactic(
+        basePlan({
+          slot1: "jab",
+          slot2: "cross",
+          slot3: "hook",
+          pct1: 20,
+          pct2: 35,
+          pct3: 45,
+          pct4: 0,
+          pct5: 50,
+          pct6: 50,
+        }),
+        "ofensiva",
+      ),
     );
     const normalPlans = Array.from({ length: rounds }, () =>
-      withTactic(basePlan({ slot1: "jab", slot2: "cross", slot3: "hook" }), "normal"),
+      withTactic(
+        basePlan({
+          slot1: "jab",
+          slot2: "cross",
+          slot3: "hook",
+          pct1: 34,
+          pct2: 33,
+          pct3: 33,
+          pct4: 0,
+          pct5: 50,
+          pct6: 50,
+        }),
+        "normal",
+      ),
     );
 
     const favored = monteCarloWinRate(
@@ -99,7 +126,7 @@ describe("tactics / plans / stats influence fight outcomes", () => {
         fighter1: fighter(even, offensePlans),
         fighter2: fighter(even, normalPlans),
       },
-      40,
+      80,
     );
     const mirror = monteCarloWinRate(
       {
@@ -108,7 +135,7 @@ describe("tactics / plans / stats influence fight outcomes", () => {
         fighter1: fighter(even, normalPlans),
         fighter2: fighter(even, offensePlans),
       },
-      40,
+      80,
     );
 
     expect(favored.winRate1).toBeGreaterThan(mirror.winRate1);
