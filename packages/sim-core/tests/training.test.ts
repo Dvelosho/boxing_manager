@@ -103,14 +103,12 @@ describe("tipos de sesión", () => {
     expect(rest.report.mode).toBe("rest");
   });
 
-  it("sparring reparte ganancia entre varios skills y postura/guardia", () => {
+  it("sparring reparte ganancia entre varios skills y guardia (sin postura)", () => {
     const p = boxer();
     const r = apply(p, { type: "sparring" });
     expect(r.profile.skills.jab).toBeGreaterThan(20);
     expect(r.profile.skills.cross).toBeGreaterThan(20);
-    expect(r.profile.aptitudes.stance_orthodox).toBeGreaterThan(
-      p.aptitudes.stance_orthodox!,
-    );
+    expect(r.profile.aptitudes.stance_orthodox).toBe(p.aptitudes.stance_orthodox);
     expect(r.profile.aptitudes.guard_alta).toBeGreaterThan(
       p.aptitudes.guard_alta!,
     );
@@ -134,16 +132,21 @@ describe("tipos de sesión", () => {
     }
   });
 
-  it("pelea de sombra entrena la postura elegida", () => {
+  it("pelea de sombra ya no entrena posturas; sube defensa/guardia", () => {
     const p = boxer();
-    const r = apply(p, {
+    const r = apply(p, { type: "sombra" }).profile;
+    expect(r.learnedStances).toEqual(["orthodox"]);
+    expect(r.aptitudes.defense_esquiva!).toBeGreaterThan(
+      p.aptitudes.defense_esquiva!,
+    );
+    expect(r.aptitudes.guard_alta!).toBeGreaterThan(p.aptitudes.guard_alta!);
+    // Legacy stance target is ignored (compat saves).
+    const legacy = apply(p, {
       type: "sombra",
       target: { kind: "stance", id: "southpaw" },
-    }).profile;
-    expect(r.aptitudes.stance_southpaw!).toBeGreaterThan(
-      p.aptitudes.stance_southpaw!,
-    );
-    expect(r.aptitudes.stance_orthodox).toBe(p.aptitudes.stance_orthodox);
+    });
+    expect(legacy.ok).toBe(true);
+    expect(legacy.profile.learnedStances).toEqual(["orthodox"]);
   });
 
   it("saco de combo sube combos y los golpes del combo", () => {
@@ -166,9 +169,11 @@ describe("tipos de sesión", () => {
     const p = boxer();
     expect(validateSession(p, { type: "saco" })).toMatch(/objetivo/i);
     expect(validateSession(p, { type: "pesas", target: { kind: "move", id: "jab" } })).not.toBeNull();
+    // Sombra ya no admite objetivo; un target legacy se descarta al validar.
     expect(
-      validateSession(p, { type: "sombra", target: { kind: "move", id: "jab" } }),
-    ).not.toBeNull();
+      validateSession(p, { type: "sombra", target: { kind: "stance", id: "orthodox" } }),
+    ).toBeNull();
+    expect(validateSession(p, { type: "sombra" })).toBeNull();
     expect(validateSession(p, { type: "sparring" })).toBeNull();
     expect(validateSession(p, { type: "saco", target: { kind: "move", id: "hook" } })).toBeNull();
     expect(validateSession(p, { type: "saco", target: { kind: "move", id: "overhand" } })).toMatch(
@@ -226,24 +231,19 @@ describe("aprendizaje", () => {
     expect(locked?.status).toBe("locked");
   });
 
-  it("posturas y guardias con requisitos de aptitud se aprenden en sombra/sparring", () => {
+  it("no ofrece posturas; las guardias sí se aprenden en sparring", () => {
     let p = boxer();
-    const stance = sessionTargetOptions(p, "sombra").find((o) => o.id === "peekaboo");
-    expect(stance?.status).toBe("locked");
-    for (let i = 0; i < 30; i++) p = apply(p, { type: "defensivo" }).profile;
-    expect(p.aptitudes.defense_bloqueo!).toBeGreaterThan(25);
-    const target = { kind: "stance" as const, id: "peekaboo" };
-    for (let i = 0; i < 6 && !p.learnedStances.includes("peekaboo"); i++) {
-      p = apply(p, { type: "sombra", target }).profile;
-    }
-    expect(p.learnedStances).toContain("peekaboo");
-    expect(p.aptitudes.stance_peekaboo).toBe(trainingConfig.initial.aptitudes.stance);
+    expect(sessionTargetOptions(p, "sombra")).toEqual([]);
+    expect(
+      sessionTargetOptions(p, "sparring").some((o) => o.kind === "stance"),
+    ).toBe(false);
 
     const guard = { kind: "guard" as const, id: "media" };
     for (let i = 0; i < 8 && !p.learnedGuards.includes("media"); i++) {
       p = apply(p, { type: "sparring", target: guard }).profile;
     }
     expect(p.learnedGuards).toContain("media");
+    expect(p.learnedStances).toEqual(["orthodox"]);
   });
 
   it("el progreso de aprendizaje persiste entre sesiones", () => {

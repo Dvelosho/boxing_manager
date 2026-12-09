@@ -195,9 +195,10 @@ export class PreparationService {
     fallback: RoundPlan,
   ): RoundPlan[] {
     const out: RoundPlan[] = [];
+    const safeFallback = this.validatePlan(fallback);
     for (let r = 1; r <= rounds; r++) {
       const plan = session.plansByRound[String(r)];
-      out.push(plan ? this.validatePlan(plan) : fallback);
+      out.push(plan ? this.validatePlan(plan) : safeFallback);
     }
     return out;
   }

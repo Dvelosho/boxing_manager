@@ -79,7 +79,7 @@ describe("PreparationService", () => {
     };
     const plans = svc.plansForRounds(session, 3, fallback);
     expect(plans[0]?.slot1).toBe("jab");
-    expect(plans[1]?.postura).toBe("southpaw");
+    expect(plans[1]?.postura).toBe("orthodox");
     expect(plans[2]?.guardia).toBe("alta");
   });
 
@@ -96,7 +96,7 @@ describe("PreparationService", () => {
     expect(parsed.slot4).toBe("esquiva");
     expect(parsed.slot5).toBeNull();
     expect(parsed.slot6).toBeNull();
-    expect(parsed.slot7).toBe("gancho");
+    expect(parsed.slot7).toBe("hook");
   });
 
   it("roundsForEventType maps friendly=3 and ranking=5", () => {

@@ -75,7 +75,7 @@ describe("migración de boxeadores guardados", () => {
     expect(b.careerDays).toBe(0);
     expect(b.aptitudes).toBeDefined();
     expect(b.learningProgress).toEqual({});
-    expect(b.learnedStances).toEqual(["orthodox", "southpaw"]);
+    expect(b.learnedStances).toEqual(["orthodox"]);
     expect(b.wins).toBe(1);
     expect(useManagerStore.getState().gameDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });

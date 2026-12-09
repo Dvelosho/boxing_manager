@@ -1,5 +1,18 @@
 import { z } from "zod";
 
+import {
+  canonicalActionIdOrNull,
+  canonicalizeSkills,
+} from "./actionAliases.js";
+
+export {
+  ACTION_ID_ALIASES,
+  actionIdFamily,
+  canonicalActionId,
+  canonicalActionIdOrNull,
+  canonicalizeSkills,
+} from "./actionAliases.js";
+
 /**
  * Catalog keys are string slugs (see packages/sim-core/data/*.json).
  */
@@ -11,7 +24,7 @@ export type StanceId = CatalogId;
 /** Guard / guardia (e.g. alta, media, baja, flexible). */
 export type GuardId = CatalogId;
 
-/** Action / golpe catalog id (e.g. jab, directo, gancho). */
+/** Action / golpe catalog id (e.g. jab, cross, hook). */
 export type ActionId = CatalogId;
 
 /** Fighting style id (e.g. estilista, fajador). */
@@ -347,9 +360,10 @@ export type TacticId = z.infer<typeof TacticIdSchema>;
  * `combo` = preferred combo id from unlocked learnedCombos (null → AI chooses).
  * `tactica` = ofensiva | normal | defensiva (default normal).
  * Slots 4–7 and combo default to null so legacy 3-slot plans still parse.
- * Postura defaults to orthodox — no longer a player choice (Lote 4).
+ * Postura is always orthodox (no longer a player choice). Legacy slot ids
+ * `directo`/`gancho` are rewritten to `cross`/`hook` on parse.
  */
-export const RoundPlanSchema = z.object({
+const RoundPlanFieldsSchema = z.object({
   postura: z.string().min(1).default("orthodox"),
   guardia: z.string().min(1),
   slot1: z.string().min(1).nullable(),
@@ -362,7 +376,28 @@ export const RoundPlanSchema = z.object({
   combo: z.string().min(1).nullable().default(null),
   tactica: TacticIdSchema.default("normal"),
 });
-export type RoundPlan = z.infer<typeof RoundPlanSchema>;
+export type RoundPlan = z.infer<typeof RoundPlanFieldsSchema>;
+
+/** Freeze postura and remap legacy slot aliases; safe on already-normalized plans. */
+export function normalizeRoundPlan(plan: RoundPlan): RoundPlan {
+  return {
+    ...plan,
+    postura: "orthodox",
+    slot1: canonicalActionIdOrNull(plan.slot1),
+    slot2: canonicalActionIdOrNull(plan.slot2),
+    slot3: canonicalActionIdOrNull(plan.slot3),
+    slot4: canonicalActionIdOrNull(plan.slot4),
+    slot5: canonicalActionIdOrNull(plan.slot5),
+    slot6: canonicalActionIdOrNull(plan.slot6),
+    slot7: canonicalActionIdOrNull(plan.slot7),
+    combo: plan.combo,
+    tactica: plan.tactica ?? "normal",
+  };
+}
+
+export const RoundPlanSchema = RoundPlanFieldsSchema.transform(
+  normalizeRoundPlan,
+);
 
 /** Ordered slot keys for RoundPlan (priority slot1 → slot7). */
 export const ROUND_PLAN_SLOT_KEYS = [
@@ -484,31 +519,41 @@ export type SkillMap = Record<string, number>;
 
 /**
  * Persistent fighter profile for skill unlocks / career (ÉPICA 9).
- * learnedStances / learnedGuards default to all catalog options for now.
+ * learnedStances are frozen to orthodox (E1). Guards stay catalog-driven.
  * availableStyles: styles the fighter can activate; style = currently active.
+ * Legacy skill keys `directo`/`gancho` fold into `cross`/`hook` on parse.
  */
-export const FighterProfileSchema = z.object({
-  baseStats: PrimaryStatsSchema,
-  age: z.number().int().nonnegative().default(22),
-  careerDays: z.number().int().nonnegative().default(0),
-  learnedStances: z.array(z.string()).default([]),
-  learnedGuards: z.array(z.string()).default([]),
-  skills: z.record(z.string(), z.number()).default({}),
-  style: z.string().default(""),
-  /** Styles unlocked for this fighter (active style must be one of these). */
-  availableStyles: z.array(z.string()).default([]),
-  /** "combos" skill 0–100 (kept apart from `skills`, whose keys are moves). */
-  combosSkill: z.number().min(0).max(100).default(0),
-  /** Combo ids learned (see data/ritmoCombos.json). */
-  learnedCombos: z.array(z.string()).default([]),
-  /**
-   * Training aptitudes (not moves): stance_*, guard_* and defense_* levels 0–100
-   * (data/training.json). Kept apart from `skills`, whose keys are moves.
-   */
-  aptitudes: z.record(z.string(), z.number()).default({}),
-  /** Learning progress in sessions, keyed "move:id" / "combo:id" / "stance:id" / "guard:id". */
-  learningProgress: z.record(z.string(), z.number()).default({}),
-});
+export const FighterProfileSchema = z
+  .object({
+    baseStats: PrimaryStatsSchema,
+    age: z.number().int().nonnegative().default(22),
+    careerDays: z.number().int().nonnegative().default(0),
+    learnedStances: z.array(z.string()).default([]),
+    learnedGuards: z.array(z.string()).default([]),
+    skills: z.record(z.string(), z.number()).default({}),
+    style: z.string().default(""),
+    /** Styles unlocked for this fighter (active style must be one of these). */
+    availableStyles: z.array(z.string()).default([]),
+    /** "combos" skill 0–100 (kept apart from `skills`, whose keys are moves). */
+    combosSkill: z.number().min(0).max(100).default(0),
+    /** Combo ids learned (see data/ritmoCombos.json). */
+    learnedCombos: z.array(z.string()).default([]),
+    /**
+     * Training aptitudes (not moves): stance_*, guard_* and defense_* levels 0–100
+     * (data/training.json). Kept apart from `skills`, whose keys are moves.
+     */
+    aptitudes: z.record(z.string(), z.number()).default({}),
+    /** Learning progress in sessions, keyed "move:id" / "combo:id" / "stance:id" / "guard:id". */
+    learningProgress: z.record(z.string(), z.number()).default({}),
+  })
+  .transform((p) => ({
+    ...p,
+    learnedStances: ["orthodox"],
+    skills: canonicalizeSkills(p.skills),
+    learningProgress: Object.fromEntries(
+      Object.entries(p.learningProgress).filter(([k]) => !k.startsWith("stance:")),
+    ),
+  }));
 export type FighterProfile = z.infer<typeof FighterProfileSchema>;
 
 export function parseFighterProfile(input: unknown): FighterProfile {

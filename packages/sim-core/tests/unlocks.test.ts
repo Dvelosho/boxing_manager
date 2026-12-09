@@ -67,11 +67,9 @@ describe("isActionUnlocked", () => {
 });
 
 describe("createFighterProfile", () => {
-  it("inicializa learnedStances y learnedGuards con todas las opciones", () => {
+  it("inicializa learnedStances en ortodoxa y learnedGuards con el catálogo", () => {
     const fighter = createFighterProfile();
-    expect(fighter.learnedStances).toEqual(
-      expect.arrayContaining(["orthodox", "southpaw", "peekaboo"]),
-    );
+    expect(fighter.learnedStances).toEqual(["orthodox"]);
     expect(fighter.learnedGuards).toEqual(
       expect.arrayContaining(["alta", "media", "baja", "flexible"]),
     );

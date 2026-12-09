@@ -253,7 +253,16 @@ export function getStyleActionMods(
   estilo: string,
   actionId: string,
 ): ActionMod {
-  return getStyleEntry(estilo)?.actionMods?.[actionId] ?? {};
+  const mods = getStyleEntry(estilo)?.actionMods;
+  if (!mods) return {};
+  // Prefer the exact id, then alias-family partners (cross↔directo, hook↔gancho).
+  if (mods[actionId]) return mods[actionId]!;
+  const entry = getCatalogAction(actionId);
+  if (entry?.aliasOf && mods[entry.aliasOf]) return mods[entry.aliasOf]!;
+  for (const other of Object.values(actionsCatalog.actions)) {
+    if (other.aliasOf === actionId && mods[other.id]) return mods[other.id]!;
+  }
+  return {};
 }
 
 /** Initial shared bout distance from tuning (default mid). */

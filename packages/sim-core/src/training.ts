@@ -431,8 +431,9 @@ export function ensureTrainingFields(profile: FighterProfile): FighterProfile {
   for (const key of trainingConfig.defenseAptitudes) {
     if (aptitudes[key] === undefined) aptitudes[key] = init.defense;
   }
-  for (const id of profile.learnedStances) {
-    const key = stanceAptitudeKey(id);
+  // Solo aptitud de ortodoxa: la postura ya no se elige ni se entrena.
+  {
+    const key = stanceAptitudeKey("orthodox");
     if (aptitudes[key] === undefined) aptitudes[key] = init.stance;
   }
   for (const id of profile.learnedGuards) {
@@ -625,9 +626,7 @@ export function sessionTargetOptions(
     } else if (kind === "combo") {
       for (const c of listCombos()) out.push(comboOption(profile, c.id));
     } else if (kind === "stance") {
-      for (const id of Object.keys(stancesCatalog.stances)) {
-        out.push(aptitudeOption(profile, "stance", id));
-      }
+      // Postura fija (orthodox): ya no se entrena ni se aprende.
     } else {
       for (const id of Object.keys(guardsCatalog.guards)) {
         out.push(aptitudeOption(profile, "guard", id));
@@ -649,10 +648,27 @@ function findOption(
 
 /* ----------------------------- session rules -------------------------- */
 
+/**
+ * Drop obsolete stance targets and strip targets from legacy `sombra` plans
+ * (sombra no longer takes a target). Other sessions keep strict validation.
+ */
+export function normalizeTrainingSession(
+  session: TrainingSession,
+): TrainingSession {
+  if (session.target?.kind === "stance" || session.type === "sombra") {
+    return {
+      type: session.type,
+      ...(session.intensity ? { intensity: session.intensity } : {}),
+    };
+  }
+  return session;
+}
+
 export function validateSession(
   profile: FighterProfile,
   session: TrainingSession,
 ): string | null {
+  session = normalizeTrainingSession(session);
   const def = trainingConfig.sessions[session.type];
   if (!def) return "Tipo de sesión desconocido";
   const intensity = session.intensity ?? trainingConfig.schedule.defaultIntensity;
@@ -744,6 +760,7 @@ export function applySession(
   session: TrainingSession,
   bonus: SessionBonus = NO_BONUS,
 ): SessionResult {
+  session = normalizeTrainingSession(session);
   const reason = validateSession(input, session);
   if (reason) return { ok: false, profile: input, reason };
 
@@ -819,8 +836,8 @@ export function applySession(
       if (hasMove(profile, id)) gainMove(id, def.spread.moves);
     }
     gainCombos(def.spread.combos);
-    for (const id of profile.learnedStances) {
-      gainAptitude(stanceAptitudeKey(id), def.spread.stances);
+    if (def.spread.stances > 0) {
+      gainAptitude(stanceAptitudeKey("orthodox"), def.spread.stances);
     }
     for (const id of profile.learnedGuards) {
       gainAptitude(guardAptitudeKey(id), def.spread.guards);
@@ -829,7 +846,8 @@ export function applySession(
 
   let learned: TrainingTarget | undefined;
   let learnedCombos = profile.learnedCombos;
-  let learnedStances = profile.learnedStances;
+  /** Postura congelada: siempre ortodoxa, sin aprendizaje. */
+  const learnedStances = ["orthodox"];
   let learnedGuards = profile.learnedGuards;
 
   if (target) {
@@ -876,9 +894,7 @@ export function applySession(
         [learned.id]: trainingConfig.initial.newMoveSkill,
       };
     } else if (learned.kind === "stance") {
-      learnedStances = [...learnedStances, learned.id];
-      aptitudes[stanceAptitudeKey(learned.id)] =
-        trainingConfig.initial.aptitudes.stance;
+      // Ignorado: postura congelada en orthodox (E1).
     } else if (learned.kind === "guard") {
       learnedGuards = [...learnedGuards, learned.id];
       aptitudes[guardAptitudeKey(learned.id)] =

@@ -568,7 +568,7 @@ function prospectToBoxer(p: Prospect, gameDate: string, createdAt: string): Mana
       vitalidad: p.vitalidad,
       style: p.style,
       learnedGuards: p.learnedGuards,
-      ...(p.lefty ? { learnedStances: ["orthodox", "southpaw"] } : {}),
+      learnedStances: ["orthodox"],
       skills: p.skills,
       combosSkill: p.combosSkill,
       learnedCombos: p.learnedCombos,

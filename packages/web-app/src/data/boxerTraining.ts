@@ -24,16 +24,24 @@ import {
   getComplexion,
 } from "@boxing-manager/sim-core/body";
 import { normalizeNutrition } from "@boxing-manager/sim-core/nutrition";
-import { createFighterProfile } from "@boxing-manager/sim-core/unlocks";
-import type { FighterProfile } from "@boxing-manager/sim-core/types";
+import {
+  createFighterProfile,
+  DEFAULT_LEARNED_STANCES as CORE_STANCES,
+} from "@boxing-manager/sim-core/unlocks";
+import {
+  canonicalizeSkills,
+  normalizeRoundPlan,
+  type FighterProfile,
+  type RoundPlan,
+} from "@boxing-manager/sim-core/types";
 import {
   DEFAULT_BOXER_STYLE,
   NOVICE_MOVE_SKILL,
   skillsFromMoves,
 } from "./boxerCreate";
-import type { BoxerBodyFields, LegacyBoxer, ManagerBoxer } from "./types";
+import type { BoxerBodyFields, LegacyBoxer, ManagerBoxer, MovePreset } from "./types";
 
-export const DEFAULT_LEARNED_STANCES = ["orthodox", "southpaw"] as const;
+export const DEFAULT_LEARNED_STANCES = [...CORE_STANCES] as const;
 
 /** Class given to a saved boxer whose weight class name is not recognized. */
 export const FALLBACK_WEIGHT_CLASS = "ligero";
@@ -55,22 +63,26 @@ export function withTrainingDefaults(
     Array.isArray(b.learnedGuards) && b.learnedGuards.length > 0
       ? b.learnedGuards
       : ["alta", "baja"];
-  const skills =
+  const skills = canonicalizeSkills(
     b.skills && Object.keys(b.skills).length > 0
       ? b.skills
-      : skillsFromMoves(["jab", "cross"], NOVICE_MOVE_SKILL);
+      : skillsFromMoves(["jab", "cross"], NOVICE_MOVE_SKILL),
+  );
   const style = b.style || DEFAULT_BOXER_STYLE;
   const combosSkill =
     b.combosSkill ?? createFighterProfile({ skills }).combosSkill;
   const learnedCombos =
     b.learnedCombos ?? starterCombos(skills, combosSkill, style);
-  const learnedStances =
-    Array.isArray(b.learnedStances) && b.learnedStances.length > 0
-      ? b.learnedStances
-      : [...DEFAULT_LEARNED_STANCES];
+  const learnedStances = [...DEFAULT_LEARNED_STANCES];
   const age = clampAge(b.age);
   const weightClass = normalizeWeightClassId(b.weightClass) ?? FALLBACK_WEIGHT_CLASS;
   const body = bodyWithDefaults(b, weightClass, age);
+  const movePresets = normalizeMovePresets(b.movePresets);
+  const learningProgress = Object.fromEntries(
+    Object.entries(b.learningProgress ?? {}).filter(
+      ([k]) => !k.startsWith("stance:"),
+    ),
+  );
   const base: ManagerBoxer = {
     ...b,
     weightClass,
@@ -84,15 +96,26 @@ export function withTrainingDefaults(
     combosSkill,
     learnedCombos,
     learnedStances,
+    ...(movePresets ? { movePresets } : {}),
     age,
     careerDays: b.careerDays ?? 0,
     aptitudes: b.aptitudes ?? {},
-    learningProgress: b.learningProgress ?? {},
+    learningProgress,
     popularity: b.popularity ?? initialPopularity(),
     lastFightDate: b.lastFightDate ?? gameDate,
   };
   const profile = ensureTrainingFields(toProfile(base));
   return { ...base, aptitudes: profile.aptitudes };
+}
+
+function normalizeMovePresets(
+  presets: MovePreset[] | undefined,
+): MovePreset[] | undefined {
+  if (!presets?.length) return presets;
+  return presets.map((p) => ({
+    ...p,
+    plan: normalizeRoundPlan(p.plan as RoundPlan),
+  }));
 }
 
 function hasSavedWeight(b: Pick<LegacyBoxer, "weightKg">): b is { weightKg: number } {

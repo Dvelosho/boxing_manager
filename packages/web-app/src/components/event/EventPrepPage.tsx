@@ -42,8 +42,7 @@ export function toPrepCard(
     style,
     // Novice: single style only (no create-time style picker).
     availableStyles: availableStyles ?? [style],
-    learnedStances:
-      b.learnedStances?.length > 0 ? b.learnedStances : ["orthodox", "southpaw"],
+    learnedStances: ["orthodox"],
     learnedGuards,
     skills,
     combosSkill: b.combosSkill ?? 0,

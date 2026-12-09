@@ -1,3 +1,4 @@
+import { canonicalizeSkills } from "./actionAliases.js";
 import { simulateMatch, type SimulateMatchResult } from "./match.js";
 import { fightSeed } from "./rng.js";
 export { fightSeed };
@@ -67,7 +68,7 @@ export function simulateBout(input: BoutInput): SimulateMatchResult {
   }));
   const build = (f: BoutFighter, plan: RoundPlan, id: string) => {
     const state = initFighterState(f.primaries, f.style, plan.postura, plan.guardia, id, {
-      skills: f.skills,
+      skills: canonicalizeSkills(f.skills),
       combosSkill: f.combosSkill,
       learnedCombos: f.learnedCombos,
     });
