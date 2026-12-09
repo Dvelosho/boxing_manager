@@ -23,4 +23,15 @@ describe("PWA smoke", () => {
     expect(sw).toMatch(/offline\.html/);
     expect(sw).toMatch(/cache-first|caches\.match/);
   });
+
+  it("sw.js no precachea index.html (evita shell obsoleto tras deploy)", () => {
+    const sw = readFileSync(resolve(root, "public/sw.js"), "utf8");
+    const precacheBlock = sw.slice(
+      sw.indexOf("const PRECACHE"),
+      sw.indexOf("];", sw.indexOf("const PRECACHE")) + 2,
+    );
+    expect(precacheBlock).toMatch(/offline\.html/);
+    expect(precacheBlock).not.toMatch(/["']\/index\.html["']/);
+    expect(precacheBlock).not.toMatch(/["']\/["']/);
+  });
 });

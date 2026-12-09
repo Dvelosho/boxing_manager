@@ -30,8 +30,20 @@ export function ProtectedRoute({ requireGym = true }: Props) {
 
   if (loading || (user && !hydrated)) {
     return (
-      <div className="flex min-h-dvh items-center justify-center text-sm text-[var(--color-muted)]">
-        Cargando sesión…
+      <div
+        className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center gap-3 px-4"
+        role="status"
+        aria-live="polite"
+        data-testid="auth-loading"
+      >
+        <p className="font-display text-lg tracking-wide text-brand">
+          Boxing Manager
+        </p>
+        <div
+          className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-brand"
+          aria-hidden
+        />
+        <p className="text-sm font-semibold text-white">Cargando sesión…</p>
       </div>
     );
   }
