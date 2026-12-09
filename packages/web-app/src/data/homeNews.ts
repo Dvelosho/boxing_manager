@@ -68,13 +68,13 @@ export function buildHomeNews(input: NewsInput): HomeNewsItem[] {
       title: "Tutorial en curso",
       detail:
         input.tutorial.phase === "offered"
-          ? "Tenés un correo: abrí el buzón."
+          ? "Tienes un correo: abre el buzón."
           : input.tutorial.phase === "manager_talk"
             ? "Charla con tu boxeador antes de la pelea 1."
             : input.tutorial.phase === "calendar_discover"
-              ? "Tocá el día marcado con T en el calendario."
+              ? "Toca el día marcado con T en el calendario."
               : input.tutorial.phase === "sponsor_mail"
-                ? "Abrí el correo: llegó tu primer patrocinio."
+                ? "Abre el correo: llegó tu primer patrocinio."
                 : `Fase actual: ${input.tutorial.phase}.`,
       href:
         input.tutorial.phase === "offered" ||

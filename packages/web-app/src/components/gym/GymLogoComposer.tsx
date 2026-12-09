@@ -27,13 +27,13 @@ const LAYER_META: {
   {
     n: 2,
     title: "Capa 2 · Overlay",
-    hint: "Emblema o patrón. Arrastrá en la vista previa; tamaño y rotación.",
+    hint: "Emblema o patrón. Arrastra en la vista previa; tamaño y rotación.",
     movable: true,
   },
   {
     n: 3,
     title: "Capa 3 · Boxeo",
-    hint: "Acento de boxeo. Arrastrá en la vista previa; tamaño y rotación.",
+    hint: "Acento de boxeo. Arrastra en la vista previa; tamaño y rotación.",
     movable: true,
   },
 ];
@@ -216,7 +216,7 @@ export function GymLogoComposer({ value, onChange }: Props) {
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className="text-xs text-[var(--color-muted)]">
             Tres capas: escudo, emblema y acento de boxeo. En las capas 2 y 3
-            podés arrastrar el ítem (mouse o táctil) y ajustar tamaño y
+            puedes arrastrar el ítem (mouse o táctil) y ajustar tamaño y
             rotación.
           </p>
           <div

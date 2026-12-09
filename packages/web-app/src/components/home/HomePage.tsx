@@ -222,9 +222,9 @@ export function HomePage() {
           className="block rounded-md border border-brand/40 bg-brand/10 p-3"
           data-testid="home-tutorial-mail"
         >
-          <p className="font-semibold">Tenés un correo del tutorial</p>
+          <p className="font-semibold">Tienes un correo del tutorial</p>
           <p className="mt-0.5 text-xs text-white/80">
-            {mailSubject(tutorialMail)} · abrí el buzón para continuar
+            {mailSubject(tutorialMail)} · abre el buzón para continuar
           </p>
         </Link>
       )}
@@ -315,7 +315,7 @@ export function HomePage() {
           className="rounded-md border border-amber-400/40 bg-amber-500/10 p-4"
           data-testid="home-tutorial-calendar"
         >
-          <h2 className="font-display text-lg">Descubrí el calendario</h2>
+          <h2 className="font-display text-lg">Descubre el calendario</h2>
           <p className="mt-2 text-sm">{tutorialConfig.copy.calendarDiscover}</p>
         </article>
       )}
