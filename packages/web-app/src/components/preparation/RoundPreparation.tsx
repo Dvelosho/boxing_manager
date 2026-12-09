@@ -38,7 +38,7 @@ import {
   type ConfirmedPreparation,
   type PrepFighterCard,
 } from "../../stores/preparationStore";
-import { CREATE_GUARDS } from "../../data/boxerCreate";
+import { CREATE_GUARDS, styleDisplayLabel } from "../../data/boxerCreate";
 import {
   prepRoundTintBackground,
   prepRoundTintToken,
@@ -76,14 +76,6 @@ const GUARD_BLURBS: Record<string, string> = {
   baja: "Cubre cuerpo · más visión",
   flexible: "Equilibrada",
   larga: "Alcance / visión",
-};
-
-const STYLE_LABELS: Record<string, string> = {
-  estilista: "Estilista",
-  fajador: "Fajador",
-  contragolpeador: "Contragolpeador",
-  presionador: "Presionador",
-  movil: "Móvil",
 };
 
 type Props = {
@@ -225,7 +217,7 @@ function FighterStrip({
           <p className="mt-0.5 text-sm text-[var(--color-muted)]">
             Estilo:{" "}
             <span className="text-white">
-              {labelOf(STYLE_LABELS, fighter.style)}
+              {styleDisplayLabel(fighter.style)}
             </span>
           </p>
         )}

@@ -35,7 +35,8 @@ import {
   type RoundPlan,
 } from "@boxing-manager/sim-core/types";
 import {
-  DEFAULT_BOXER_STYLE,
+  availableStylesFor,
+  resolveStoredStyle,
   NOVICE_MOVE_SKILL,
   skillsFromMoves,
 } from "./boxerCreate";
@@ -68,7 +69,7 @@ export function withTrainingDefaults(
       ? b.skills
       : skillsFromMoves(["jab", "cross"], NOVICE_MOVE_SKILL),
   );
-  const style = b.style || DEFAULT_BOXER_STYLE;
+  const style = resolveStoredStyle(b.style);
   const combosSkill =
     b.combosSkill ?? createFighterProfile({ skills }).combosSkill;
   const learnedCombos =
@@ -170,7 +171,7 @@ export function toProfile(b: ManagerBoxer): FighterProfile {
     age: b.age,
     careerDays: b.careerDays,
     style: b.style,
-    availableStyles: [b.style],
+    availableStyles: availableStylesFor(b.style),
     skills: b.skills,
     combosSkill: b.combosSkill ?? 0,
     learnedCombos: b.learnedCombos ?? [],

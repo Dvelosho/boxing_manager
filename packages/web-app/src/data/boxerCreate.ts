@@ -125,8 +125,48 @@ export const CREATE_DEFAULT_STANCES: CreateStanceId[] = ["orthodox"];
 /** @deprecated Prefer CREATE_DEFAULT_STANCES; kept as alias for create/tutorial. */
 export const TUTORIAL_LEARNED_STANCES = [...CREATE_DEFAULT_STANCES];
 
-/** Default internal style (UI picker removed for novices). */
+/**
+ * Legacy fallback when an old save omits the `style` field entirely.
+ * New boxers start without a style (`NO_BOXER_STYLE`); assignment comes later.
+ */
 export const DEFAULT_BOXER_STYLE = "estilista";
+
+/** Explicit empty style: no action/secondary mods until the boxer learns one. */
+export const NO_BOXER_STYLE = "";
+
+const STYLE_DISPLAY: Record<string, string> = {
+  estilista: "Estilista",
+  fajador: "Fajador",
+  contragolpeador: "Contragolpeador",
+  presionador: "Presionador",
+  movil: "Móvil",
+};
+
+/** True when the boxer has a concrete fighting style id. */
+export function hasBoxingStyle(style: string | undefined | null): boolean {
+  return Boolean((style ?? "").trim());
+}
+
+/**
+ * Resolve style from storage: keep "" (no style); only invent a default when
+ * the field is missing (pre-optional-style saves).
+ */
+export function resolveStoredStyle(style: string | undefined | null): string {
+  return typeof style === "string" ? style : DEFAULT_BOXER_STYLE;
+}
+
+/** Styles the fighter can activate in prep; empty when none defined yet. */
+export function availableStylesFor(style: string | undefined | null): string[] {
+  const s = (style ?? "").trim();
+  return s ? [s] : [];
+}
+
+/** UI label; empty / unknown blank → "Sin estilo definido". */
+export function styleDisplayLabel(style: string | undefined | null): string {
+  const s = (style ?? "").trim();
+  if (!s) return "Sin estilo definido";
+  return STYLE_DISPLAY[s] ?? s;
+}
 
 /** Masculine first+last name pool for Random. */
 export const RANDOM_MALE_NAMES = [

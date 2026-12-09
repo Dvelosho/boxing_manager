@@ -183,7 +183,7 @@ import {
   type TrainingRunReport,
 } from "@boxing-manager/sim-core/training";
 import {
-  DEFAULT_BOXER_STYLE,
+  NO_BOXER_STYLE,
   NOVICE_MOVE_SKILL,
 } from "../data/boxerCreate";
 import {
@@ -1363,7 +1363,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         fuerza: input.fuerza,
         agilidad: input.agilidad,
         vitalidad: input.vitalidad,
-        style: input.style || DEFAULT_BOXER_STYLE,
+        style: typeof input.style === "string" ? input.style : NO_BOXER_STYLE,
         learnedGuards: input.learnedGuards ?? [],
         skills: input.skills ?? {},
         ...(input.age !== undefined ? { age: input.age } : {}),

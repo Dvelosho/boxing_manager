@@ -4,7 +4,11 @@ import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import type { ScoutMail } from "@boxing-manager/sim-core/mail";
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import { bodyLine, complexionLabel, weightClassLabel } from "../../data/bodyLabels";
-import { CREATE_GUARDS, CREATE_MOVES } from "../../data/boxerCreate";
+import {
+  CREATE_GUARDS,
+  CREATE_MOVES,
+  styleDisplayLabel,
+} from "../../data/boxerCreate";
 import { daysLeftText } from "../../data/economyLabels";
 import { prospectAgeText } from "../../data/scoutLabels";
 import { formatGameDate } from "../../data/trainingLabels";
@@ -27,7 +31,8 @@ function FullSheet({ mail }: { mail: ScoutMail }) {
         {p.name} <span className="text-sm text-[var(--color-muted)]">«{p.nickname}»</span>
       </p>
       <p className="text-xs text-[var(--color-muted)]">
-        {p.age} años · {weightClassLabel(p.weightClass)} · {p.style}
+        {p.age} años · {weightClassLabel(p.weightClass)} ·{" "}
+        {styleDisplayLabel(p.style)}
       </p>
       <p className="mt-1 text-xs">
         {bodyLine(p)} · {complexionLabel(p.complexion)}

@@ -12,7 +12,6 @@ import { assignAiTactics } from "@boxing-manager/sim-core/tactics";
 import { normalizeRoundPlan, type RoundPlan } from "@boxing-manager/sim-core/types";
 import { emptyRoundPlan } from "../stores/preparationStore";
 import type { FightSummary } from "../utils/fightPlayback";
-import { DEFAULT_BOXER_STYLE } from "./boxerCreate";
 import type {
   EventPreparation,
   FightReplay,
@@ -28,10 +27,7 @@ export function defaultPlans(boxer: ManagerBoxer, rounds: number): RoundPlan[] {
     boxer.learnedGuards?.[0] ?? "alta",
   );
   const plans = Array.from({ length: rounds }, () => ({ ...base }));
-  return assignAiTactics(
-    plans,
-    boxer.style || DEFAULT_BOXER_STYLE,
-  );
+  return assignAiTactics(plans, boxer.style ?? "");
 }
 
 function preparedPlans(
@@ -61,7 +57,8 @@ export function boutFighter(
       agilidad: boxer.agilidad,
       vitalidad: boxer.vitalidad,
     },
-    style: style || boxer.style || DEFAULT_BOXER_STYLE,
+    // Prefer prep override when non-empty; otherwise the boxer's style (may be "").
+    style: style || boxer.style || "",
     skills: { ...boxer.skills },
     combosSkill: boxer.combosSkill ?? 0,
     learnedCombos: [...(boxer.learnedCombos ?? [])],

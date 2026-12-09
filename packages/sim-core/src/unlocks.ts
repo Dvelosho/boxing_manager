@@ -177,12 +177,13 @@ export function createFighterProfile(
     baseStats?: Partial<FighterProfile["baseStats"]>;
   } = {},
 ): FighterProfile {
-  const style = partial.style ?? "estilista";
+  // Empty = no fighting style yet (no style mods); callers that need a
+  // concrete style must pass it explicitly.
+  const style = partial.style ?? "";
   const combosSkill =
     partial.combosSkill ?? ritmoCombosConfig.combos.starterCombosSkill;
   const availableStyles =
-    partial.availableStyles ??
-    (style ? [style] : (["estilista"] as string[]));
+    partial.availableStyles ?? (style ? [style] : ([] as string[]));
   return {
     baseStats: {
       fuerza: partial.baseStats?.fuerza ?? 50,

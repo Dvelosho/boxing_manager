@@ -4,8 +4,8 @@ import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import {
   CREATE_DEFAULT_STANCES,
   CREATE_MOVES,
-  DEFAULT_BOXER_STYLE,
   MANUAL_CREATE_AGE,
+  NO_BOXER_STYLE,
   defaultCreateSkills,
   pickRandom,
   PRIMARY_BASE,
@@ -166,7 +166,7 @@ export function BoxerFormPage() {
     fuerza,
     agilidad,
     vitalidad,
-    style: existing?.style ?? DEFAULT_BOXER_STYLE,
+    style: existing?.style ?? NO_BOXER_STYLE,
   });
   function pickClass(next: string) {
     if (isTutorialFirst) return;
@@ -211,7 +211,7 @@ export function BoxerFormPage() {
       ),
       complexion,
       faceId,
-      style: existing?.style ?? DEFAULT_BOXER_STYLE,
+      style: existing?.style ?? NO_BOXER_STYLE,
       age: isTutorialFirst ? TUTORIAL_FIRST_BOXER.age : age,
       fuerza,
       agilidad,

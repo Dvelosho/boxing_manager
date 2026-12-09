@@ -195,7 +195,7 @@ describe("BoxerFormPage create redesign", () => {
     const boxer = useManagerStore.getState().roster()[0]!;
     expect(boxer.learnedGuards).toEqual([...TUTORIAL_LEARNED_GUARDS]);
     expect(Object.keys(boxer.skills).sort()).toEqual(EXPECTED_STARTER_SKILLS);
-    expect(boxer.style).toBe("estilista");
+    expect(boxer.style).toBe("");
     expect(boxer.fuerza).toBe(PRIMARY_BASE);
     expect(boxer.agilidad).toBe(PRIMARY_BASE);
     expect(boxer.vitalidad).toBe(PRIMARY_BASE);
@@ -203,7 +203,8 @@ describe("BoxerFormPage create redesign", () => {
     const card = toPrepCard(boxer);
     expect(card.learnedGuards).toEqual(boxer.learnedGuards);
     expect(Object.keys(card.skills).sort()).toEqual(EXPECTED_STARTER_SKILLS);
-    expect(card.availableStyles).toEqual(["estilista"]);
+    expect(card.style).toBe("");
+    expect(card.availableStyles).toEqual([]);
   });
 
   it("la edad queda fija en 18 al crear (sin selector ni complexión)", async () => {
@@ -278,7 +279,7 @@ describe("BoxerFormPage create redesign", () => {
       fuerza: PRIMARY_MAX,
       agilidad: PRIMARY_BASE,
       vitalidad: PRIMARY_BASE,
-      style: "estilista",
+      style: "",
     });
     for (const s of expected) {
       expect(screen.getByTestId("create-derived-readout")).toHaveTextContent(
