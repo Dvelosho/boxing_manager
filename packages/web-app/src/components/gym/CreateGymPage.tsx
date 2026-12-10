@@ -18,6 +18,7 @@ import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
 import { GymLogoComposer } from "./GymLogoComposer";
 import { Modal } from "../common/Modal";
+import { AppLogo } from "../common/AppLogo";
 
 const PLACEHOLDER_LOGO = "/sprites/icon-192.png";
 
@@ -100,9 +101,7 @@ export function CreateGymPage() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col px-4 py-8">
-      <p className="font-display text-2xl tracking-wide text-brand">
-        Boxing Manager
-      </p>
+      <AppLogo variant="horizontal" className="h-10 w-auto self-start" />
       <h1 className="mt-4 font-display text-2xl">Tu primer gimnasio</h1>
       <p
         className="mt-1 text-sm text-[var(--color-muted)]"

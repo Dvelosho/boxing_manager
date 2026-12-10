@@ -51,7 +51,7 @@ function renderAt(path: string) {
       <Routes>
         <Route element={<AppShell />}>
           <Route path="/nutricion" element={<NutritionPage />} />
-          <Route path="/evento/nuevo" element={<div data-testid="new-event" />} />
+          <Route path="/boxeadores" element={<div data-testid="boxers-events" />} />
           <Route path="/boxeadores/nuevo" element={<div data-testid="new-boxer" />} />
         </Route>
       </Routes>

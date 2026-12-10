@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import { planLabel, qualityLabel } from "@boxing-manager/sim-core/nutrition";
 import { injuryBlocksTraining } from "@boxing-manager/sim-core/storyEvents";
@@ -24,7 +24,10 @@ export function BoxersPage() {
   const missions = useManagerStore((s) => s.scouting.missions);
   const navigate = useNavigate();
   const [fired, setFired] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("plantilla");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: Tab = searchParams.get("tab") === "eventos" ? "eventos" : "plantilla";
+  const setTab = (next: Tab) =>
+    setSearchParams(next === "eventos" ? { tab: "eventos" } : {}, { replace: true });
   const [eventsBoxerId, setEventsBoxerId] = useState(roster[0]?.id ?? "");
   const freeSlots = Math.max(0, slots - roster.length);
   const scoutStatus = scoutNavStatus(missions.length);

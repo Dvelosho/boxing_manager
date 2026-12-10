@@ -62,7 +62,7 @@ export class ErrorBoundary extends Component<Props, State> {
         data-scope={scope}
       >
         <p className="font-display text-2xl tracking-wide text-brand">
-          Boxing Manager
+          Mochero Boxing Manager
         </p>
         <h1 className="font-display text-xl text-white">{title}</h1>
         <p className="text-sm leading-relaxed text-[var(--color-muted)]">

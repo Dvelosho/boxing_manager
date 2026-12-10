@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { EVENTS_PATH } from "../src/data/navigation";
 import { AppShell } from "../src/components/layout/AppShell";
 import { BoxerFormPage } from "../src/components/boxers/BoxerFormPage";
 import { BoxersPage } from "../src/components/boxers/BoxersPage";
 import { EventFightPage } from "../src/components/event/EventFightPage";
 import { EventWeighInPage } from "../src/components/event/EventWeighInPage";
-import { NewEventPage } from "../src/components/event/NewEventPage";
 import { MailDetailPage } from "../src/components/mail/MailDetailPage";
 import { MailPage } from "../src/components/mail/MailPage";
 import { useManagerStore } from "../src/stores/managerStore";
@@ -56,6 +56,11 @@ function addBoxer(weightClass = "ligero", extra: Record<string, unknown> = {}) {
   return boxer;
 }
 
+function LocationProbe() {
+  const loc = useLocation();
+  return <p data-testid="location">{loc.pathname + loc.search}</p>;
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -64,7 +69,8 @@ function renderAt(path: string) {
           <Route path="/boxeadores" element={<BoxersPage />} />
           <Route path="/boxeadores/nuevo" element={<BoxerFormPage />} />
           <Route path="/boxeadores/:id" element={<BoxerFormPage />} />
-          <Route path="/evento/nuevo" element={<NewEventPage />} />
+          <Route path="/evento/nuevo" element={<Navigate to={EVENTS_PATH} replace />} />
+          <Route path="/evento/:id/prep" element={<div data-testid="prep-page" />} />
           <Route path="/evento/:id/pesaje" element={<EventWeighInPage />} />
           <Route path="/evento/:id/pelea" element={<EventFightPage />} />
           <Route path="/correo" element={<MailPage />} />
@@ -72,6 +78,7 @@ function renderAt(path: string) {
           <Route path="/" element={<div data-testid="home" />} />
         </Route>
       </Routes>
+      <LocationProbe />
     </MemoryRouter>,
   );
 }
@@ -137,66 +144,45 @@ describe("formulario: altura, alcance y peso", () => {
   });
 });
 
-describe("nueva pelea: límite de peso y rivales aleatorios", () => {
+describe("pelear solo vía Eventos", () => {
   beforeEach(seed);
 
-  it("avisa si el boxeador no da el peso de la categoría elegida", async () => {
-    const user = userEvent.setup();
-    addBoxer("welter", { heightCm: 185, complexion: "robusta" });
-    renderAt("/evento/nuevo");
-    expect(screen.queryByTestId("weight-check")).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Límite de peso"), "ligero");
-    expect(screen.getByTestId("weight-rule")).toHaveTextContent(/multa/);
-    expect(screen.getByTestId("weight-check")).toHaveAttribute("data-outcome", "fined");
-    await user.selectOptions(screen.getByLabelText("Límite de peso"), "pesado");
-    expect(screen.getByTestId("weight-check")).toHaveAttribute("data-outcome", "ok");
-  });
-
-  it("el torneo trae su categoría con pesaje estricto", async () => {
-    const user = userEvent.setup();
-    addBoxer("welter", { heightCm: 185, complexion: "robusta" });
-    renderAt("/evento/nuevo");
-    await user.selectOptions(screen.getByLabelText("Evento especial"), "torneo_novatos");
-    expect(screen.getByTestId("weight-limit-special")).toHaveTextContent(/Ligero/);
-    expect(screen.getByTestId("weight-rule")).toHaveTextContent(/pierdes la inscripción/);
-    expect(screen.getByTestId("weight-check")).toHaveAttribute("data-outcome", "withdrawn");
-    expect(screen.queryByLabelText("Límite de peso")).not.toBeInTheDocument();
-  });
-
-  it("genera rivales por categoría y dificultad y los deja elegir", async () => {
-    const user = userEvent.setup();
+  it("/evento/nuevo (pelea libre) redirige a Boxeadores → Eventos", () => {
     addBoxer();
     renderAt("/evento/nuevo");
-    const panel = within(screen.getByTestId("random-rivals"));
-    expect(screen.queryByTestId("generated-rivals")).not.toBeInTheDocument();
-    await user.selectOptions(panel.getByLabelText("Categoría"), "pluma");
-    await user.selectOptions(panel.getByLabelText("Dificultad"), "elite");
-    await user.click(panel.getByTestId("generate-rivals"));
-    const first = screen.getAllByTestId("generated-rival");
-    expect(first).toHaveLength(3);
-    expect(first[0]!).toHaveTextContent(/Pluma · Élite/);
-    const rivalSelect = screen.getByLabelText("Rival") as HTMLSelectElement;
-    expect(store().getBoxer(rivalSelect.value)?.difficulty).toBe("elite");
-
-    await user.selectOptions(panel.getByLabelText("Dificultad"), "facil");
-    await user.click(panel.getByTestId("generate-rivals"));
-    expect(store().getBoxer(rivalSelect.value)).toMatchObject({
-      difficulty: "facil",
-      weightClass: "pluma",
-    });
-    const easy = store().getBoxer(rivalSelect.value)!;
-    expect(Object.keys(easy.skills)).toHaveLength(2);
-    await user.click(screen.getAllByTestId("generated-rival")[1]!);
-    expect(store().getBoxer(rivalSelect.value)?.difficulty).toBe("facil");
+    expect(screen.getByTestId("location")).toHaveTextContent(EVENTS_PATH);
+    expect(screen.getByTestId("events-tab")).toBeInTheDocument();
+    expect(screen.getByTestId("tab-eventos")).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText(/pelea libre/i)).not.toBeInTheDocument();
   });
 
-  it("la pelea creada guarda el límite de la categoría", async () => {
+  it("una pelea sin evento activo redirige a Eventos", () => {
+    addBoxer();
+    renderAt("/evento/no-existe/pelea");
+    expect(screen.getByTestId("location")).toHaveTextContent(EVENTS_PATH);
+    expect(screen.queryByTestId("match-player")).not.toBeInTheDocument();
+  });
+
+  it("inscribirse en un evento crea la pelea y va a preparación", async () => {
+    const user = userEvent.setup();
+    const b = addBoxer();
+    renderAt(EVENTS_PATH);
+    await user.click(screen.getByTestId("event-enroll-ranking_peso"));
+    const ev = store().events.find((e) => e.boxerId === b.id);
+    expect(ev).toBeDefined();
+    expect(screen.getByTestId("prep-page")).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent(`/evento/${ev!.id}/prep`);
+  });
+
+  it("cambiar de pestaña actualiza la URL", async () => {
     const user = userEvent.setup();
     addBoxer();
-    renderAt("/evento/nuevo");
-    await user.selectOptions(screen.getByLabelText("Límite de peso"), "welter");
-    await user.click(screen.getByRole("button", { name: /Ir a preparación/i }));
-    expect(store().events[0]!.weightLimit).toEqual({ classId: "welter", rule: "fine" });
+    renderAt("/boxeadores");
+    expect(screen.queryByTestId("events-tab")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("tab-eventos"));
+    expect(screen.getByTestId("location")).toHaveTextContent(EVENTS_PATH);
+    await user.click(screen.getByTestId("tab-plantilla"));
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/boxeadores$/);
   });
 });
 

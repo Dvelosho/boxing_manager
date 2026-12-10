@@ -14,5 +14,5 @@ alwaysApply: false
 - Rendering: **Canvas 2D or PixiJS only** — no Three.js / Phaser.
 - Persistence: **IndexedDB** local; sync optional later.
 - Responsive strategy: mobile-first Tailwind (`xs` 360 → `sm` 640 → `md` 768 → `lg` 1024).
-- Layout: header 56px, main scroll with 16px padding, bottom nav 64px (Pelea / Entrenar / Perfil / Ajustes).
+- Layout: header 56px, main scroll with 16px padding, bottom nav 64px (Inicio / Entrenamiento / Boxeadores / Finanzas / Tienda; no fight tab, fights only via Eventos).
 - Spanish UI copy.

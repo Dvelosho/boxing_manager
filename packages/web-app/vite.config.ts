@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { hashDirs, serviceWorkerVersion } from "./build/assetsVersion";
 
-const assetsVersion = hashDirs(path.resolve(__dirname, "public"), ["sprites", "audio"]);
+const assetsVersion = hashDirs(path.resolve(__dirname, "public"), ["sprites", "audio", "icons"]);
 
 export default defineConfig({
   plugins: [react(), serviceWorkerVersion(assetsVersion)],

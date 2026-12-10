@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   applyWeightGateToListing,
   listEventsForBoxer,
@@ -176,14 +176,6 @@ export function EventsTab({ boxerId }: Props) {
           </li>
         ))}
       </ul>
-
-      <p className="text-xs text-[var(--color-muted)]">
-        También puedes armar una{" "}
-        <Link to="/evento/nuevo" className="text-brand-light underline">
-          pelea libre
-        </Link>
-        .
-      </p>
     </section>
   );
 }

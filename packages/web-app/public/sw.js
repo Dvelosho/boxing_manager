@@ -2,7 +2,7 @@
  * Cache-first for static assets; network-first for navigations.
  * Workbox-style strategy without requiring a build plugin in v1.
  *
- * The build replaces __BM_CACHE_VERSION__ with a hash of /sprites, /audio and
+ * The build replaces __BM_CACHE_VERSION__ with a hash of /sprites, /audio, /icons and
  * the bundle (build/assetsVersion.ts). New art → new cache name → the old
  * caches are deleted on activate, so replaced files are fetched again.
  */
@@ -19,6 +19,7 @@ const PRECACHE = [
   "/manifest.json",
   "/sprites/icon-192.png",
   "/sprites/icon-512.png",
+  "/icons/mbm-mark.svg",
 ];
 
 self.addEventListener("install", (event) => {

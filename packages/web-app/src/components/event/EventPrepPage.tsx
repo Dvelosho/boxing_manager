@@ -19,6 +19,7 @@ import {
 import type { ManagerBoxer } from "../../data/types";
 import { eventTime, isFightReady } from "../../data/fightClock";
 import { Button } from "../common/Button";
+import { EVENTS_PATH } from "../../data/navigation";
 
 export function toPrepCard(
   b: ManagerBoxer,
@@ -160,7 +161,7 @@ export function EventPrepPage() {
   ]);
 
   if (!event || !player || !rival) {
-    return <Navigate to="/evento/nuevo" replace />;
+    return <Navigate to={EVENTS_PATH} replace />;
   }
 
   if (event.status === "done") {
