@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   remainingBasicMoves,
   tutorialConfig,
+  tutorialTrainingPending,
 } from "@boxing-manager/sim-core/tutorial";
 import {
   addDays,
@@ -95,10 +96,7 @@ export function TrainingPage() {
   const runTutorialTraining = useManagerStore((s) => s.runTutorialTraining);
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
   const cash = useManagerStore((s) => s.gymState.cash);
-  const tutorialMode =
-    params.get("tutorial") === "1" &&
-    tutorial.status === "active" &&
-    tutorial.phase === "train1";
+  const tutorialTraining = tutorialTrainingPending(tutorial);
   const tutorialRemaining = remainingBasicMoves(tutorial.chosenMoves);
   const sponsorship = useManagerStore((s) => s.sponsorship);
   const mailbox = useManagerStore((s) => s.mailbox);
@@ -124,13 +122,18 @@ export function TrainingPage() {
   }
 
   const [boxerId, setBoxerId] = useState<string>(
-    params.get("boxeador") ?? roster[0]?.id ?? "",
+    params.get("boxeador") ??
+      (tutorialTraining ? tutorial.boxerId : null) ??
+      roster[0]?.id ??
+      "",
   );
   const boxer = getBoxer(boxerId) ?? roster[0];
   const activeId = boxer?.id ?? "";
   const inProgress = activeId
     ? trainedToday(dayLog, gameDate, activeId)
     : false;
+  const tutorialMode =
+    tutorialTraining && (!tutorial.boxerId || tutorial.boxerId === activeId);
 
   const fight = activeId ? nextEvent(activeId) : undefined;
   const rival = fight ? getBoxer(fight.rivalId) : undefined;
@@ -275,6 +278,15 @@ export function TrainingPage() {
       .length,
   };
 
+  function continueTutorial() {
+    const next = runTutorialTraining(tutorialRemaining);
+    if (!next.ok) {
+      setError(next.reason);
+      return;
+    }
+    navigate(`/evento/${next.nextEventId}/prep`);
+  }
+
   function confirm() {
     setConfirming(false);
     if (!boxer || effectiveHorizon <= 0 || inProgress) return;
@@ -285,12 +297,7 @@ export function TrainingPage() {
     }
     setError(null);
     if (tutorialMode) {
-      const next = runTutorialTraining(tutorialRemaining);
-      if (!next.ok) {
-        setError(next.reason);
-        return;
-      }
-      navigate(`/evento/${next.nextEventId}/prep`);
+      continueTutorial();
       return;
     }
     setReport({
@@ -320,7 +327,20 @@ export function TrainingPage() {
           className="rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-sm"
           data-testid="tutorial-training-hint"
         >
-          <p>{tutorialConfig.copy.trainingExplain}</p>
+          {inProgress ? (
+            <div data-testid="tutorial-trained-today" role="status">
+              <p>{tutorialConfig.copy.trainingDoneContinue}</p>
+              <Button
+                className="mt-3 w-full"
+                onClick={continueTutorial}
+                data-testid="tutorial-continue-after-train"
+              >
+                Seguir con el tutorial
+              </Button>
+            </div>
+          ) : (
+            <p>{tutorialConfig.copy.trainingExplain}</p>
+          )}
           <p className="mt-2 text-xs text-[var(--color-muted)]">
             {tutorialConfig.copy.nutritionLocked}
           </p>
@@ -506,7 +526,7 @@ export function TrainingPage() {
 
           <BonusCard sources={bonusSources} />
 
-          {inProgress && (
+          {inProgress && !tutorialMode && (
             <div
               className="rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-sm"
               data-testid="training-in-progress"

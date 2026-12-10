@@ -18,6 +18,7 @@ import {
   tutorialConfig,
   tutorialNavItems,
   tutorialPrizeNotes,
+  tutorialTrainingPending,
 } from "../src/index.js";
 import { getSpecialEvent } from "../src/career.js";
 import { getStyleEntry } from "../src/catalog.js";
@@ -201,5 +202,18 @@ describe("tutorial config v2", () => {
     };
     expect(isTutorialNavUnlocked(fight1, "after_mail")).toBe(true);
     expect(isTutorialNavUnlocked(fight1, "train")).toBe(false);
+  });
+});
+
+describe("tutorialTrainingPending", () => {
+  it("entrenar toca desde post_fight1 y train1 (con o sin charla)", () => {
+    const base = { ...emptyTutorialState(), status: "active" as const };
+    expect(tutorialTrainingPending({ ...base, phase: "post_fight1" })).toBe(true);
+    expect(tutorialTrainingPending({ ...base, phase: "train1" })).toBe(true);
+    expect(tutorialTrainingPending({ ...base, phase: "fight1" })).toBe(false);
+    expect(tutorialTrainingPending({ ...base, phase: "fight2" })).toBe(false);
+    expect(
+      tutorialTrainingPending({ ...base, status: "skipped", phase: "train1" }),
+    ).toBe(false);
   });
 });
