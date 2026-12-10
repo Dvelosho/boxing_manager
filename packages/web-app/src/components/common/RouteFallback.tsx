@@ -12,7 +12,7 @@ export function RouteFallback({
       data-testid="route-fallback"
     >
       <p className="font-display text-lg tracking-wide text-brand">
-        Boxing Manager
+        Mochero Boxing Manager
       </p>
       <div
         className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-brand"

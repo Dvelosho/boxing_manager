@@ -10,6 +10,7 @@ import {
 import { formatMoney } from "../../data/economyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { EVENTS_PATH } from "../../data/navigation";
 
 const LINK =
   "touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white";
@@ -21,7 +22,7 @@ export function EventWeighInPage() {
   const rival = useManagerStore((s) => (event ? s.getBoxer(event.rivalId) : undefined));
   const weighInEvent = useManagerStore((s) => s.weighInEvent);
 
-  if (!event || !boxer || !rival) return <Navigate to="/evento/nuevo" replace />;
+  if (!event || !boxer || !rival) return <Navigate to={EVENTS_PATH} replace />;
   if (event.status === "done") {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
   }

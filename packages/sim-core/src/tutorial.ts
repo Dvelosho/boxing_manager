@@ -425,12 +425,6 @@ export function tutorialNavItems(): {
       mark: "E",
       unlockWhen: "train",
     },
-    {
-      to: "/evento/nuevo",
-      label: "Pelea",
-      mark: "P",
-      unlockWhen: "never",
-    },
     { to: "/finanzas", label: "Finanzas", mark: "F", unlockWhen: "never" },
     { to: "/tienda", label: "Tienda", mark: "T", unlockWhen: "never" },
     { to: "/ojeador", label: "Ojeador", mark: "O", unlockWhen: "never" },

@@ -17,7 +17,7 @@ export function ProtectedRoute({ requireGym = true }: Props) {
   if (!configured) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-4">
-        <h1 className="font-display text-2xl text-brand">Boxing Manager</h1>
+        <h1 className="font-display text-2xl text-brand">Mochero Boxing Manager</h1>
         <p className="mt-3 text-sm text-[var(--color-muted)]">
           Falta configurar Firebase. Copia{" "}
           <code className="text-white">packages/web-app/.env.example</code> a{" "}
@@ -37,7 +37,7 @@ export function ProtectedRoute({ requireGym = true }: Props) {
         data-testid="auth-loading"
       >
         <p className="font-display text-lg tracking-wide text-brand">
-          Boxing Manager
+          Mochero Boxing Manager
         </p>
         <div
           className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-brand"

@@ -145,7 +145,6 @@ describe("tutorial config v2", () => {
       "Correo",
       "Boxeadores",
       "Entrenamiento",
-      "Pelea",
       "Finanzas",
       "Tienda",
       "Ojeador",
@@ -157,13 +156,14 @@ describe("tutorial config v2", () => {
       "/correo",
       "/boxeadores",
       "/entrenamiento",
-      "/evento/nuevo",
       "/finanzas",
       "/tienda",
       "/ojeador",
       "/patrocinadores",
       "/configuracion",
     ]);
+    // Fights are entered only via Boxeadores → Eventos (no free-fight entry).
+    expect(items.some((i) => i.to.startsWith("/evento"))).toBe(false);
     const settingsItem = items.find((i) => i.to === "/configuracion")!;
     expect(settingsItem.unlockWhen).toBe("always");
 

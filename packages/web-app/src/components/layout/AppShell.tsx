@@ -11,16 +11,19 @@ import { useAuth } from "../../auth/AuthContext";
 import { formatMoney } from "../../data/economyLabels";
 import { scoutNavStatus } from "../../data/scoutLabels";
 import { useManagerStore } from "../../stores/managerStore";
+import { AppLogo } from "../common/AppLogo";
 import { Button } from "../common/Button";
 
-/** Primary tabs restored on mobile (pre–#62 order). Full catalog stays in the drawer. */
+/**
+ * Primary tabs on mobile. Full catalog stays in the drawer. No fight tab:
+ * fights are only entered through Boxeadores → Eventos.
+ */
 const BOTTOM_NAV_PATHS = [
   "/",
   "/entrenamiento",
   "/boxeadores",
   "/finanzas",
   "/tienda",
-  "/evento/nuevo",
 ] as const;
 
 const SIDEBAR_COLLAPSED_KEY = "bm-sidebar-collapsed";
@@ -170,8 +173,7 @@ function readSidebarCollapsed(): boolean {
 }
 
 export function AppShell() {
-  const { user, logout } = useAuth();
-  const gym = useManagerStore((s) => s.gym);
+  const { logout } = useAuth();
   const cash = useManagerStore((s) => s.gymState.cash);
   const tutorial = useManagerStore((s) => s.tutorial);
   const unread = useManagerStore((s) => s.unreadMail());
@@ -255,14 +257,11 @@ export function AppShell() {
           <MenuIcon open={!sidebarCollapsed} />
         </Button>
         <div className="min-w-0">
-          <div className="font-display text-xl tracking-wide text-brand">
-            Boxing Manager
-          </div>
-          {gym && (
-            <p className="truncate text-xs text-[var(--color-muted)]">
-              {gym.name} · {gym.city}
-            </p>
-          )}
+          <AppLogo
+            variant="horizontal"
+            className={`block w-auto max-w-full ${mailOnly ? "h-5" : "h-7 sm:h-9"}`}
+          />
+          
           {mailOnly && (
             <p
               className="mt-0.5 text-[11px] text-amber-200"
@@ -280,9 +279,6 @@ export function AppShell() {
           >
             {formatMoney(cash)}
           </p>
-          <span className="hidden max-w-[9rem] truncate text-xs text-[var(--color-muted)] xs:inline">
-            {user?.displayName || user?.email}
-          </span>
           <Button
             variant="ghost"
             className="min-h-touch px-2 text-xs"

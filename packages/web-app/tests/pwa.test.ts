@@ -9,7 +9,8 @@ describe("PWA smoke", () => {
     const manifest = JSON.parse(
       readFileSync(resolve(root, "public/manifest.json"), "utf8"),
     );
-    expect(manifest.name).toBe("Boxing Manager");
+    expect(manifest.name).toBe("Mochero Boxing Manager");
+    expect(manifest.short_name).toBe("MBM");
     expect(manifest.orientation).toBe("portrait");
     expect(manifest.theme_color).toBe("#d32f2f");
     expect(manifest.display).toBe("standalone");

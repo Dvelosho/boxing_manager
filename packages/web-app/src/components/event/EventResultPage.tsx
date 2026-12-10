@@ -5,6 +5,7 @@ import { FightEconomySummary } from "../economy/FightEconomySummary";
 import { METHOD_LABEL } from "../../data/fightHistory";
 import { formatMoney } from "../../data/economyLabels";
 import { Button } from "../common/Button";
+import { EVENTS_PATH } from "../../data/navigation";
 
 export function EventResultPage() {
   const { id } = useParams<{ id: string }>();
@@ -156,10 +157,11 @@ export function EventResultPage() {
       <div className="flex flex-col gap-2">
         {!tutorialCta && (
           <Link
-            to="/evento/nuevo"
+            to={EVENTS_PATH}
             className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+            data-testid="result-to-events"
           >
-            Otra pelea
+            Buscar otro evento
           </Link>
         )}
         {player && !player.isRival && (

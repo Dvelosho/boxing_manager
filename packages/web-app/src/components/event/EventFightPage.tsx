@@ -10,6 +10,7 @@ import { useMatchStore } from "../../stores/matchStore";
 import { boutInputFor, fightEventResult } from "../../data/fightSetup";
 import { isFightReady } from "../../data/fightClock";
 import { buildFightPlayback } from "../../utils/fightPlayback";
+import { EVENTS_PATH } from "../../data/navigation";
 
 /** Retry seeds until fighter1 (player) wins (tutorial forced win). */
 function simulateForcedPlayerWin(base: BoutInput) {
@@ -96,7 +97,7 @@ export function EventFightPage() {
   }, [introDone]);
 
   if (!event || !player || !rival || !fight) {
-    return <Navigate to="/evento/nuevo" replace />;
+    return <Navigate to={EVENTS_PATH} replace />;
   }
 
   if (event.status === "done") {

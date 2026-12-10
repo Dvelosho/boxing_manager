@@ -1,5 +1,6 @@
 import type { FormEvent, ReactNode } from "react";
 import { Button } from "../common/Button";
+import { AppLogo } from "../common/AppLogo";
 
 type Props = {
   title: string;
@@ -30,9 +31,7 @@ export function AuthForm({
   return (
     <div className="auth-screen mx-auto flex min-h-dvh max-w-lg flex-col px-4 py-8">
       <div className="mb-8">
-        <p className="font-display text-3xl tracking-wide text-brand">
-          Boxing Manager
-        </p>
+        <AppLogo variant="stacked" className="h-24 w-auto" />
         <h1 className="mt-4 font-display text-2xl">{title}</h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">{subtitle}</p>
       </div>

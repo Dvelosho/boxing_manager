@@ -8,7 +8,6 @@ import { sessionCost } from "@boxing-manager/sim-core/training";
 import { HomePage } from "../src/components/home/HomePage";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { EventResultPage } from "../src/components/event/EventResultPage";
-import { NewEventPage } from "../src/components/event/NewEventPage";
 import { useManagerStore } from "../src/stores/managerStore";
 import { mailOffer } from "./helpers/sponsors";
 
@@ -42,7 +41,6 @@ function renderAt(path: string) {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/entrenamiento" element={<TrainingPage />} />
-        <Route path="/evento/nuevo" element={<NewEventPage />} />
         <Route path="/evento/:id/prep" element={<p>Preparación</p>} />
         <Route path="/evento/:id/resultado" element={<EventResultPage />} />
       </Routes>
@@ -59,7 +57,8 @@ describe("Home", () => {
     expect(screen.queryByTestId("home-gym")).not.toBeInTheDocument();
     expect(screen.queryByTestId("home-economy")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Nuevo boxeador/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Organizar pelea libre/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /pelea libre/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId("home-events")).toHaveAttribute("href", "/boxeadores?tab=eventos");
   });
 
   it("avisa del préstamo mafioso al primer saldo negativo", () => {
@@ -175,23 +174,5 @@ describe("Resultado de la pelea", () => {
     expect(within(box).getByTestId("fight-cash")).toHaveTextContent("Caja del manager");
     expect(within(box).getByTestId("fight-salary")).toHaveTextContent("$");
     expect(within(box).getByTestId("fight-gym-popularity")).toBeInTheDocument();
-  });
-});
-
-describe("Nueva pelea", () => {
-  it("permite elegir el torneo de novatos con premio fijo y bloquea la gala", async () => {
-    const user = userEvent.setup();
-    seed();
-    renderAt("/evento/nuevo");
-    const select = screen.getByLabelText("Evento especial");
-    expect(
-      within(select).getByRole("option", { name: /Gala regional/ }),
-    ).toBeDisabled();
-    await user.selectOptions(select, "torneo_novatos");
-    expect(screen.getByTestId("prize-estimate")).toHaveTextContent(/Premio fijo/);
-    expect(screen.getByTestId("special-info")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Ir a preparación/ }));
-    const ev = useManagerStore.getState().events[0]!;
-    expect(ev.specialEventId).toBe("torneo_novatos");
   });
 });

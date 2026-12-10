@@ -31,7 +31,6 @@ const SIDE_NAV_LABELS = [
   "Correo",
   "Boxeadores",
   "Entrenamiento",
-  "Pelea",
   "Finanzas",
   "Tienda",
   "Ojeador",
@@ -45,7 +44,6 @@ const BOTTOM_NAV_LABELS = [
   "Boxeadores",
   "Finanzas",
   "Tienda",
-  "Pelea",
 ];
 
 function renderShell(path = "/") {
@@ -86,7 +84,16 @@ describe("App layout mobile-first", () => {
 
   it("renderiza marca, barra inferior, menú lateral completo e inicio", () => {
     renderShell("/");
-    expect(screen.getByText("Boxing Manager")).toBeInTheDocument();
+    const header = screen.getByRole("banner");
+    expect(
+      within(header).getByRole("img", { name: "Mochero Boxing Manager" }),
+    ).toHaveAttribute("data-variant", "horizontal");
+    expect(header).not.toHaveTextContent("Gym Demo");
+    expect(header).not.toHaveTextContent("Santiago");
+    expect(header).not.toHaveTextContent("Tester");
+    expect(header).not.toHaveTextContent("t@t.com");
+    expect(within(header).getByTestId("header-cash")).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "Salir" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Inicio" })).toBeInTheDocument();
     expect(screen.getByTestId("menu-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("sidebar-toggle")).toBeInTheDocument();
@@ -108,13 +115,13 @@ describe("App layout mobile-first", () => {
     expect(sideLabels[1]).toMatch(/Correo/);
     expect(sideLabels[2]).toMatch(/Boxeadores/);
     expect(sideLabels[3]).toMatch(/Entrenamiento/);
-    expect(sideLabels[4]).toMatch(/Pelea/);
-    expect(sideLabels[5]).toMatch(/Finanzas/);
-    expect(sideLabels[6]).toMatch(/Tienda/);
-    expect(sideLabels[7]).toMatch(/Ojeador/);
-    expect(sideLabels[7]).toMatch(/disponible para buscar/);
-    expect(sideLabels[8]).toMatch(/Patrocinadores/);
-    expect(sideLabels[9]).toMatch(/Configuración/);
+    expect(sideLabels[4]).toMatch(/Finanzas/);
+    expect(sideLabels[5]).toMatch(/Tienda/);
+    expect(sideLabels[6]).toMatch(/Ojeador/);
+    expect(sideLabels[6]).toMatch(/disponible para buscar/);
+    expect(sideLabels[7]).toMatch(/Patrocinadores/);
+    expect(sideLabels[8]).toMatch(/Configuración/);
+    expect(sideNav).not.toHaveTextContent("Pelea");
     expect(screen.getByTestId("nav-ojeador")).toHaveAttribute("href", "/ojeador");
     expect(screen.getByTestId("nav-ojeador-status")).toHaveTextContent(
       /disponible para buscar/i,
@@ -131,7 +138,8 @@ describe("App layout mobile-first", () => {
     expect(bottomLabels[2]).toMatch(/Boxeadores/);
     expect(bottomLabels[3]).toMatch(/Finanzas/);
     expect(bottomLabels[4]).toMatch(/Tienda/);
-    expect(bottomLabels[5]).toMatch(/Pelea/);
+    expect(bottomNav).not.toHaveTextContent("Pelea");
+    expect(bottomNav.querySelector('a[href^="/evento"]')).toBeNull();
     expect(bottomNav).not.toHaveTextContent("Correo");
     expect(bottomNav).not.toHaveTextContent("Ojeador");
     expect(bottomNav).not.toHaveTextContent("Patrocinadores");
@@ -211,7 +219,6 @@ describe("App layout mobile-first", () => {
     expect(screen.queryByTestId("nav-locked-B")).not.toBeInTheDocument();
     expect(screen.queryByTestId("nav-locked-A")).not.toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
-    expect(screen.getByTestId("nav-locked-P")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-F")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-T")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-O")).toBeInTheDocument();
@@ -226,7 +233,6 @@ describe("App layout mobile-first", () => {
     expect(screen.getByTestId("nav-bottom-locked-E")).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-F")).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-T")).toBeInTheDocument();
-    expect(screen.getByTestId("nav-bottom-locked-P")).toBeInTheDocument();
   });
 
   it("en fase train1 desbloquea Boxeadores y Entrenamiento", () => {
@@ -246,7 +252,6 @@ describe("App layout mobile-first", () => {
     expect(within(sideNav).getByRole("link", { name: /Entrenamiento/i })).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-F")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-T")).toBeInTheDocument();
-    expect(screen.getByTestId("nav-locked-P")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-O")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-R")).toBeInTheDocument();
 
@@ -255,7 +260,6 @@ describe("App layout mobile-first", () => {
     expect(within(bottomNav).getByRole("link", { name: /Entrenamiento/i })).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-F")).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-T")).toBeInTheDocument();
-    expect(screen.getByTestId("nav-bottom-locked-P")).toBeInTheDocument();
   });
 
   it("botón confirmar prep tiene touch target ≥44px", () => {

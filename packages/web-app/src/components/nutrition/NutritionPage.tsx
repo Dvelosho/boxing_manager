@@ -37,6 +37,7 @@ import { useRoster } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { WeightChart } from "./WeightChart";
+import { EVENTS_PATH } from "../../data/navigation";
 
 function Card({
   title,
@@ -566,8 +567,8 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
                 </li>
               )}
             </ul>
-            <Link to="/evento/nuevo" className="mt-2 inline-block text-brand-light underline">
-              Buscar pelea en la nueva categoría
+            <Link to={EVENTS_PATH} className="mt-2 inline-block text-brand-light underline">
+              Buscar eventos en la nueva categoría
             </Link>
           </div>
         )}

@@ -40,7 +40,7 @@ describe("ErrorBoundary", () => {
   it("RouteFallback es visible con marca y texto", () => {
     render(<RouteFallback label="Cargando prueba…" />);
     const el = screen.getByTestId("route-fallback");
-    expect(el).toHaveTextContent(/Boxing Manager/i);
+    expect(el).toHaveTextContent(/Mochero Boxing Manager/i);
     expect(el).toHaveTextContent(/Cargando prueba/i);
     expect(el).toHaveTextContent(/preparando la pantalla/i);
   });

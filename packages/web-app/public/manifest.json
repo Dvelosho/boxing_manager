@@ -1,7 +1,7 @@
 {
-  "name": "Boxing Manager",
-  "short_name": "Boxeo",
-  "description": "Gestiona boxeadores y pelea desde el móvil",
+  "name": "Mochero Boxing Manager",
+  "short_name": "MBM",
+  "description": "Mochero Boxing Manager: gestiona tu gimnasio y tus boxeadores desde el móvil",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -13,13 +13,25 @@
       "src": "/sprites/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/sprites/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/sprites/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/mbm-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ]
 }

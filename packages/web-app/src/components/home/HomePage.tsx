@@ -13,6 +13,7 @@ import { eventTime } from "../../data/fightClock";
 import { useRoster } from "../../hooks/useRoster";
 import { Button } from "../common/Button";
 import { WeekCalendar } from "./WeekCalendar";
+import { EVENTS_PATH } from "../../data/navigation";
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -388,10 +389,11 @@ export function HomePage() {
 
       <div className="flex flex-col gap-2">
         <Link
-          to="/evento/nuevo"
+          to={EVENTS_PATH}
           className="touch-target inline-flex w-full items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
+          data-testid="home-events"
         >
-          Organizar pelea libre
+          Buscar eventos
         </Link>
       </div>
 

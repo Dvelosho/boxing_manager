@@ -9,6 +9,7 @@ import { HomePage } from "./components/home/HomePage";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { RouteFallback } from "./components/common/RouteFallback";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
+import { EVENTS_PATH } from "./data/navigation";
 
 const CreateGymPage = lazyWithRetry(() =>
   import("./components/gym/CreateGymPage").then((m) => ({
@@ -57,11 +58,6 @@ const OjeadorPage = lazyWithRetry(() =>
 const TrainingPage = lazyWithRetry(() =>
   import("./components/training/TrainingPage").then((m) => ({
     default: m.TrainingPage,
-  })),
-);
-const NewEventPage = lazyWithRetry(() =>
-  import("./components/event/NewEventPage").then((m) => ({
-    default: m.NewEventPage,
   })),
 );
 const EventPrepPage = lazyWithRetry(() =>
@@ -221,11 +217,7 @@ export function App() {
                 />
                 <Route
                   path="evento/nuevo"
-                  element={
-                    <LazyPage>
-                      <NewEventPage />
-                    </LazyPage>
-                  }
+                  element={<Navigate to={EVENTS_PATH} replace />}
                 />
                 <Route
                   path="evento/:id/prep"
