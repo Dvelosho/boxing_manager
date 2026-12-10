@@ -683,6 +683,7 @@ export {
   fightIndexOfEvent,
   isTutorialEvent,
   tutorialActive,
+  tutorialTrainingPending,
   tournamentBonusAmount,
   tutorialPrizeNotes,
   remainingBasicMoves,

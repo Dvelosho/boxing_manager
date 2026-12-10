@@ -141,6 +141,7 @@ import {
   remainingBasicMoves,
   tournamentBonusAmount,
   tutorialConfig,
+  tutorialTrainingPending,
   type TutorialState,
 } from "@boxing-manager/sim-core/tutorial";
 import {
@@ -2937,13 +2938,23 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   },
 
   runTutorialTraining: (trainedMoves) => {
-    const tutorial = get().tutorial;
-    if (tutorial.status !== "active") {
+    const current = get().tutorial;
+    if (current.status !== "active") {
       return { ok: false, reason: "El tutorial no está activo" };
     }
-    if (tutorial.phase !== "train1") {
+    if (!tutorialTrainingPending(current)) {
       return { ok: false, reason: "No toca entrenar en el tutorial ahora" };
     }
+    // Training reached without the post-fight talk: apply its day step too.
+    const tutorial: TutorialState =
+      current.phase === "post_fight1"
+        ? {
+            ...current,
+            phase: "train1",
+            tutorialDay:
+              current.tutorialDay + tutorialConfig.daysBetweenFights,
+          }
+        : current;
     const boxerId = tutorial.boxerId;
     if (!boxerId) return { ok: false, reason: "Sin boxeador de tutorial" };
     const needed = remainingBasicMoves(tutorial.chosenMoves);

@@ -62,6 +62,7 @@ const TutorialConfigSchema = z.object({
     mailStepTip: z.string(),
     afterFight1: z.string(),
     trainingExplain: z.string(),
+    trainingDoneContinue: z.string(),
     trainingReportSubject: z.string(),
     trainingReportBody: z.string(),
     fightReportSubject: z.string(),
@@ -326,6 +327,18 @@ export function isTutorialEvent(
 
 export function tutorialActive(tutorial: TutorialState): boolean {
   return tutorial.status === "active" || tutorial.status === "offered";
+}
+
+/**
+ * Training is the next tutorial step: after fight 1, whether or not the
+ * post-fight talk was acknowledged (the player may reach training from any
+ * "Entrenar" entry point).
+ */
+export function tutorialTrainingPending(tutorial: TutorialState): boolean {
+  return (
+    tutorial.status === "active" &&
+    (tutorial.phase === "post_fight1" || tutorial.phase === "train1")
+  );
 }
 
 export function tournamentBonusAmount(): number {
