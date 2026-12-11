@@ -5,11 +5,13 @@ import {
   listEventsForBoxer,
   type EventListing,
 } from "@boxing-manager/sim-core/championships";
+import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
 import { formatMoney } from "../../data/economyLabels";
 import { weightClassLabel } from "../../data/bodyLabels";
 import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { FightRestNote } from "./FightRestNote";
 
 type Props = {
   boxerId: string;
@@ -61,7 +63,11 @@ export function EventsTab({ boxerId }: Props) {
       weightDate: boxer.weightDate,
       nutrition: boxer.nutrition,
     };
-    return raw.map((l) => applyWeightGateToListing(l, body, gameDate));
+    const rest = fightRestBlock(boxer, gameDate);
+    return raw.map((l) => {
+      const gated = applyWeightGateToListing(l, body, gameDate);
+      return rest && !gated.locked ? { ...gated, locked: true, lockReason: rest } : gated;
+    });
   }, [boxer, field, gameDate]);
 
   if (!boxer) {
@@ -116,6 +122,7 @@ export function EventsTab({ boxerId }: Props) {
           aparecen, aunque estén bloqueados. Si no das el peso a tiempo, la
           inscripción se bloquea con el motivo.
         </p>
+        <FightRestNote boxer={boxer} gameDate={gameDate} className="mt-2" />
       </header>
 
       {notice && (

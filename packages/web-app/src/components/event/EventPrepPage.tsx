@@ -3,6 +3,7 @@ import { weighStatus, weighStatusText } from "../../data/nutritionLabels";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import { fightIndexOfEvent } from "@boxing-manager/sim-core/tutorial";
+import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
 import { RoundPreparation } from "../preparation/RoundPreparation";
 import {
   availableStylesFor,
@@ -173,6 +174,9 @@ export function EventPrepPage() {
 
   const daysLeft = daysBetween(gameDate, event.date);
   const weigh = !event.weighIn ? weighStatus(player, event, gameDate) : null;
+  const restBlock = fightIndex
+    ? null
+    : fightRestBlock(player, event.date > gameDate ? event.date : gameDate);
 
   return (
     <>
@@ -221,6 +225,14 @@ export function EventPrepPage() {
           a esa hora para pelear.
         </aside>
       )}
+      {restBlock && (
+        <aside
+          className="mb-4 rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-sm"
+          data-testid="prep-fight-rest"
+        >
+          {restBlock}
+        </aside>
+      )}
       {weigh && weigh.limitKg !== null && (
         <aside
           className={`mb-4 flex items-center justify-between gap-3 rounded-md border p-3 ${
@@ -246,8 +258,8 @@ export function EventPrepPage() {
             plansByRound: confirmed.plansByRound,
             comboSlot: confirmed.comboSlot ?? null,
           };
-          if (!ready) {
-            // Future date/time: keep the plan scheduled; do not enter the fight.
+          if (!ready || restBlock) {
+            // Future date/time or boxer resting: keep the plan; do not enter the fight.
             updateEvent(event.id, {
               status: "prep",
               preparation,

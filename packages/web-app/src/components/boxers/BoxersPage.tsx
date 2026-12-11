@@ -11,6 +11,7 @@ import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
 import { EventsTab } from "./EventsTab";
+import { FightRestNote } from "./FightRestNote";
 
 type Tab = "plantilla" | "eventos";
 
@@ -231,6 +232,7 @@ export function BoxersPage() {
                         FUE {Math.floor(b.fuerza)} · AGI {Math.floor(b.agilidad)} · VIT{" "}
                         {Math.floor(b.vitalidad)}
                       </p>
+                      <FightRestNote boxer={b} gameDate={gameDate} className="mt-1" />
                     </div>
                   </div>
                   <Link

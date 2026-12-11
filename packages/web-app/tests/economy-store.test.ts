@@ -283,7 +283,8 @@ describe("premio, patrocinio y sueldo de la pelea", () => {
     const win = fight(b.id, "2026-03-04");
     useManagerStore.getState().finishEvent(win.id, { outcome: "win", summary: "", finishedAt: "x" });
     const winPrize = useManagerStore.getState().getEvent(win.id)!.result!.economy!.prize.amount;
-    const loss = fight(b.id, "2026-03-06");
+    passDays(3);
+    const loss = fight(b.id, "2026-03-08");
     useManagerStore.getState().finishEvent(loss.id, { outcome: "loss", summary: "", finishedAt: "x" });
     const eco = useManagerStore.getState().getEvent(loss.id)!.result!.economy!;
     expect(eco.prize.amount).toBeGreaterThan(0);

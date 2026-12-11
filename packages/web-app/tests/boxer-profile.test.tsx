@@ -206,6 +206,7 @@ describe("historial de peleas", () => {
   it("lista rival, resultado, método, round, fecha, premio y popularidad", () => {
     const b = setup();
     const first = playFight(b.id, "2026-03-05");
+    for (let i = 0; i < 3; i++) state().advanceToNextDay();
     const second = playFight(b.id, "2026-03-20");
     const history = boxerFightHistory(state().events, state().boxers, b.id);
     expect(history.map((h) => h.eventId)).toEqual([second.id, first.id]);
