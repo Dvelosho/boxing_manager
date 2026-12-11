@@ -102,7 +102,7 @@
     "fight1PrepIntro": "Excelente, ahora tendrás la preparación para tu primera pelea, elige los movimientos que quieres utilizar en cada round.",
     "fight2PrepIntro": "Pelea 2: ahora puedes editar más. Usa 4 golpes ofensivos (jab, cross, gancho y uppercut) y 2 defensivos, elige un combo y, en cada round, la táctica, la guardia y el % de uso de cada golpe.",
     "roundEditStepPick": "Paso 1: elige tus golpes en el round 1. Se copian a todos los rounds.",
-    "roundEditStepReview": "Paso 2: pasa al round 2 o 3 con las flechas y cambia un golpe. Ese cambio solo afecta a ese round.",
+    "roundEditStepReview": "Paso 2: toca R2 o R3 y cambia un golpe. Ese cambio solo afecta a ese round.",
     "roundEditStepDone": "¡Bien! Ese round ya tiene su propio plan. Revisa los demás o confirma la pelea.",
     "unlockLaterHint": "se desbloquea después",
     "trainAnimPlaceholder": "Animación de entrenamiento: próximamente."

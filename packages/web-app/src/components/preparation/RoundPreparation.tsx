@@ -630,86 +630,6 @@ export function RoundPreparation({ onConfirm }: Props) {
           </button>
         </div>
 
-        {guideStep && (
-          <aside
-            className="rounded-md border border-amber-400/40 bg-amber-500/15 p-3 text-sm"
-            data-testid="tutorial-round-edit-guide"
-            data-step={guideStep}
-            role="status"
-          >
-            {ROUND_EDIT_COPY[guideStep]}
-          </aside>
-        )}
-
-        <div className="flex flex-col gap-2" data-testid="round-moves-panel">
-          <div
-            className="flex gap-2 overflow-x-auto pb-1"
-            role="group"
-            aria-label="Rounds"
-            data-testid="round-chips"
-          >
-            {roundNumbers.map((r) => {
-              const own = roundOwn(r);
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRound(r)}
-                  aria-pressed={r === round}
-                  className={`flex min-h-touch min-w-[64px] shrink-0 flex-col items-center justify-center rounded-md border px-2 py-1 text-xs ${
-                    r === round
-                      ? "border-brand bg-brand/20"
-                      : "border-white/15 bg-black/20"
-                  }`}
-                  data-testid={`round-chip-${r}`}
-                  data-own={own ? "true" : "false"}
-                >
-                  <span className="font-display text-sm">R{r}</span>
-                  <span
-                    className={`text-[10px] ${own ? "text-amber-200" : "text-[var(--color-muted)]"}`}
-                  >
-                    {r === 1 ? "Base" : own ? "Propio" : "Igual a R1"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p
-            className="text-xs text-[var(--color-muted)]"
-            data-testid="round-moves-status"
-          >
-            {round === 1
-              ? totalRounds > 1
-                ? "Los golpes del round 1 se copian a los rounds que no edites por separado."
-                : "Elige los golpes de este round."
-              : currentOwn
-                ? `El round ${round} tiene sus propios golpes.`
-                : `El round ${round} usa los golpes del round 1. Si cambias uno aquí, solo cambia este round.`}
-          </p>
-          {totalRounds > 1 && (
-            <div className="flex flex-wrap gap-2">
-              {currentOwn && (
-                <Button
-                  variant="secondary"
-                  className="!min-h-touch text-xs"
-                  onClick={resetRoundToFirst}
-                  data-testid="reset-round-to-first"
-                >
-                  Igualar al round 1
-                </Button>
-              )}
-              <Button
-                variant="secondary"
-                className="!min-h-touch text-xs"
-                onClick={copyMovesToAllRounds}
-                data-testid="copy-moves-all-rounds"
-              >
-                Copiar golpes a todos los rounds
-              </Button>
-            </div>
-          )}
-        </div>
-
         <div className="flex flex-col gap-4">
           <OptionGrid
             label="Táctica"
@@ -807,6 +727,86 @@ export function RoundPreparation({ onConfirm }: Props) {
             </p>
           </div>
         )}
+
+        {guideStep && (
+          <aside
+            className="rounded-md border border-amber-400/40 bg-amber-500/15 p-3 text-sm"
+            data-testid="tutorial-round-edit-guide"
+            data-step={guideStep}
+            role="status"
+          >
+            {ROUND_EDIT_COPY[guideStep]}
+          </aside>
+        )}
+
+        <div className="flex flex-col gap-2" data-testid="round-moves-panel">
+          <div
+            className="flex gap-2 overflow-x-auto pb-1"
+            role="group"
+            aria-label="Rounds"
+            data-testid="round-chips"
+          >
+            {roundNumbers.map((r) => {
+              const own = roundOwn(r);
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setRound(r)}
+                  aria-pressed={r === round}
+                  className={`flex min-h-touch min-w-[64px] shrink-0 flex-col items-center justify-center rounded-md border px-2 py-1 text-xs ${
+                    r === round
+                      ? "border-brand bg-brand/20"
+                      : "border-white/15 bg-black/20"
+                  } ${guideStep === "review" && r === 2 && round === 1 ? "animate-pulse border-amber-400" : ""}`}
+                  data-testid={`round-chip-${r}`}
+                  data-own={own ? "true" : "false"}
+                >
+                  <span className="font-display text-sm">R{r}</span>
+                  <span
+                    className={`text-[10px] ${own ? "text-amber-200" : "text-[var(--color-muted)]"}`}
+                  >
+                    {r === 1 ? "Base" : own ? "Propio" : "Igual a R1"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p
+            className="text-xs text-[var(--color-muted)]"
+            data-testid="round-moves-status"
+          >
+            {round === 1
+              ? totalRounds > 1
+                ? "Los golpes del round 1 se copian a los rounds que no edites por separado."
+                : "Elige los golpes de este round."
+              : currentOwn
+                ? `El round ${round} tiene sus propios golpes.`
+                : `El round ${round} usa los golpes del round 1. Si cambias uno aquí, solo cambia este round.`}
+          </p>
+          {totalRounds > 1 && (
+            <div className="flex flex-wrap gap-2">
+              {currentOwn && (
+                <Button
+                  variant="secondary"
+                  className="!min-h-touch text-xs"
+                  onClick={resetRoundToFirst}
+                  data-testid="reset-round-to-first"
+                >
+                  Igualar al round 1
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                className="!min-h-touch text-xs"
+                onClick={copyMovesToAllRounds}
+                data-testid="copy-moves-all-rounds"
+              >
+                Copiar golpes a todos los rounds
+              </Button>
+            </div>
+          )}
+        </div>
 
         <div>
           <h2 className="mb-2 font-display text-base tracking-wide">
