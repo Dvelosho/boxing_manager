@@ -25,6 +25,8 @@ type Props = {
   fightEventId: string | null;
   /** Extra plan days waiting for Dev / pass day. */
   scheduledDays?: number;
+  /** Offered when the next day can still take training. */
+  onNextDay?: () => void;
   onAgain: () => void;
 };
 
@@ -80,6 +82,7 @@ export function TrainingSummary({
   food,
   fightEventId,
   scheduledDays = 0,
+  onNextDay,
   onAgain,
 }: Props) {
   const skills = Object.entries(report.skills);
@@ -111,8 +114,8 @@ export function TrainingSummary({
             data-testid="training-scheduled"
           >
             Quedan {scheduledDays}{" "}
-            {scheduledDays === 1 ? "día agendado" : "días agendados"} para cuando
-            pases el día (Dev). El reloj no avanzó.
+            {scheduledDays === 1 ? "día programado" : "días programados"} en el
+            calendario: se aplican cuando llegue cada día. El reloj no avanzó.
           </p>
         )}
         {report.cost > 0 && (
@@ -330,8 +333,13 @@ export function TrainingSummary({
             Ir a la preparación de la pelea
           </Link>
         )}
+        {onNextDay && (
+          <Button onClick={onNextDay} data-testid="train-add-next-day">
+            Agregar entrenamiento para el día siguiente
+          </Button>
+        )}
         <Button variant="secondary" onClick={onAgain}>
-          Planificar más días
+          Volver al calendario
         </Button>
         <Link
           to="/"

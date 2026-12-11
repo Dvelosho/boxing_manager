@@ -13,6 +13,7 @@ import { MailPage } from "../src/components/mail/MailPage";
 import { OjeadorPage } from "../src/components/scout/OjeadorPage";
 import { useManagerStore } from "../src/stores/managerStore";
 import { formatMoney } from "../src/data/economyLabels";
+import { openSlot } from "./helpers/training";
 
 const START = "2026-03-02";
 
@@ -248,8 +249,10 @@ describe("Entrenamiento con deuda", () => {
     expect(within(screen.getByTestId("train-economy")).getByTestId("cash")).toHaveTextContent(
       "-$300",
     );
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "movimientos");
     expect(screen.getByTestId("session-sparring")).toBeDisabled();
+    await user.click(screen.getByTestId("session-back-categories"));
+    await user.click(screen.getByTestId("train-category-stats"));
     await user.click(screen.getByTestId("session-cuerda"));
     await user.click(screen.getByTestId("confirm-training"));
     expect(screen.getByTestId("confirm-total")).toHaveTextContent("Gratis");

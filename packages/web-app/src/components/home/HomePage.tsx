@@ -23,7 +23,7 @@ export function HomePage() {
   const gameDate = useManagerStore((s) => s.gameDate);
   const gameTime = useManagerStore((s) => s.gameTime);
   const dayLog = useManagerStore((s) => s.dayLog);
-  const pendingTraining = useManagerStore((s) => s.pendingTraining);
+  const trainingSchedule = useManagerStore((s) => s.trainingSchedule);
   const mailbox = useManagerStore((s) => s.mailbox);
   const story = useManagerStore((s) => s.story);
   const tutorial = useManagerStore((s) => s.tutorial);
@@ -63,7 +63,7 @@ export function HomePage() {
     missions: scouting.missions,
     story,
     dayLog,
-    pendingTraining,
+    trainingSchedule,
     roster,
     tutorialActive:
       tutorial.status === "active" || tutorial.status === "offered",

@@ -24,6 +24,12 @@ import {
 } from "../../data/trainingLabels";
 import { formatMoney, percentText } from "../../data/economyLabels";
 import { percent } from "../../data/staffLabels";
+import {
+  categoryTargets,
+  TRAINING_CATEGORIES,
+  trainingCategory,
+  type TrainingCategoryId,
+} from "../../data/trainingCategories";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 
@@ -135,25 +141,45 @@ export function SessionPicker({
   onClose,
   onPick,
 }: Props) {
+  const [categoryId, setCategoryId] = useState<TrainingCategoryId | null>(
+    null,
+  );
   const [type, setType] = useState<SessionTypeId | null>(null);
 
   useEffect(() => {
-    if (open) setType(null);
+    if (open) {
+      setCategoryId(null);
+      setType(null);
+    }
   }, [open]);
 
-  const types = useMemo(() => listSessionTypes(), []);
+  const category = categoryId ? trainingCategory(categoryId) : null;
+  const allTypes = useMemo(() => listSessionTypes(), []);
+  const types = useMemo(
+    () =>
+      category
+        ? category.types.map((id) => allTypes.find((t) => t.id === id)!)
+        : [],
+    [allTypes, category],
+  );
   const options = useMemo(
-    () => (type ? sessionTargetOptions(profile, type) : []),
-    [profile, type],
+    () =>
+      type && category
+        ? categoryTargets(category, sessionTargetOptions(profile, type))
+        : [],
+    [profile, type, category],
   );
   const typeBonus = useMemo(
     () => (type ? resolveSessionBonus(bonuses, type) : null),
     [bonuses, type],
   );
-  const def = type ? types.find((t) => t.id === type)?.def : undefined;
+  const def = type ? allTypes.find((t) => t.id === type)?.def : undefined;
 
   function chooseType(id: SessionTypeId, target: string) {
-    if (target === "none") {
+    const targets = category
+      ? categoryTargets(category, sessionTargetOptions(profile, id))
+      : [];
+    if (target === "none" || (target === "optional" && targets.length === 0)) {
       onPick({ type: id });
       return;
     }
@@ -167,11 +193,60 @@ export function SessionPicker({
   return (
     <Modal
       open={open}
-      title={type && def ? def.label : title}
+      title={type && def ? def.label : category ? category.label : title}
       onClose={onClose}
     >
-      {!type && (
+      {!category && (
+        <div className="flex flex-col gap-2" data-testid="session-categories">
+          <p className="text-xs text-[var(--color-muted)]">
+            ¿Qué quieres mejorar?
+          </p>
+          {TRAINING_CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              data-testid={`train-category-${c.id}`}
+              onClick={() => setCategoryId(c.id)}
+              className="flex min-h-[56px] flex-col items-start justify-center rounded-md border border-white/15 bg-white/5 px-3 py-2 text-left active:bg-white/10"
+            >
+              <span className="text-sm font-semibold">{c.label}</span>
+              <span className="text-xs text-[var(--color-muted)]">
+                {c.description}
+              </span>
+            </button>
+          ))}
+          <button
+            type="button"
+            data-testid="session-descanso"
+            onClick={() => onPick({ type: "descanso" })}
+            className="flex min-h-[48px] items-center justify-between rounded-md border border-dashed border-white/20 px-3 py-2 text-left text-sm"
+          >
+            <span>Descanso (recuperación, sin subida)</span>
+            <span className="text-xs font-semibold">Gratis</span>
+          </button>
+          {current && (
+            <Button
+              variant="ghost"
+              className="mt-1 text-red-300"
+              onClick={() => onPick(null)}
+              data-testid="session-remove"
+            >
+              Quitar sesión
+            </Button>
+          )}
+        </div>
+      )}
+
+      {category && !type && (
         <div className="flex flex-col gap-2" data-testid="session-types">
+          <button
+            type="button"
+            className="self-start text-sm text-brand-light underline"
+            onClick={() => setCategoryId(null)}
+            data-testid="session-back-categories"
+          >
+            ← Categorías
+          </button>
           <p className="text-xs text-[var(--color-muted)]" data-testid="picker-balance">
             Saldo disponible: {formatMoney(Math.max(0, available))}
           </p>
@@ -241,15 +316,6 @@ export function SessionPicker({
               </button>
             );
           })}
-          {current && (
-            <Button
-              variant="ghost"
-              className="mt-1 text-red-300"
-              onClick={() => onPick(null)}
-            >
-              Quitar sesión
-            </Button>
-          )}
         </div>
       )}
 
@@ -260,7 +326,7 @@ export function SessionPicker({
             className="self-start text-sm text-brand-light underline"
             onClick={() => setType(null)}
           >
-            ← Tipo de sesión
+            ← Ejercicios
           </button>
           <p className="text-xs text-[var(--color-muted)]">{def.description}</p>
           {def.target === "optional" && (

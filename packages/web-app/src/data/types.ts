@@ -14,7 +14,10 @@ import type {
   BoxerInjury,
   StoryState,
 } from "@boxing-manager/sim-core/storyEvents";
-import type { TrainingDay } from "@boxing-manager/sim-core/training";
+import type {
+  TrainingDay,
+  TrainingSession,
+} from "@boxing-manager/sim-core/training";
 import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
 import type { BoxerFaceSpec } from "./boxerFaces";
 
@@ -257,7 +260,17 @@ export type DayLogEntry = {
   training: DayLogBoxerEntry[];
 };
 
-/** Remaining multi-day training plan waiting for future game dates. */
+/** Training of one boxer for one future game date (max 2 sessions). */
+export type ScheduledTraining = {
+  boxerId: string;
+  /** Game date (YYYY-MM-DD) the sessions resolve on. */
+  gameDate: string;
+  sessions: TrainingSession[];
+  /** Cash charged when it was scheduled; refunded if it is cancelled or skipped. */
+  paid: number;
+};
+
+/** Legacy multi-day plan (saves before the per-day calendar); read-only. */
 export type PendingTrainingPlan = {
   boxerId: string;
   /** Remaining agenda days; index 0 applies on `nextDate`. */
@@ -321,8 +334,10 @@ export type ManagerSnapshot = {
   gameTime?: string;
   /** Past-day training reports for the home calendar strip. */
   dayLog?: DayLogEntry[];
-  /** Multi-day training plans waiting for future dates. */
+  /** Legacy multi-day plans; migrated to `trainingSchedule` on load. */
   pendingTraining?: PendingTrainingPlan[];
+  /** Training scheduled per boxer and game date. */
+  trainingSchedule?: ScheduledTraining[];
   /**
    * Manager's cash, gym level, slots, popularity and weekly finances. `gym`
    * holds the gym's identity (name, city). Missing in saves made before it:
