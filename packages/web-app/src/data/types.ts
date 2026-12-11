@@ -48,6 +48,10 @@ export type ManagerGym = {
   countryId?: string | null;
   /** City catalog id when created via dropdowns. */
   cityId?: string | null;
+  /** Region label (official list or free text); null in saves without region. */
+  region?: string | null;
+  /** Region catalog id when the country has official region data. */
+  regionId?: string | null;
   /** Placeholder path, remote URL, or flattened preview; optional. */
   logoUrl: string | null;
   /** Layered logo composer state. */

@@ -3,13 +3,10 @@
  */
 import type { TrainBoxerReport, TrainDeltaLine } from "@boxing-manager/sim-core/mail";
 import type { DayLogBoxerEntry } from "./types";
+import { officialTimezone } from "./gymLocations";
 
-/** IANA timezone inferred from country + city catalog ids. */
+/** IANA timezone for catalog cities of countries without official region data. */
 const CITY_TIMEZONES: Record<string, string> = {
-  "CL:santiago": "America/Santiago",
-  "CL:valparaiso": "America/Santiago",
-  "CL:concepcion": "America/Santiago",
-  "CL:antofagasta": "America/Santiago",
   "AR:buenos-aires": "America/Argentina/Buenos_Aires",
   "AR:cordoba": "America/Argentina/Cordoba",
   "AR:rosario": "America/Argentina/Buenos_Aires",
@@ -57,6 +54,8 @@ export function timezoneFromLocation(
   countryId: string | null | undefined,
   cityId: string | null | undefined,
 ): string | null {
+  const official = officialTimezone(countryId, cityId);
+  if (official) return official;
   if (countryId && cityId) {
     const hit = CITY_TIMEZONES[`${countryId}:${cityId}`];
     if (hit) return hit;
