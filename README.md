@@ -69,9 +69,15 @@ pnpm balance    # 10 000 seeded fights → tools/balance-harness/output/balance-
 
 Per package: `pnpm test:sim-core`, `pnpm test:web`, `pnpm test:balance`.
 
+## Branches
+
+- `developer` is the working branch: open feature PRs against `developer`.
+- `main` holds releases: to ship a version, open a PR `developer` → `main`.
+- Pushing to `main` deploys to Firebase Hosting ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)); `developer` never deploys.
+
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on push to `main` (old runs of the same PR are cancelled):
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests and pushes targeting `developer` or `main` (old runs of the same PR are cancelled):
 
 - `check` (Node 22): `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
 - `test-node-26`: `pnpm test` on Node 26 (catches Node 25+ differences such as the `localStorage` global).
