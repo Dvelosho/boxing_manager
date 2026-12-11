@@ -6,7 +6,6 @@
     "subject": "Bienvenido al circuito",
     "body": "Este es tu buzón: aquí llegan ofertas, informes y avisos del gym. Lee cada correo con calma. Hoy te guiamos en tu primera pelea: preparación, entrenamiento y táctica. Puedes saltar el tutorial cuando quieras."
   },
-  "intro": "En la preparación eliges golpes por asalto. En esta pelea: 2 ofensivos y 1 defensivo (tú eliges cuáles). Combo y táctica se ven pero están bloqueados: se desbloquean después. La táctica queda fija en defensiva.",
   "managerTalk": "Esta es tu primera pelea profesional. Entra con jab y recto, mantén la guardia y escucha el plan. El rival es parejo; cuidamos el resultado para que aprendas el flujo.",
   "postFight1": "Bien. Antes de la próxima pelea arma un plan de entrenamiento normal. Suben stats, pero el calendario del save no avanza (burbuja del tutorial).",
   "prizes": {
@@ -77,7 +76,7 @@
     "headerMailTip": "Tienes un correo. Abre el buzón para seguir.",
     "inboxExplain": "La bandeja junta lo importante del gym. Empieza por el correo del tutorial.",
     "gymCreateTip": "Tu gym es la base: nombre, ciudad y logo. Después creas tu primer boxeador.",
-    "boxerCreateTip": "Reparte FUE, AGI y VIT. Los básicos y la esquiva parten en 20; el resto se entrena.",
+    "boxerCreateTip": "Reparte tus puntos para mejorar Fuerza, Agilidad y Vitalidad.",
     "mailStepTip": "Abre y lee el correo: aceptarlo agenda tu primera pelea del tutorial.",
     "afterFight1": "Buena pelea. Arma un plan de entrenamiento; el tiempo del save no avanza.",
     "trainingExplain": "El entrenamiento se agrega por día en el calendario. Toca una sesión de hoy, elige qué mejorar (estadísticas base, movimientos o guardia) y luego el ejercicio. Al aplicar suben stats, pero el calendario del save no avanza. Después sigues a la pelea 2.",
@@ -100,6 +99,11 @@
     "slotPercentsExplain": "Porcentajes por golpe: repartes con qué frecuencia se usa cada movimiento en el asalto (ofensivos suman 100%, defensivos otro 100%). Más % en golpes fuertes gasta más energía; puedes bajar el ritmo al round siguiente.",
     "fight1SlotsHint": "Pelea 1: 2 slots ofensivos y 1 defensivo. Combo, táctica y porcentajes visibles pero bloqueados o fijos.",
     "fight2SlotsHint": "Pelea 2: 4 ofensivos + 2 defensivos + 1 combo. Elige táctica y porcentajes por asalto.",
+    "fight1PrepIntro": "Excelente, ahora tendrás la preparación para tu primera pelea, elige los movimientos que quieres utilizar en cada round.",
+    "fight2PrepIntro": "Pelea 2: ahora puedes editar más. Usa 4 golpes ofensivos (jab, cross, gancho y uppercut) y 2 defensivos, elige un combo y, en cada round, la táctica, la guardia y el % de uso de cada golpe.",
+    "roundEditStepPick": "Paso 1: elige tus golpes en el round 1. Se copian a todos los rounds.",
+    "roundEditStepReview": "Paso 2: pasa al round 2 o 3 con las flechas y cambia un golpe. Ese cambio solo afecta a ese round.",
+    "roundEditStepDone": "¡Bien! Ese round ya tiene su propio plan. Revisa los demás o confirma la pelea.",
     "unlockLaterHint": "se desbloquea después",
     "trainAnimPlaceholder": "Animación de entrenamiento: próximamente."
   }

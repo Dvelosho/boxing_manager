@@ -86,6 +86,10 @@ function renderForm(initial = "/boxeadores/nuevo") {
         <Route element={<ProtectedRoute requireGym />}>
           <Route path="/boxeadores/nuevo" element={<BoxerFormPage />} />
           <Route path="/boxeadores/:id" element={<RosterStub />} />
+          <Route
+            path="/boxeadores/:id/perfil"
+            element={<div data-testid="profile-stub">perfil</div>}
+          />
           <Route path="/boxeadores" element={<RosterStub />} />
           <Route path="/" element={<HomeStub />} />
           <Route path="/correo" element={<MailStub />} />
@@ -178,9 +182,11 @@ describe("BoxerFormPage create redesign", () => {
       "href",
       "/correo",
     );
-    expect(screen.getByTestId("boxer-create-to-profile")).toBeInTheDocument();
-
     const boxer = useManagerStore.getState().roster()[0]!;
+    const toProfile = screen.getByTestId("boxer-create-to-profile");
+    expect(toProfile).toHaveTextContent("Ver boxeador");
+    expect(toProfile).toHaveAttribute("href", `/boxeadores/${boxer.id}/perfil`);
+
     expect(boxer.weightClass).toBe("welter");
     expect(boxer.age).toBe(20);
     expect(boxer.heightCm).toBe(175);
@@ -197,6 +203,9 @@ describe("BoxerFormPage create redesign", () => {
     expect(useManagerStore.getState().tutorial.chosenMoves.sort()).toEqual(
       CREATE_MOVES.map((m) => m.id).sort(),
     );
+
+    await user.click(toProfile);
+    expect(screen.getByTestId("profile-stub")).toBeInTheDocument();
   });
 
   it("persiste 4 golpes + esquiva en 20 sin pickers", async () => {

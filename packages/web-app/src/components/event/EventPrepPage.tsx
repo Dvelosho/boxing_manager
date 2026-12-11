@@ -73,7 +73,9 @@ function tutorialOptsFor(
         chosenMoves.length > 0
           ? [...chosenMoves]
           : [...tutorialConfig.basicMoves].slice(0, 2),
-      introHint: `${tutorialConfig.copy.fight1SlotsHint} ${tutorialConfig.intro}`,
+      introHint: tutorialConfig.copy.fight1SlotsHint,
+      popupBody: tutorialConfig.copy.fight1PrepIntro,
+      guidedRoundEdit: true,
       comboHint: tutorialConfig.copy.comboSlotHint,
       tacticHint: tutorialConfig.copy.tacticLockedHint,
       percentsHint: null,
@@ -89,7 +91,8 @@ function tutorialOptsFor(
     activeDefenseSlots: tutorialConfig.fight2ActiveDefenseSlots,
     comboSlotEnabled: true,
     visibleMoveIds: [...tutorialConfig.basicMoves],
-    introHint: tutorialConfig.copy.fight2SlotsHint,
+    introHint: tutorialConfig.copy.fight2PrepIntro,
+    popupBody: tutorialConfig.copy.fight2PrepIntro,
     comboHint: tutorialConfig.copy.comboUnlockedHint,
     tacticHint: tutorialConfig.copy.tacticRpsExplain,
     percentsHint: tutorialConfig.copy.slotPercentsExplain,

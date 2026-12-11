@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 import { HUD } from "./HUD";
 import { Button } from "../common/Button";
@@ -42,6 +42,9 @@ type Props = {
    * manual Play tap.
    */
   autoPlay?: boolean;
+  /** Face shown in the HUD next to each fighter's name. */
+  fighterAPortrait?: ReactNode;
+  fighterBPortrait?: ReactNode;
 };
 
 const SPEEDS: readonly PlaybackSpeed[] = PLAYBACK_SPEEDS;
@@ -76,6 +79,8 @@ export function MatchPlayer({
   fighterBName = "Rival",
   totalRounds,
   autoPlay = false,
+  fighterAPortrait,
+  fighterBPortrait,
 }: Props) {
   const { playing, speed, seekIndex, currentEvent, progress, rest, skipRest, skipToNextRound, skipToFightEnd, down, slowMo } =
     useMatch(eventLog, onComplete);
@@ -200,7 +205,7 @@ export function MatchPlayer({
         fighterBName={fighterBName}
       />
 
-      <HUD hud={hud} />
+      <HUD hud={hud} portraitA={fighterAPortrait} portraitB={fighterBPortrait} />
 
       <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
         <Button

@@ -1,5 +1,5 @@
 import { foodSpent } from "./helpers/food";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ import { boutInputFor, fightEventResult, fightReplay } from "../src/data/fightSe
 import type { ManagerEvent } from "../src/data/types";
 import { useManagerStore } from "../src/stores/managerStore";
 import { useMatchStore } from "../src/stores/matchStore";
+import { faceKey, resolveBoxerFace } from "../src/data/boxerFaces";
 import { summarizeBout, type FightSummary } from "../src/utils/fightPlayback";
 
 vi.mock("../src/render/PixiRenderer", () => ({
@@ -244,6 +245,16 @@ describe("páginas de prep y pelea con la simulación real", () => {
       screen.getByTestId("fight-intro-skip").click();
     });
     expect(screen.getByTestId("hud-side-blue")).toHaveTextContent("Leo Díaz");
+    const hudFace = within(screen.getByTestId("hud-side-blue")).getByTestId(
+      "fight-hud-player-face",
+    );
+    expect(hudFace).toHaveAttribute(
+      "data-face-id",
+      faceKey(resolveBoxerFace(boxerNow(b.id))),
+    );
+    expect(
+      within(screen.getByTestId("hud-side-red")).queryByTestId("fight-hud-player-face"),
+    ).toBeNull();
     const log = useMatchStore.getState().eventLog;
     expect(log[log.length - 1]?.type).toBe("match_end");
     act(() => {

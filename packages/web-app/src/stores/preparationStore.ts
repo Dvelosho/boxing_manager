@@ -142,6 +142,10 @@ export type PrepTutorialOpts = {
   /** Restrict offense picker to these move ids (fight 1 chosen / fight 2 basics). */
   visibleMoveIds: string[] | null;
   introHint: string | null;
+  /** Opening popup copy; falls back to the joined hints when absent. */
+  popupBody?: string | null;
+  /** Step-by-step guide for editing moves per round (fight 1). */
+  guidedRoundEdit?: boolean;
   /** Short copy explaining how guard/stance affect the sim. */
   guardStanceHint: string | null;
   /** Combo slot tutorial hint. */
@@ -181,6 +185,11 @@ type PreparationStore = {
   search: string;
   confirmed: ConfirmedPreparation | null;
   tutorial: PrepTutorialOpts | null;
+  /**
+   * Rounds (by key) whose moves were edited on their own. Move edits on round 1
+   * are copied to every round not listed here.
+   */
+  customRounds: Record<string, boolean>;
   /** Current round's plan (derived convenience). */
   plan: RoundPlan;
   setEvent: (eventType: MatchEventType, matchId?: string) => void;
@@ -224,8 +233,12 @@ type PreparationStore = {
   }) => void;
   /** Replace current round slots with a preset (keeps round; copies plan). */
   applyPreset: (preset: MovePreset) => void;
-  /** Clear all move slots + combo of the current round (postura/guardia kept). */
+  /** Clear move slots + combo of the current round (and rounds following round 1). */
   clearMoveSlots: () => void;
+  /** Copy the current round's moves + combo to every round (all follow round 1 again). */
+  copyMovesToAllRounds: () => void;
+  /** Drop the current round's own moves and follow round 1 again. */
+  resetRoundToFirst: () => void;
   /** Named presets available for "usar preset" (from the boxer profile). */
   availablePresets: MovePreset[];
   setAvailablePresets: (presets: MovePreset[]) => void;
@@ -237,6 +250,58 @@ function currentPlan(
   round: number,
 ): RoundPlan {
   return plansByRound[String(round)] ?? emptyRoundPlan();
+}
+
+const MOVE_KEYS = [...ROUND_PLAN_SLOT_KEYS, "combo"] as const;
+
+function movesOf(plan: RoundPlan): Partial<RoundPlan> {
+  const out: Partial<RoundPlan> = {};
+  for (const key of MOVE_KEYS) out[key] = plan[key] ?? null;
+  return out;
+}
+
+/** Round keys a move edit made on `round` writes to. */
+function moveEditTargets(
+  round: number,
+  plansByRound: Record<string, RoundPlan>,
+  customRounds: Record<string, boolean>,
+): string[] {
+  const key = String(round);
+  if (round !== 1) return [key];
+  return Object.keys(plansByRound).filter((k) => k === key || !customRounds[k]);
+}
+
+function markCustom(
+  customRounds: Record<string, boolean>,
+  round: number,
+): Record<string, boolean> {
+  return round === 1 ? customRounds : { ...customRounds, [String(round)]: true };
+}
+
+/** Apply a move patch to the given rounds; percents re-resolve per round. */
+function patchMoves(
+  plansByRound: Record<string, RoundPlan>,
+  targets: readonly string[],
+  patch: (prev: RoundPlan) => Partial<RoundPlan>,
+): Record<string, RoundPlan> {
+  const nextMap = { ...plansByRound };
+  for (const k of targets) {
+    const prev = plansByRound[k] ?? emptyRoundPlan();
+    nextMap[k] = withResolvedPercents({ ...prev, ...patch(prev) });
+  }
+  return nextMap;
+}
+
+/** True when a round's moves differ from round 1. */
+export function roundMovesDiffer(
+  plansByRound: Record<string, RoundPlan>,
+  round: number,
+): boolean {
+  if (round === 1) return false;
+  const base = plansByRound["1"];
+  const plan = plansByRound[String(round)];
+  if (!base || !plan) return false;
+  return MOVE_KEYS.some((k) => (base[k] ?? null) !== (plan[k] ?? null));
 }
 
 function isSlotInteractive(
@@ -271,18 +336,20 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   search: "",
   confirmed: null,
   tutorial: null,
+  customRounds: {},
   availablePresets: [],
 
   setComboSlot: (comboId) => {
-    const { tutorial, plansByRound, round } = get();
+    const { tutorial, plansByRound, round, customRounds } = get();
     if (tutorial && !tutorial.comboSlotEnabled) return;
-    // Apply preferred combo to every round so the bout uses it consistently.
-    const nextMap: Record<string, RoundPlan> = {};
-    for (const [k, plan] of Object.entries(plansByRound)) {
-      nextMap[k] = { ...plan, combo: comboId };
+    const targets = moveEditTargets(round, plansByRound, customRounds);
+    const nextMap = { ...plansByRound };
+    for (const k of targets) {
+      nextMap[k] = { ...(plansByRound[k] ?? emptyRoundPlan()), combo: comboId };
     }
     set({
       plansByRound: nextMap,
+      customRounds: markCustom(customRounds, round),
       plan: nextMap[String(round)] ?? emptyRoundPlan(),
     });
   },
@@ -296,6 +363,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       totalRounds,
       round: 1,
       plansByRound,
+      customRounds: {},
       plan: currentPlan(plansByRound, 1),
       confirmed: null,
     });
@@ -372,6 +440,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       plan,
       plansByRound,
       round,
+      customRounds,
       closeModal,
       setComboSlot,
     } = get();
@@ -383,16 +452,45 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
     if (!activeSlot || !activeSlotKind) return;
     const key = ROUND_PLAN_SLOT_KEYS[activeSlot - 1] as RoundPlanSlotKey;
     if (!canPlaceActionInSlot(plan, key, actionId)) return;
-    // Move slots are shared for the whole fight; percents stay per-round.
-    const nextMap: Record<string, RoundPlan> = {};
-    for (const [k, p] of Object.entries(plansByRound)) {
-      nextMap[k] = withResolvedPercents({ ...p, [key]: actionId });
-    }
+    const targets = moveEditTargets(round, plansByRound, customRounds).filter(
+      (k) => canPlaceActionInSlot(plansByRound[k] ?? emptyRoundPlan(), key, actionId),
+    );
+    const nextMap = patchMoves(plansByRound, targets, () => ({ [key]: actionId }));
     set({
       plansByRound: nextMap,
+      customRounds: markCustom(customRounds, round),
       plan: nextMap[String(round)] ?? emptyRoundPlan(),
     });
     closeModal();
+  },
+
+  copyMovesToAllRounds: () => {
+    const { plansByRound, round } = get();
+    const source = plansByRound[String(round)];
+    if (!source) return;
+    const moves = movesOf(source);
+    const nextMap = patchMoves(plansByRound, Object.keys(plansByRound), () => moves);
+    set({
+      plansByRound: nextMap,
+      customRounds: {},
+      plan: nextMap[String(round)] ?? emptyRoundPlan(),
+    });
+  },
+
+  resetRoundToFirst: () => {
+    const { plansByRound, round, customRounds } = get();
+    if (round === 1) return;
+    const base = plansByRound["1"];
+    if (!base) return;
+    const key = String(round);
+    const nextMap = patchMoves(plansByRound, [key], () => movesOf(base));
+    const nextCustom = { ...customRounds };
+    delete nextCustom[key];
+    set({
+      plansByRound: nextMap,
+      customRounds: nextCustom,
+      plan: nextMap[key] ?? emptyRoundPlan(),
+    });
   },
 
   setSlotPercent: (group, index, value) => {
@@ -447,7 +545,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   setAvailablePresets: (availablePresets) => set({ availablePresets }),
 
   applyPreset: (preset) => {
-    const { round, plansByRound, totalRounds, tutorial } = get();
+    const { round, plansByRound, totalRounds, tutorial, customRounds } = get();
     const built = withResolvedPercents({
       ...emptyRoundPlan(),
       ...preset.plan,
@@ -463,53 +561,41 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
         ? (tutorial.fixedTactic ?? "defensiva")
         : (preset.plan.tactica ?? "normal"),
     });
-    // Move slots + guard/combo sync to every round; percents only on current.
-    const nextMap: Record<string, RoundPlan> = {};
-    for (const [key, prev] of Object.entries(plansByRound)) {
-      if (key === String(round)) {
-        nextMap[key] = built;
-      } else {
-        nextMap[key] = withResolvedPercents({
-          ...prev,
-          slot1: built.slot1,
-          slot2: built.slot2,
-          slot3: built.slot3,
-          slot4: built.slot4,
-          slot5: built.slot5,
-          slot6: built.slot6,
-          slot7: built.slot7,
-          combo: built.combo,
-          postura: "orthodox",
-          guardia: built.guardia,
-        });
-      }
-    }
+    // Moves + guard follow the round-1 rule; percents only on the current round.
+    const current = String(round);
+    const others = moveEditTargets(round, plansByRound, customRounds).filter(
+      (k) => k !== current,
+    );
+    const nextMap = patchMoves(plansByRound, others, () => ({
+      ...movesOf(built),
+      postura: "orthodox",
+      guardia: built.guardia,
+    }));
+    nextMap[current] = built;
     set({
       plansByRound: nextMap,
+      customRounds: markCustom(customRounds, round),
       plan: built,
       totalRounds,
     });
   },
 
   clearMoveSlots: () => {
-    const { plansByRound, round } = get();
-    const nextMap: Record<string, RoundPlan> = {};
-    for (const [k, p] of Object.entries(plansByRound)) {
-      const cleared: RoundPlan = withResolvedPercents({
-        ...p,
-        slot1: null,
-        slot2: null,
-        slot3: null,
-        slot4: null,
-        slot5: null,
-        slot6: null,
-        slot7: null,
-        combo: null,
-      });
-      nextMap[k] = cleared;
-    }
+    const { plansByRound, round, customRounds } = get();
+    const targets = moveEditTargets(round, plansByRound, customRounds);
+    const nextMap = patchMoves(plansByRound, targets, () => ({
+      slot1: null,
+      slot2: null,
+      slot3: null,
+      slot4: null,
+      slot5: null,
+      slot6: null,
+      slot7: null,
+      combo: null,
+    }));
     set({
       plansByRound: nextMap,
+      customRounds: markCustom(customRounds, round),
       plan: nextMap[String(round)] ?? emptyRoundPlan(),
     });
   },
@@ -601,6 +687,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       search: "",
       confirmed: null,
       tutorial,
+      customRounds: {},
       availablePresets: [],
     });
   },
@@ -623,6 +710,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       search: "",
       confirmed: null,
       tutorial: null,
+      customRounds: {},
       availablePresets: [],
     });
   },

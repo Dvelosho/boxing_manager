@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../common/Button";
 
 export type FightIntroBoxer = {
@@ -7,6 +7,8 @@ export type FightIntroBoxer = {
   /** Ranking / circuit label if any. */
   ranking?: string | null;
   corner: "azul" | "roja";
+  /** Face shown while the narrator presents this boxer. */
+  portrait?: ReactNode;
 };
 
 type Props = {
@@ -66,6 +68,9 @@ export function FightIntro({ player, rival, eventLabel, onDone }: Props) {
             ? `El ring se prepara para ${eventLabel}.`
             : "Vista lejana del ring. El público espera.";
 
+  const presented =
+    phase === "narrator-a" ? player : phase === "narrator-b" ? rival : null;
+
   return (
     <section
       className="relative flex min-h-[70vh] flex-col overflow-hidden rounded-md border border-white/10 bg-[#0a0c12]"
@@ -92,6 +97,16 @@ export function FightIntro({ player, rival, eventLabel, onDone }: Props) {
         <div className="h-24 w-56 rounded-[40%] border-2 border-white/25 bg-white/5 shadow-[0_0_40px_rgba(255,200,120,0.15)] sm:h-28 sm:w-72" />
         <div className="mx-auto mt-[-0.35rem] h-2 w-40 rounded-full bg-white/20 sm:w-52" />
       </div>
+
+      {presented?.portrait ? (
+        <div
+          className="relative z-10 mx-auto mt-10 flex flex-col items-center gap-2"
+          data-testid="fight-intro-portrait"
+          data-corner={presented.corner}
+        >
+          {presented.portrait}
+        </div>
+      ) : null}
 
       <div className="relative z-10 mt-auto flex flex-col gap-3 p-4 pb-6">
         <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">Narrador</p>

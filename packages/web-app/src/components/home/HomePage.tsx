@@ -1,6 +1,10 @@
+import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
-import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
+import {
+  tutorialConfig,
+  tutorialRouteAllowed,
+} from "@boxing-manager/sim-core/tutorial";
 import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { formatMoney } from "../../data/economyLabels";
@@ -14,6 +18,40 @@ import { useRoster } from "../../hooks/useRoster";
 import { Button } from "../common/Button";
 import { WeekCalendar } from "./WeekCalendar";
 import { EVENTS_PATH } from "../../data/navigation";
+
+/** Link that renders disabled while the tutorial keeps its target locked. */
+function LockableLink({
+  to,
+  locked,
+  className,
+  children,
+  testId,
+}: {
+  to: string;
+  locked: boolean;
+  className: string;
+  children: ReactNode;
+  testId?: string;
+}) {
+  if (locked) {
+    return (
+      <span
+        className={`${className} cursor-not-allowed opacity-40`}
+        title={tutorialConfig.copy.navLocked}
+        aria-disabled
+        data-testid={testId}
+        data-locked="true"
+      >
+        {children}
+      </span>
+    );
+  }
+  return (
+    <Link to={to} className={className} data-testid={testId}>
+      {children}
+    </Link>
+  );
+}
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -68,6 +106,7 @@ export function HomePage() {
     tutorialActive:
       tutorial.status === "active" || tutorial.status === "offered",
   });
+  const locked = (to: string) => !tutorialRouteAllowed(tutorial, to);
   const news = buildHomeNews({
     gameDate,
     gymId,
@@ -136,17 +175,18 @@ export function HomePage() {
                 : "Sin peleas programadas"}
             </p>
           </div>
-          <Link
+          <LockableLink
             to={
               nextFight
                 ? `/entrenamiento?boxeador=${nextFight.boxerId}&evento=${nextFight.id}`
                 : "/entrenamiento"
             }
+            locked={locked("/entrenamiento")}
             className="touch-target inline-flex shrink-0 items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
-            data-testid="home-train"
+            testId="home-train"
           >
             Entrenar
-          </Link>
+          </LockableLink>
         </div>
         <div className="mt-3">
           <WeekCalendar
@@ -159,63 +199,6 @@ export function HomePage() {
           />
         </div>
       </article>
-
-      <article
-        className="rounded-md border border-white/10 bg-gradient-to-br from-white/10 to-transparent p-4"
-        data-testid="home-news"
-      >
-        <h2 className="font-display text-lg">Noticias</h2>
-        <ul
-          className="mt-2 max-h-[11.5rem] flex flex-col divide-y divide-white/10 overflow-y-auto overscroll-contain sm:max-h-[14rem]"
-          data-testid="home-news-list"
-        >
-          {news.map((n) => (
-            <li key={n.id} className="py-2" data-testid={`home-news-item-${n.id}`}>
-              {n.href ? (
-                <Link to={n.href} className="block">
-                  <p className="text-sm font-semibold">{n.title}</p>
-                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{n.detail}</p>
-                </Link>
-              ) : (
-                <>
-                  <p className="text-sm font-semibold">{n.title}</p>
-                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{n.detail}</p>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      </article>
-
-      {gameOver && (
-        <article
-          className="rounded-md border border-red-400/50 bg-red-500/15 p-4"
-          data-testid="home-gameover"
-        >
-          <h2 className="font-display text-lg text-red-200">Game over</h2>
-          <p className="mt-2 text-sm">
-            {story.gameOverReason ??
-              "La caja volvió a negativo después del préstamo mafioso."}
-          </p>
-          <Link to="/correo" className="mt-3 inline-block text-sm font-semibold text-brand-light">
-            Ver el correo →
-          </Link>
-        </article>
-      )}
-
-      {mafiaActive && !gameOver && (
-        <Link
-          to="/correo"
-          className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
-          data-testid="home-mafia"
-        >
-          <p className="font-semibold">Préstamo mafioso activo</p>
-          <p className="mt-0.5 text-xs text-white/80">
-            Cobro {formatMoney(mafiaActive.amountDue)} · vence{" "}
-            {formatGameDate(mafiaActive.dueDate)} · paga o pelea desde el correo
-          </p>
-        </Link>
-      )}
 
       {tutorialMail && (
         <Link
@@ -350,6 +333,63 @@ export function HomePage() {
         </article>
       )}
 
+      <article
+        className="rounded-md border border-white/10 bg-gradient-to-br from-white/10 to-transparent p-4"
+        data-testid="home-news"
+      >
+        <h2 className="font-display text-lg">Noticias</h2>
+        <ul
+          className="mt-2 max-h-[11.5rem] flex flex-col divide-y divide-white/10 overflow-y-auto overscroll-contain sm:max-h-[14rem]"
+          data-testid="home-news-list"
+        >
+          {news.map((n) => (
+            <li key={n.id} className="py-2" data-testid={`home-news-item-${n.id}`}>
+              {n.href && !locked(n.href) ? (
+                <Link to={n.href} className="block">
+                  <p className="text-sm font-semibold">{n.title}</p>
+                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{n.detail}</p>
+                </Link>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold">{n.title}</p>
+                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">{n.detail}</p>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </article>
+
+      {gameOver && (
+        <article
+          className="rounded-md border border-red-400/50 bg-red-500/15 p-4"
+          data-testid="home-gameover"
+        >
+          <h2 className="font-display text-lg text-red-200">Game over</h2>
+          <p className="mt-2 text-sm">
+            {story.gameOverReason ??
+              "La caja volvió a negativo después del préstamo mafioso."}
+          </p>
+          <Link to="/correo" className="mt-3 inline-block text-sm font-semibold text-brand-light">
+            Ver el correo →
+          </Link>
+        </article>
+      )}
+
+      {mafiaActive && !gameOver && (
+        <Link
+          to="/correo"
+          className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
+          data-testid="home-mafia"
+        >
+          <p className="font-semibold">Préstamo mafioso activo</p>
+          <p className="mt-0.5 text-xs text-white/80">
+            Cobro {formatMoney(mafiaActive.amountDue)} · vence{" "}
+            {formatGameDate(mafiaActive.dueDate)} · paga o pelea desde el correo
+          </p>
+        </Link>
+      )}
+
       {(unreadMail.length > 0 || pendingOffers > 0) && (
         <Link
           to={unreadMail.length === 1 ? mailPath(unreadMail[0]!.id) : "/correo"}
@@ -370,10 +410,11 @@ export function HomePage() {
         </Link>
       )}
 
-      <Link
+      <LockableLink
         to="/ojeador"
+        locked={locked("/ojeador")}
         className="block rounded-md border border-white/10 p-3"
-        data-testid="home-scout"
+        testId="home-scout"
       >
         <p className="font-display text-lg">Ojeador</p>
         <p className="mt-0.5 text-xs text-[var(--color-muted)]">
@@ -385,16 +426,17 @@ export function HomePage() {
             : ""}
         </p>
         <p className="mt-1 text-sm font-semibold text-brand-light">Ir al ojeador →</p>
-      </Link>
+      </LockableLink>
 
       <div className="flex flex-col gap-2">
-        <Link
+        <LockableLink
           to={EVENTS_PATH}
+          locked={locked(EVENTS_PATH)}
           className="touch-target inline-flex w-full items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
-          data-testid="home-events"
+          testId="home-events"
         >
           Buscar eventos
-        </Link>
+        </LockableLink>
       </div>
 
       {events[0] && (
