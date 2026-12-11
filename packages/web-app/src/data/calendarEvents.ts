@@ -17,7 +17,7 @@ import {
 import type {
   DayLogEntry,
   ManagerEvent,
-  PendingTrainingPlan,
+  ScheduledTraining,
 } from "./types";
 import { dayLogItemCopy } from "./dayReports";
 import { formatGameDate } from "./trainingLabels";
@@ -100,7 +100,7 @@ function hasTrainingOnDate(
   boxerId: string,
   date: string,
   dayLog: readonly DayLogEntry[] | undefined,
-  pending: readonly PendingTrainingPlan[] | undefined,
+  schedule: readonly ScheduledTraining[] | undefined,
 ): boolean {
   const log = logFor(dayLog, date);
   if (
@@ -112,10 +112,8 @@ function hasTrainingOnDate(
   ) {
     return true;
   }
-  return (pending ?? []).some(
-    (p) =>
-      p.boxerId === boxerId &&
-      p.days.some((_, i) => addDays(p.nextDate, i) === date),
+  return (schedule ?? []).some(
+    (p) => p.boxerId === boxerId && p.gameDate === date,
   );
 }
 
@@ -135,11 +133,11 @@ export function boxerBusyOnDate(
   date: string,
   events: readonly ManagerEvent[],
   dayLog?: readonly DayLogEntry[],
-  pending?: readonly PendingTrainingPlan[],
+  schedule?: readonly ScheduledTraining[],
 ): boolean {
   if (injuryBlocksTraining(boxer.injury, date)) return true;
   if (hasFightOnDate(boxer.id, date, events)) return true;
-  if (hasTrainingOnDate(boxer.id, date, dayLog, pending)) return true;
+  if (hasTrainingOnDate(boxer.id, date, dayLog, schedule)) return true;
   return false;
 }
 
@@ -149,7 +147,7 @@ export type CalendarInput = {
   missions: readonly ScoutMission[];
   story: Pick<StoryState, "mafiaStatus" | "mafia">;
   dayLog?: readonly DayLogEntry[];
-  pendingTraining?: readonly PendingTrainingPlan[];
+  trainingSchedule?: readonly ScheduledTraining[];
   roster?: readonly CalendarBoxer[];
   /** Mark today with T while the tutorial time bubble is active. */
   tutorialActive?: boolean;
@@ -241,6 +239,20 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
       }
     }
 
+    if (!isPast) {
+      for (const entry of input.trainingSchedule ?? []) {
+        if (entry.gameDate !== date) continue;
+        const name = roster.find((b) => b.id === entry.boxerId)?.name;
+        if (!name) continue;
+        items.push({
+          kind: "training",
+          label: `${name}: entrenamiento programado`,
+          detail: `${entry.sessions.length} ${entry.sessions.length === 1 ? "sesión" : "sesiones"}`,
+          href: `/entrenamiento?boxeador=${entry.boxerId}&dia=${date}`,
+        });
+      }
+    }
+
     const canTrainAnyone =
       roster.length === 0
         ? !hasFight
@@ -251,7 +263,7 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
                 date,
                 input.events,
                 input.dayLog,
-                input.pendingTraining,
+                input.trainingSchedule,
               ),
           );
     // − = someone can train; ● = everyone busy.

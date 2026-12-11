@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { useManagerStore } from "../src/stores/managerStore";
+import { confirmTraining, openSlot, pickSession } from "./helpers/training";
 
 const store = () => useManagerStore.getState();
 const DATE = "2026-04-01";
@@ -76,7 +77,7 @@ function renderTraining(path: string) {
 
 async function planAndApply() {
   const user = userEvent.setup();
-  await user.click(screen.getByTestId("day-1-slot-1"));
+  await openSlot(user, 1, "stats");
   await user.click(screen.getByTestId("session-cuerda"));
   await user.click(screen.getByTestId("confirm-training"));
   await user.click(screen.getByTestId("confirm-training-accept"));
@@ -129,5 +130,78 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     expect(await screen.findByTestId("prep-route")).toBeInTheDocument();
     expect(store().tutorial.phase).toBe("fight2");
     expect(store().tutorial.fightIds).toHaveLength(2);
+  });
+
+  it("calendario del tutorial: solo Ayer / Hoy / Mañ.; Ayer se ve y Mañ. espera al fin del tutorial", async () => {
+    const user = userEvent.setup();
+    const boxer = store().tutorial.boxerId!;
+    renderTraining(`/entrenamiento?boxeador=${boxer}&tutorial=1`);
+    const cal = screen.getByTestId("train-calendar");
+    expect(cal).toHaveAttribute("data-mode", "tutorial");
+    const tabs = within(cal).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent?.slice(0, 4))).toEqual([
+      "Ayer",
+      "Hoy1",
+      "Mañ.",
+    ]);
+    expect(screen.getByTestId("tutorial-calendar-hint")).toHaveTextContent(
+      tutorialConfig.copy.trainingCalendar,
+    );
+
+    await user.click(screen.getByTestId("train-cal-2026-03-31"));
+    expect(screen.getByTestId("train-day-past")).toBeInTheDocument();
+    await user.click(screen.getByTestId("train-cal-2026-04-02"));
+    expect(screen.getByTestId("train-day-tutorial-locked")).toBeInTheDocument();
+    expect(screen.queryByTestId("confirm-training")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("train-cal-2026-04-01"));
+    expect(screen.getByTestId("confirm-training")).toHaveTextContent(
+      "Aplicar entrenamiento y seguir",
+    );
+  });
+
+  it("regresión flujo completo: entrenar en Hoy → pelea 2 → premio → sponsor → calendario normal", async () => {
+    const user = userEvent.setup();
+    const boxerId = store().tutorial.boxerId!;
+    renderTraining(`/entrenamiento?boxeador=${boxerId}&tutorial=1`);
+    await openSlot(user, 1, "stats");
+    await user.click(screen.getByTestId("session-cuerda"));
+    await pickSession(user, 2, "movimientos", "saco", "target-move-jab");
+    await confirmTraining(user);
+    expect(await screen.findByTestId("prep-route")).toBeInTheDocument();
+    expect(store().tutorial.phase).toBe("fight2");
+    expect(store().gameDate).toBe(DATE);
+    expect(store().trainingSchedule).toEqual([]);
+    cleanup();
+
+    const event2 = store().getEvent(store().tutorial.fightIds[1]!)!;
+    store().finishEvent(event2.id, {
+      outcome: "win",
+      method: "decision",
+      summary: "Victoria tutorial 2",
+      finishedAt: new Date().toISOString(),
+    });
+    expect(store().tutorial.phase).toBe("calendar_discover");
+    expect(store().discoverTutorialCalendar().ok).toBe(true);
+    expect(store().acknowledgeTutorialSponsor().ok).toBe(true);
+    expect(store().tutorial.status).toBe("completed");
+    expect(store().gameDate).toBe(DATE);
+
+    renderTraining(`/entrenamiento?boxeador=${boxerId}`);
+    expect(screen.queryByTestId("tutorial-training-hint")).not.toBeInTheDocument();
+    const cal = screen.getByTestId("train-calendar");
+    expect(cal).toHaveAttribute("data-mode", "normal");
+    expect(within(cal).getAllByRole("tab")).toHaveLength(15);
+    expect(screen.getByTestId("train-cal-mark-2026-04-01")).toHaveTextContent("Entrenó");
+
+    await user.click(screen.getByTestId("train-cal-2026-04-08"));
+    await pickSession(user, 1, "guardia", "sombra");
+    await confirmTraining(user);
+    expect(screen.getByTestId("train-day-saved")).toBeInTheDocument();
+    expect(store().trainingSchedule).toEqual([
+      expect.objectContaining({ boxerId, gameDate: "2026-04-08" }),
+    ]);
+    // 8 días adelante ya no se ofrece.
+    expect(screen.queryByTestId("train-add-next-day")).not.toBeInTheDocument();
   });
 });

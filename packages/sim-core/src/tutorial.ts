@@ -62,6 +62,7 @@ const TutorialConfigSchema = z.object({
     mailStepTip: z.string(),
     afterFight1: z.string(),
     trainingExplain: z.string(),
+    trainingCalendar: z.string(),
     trainingDoneContinue: z.string(),
     trainingReportSubject: z.string(),
     trainingReportBody: z.string(),

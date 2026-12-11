@@ -187,8 +187,10 @@ import {
   runTrainingPlan,
   trainingHorizon,
   validateDay,
+  type PlanCostBreakdown,
   type TrainingDay,
   type TrainingRunReport,
+  type TrainingSession,
 } from "@boxing-manager/sim-core/training";
 import {
   NO_BOXER_STYLE,
@@ -233,9 +235,18 @@ import type {
   ManagerEvent,
   ManagerGym,
   ManagerSnapshot,
-  PendingTrainingPlan,
+  ScheduledTraining,
   StoredWeighIn,
 } from "../data/types";
+import {
+  migrateLegacyPending,
+  scheduledDay,
+  scheduledOn,
+  TRAINING_LOOKAHEAD_DAYS,
+  trainingDateBlock,
+  withoutScheduled,
+  withScheduled,
+} from "../data/trainingSchedule";
 import {
   DAY_START_TIME,
   DEFAULT_FIGHT_TIME,
@@ -296,7 +307,7 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     gameDate,
     gameTime: DAY_START_TIME,
     dayLog: [],
-    pendingTraining: [],
+    trainingSchedule: [],
     gymState: initialGymState(gameDate),
     sponsorship: emptySponsorship(),
     mailbox: emptyMailbox(),
@@ -335,13 +346,21 @@ function mergeDayLog(
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function upsertPending(
-  existing: readonly PendingTrainingPlan[],
-  plan: PendingTrainingPlan | null,
-  boxerId: string,
-): PendingTrainingPlan[] {
-  const rest = existing.filter((p) => p.boxerId !== boxerId);
-  return plan && plan.days.length > 0 ? [...rest, plan] : rest;
+function refundScheduled(
+  state: GymState,
+  entry: ScheduledTraining,
+  boxerName: string,
+  date: string,
+  why: string,
+): GymState {
+  if (entry.paid <= 0) return state;
+  return addIncome(state, {
+    kind: "entrenamiento",
+    label: `Devolución entrenamiento de ${boxerName} (${why})`,
+    amount: entry.paid,
+    date,
+    boxerId: entry.boxerId,
+  });
 }
 
 function trainingTypesForDay(
@@ -791,8 +810,8 @@ type ManagerState = {
   gameTime: string;
   /** Past-day training reports for the calendar strip. */
   dayLog: DayLogEntry[];
-  /** Remaining days of multi-day training plans. */
-  pendingTraining: PendingTrainingPlan[];
+  /** Training scheduled per boxer and future game date. */
+  trainingSchedule: ScheduledTraining[];
   /** Manager's cash, gym level, slots, popularity and weekly finances. */
   gymState: GymState;
   /** Sponsor contracts and history of the gym. */
@@ -1074,8 +1093,8 @@ type ManagerState = {
   /** Staff lent to the gym by its sponsors today. */
   sponsorStaffToday: () => SponsorStaffMember[];
   /**
-   * Apply today's training from a plan (hoy + mañana) without advancing the
-   * game clock. Remaining days stay in `pendingTraining` until Dev / pass day.
+   * Apply today's training (`days[0]`) without advancing the game clock. Any
+   * later day becomes a dated entry in `trainingSchedule` (today + i).
    */
   trainBoxer: (
     boxerId: string,
@@ -1092,10 +1111,23 @@ type ManagerState = {
         departed: string[];
         /** Food is charged when the day is passed, not when planning. */
         food: BoxerFood[];
-        /** How many plan days remain after today. */
+        /** How many later days were scheduled. */
         scheduledDays: number;
       }
     | { ok: false; reason: string };
+  /** Schedule (and pay) one future day; it resolves when that day arrives. */
+  scheduleTraining: (
+    boxerId: string,
+    date: string,
+    sessions: TrainingSession[],
+  ) =>
+    | { ok: true; entry: ScheduledTraining; costBreakdown: PlanCostBreakdown }
+    | { ok: false; reason: string };
+  /** Remove a future day and refund what it cost. */
+  cancelScheduledTraining: (
+    boxerId: string,
+    date: string,
+  ) => { ok: true; refunded: number } | { ok: false; reason: string };
   getBoxer: (id: string) => ManagerBoxer | undefined;
   getEvent: (id: string) => ManagerEvent | undefined;
   roster: () => ManagerBoxer[];
@@ -1114,7 +1146,7 @@ function commit(
       | "gameDate"
       | "gameTime"
       | "dayLog"
-      | "pendingTraining"
+      | "trainingSchedule"
       | "gymState"
       | "sponsorship"
       | "mailbox"
@@ -1135,7 +1167,7 @@ function commit(
     gameDate,
     gameTime,
     dayLog,
-    pendingTraining,
+    trainingSchedule,
     gymState,
     sponsorship,
     mailbox,
@@ -1162,7 +1194,7 @@ function commit(
     gameDate: nextDate,
     gameTime: patch.gameTime ?? gameTime,
     dayLog: patch.dayLog ?? dayLog,
-    pendingTraining: patch.pendingTraining ?? pendingTraining,
+    trainingSchedule: patch.trainingSchedule ?? trainingSchedule,
     gymState: nextGymState,
     sponsorship: patch.sponsorship ?? sponsorship,
     scouting: patch.scouting ?? scouting,
@@ -1196,7 +1228,7 @@ function commit(
     gameDate: next.gameDate,
     gameTime: next.gameTime ?? DAY_START_TIME,
     dayLog: next.dayLog ?? [],
-    pendingTraining: next.pendingTraining ?? [],
+    trainingSchedule: next.trainingSchedule ?? [],
     gymState: next.gymState,
     sponsorship: next.sponsorship,
     mailbox: next.mailbox,
@@ -1218,7 +1250,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   gameDate: todayIso(),
   gameTime: DAY_START_TIME,
   dayLog: [],
-  pendingTraining: [],
+  trainingSchedule: [],
   gymState: initialGymState(todayIso()),
   sponsorship: emptySponsorship(),
   mailbox: emptyMailbox(),
@@ -1237,7 +1269,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const gameDate = snap.gameDate ?? todayIso();
     const gameTime = snap.gameTime ?? DAY_START_TIME;
     const dayLog = snap.dayLog ?? [];
-    const pendingTraining = snap.pendingTraining ?? [];
+    const trainingSchedule = migrateLegacyPending(
+      snap.pendingTraining,
+      snap.trainingSchedule,
+    );
     const playerTimezone = resolvePlayerTimezone({
       existing: snap.playerTimezone,
       browserTz: detectBrowserTimezone(),
@@ -1254,7 +1289,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gameDate,
       gameTime,
       dayLog,
-      pendingTraining,
+      trainingSchedule,
       gymState: snap.gymState ?? initialGymState(gameDate),
       sponsorship: snap.sponsorship ?? emptySponsorship(),
       mailbox: snap.mailbox ?? emptyMailbox(),
@@ -1266,12 +1301,14 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       pendingTrainMail,
       hydrated: true,
     });
+    const { pendingTraining: _legacyPending, ...rest } = snap;
+    void _legacyPending;
     persist({
-      ...snap,
+      ...rest,
       gameDate,
       gameTime,
       dayLog,
-      pendingTraining,
+      trainingSchedule,
       playerTimezone,
       lastDailyTrainMailOn,
       pendingTrainMail,
@@ -1289,7 +1326,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gameDate: todayIso(),
       gameTime: DAY_START_TIME,
       dayLog: [],
-      pendingTraining: [],
+      trainingSchedule: [],
       gymState: initialGymState(todayIso()),
       sponsorship: emptySponsorship(),
       mailbox: emptyMailbox(),
@@ -2335,27 +2372,35 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     });
     boxers = clearExpiredInjuries(synced.boxers, toDate);
 
-    // Apply pending plans that start on the new day (no clock jump).
-    let pendingTraining = get().pendingTraining;
+    // Resolve the training scheduled for the new day (no clock jump). Entries
+    // whose date was skipped, or that can no longer run, are refunded.
+    let trainingSchedule = get().trainingSchedule;
     let gymState = synced.gymState;
     let pendingTrainMail = get().pendingTrainMail;
     const trainLocalDate = localDateInTimezone(
       new Date(),
       get().playerTimezone,
     );
-    for (const plan of pendingTraining.filter((p) => p.nextDate === toDate)) {
-      const boxer = boxers.find((b) => b.id === plan.boxerId && !b.isRival);
-      if (!boxer || plan.days.length === 0) {
-        pendingTraining = upsertPending(pendingTraining, null, plan.boxerId);
+    for (const entry of trainingSchedule.filter((p) => p.gameDate <= toDate)) {
+      trainingSchedule = withoutScheduled(
+        trainingSchedule,
+        entry.boxerId,
+        entry.gameDate,
+      );
+      const boxer = boxers.find((b) => b.id === entry.boxerId && !b.isRival);
+      if (!boxer) continue;
+      const refund = (why: string) => {
+        gymState = refundScheduled(gymState, entry, boxer.name, toDate, why);
+      };
+      if (entry.gameDate < toDate) {
+        refund("día no jugado");
         continue;
       }
       if (injuryBlocksTraining(boxer.injury, toDate)) {
-        pendingTraining = upsertPending(pendingTraining, null, plan.boxerId);
+        refund("lesión");
         continue;
       }
-      const day = plan.days[0]!;
-      const rest = plan.days.slice(1);
-      const res = runTrainingPlan(toProfile(boxer), [day], {
+      const res = runTrainingPlan(toProfile(boxer), [scheduledDay(entry)], {
         startDate: toDate,
         fightDates: get().upcomingFightDates(boxer.id),
         bonuses: [
@@ -2365,7 +2410,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         freeSessions: freeSessionsFromFacilities(gymState.facilities),
       });
       if (!res.ok) {
-        pendingTraining = upsertPending(pendingTraining, null, plan.boxerId);
+        refund("no se pudo entrenar");
         continue;
       }
       boxers = boxers.map((b) =>
@@ -2387,22 +2432,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           toDate,
         );
       }
-      pendingTraining = upsertPending(
-        pendingTraining,
-        rest.length > 0
-          ? {
-              boxerId: plan.boxerId,
-              days: rest,
-              nextDate: addDays(toDate, 1),
-            }
-          : null,
-        plan.boxerId,
-      );
     }
 
     synced = syncStoryWorld({
       story: synced.story,
-      gymState: synced.gymState,
+      gymState,
       mailbox: synced.mailbox,
       boxers,
       gymId,
@@ -2418,7 +2452,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         gameDate: toDate,
         gameTime,
         dayLog,
-        pendingTraining,
+        trainingSchedule,
         pendingTrainMail,
         gymState: synced.gymState,
         sponsorship: office.sponsorship,
@@ -3336,11 +3370,27 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (horizon !== null && days.length > horizon) {
       return { ok: false, reason: "La agenda pasa de la fecha de la pelea" };
     }
+    if (days.length > TRAINING_LOOKAHEAD_DAYS + 1) {
+      return {
+        ok: false,
+        reason: `Solo puedes programar hasta ${TRAINING_LOOKAHEAD_DAYS} días hacia adelante`,
+      };
+    }
     for (let i = 0; i < days.length; i++) {
       const dayError = validateDay(days[i]!.sessions, {
         preFight: isPreFightDay(addDays(fromDate, i), fightDates),
       });
       if (dayError) return { ok: false, reason: `Día ${i + 1}: ${dayError}` };
+      if (
+        i > 0 &&
+        days[i]!.sessions.length > 0 &&
+        scheduledOn(get().trainingSchedule, boxerId, addDays(fromDate, i))
+      ) {
+        return {
+          ok: false,
+          reason: `Día ${i + 1}: ya tiene entrenamiento programado`,
+        };
+      }
     }
     const sponsor = get().trainingSponsorToday();
     const discount = sponsor
@@ -3398,18 +3448,28 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const dayLog = mergeDayLog(get().dayLog, [
       { date: fromDate, training: [trained] },
     ]);
-    const remaining = days.slice(1);
-    const pendingTraining = upsertPending(
-      get().pendingTraining,
-      remaining.length > 0
-        ? {
-            boxerId,
-            days: remaining,
-            nextDate: addDays(fromDate, 1),
-          }
-        : null,
-      boxerId,
-    );
+    // Each future day keeps what it cost so it can be refunded; today takes
+    // the rest of the plan's net so the total charged stays the plan's net.
+    let trainingSchedule = get().trainingSchedule;
+    let futurePaid = 0;
+    days.slice(1).forEach((day, i) => {
+      if (day.sessions.length === 0) return;
+      const left = Math.max(0, costBreakdown.net - futurePaid);
+      const paidDay = Math.min(
+        left,
+        planCostBreakdown([day], discount, freeSessions).net,
+      );
+      futurePaid += paidDay;
+      trainingSchedule = withScheduled(trainingSchedule, {
+        boxerId,
+        gameDate: addDays(fromDate, i + 1),
+        sessions: day.sessions,
+        paid: paidDay,
+      });
+    });
+    const scheduledDays = days
+      .slice(1)
+      .filter((d) => d.sessions.length > 0).length;
     const reportLine = trainBoxerReportFromDayLog(trained);
     const localDate = localDateInTimezone(new Date(), get().playerTimezone);
     const pendingTrainMail = reportLine
@@ -3425,7 +3485,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       !commit(set, get, {
         boxers,
         dayLog,
-        pendingTraining,
+        trainingSchedule,
         gymState: paid.state,
         pendingTrainMail,
       })
@@ -3441,8 +3501,98 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       weeklyReports: [],
       departed: [],
       food: [],
-      scheduledDays: remaining.length,
+      scheduledDays,
     };
+  },
+
+  scheduleTraining: (boxerId, date, sessions) => {
+    if (get().story.mafiaStatus === "gameover") {
+      return { ok: false, reason: "La partida terminó" };
+    }
+    const boxer = get().boxers.find((b) => b.id === boxerId);
+    if (!boxer || boxer.isRival) {
+      return { ok: false, reason: "Boxeador no encontrado" };
+    }
+    const today = get().gameDate;
+    if (date <= today) {
+      return { ok: false, reason: "Solo se programan días futuros" };
+    }
+    const fightDates = get().upcomingFightDates(boxerId);
+    const block = trainingDateBlock(today, date, fightDates);
+    if (block) return { ok: false, reason: block };
+    if (injuryBlocksTraining(boxer.injury, date)) {
+      return {
+        ok: false,
+        reason: `${boxer.name} está lesionado hasta el ${boxer.injury!.untilDate}`,
+      };
+    }
+    if (sessions.length === 0) return { ok: false, reason: "Agenda vacía" };
+    if (scheduledOn(get().trainingSchedule, boxerId, date)) {
+      return { ok: false, reason: "Ese día ya tiene entrenamiento programado" };
+    }
+    const dayError = validateDay(sessions, {
+      preFight: isPreFightDay(date, fightDates),
+    });
+    if (dayError) return { ok: false, reason: dayError };
+    const sponsor = get().trainingSponsorToday();
+    const discount = sponsor
+      ? { pct: sponsor.pct, label: sponsor.brandName }
+      : null;
+    const freeSessions = freeSessionsFromFacilities(get().gymState.facilities);
+    const costBreakdown = planCostBreakdown([{ sessions }], discount, freeSessions);
+    const paid = spendCash(get().gymState, {
+      kind: "entrenamiento",
+      label: `Entrenamiento programado de ${boxer.name} (${date})`,
+      amount: costBreakdown.net,
+      date: today,
+      boxerId,
+    });
+    if (!paid.ok) {
+      return {
+        ok: false,
+        reason: `Dinero insuficiente: el día cuesta ${costBreakdown.net} y tienes ${Math.max(0, Math.floor(get().gymState.cash))}`,
+      };
+    }
+    const entry: ScheduledTraining = {
+      boxerId,
+      gameDate: date,
+      sessions,
+      paid: costBreakdown.net,
+    };
+    if (
+      !commit(set, get, {
+        trainingSchedule: withScheduled(get().trainingSchedule, entry),
+        gymState: paid.state,
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true, entry, costBreakdown };
+  },
+
+  cancelScheduledTraining: (boxerId, date) => {
+    const entry = scheduledOn(get().trainingSchedule, boxerId, date);
+    if (!entry) return { ok: false, reason: "No hay entrenamiento programado ese día" };
+    if (date <= get().gameDate) {
+      return { ok: false, reason: "Solo se cancelan días futuros" };
+    }
+    const boxer = get().boxers.find((b) => b.id === boxerId);
+    const gymState = refundScheduled(
+      get().gymState,
+      entry,
+      boxer?.name ?? "boxeador",
+      get().gameDate,
+      "cancelado",
+    );
+    if (
+      !commit(set, get, {
+        trainingSchedule: withoutScheduled(get().trainingSchedule, boxerId, date),
+        gymState,
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true, refunded: entry.paid };
   },
 
   getBoxer: (id) => get().boxers.find((b) => b.id === id),

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useManagerStore } from "../src/stores/managerStore";
+import { sessionCost } from "@boxing-manager/sim-core/training";
 import { passDays } from "./helpers/time";
 
 const START = "2026-03-02";
@@ -104,16 +105,19 @@ describe("trainBoxer", () => {
     if (!res.ok) return;
     const state = useManagerStore.getState();
     expect(state.gameDate).toBe(START);
-    expect(res.scheduledDays).toBe(2);
-    expect(state.pendingTraining).toHaveLength(1);
+    expect(res.scheduledDays).toBe(1);
+    expect(state.trainingSchedule).toEqual([
+      expect.objectContaining({ boxerId: boxer.id, gameDate: "2026-03-03" }),
+    ]);
     expect(state.getBoxer(boxer.id)!.skills.jab).toBeGreaterThan(20);
     expect(state.getBoxer(boxer.id)!.careerDays).toBe(1);
 
     passDays(2);
     const after = useManagerStore.getState();
     expect(after.gameDate).toBe("2026-03-04");
-    expect(after.getBoxer(boxer.id)!.careerDays).toBe(3);
-    expect(after.pendingTraining).toHaveLength(0);
+    // Día 3 vacío ya no se agenda: el 04 aún no se cerró.
+    expect(after.getBoxer(boxer.id)!.careerDays).toBe(2);
+    expect(after.trainingSchedule).toHaveLength(0);
 
     after.clear();
     useManagerStore.getState().loadForUid("uid-train");
@@ -148,7 +152,9 @@ describe("trainBoxer", () => {
     ]);
     expect(ok.ok).toBe(true);
     expect(useManagerStore.getState().gameDate).toBe(START);
-    expect(useManagerStore.getState().pendingTraining[0]?.days).toHaveLength(1);
+    expect(useManagerStore.getState().trainingSchedule[0]?.sessions).toEqual([
+      { type: "descanso" },
+    ]);
   });
 
   it("no deja entrenar más allá de la fecha de la pelea", () => {
@@ -262,5 +268,138 @@ describe("informes al pasar el día", () => {
     expect(hurt.status).toBe("injured");
     expect(hurt.injuryDaysLeftBefore).toBe(7);
     expect(hurt.injuryDaysLeftAfter).toBe(6);
+  });
+});
+
+describe("calendario por día (scheduleTraining)", () => {
+  beforeEach(() => {
+    setup("uid-schedule");
+    useManagerStore.setState({
+      gymState: { ...useManagerStore.getState().gymState, cash: 1000 },
+    });
+  });
+
+  const store = () => useManagerStore.getState();
+
+  it("programa un día futuro con fecha de juego, cobra y lo aplica al llegar", () => {
+    const boxer = store().roster()[0]!;
+    const res = store().scheduleTraining(boxer.id, "2026-03-04", [
+      { type: "pesas" },
+      { type: "saco", target: { kind: "move", id: "jab" } },
+    ]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const cost = sessionCost({ type: "pesas" });
+    expect(res.entry).toEqual({
+      boxerId: boxer.id,
+      gameDate: "2026-03-04",
+      sessions: [
+        { type: "pesas" },
+        { type: "saco", target: { kind: "move", id: "jab" } },
+      ],
+      paid: cost,
+    });
+    expect(store().gymState.cash).toBe(1000 - cost);
+    const jab = store().getBoxer(boxer.id)!.skills.jab;
+
+    passDays(1);
+    expect(store().trainingSchedule).toHaveLength(1);
+    expect(store().getBoxer(boxer.id)!.skills.jab).toBe(jab);
+
+    passDays(1);
+    expect(store().gameDate).toBe("2026-03-04");
+    expect(store().trainingSchedule).toHaveLength(0);
+    expect(store().getBoxer(boxer.id)!.skills.jab).toBeGreaterThan(jab);
+    const log = store().dayLog.find((d) => d.date === "2026-03-04")!;
+    expect(log.training.find((t) => t.boxerId === boxer.id)?.status).toBe("trained");
+  });
+
+  it("rechaza pasado, hoy, más de 7 días, más de 2 sesiones y días repetidos", () => {
+    const boxer = store().roster()[0]!;
+    const one = [{ type: "cuerda" as const }];
+    expect(store().scheduleTraining(boxer.id, "2026-03-01", one).ok).toBe(false);
+    expect(store().scheduleTraining(boxer.id, START, one).ok).toBe(false);
+    expect(store().scheduleTraining(boxer.id, "2026-03-10", one).ok).toBe(false);
+    expect(store().scheduleTraining(boxer.id, "2026-03-09", one).ok).toBe(true);
+    expect(
+      store().scheduleTraining(boxer.id, "2026-03-05", [
+        { type: "cuerda" },
+        { type: "cuerda" },
+        { type: "cuerda" },
+      ]).ok,
+    ).toBe(false);
+    expect(store().scheduleTraining(boxer.id, "2026-03-09", one).ok).toBe(false);
+  });
+
+  it("respeta la pelea: víspera solo descanso y nada después de la pelea", () => {
+    const boxer = store().roster()[0]!;
+    addFight(boxer.id, "2026-03-05");
+    expect(
+      store().scheduleTraining(boxer.id, "2026-03-04", [{ type: "cardio" }]).ok,
+    ).toBe(false);
+    expect(
+      store().scheduleTraining(boxer.id, "2026-03-04", [{ type: "descanso" }]).ok,
+    ).toBe(true);
+    expect(
+      store().scheduleTraining(boxer.id, "2026-03-05", [{ type: "cardio" }]).ok,
+    ).toBe(false);
+    expect(
+      store().scheduleTraining(boxer.id, "2026-03-06", [{ type: "cardio" }]).ok,
+    ).toBe(false);
+  });
+
+  it("cancelar devuelve lo pagado", () => {
+    const boxer = store().roster()[0]!;
+    store().scheduleTraining(boxer.id, "2026-03-03", [{ type: "cardio" }]);
+    expect(store().gymState.cash).toBe(1000 - sessionCost({ type: "cardio" }));
+    const res = store().cancelScheduledTraining(boxer.id, "2026-03-03");
+    expect(res).toEqual({ ok: true, refunded: sessionCost({ type: "cardio" }) });
+    expect(store().trainingSchedule).toEqual([]);
+    expect(store().gymState.cash).toBe(1000);
+  });
+
+  it("si el boxeador se lesiona antes del día, se devuelve y no entrena", () => {
+    const boxer = store().roster()[0]!;
+    store().scheduleTraining(boxer.id, "2026-03-03", [{ type: "cardio" }]);
+    useManagerStore.setState({
+      boxers: store().boxers.map((b) =>
+        b.id === boxer.id
+          ? { ...b, injury: { severity: "leve", untilDate: "2026-03-08", source: "test" } }
+          : b,
+      ),
+    });
+    const vit = store().getBoxer(boxer.id)!.vitalidad;
+    passDays(1);
+    expect(store().trainingSchedule).toEqual([]);
+    expect(store().getBoxer(boxer.id)!.vitalidad).toBe(vit);
+    expect(store().gymState.cash).toBeGreaterThanOrEqual(
+      1000 - sessionCost({ type: "cardio" }),
+    );
+    expect(
+      store().gymState.ledger.some((l) => /Devolución/.test(l.label)),
+    ).toBe(true);
+  });
+
+  it("migra el plan multi-día de guardados viejos a entradas con fecha", () => {
+    const boxer = store().roster()[0]!;
+    const snap = JSON.parse(localStorage.getItem("bm-manager-v1:uid-schedule")!);
+    delete snap.trainingSchedule;
+    snap.pendingTraining = [
+      {
+        boxerId: boxer.id,
+        nextDate: "2026-03-03",
+        days: [{ sessions: [{ type: "cardio" }] }, { sessions: [] }, { sessions: [{ type: "pesas" }] }],
+      },
+    ];
+    localStorage.setItem("bm-manager-v1:uid-schedule", JSON.stringify(snap));
+    store().clear();
+    store().loadForUid("uid-schedule");
+    expect(store().trainingSchedule).toEqual([
+      { boxerId: boxer.id, gameDate: "2026-03-03", sessions: [{ type: "cardio" }], paid: 0 },
+      { boxerId: boxer.id, gameDate: "2026-03-05", sessions: [{ type: "pesas" }], paid: 0 },
+    ]);
+    const saved = JSON.parse(localStorage.getItem("bm-manager-v1:uid-schedule")!);
+    expect(saved.pendingTraining).toBeUndefined();
+    expect(saved.trainingSchedule).toHaveLength(2);
   });
 });

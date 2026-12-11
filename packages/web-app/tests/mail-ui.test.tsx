@@ -13,6 +13,7 @@ import { mailPath } from "../src/data/mailLabels";
 import { useManagerStore } from "../src/stores/managerStore";
 import { passDays } from "./helpers/time";
 import { mailOffer } from "./helpers/sponsors";
+import { openSlot } from "./helpers/training";
 
 vi.mock("../src/auth/AuthContext", () => ({
   useAuth: () => ({ user: { uid: "u1", email: "t@t.com" }, logout: vi.fn() }),
@@ -87,10 +88,10 @@ describe("Entrenamiento: orden y confirmación", () => {
     const user = userEvent.setup();
     const b = seed();
     renderAt(`/entrenamiento?boxeador=${b.id}`);
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "movimientos");
     await user.click(screen.getByTestId("session-sparring"));
     await user.click(screen.getByTestId("target-general"));
-    await user.click(screen.getByTestId("day-1-slot-2"));
+    await openSlot(user, 2, "stats");
     await user.click(screen.getByTestId("session-pesas"));
     await user.click(screen.getByTestId("confirm-training"));
 
@@ -106,14 +107,14 @@ describe("Entrenamiento: orden y confirmación", () => {
     expect(screen.queryByTestId("training-confirm")).not.toBeInTheDocument();
     expect(store().gameDate).toBe(START);
     expect(store().gymState.cash).toBe(1000);
-    expect(screen.getByTestId("day-1-slot-1")).toHaveTextContent(/Sparring/i);
+    expect(screen.getByTestId("train-slot-1")).toHaveTextContent(/Sparring/i);
   });
 
   it("con solo sesiones gratis la confirmación dice Gratis", async () => {
     const user = userEvent.setup();
     const b = seed();
     renderAt(`/entrenamiento?boxeador=${b.id}`);
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "stats");
     await user.click(screen.getByTestId("session-cuerda"));
     await user.click(screen.getByTestId("confirm-training"));
     expect(screen.getByTestId("confirm-total")).toHaveTextContent("Gratis");
@@ -129,7 +130,7 @@ describe("Entrenamiento: orden y confirmación", () => {
     const b = seed();
     store().answerOffer(mailOffer("energetica_real", b).id, true);
     renderAt(`/entrenamiento?boxeador=${b.id}`);
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "movimientos");
     expect(screen.getByTestId("session-sparring-sponsor")).toHaveTextContent(
       /Energética Real paga 50%/,
     );
@@ -157,6 +158,10 @@ describe("Entrenamiento: orden y confirmación", () => {
     const b = seed();
     mailOffer("kiosco_don_lalo", b);
     renderAt(`/entrenamiento?boxeador=${b.id}`);
+    // Programar mañana: la oferta vence antes de que se aplique ese día.
+    await user.click(screen.getByTestId("train-cal-2026-03-03"));
+    await openSlot(user, 1, "stats");
+    await user.click(screen.getByTestId("session-cuerda"));
     await user.click(screen.getByTestId("confirm-training"));
     expect(screen.getByTestId("confirm-expiring")).toHaveTextContent(
       /1 oferta de patrocinio vence/,

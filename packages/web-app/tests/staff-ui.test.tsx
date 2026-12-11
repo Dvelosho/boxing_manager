@@ -6,6 +6,7 @@ import { GymPage } from "../src/components/gym/GymPage";
 import { ShopPage } from "../src/components/gym/ShopPage";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { useManagerStore } from "../src/stores/managerStore";
+import { openSlot } from "./helpers/training";
 
 const START = "2026-03-02";
 
@@ -115,7 +116,7 @@ describe("Indicadores de bono en entrenamiento", () => {
     const b = seed({ level: 2, popularity: 20 });
     renderAt(`/entrenamiento?boxeador=${b.id}`);
     expect(screen.getByTestId("bonus-count")).toHaveTextContent("Ninguno");
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "movimientos");
     expect(screen.queryByTestId("session-saco-bonus")).toBeNull();
   });
 
@@ -126,7 +127,7 @@ describe("Indicadores de bono en entrenamiento", () => {
     useManagerStore.getState().hireTrainer("golpeo_1");
     renderAt(`/entrenamiento?boxeador=${b.id}`);
     expect(screen.getByTestId("bonus-count")).toHaveTextContent("2 activos");
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "movimientos");
     expect(screen.getByTestId("session-saco-bonus")).toHaveTextContent(/Bono/);
     await user.click(screen.getByTestId("session-saco"));
     expect(screen.getByTestId("target-bonus-move-jab")).toHaveTextContent(/^\+\d+%$/);
@@ -137,7 +138,7 @@ describe("Indicadores de bono en entrenamiento", () => {
     const b = seed({ level: 2, popularity: 20 });
     useManagerStore.getState().hireTrainer("general_1");
     renderAt(`/entrenamiento?boxeador=${b.id}`);
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "stats");
     await user.click(screen.getByTestId("session-pesas"));
     await user.click(screen.getByTestId("confirm-training"));
     await user.click(screen.getByTestId("confirm-training-accept"));

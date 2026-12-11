@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { useManagerStore } from "../src/stores/managerStore";
+import { confirmTraining, pickSession } from "./helpers/training";
+import { sessionCost } from "@boxing-manager/sim-core/training";
 
 const START = "2026-03-02";
 
@@ -53,50 +55,122 @@ describe("TrainingPage", () => {
     ctx = seed("2026-03-05");
   });
 
-  it("muestra días hasta la pelea y fuerza el descanso la víspera", () => {
+  it("muestra días hasta la pelea; la víspera es descanso y después de la pelea no se programa", async () => {
+    const user = userEvent.setup();
     renderPage(`/entrenamiento?boxeador=${ctx.boxer.id}&evento=${ctx.eventId}`);
     expect(screen.getByTestId("days-to-fight")).toHaveTextContent(/3 días/);
-    expect(screen.getByTestId("day-1-slot-1")).toBeInTheDocument();
-    expect(screen.getByTestId("day-1-slot-2")).toBeInTheDocument();
-    expect(screen.queryByTestId("day-1-slot-3")).not.toBeInTheDocument();
-    // pelea en 3 días → plan hoy+mañana (2 días); víspera es día 3, fuera del plan
-    expect(screen.getByTestId("day-2")).toBeInTheDocument();
-    expect(screen.queryByTestId("day-3")).not.toBeInTheDocument();
+    expect(screen.getByTestId("train-day")).toHaveAttribute("data-date", START);
+    expect(screen.getByTestId("train-slot-1")).toBeInTheDocument();
+    expect(screen.getByTestId("train-slot-2")).toBeInTheDocument();
+    expect(screen.queryByTestId("train-slot-3")).not.toBeInTheDocument();
+    expect(screen.getByTestId("train-cal-mark-2026-03-04")).toHaveTextContent("Desc.");
+    expect(screen.getByTestId("train-cal-mark-2026-03-05")).toHaveTextContent("Pelea");
+
+    await user.click(screen.getByTestId("train-cal-2026-03-04"));
+    expect(screen.getByTestId("train-day-forced-rest")).toBeInTheDocument();
+    await user.click(screen.getByTestId("train-cal-2026-03-06"));
+    expect(screen.getByTestId("train-day-blocked")).toHaveTextContent(/después de la pelea/);
+    expect(screen.queryByTestId("confirm-training")).not.toBeInTheDocument();
     expect(screen.getByTestId("train-stat-radar")).toBeInTheDocument();
     expect(screen.getByTestId("stat-radar")).toBeInTheDocument();
   });
 
-  it("elige sesión con objetivo, confirma, avanza los días y muestra el resumen", async () => {
+  it("hoy: categoría → ejercicio → objetivo, confirma y ofrece el día siguiente", async () => {
     const user = userEvent.setup();
     renderPage(`/entrenamiento?boxeador=${ctx.boxer.id}&evento=${ctx.eventId}`);
 
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await user.click(screen.getByTestId("train-slot-1"));
+    expect(screen.getByTestId("train-category-stats")).toHaveTextContent(
+      "Mejorar estadísticas base",
+    );
+    expect(screen.getByTestId("train-category-movimientos")).toBeInTheDocument();
+    expect(screen.getByTestId("train-category-guardia")).toBeInTheDocument();
+    await user.click(screen.getByTestId("train-category-movimientos"));
+    expect(screen.queryByTestId("session-pesas")).not.toBeInTheDocument();
     await user.click(screen.getByTestId("session-saco"));
     await user.click(screen.getByTestId("target-move-jab"));
-    expect(screen.getByTestId("day-1-slot-1")).toHaveTextContent(/saco/i);
+    expect(screen.getByTestId("train-slot-1")).toHaveTextContent(/saco/i);
 
-    await user.click(screen.getByTestId("confirm-training"));
-    await user.click(screen.getByTestId("confirm-training-accept"));
+    await confirmTraining(user);
 
     const summary = await screen.findByTestId("training-summary");
     expect(within(summary).getByText(/Golpes/)).toBeInTheDocument();
     expect(useManagerStore.getState().gameDate).toBe(START);
-    expect(screen.getByTestId("training-scheduled")).toBeInTheDocument();
     expect(
       useManagerStore.getState().getBoxer(ctx.boxer.id)!.skills.jab,
     ).toBeGreaterThan(20);
+
+    await user.click(screen.getByTestId("train-add-next-day"));
+    expect(screen.getByTestId("train-day")).toHaveAttribute(
+      "data-date",
+      "2026-03-03",
+    );
+    expect(screen.getByTestId("train-cal-mark-2026-03-02")).toHaveTextContent("Entrenó");
   });
 
-  it("sin pelea solo muestra hoy y mañana, sin botones 7/14/30", () => {
+  it("programa un día futuro, cobra, se puede quitar con devolución y se aplica al llegar", async () => {
+    const user = userEvent.setup();
     seed(null);
     const b = useManagerStore.getState().roster()[0]!;
+    useManagerStore.setState({
+      gymState: { ...useManagerStore.getState().gymState, cash: 500 },
+    });
     renderPage(`/entrenamiento?boxeador=${b.id}`);
-    expect(screen.queryByTestId("horizon-picker")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "14 días" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "7 días" })).not.toBeInTheDocument();
-    expect(screen.getByTestId("day-1")).toBeInTheDocument();
-    expect(screen.getByTestId("day-2")).toBeInTheDocument();
-    expect(screen.queryByTestId("day-3")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("train-cal-2026-03-04"));
+    await pickSession(user, 1, "stats", "pesas");
+    await pickSession(user, 2, "stats", "cardio");
+    expect(screen.getByTestId("confirm-training")).toHaveTextContent(/Programar/);
+    await confirmTraining(user);
+
+    const cost = sessionCost({ type: "pesas" }) + sessionCost({ type: "cardio" });
+    expect(screen.getByTestId("train-day-saved")).toBeInTheDocument();
+    expect(useManagerStore.getState().gymState.cash).toBe(500 - cost);
+    expect(useManagerStore.getState().trainingSchedule).toEqual([
+      expect.objectContaining({ boxerId: b.id, gameDate: "2026-03-04", paid: cost }),
+    ]);
+    expect(screen.getByTestId("train-day-scheduled")).toBeInTheDocument();
+    expect(screen.getByTestId("train-cal-mark-2026-03-04")).toHaveTextContent("Prog.");
+
+    await user.click(screen.getByTestId("train-add-next-day"));
+    expect(screen.getByTestId("train-day")).toHaveAttribute("data-date", "2026-03-05");
+
+    await user.click(screen.getByTestId("train-cal-2026-03-04"));
+    await user.click(screen.getByTestId("train-cancel-scheduled"));
+    expect(useManagerStore.getState().trainingSchedule).toEqual([]);
+    expect(useManagerStore.getState().gymState.cash).toBe(500);
+  });
+
+  it("calendario normal: 7 días pasados (solo ver) y 7 hacia adelante", async () => {
+    const user = userEvent.setup();
+    seed(null);
+    const b = useManagerStore.getState().roster()[0]!;
+    useManagerStore.setState({
+      dayLog: [
+        {
+          date: "2026-03-01",
+          training: [
+            {
+              boxerId: b.id,
+              boxerName: b.name,
+              status: "trained",
+              sessions: ["Pesas / Fuerza"],
+            },
+          ],
+        },
+      ],
+    });
+    renderPage(`/entrenamiento?boxeador=${b.id}`);
+    const cal = screen.getByTestId("train-calendar");
+    expect(cal).toHaveAttribute("data-mode", "normal");
+    expect(within(cal).getAllByRole("tab")).toHaveLength(15);
+    expect(screen.getByTestId("train-cal-2026-02-23")).toBeInTheDocument();
+    expect(screen.getByTestId("train-cal-2026-03-09")).toBeInTheDocument();
+    expect(screen.queryByTestId("train-cal-2026-03-10")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("train-cal-2026-03-01"));
+    expect(screen.getByTestId("train-day-past")).toHaveTextContent(/Pesas/);
+    expect(screen.queryByTestId("train-slot-1")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("confirm-training")).not.toBeInTheDocument();
     expect(screen.getByTestId("training-tab-plan")).toBeInTheDocument();
     expect(screen.getByTestId("training-tab-nutricion")).toBeInTheDocument();
   });
@@ -180,9 +254,10 @@ describe("TrainingPage", () => {
     });
     renderPage(`/entrenamiento?boxeador=${b.id}`);
     expect(screen.getByTestId("training-in-progress")).toBeInTheDocument();
-    expect(screen.getByTestId("day-1-slot-1")).toBeDisabled();
+    expect(screen.queryByTestId("train-slot-1")).not.toBeInTheDocument();
     expect(screen.queryByTestId("confirm-training")).not.toBeInTheDocument();
-    await user.click(screen.getByTestId("day-1-slot-1"));
-    expect(screen.queryByTestId("session-saco")).not.toBeInTheDocument();
+    expect(screen.getByTestId("train-cal-mark-2026-03-02")).toHaveTextContent("Entrenó");
+    await user.click(screen.getByTestId("train-cal-2026-03-03"));
+    expect(screen.getByTestId("train-slot-1")).toBeInTheDocument();
   });
 });

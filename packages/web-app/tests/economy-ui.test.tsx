@@ -10,6 +10,7 @@ import { TrainingPage } from "../src/components/training/TrainingPage";
 import { EventResultPage } from "../src/components/event/EventResultPage";
 import { useManagerStore } from "../src/stores/managerStore";
 import { mailOffer } from "./helpers/sponsors";
+import { openSlot } from "./helpers/training";
 
 function seed(cash?: number) {
   localStorage.clear();
@@ -81,11 +82,13 @@ describe("Entrenamiento con costo", () => {
     expect(within(screen.getByTestId("train-economy")).getByTestId("cash")).toHaveTextContent(
       "$1.000",
     );
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "movimientos");
     expect(screen.getByTestId("session-saco-cost")).toHaveTextContent("Gratis");
     expect(screen.getByTestId("session-sparring-cost")).toHaveTextContent(
       `$${sessionCost({ type: "sparring" })}`,
     );
+    await user.click(screen.getByTestId("session-back-categories"));
+    await user.click(screen.getByTestId("train-category-stats"));
     await user.click(screen.getByTestId("session-pesas"));
   });
 
@@ -109,12 +112,17 @@ describe("Entrenamiento con costo", () => {
       },
     });
     renderAt(`/entrenamiento?boxeador=${b.id}`);
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "movimientos");
     expect(screen.getByTestId("session-sparring")).toBeDisabled();
     expect(screen.getByTestId("session-sparring-blocked")).toHaveTextContent(/Sin dinero/);
-    for (const free of ["saco", "cuerda", "sombra", "descanso"]) {
-      expect(screen.getByTestId(`session-${free}`)).toBeEnabled();
-    }
+    expect(screen.getByTestId("session-saco")).toBeEnabled();
+    await user.click(screen.getByTestId("session-back-categories"));
+    expect(screen.getByTestId("session-descanso")).toBeEnabled();
+    await user.click(screen.getByTestId("train-category-guardia"));
+    expect(screen.getByTestId("session-sombra")).toBeEnabled();
+    await user.click(screen.getByTestId("session-back-categories"));
+    await user.click(screen.getByTestId("train-category-stats"));
+    expect(screen.getByTestId("session-cuerda")).toBeEnabled();
     await user.click(screen.getByTestId("session-cuerda"));
     await user.click(screen.getByTestId("confirm-training"));
     await user.click(screen.getByTestId("confirm-training-accept"));
@@ -127,11 +135,11 @@ describe("Entrenamiento con costo", () => {
     const price = sessionCost({ type: "sparring" });
     const b = seed(price);
     renderAt(`/entrenamiento?boxeador=${b.id}`);
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "movimientos");
     await user.click(screen.getByTestId("session-sparring"));
     await user.click(screen.getByTestId("target-general"));
     expect(screen.getByTestId("plan-cost")).toHaveTextContent(`Costo: $${price}`);
-    await user.click(screen.getByTestId("day-1-slot-2"));
+    await openSlot(user, 2, "movimientos");
     expect(screen.getByTestId("session-sparring")).toBeDisabled();
     expect(screen.getByTestId("picker-balance")).toHaveTextContent("$0");
   });
@@ -140,7 +148,7 @@ describe("Entrenamiento con costo", () => {
     const user = userEvent.setup();
     const b = seed(1000);
     renderAt(`/entrenamiento?boxeador=${b.id}`);
-    await user.click(screen.getByTestId("day-1-slot-1"));
+    await openSlot(user, 1, "stats");
     await user.click(screen.getByTestId("session-cardio"));
     await user.click(screen.getByTestId("confirm-training"));
     await user.click(screen.getByTestId("confirm-training-accept"));

@@ -9,6 +9,8 @@ import { Modal } from "../common/Modal";
 type Props = {
   open: boolean;
   boxerName: string;
+  /** Day being trained or scheduled ("Hoy · jue 10 dic"). */
+  when?: string;
   days: number;
   sessions: number;
   breakdown: PlanCostBreakdown;
@@ -61,6 +63,7 @@ function expiringText({ offers, renewals }: Props["expiring"]): string | null {
 export function TrainingConfirm({
   open,
   boxerName,
+  when,
   days,
   sessions,
   breakdown,
@@ -75,7 +78,7 @@ export function TrainingConfirm({
     <Modal open={open} title="Guardar entrenamiento" onClose={onCancel}>
       <div className="flex flex-col gap-3" data-testid="training-confirm">
         <p className="text-sm">
-          {boxerName} · {days} {days === 1 ? "día" : "días"} · {sessions}{" "}
+          {boxerName} · {when ?? `${days} ${days === 1 ? "día" : "días"}`} · {sessions}{" "}
           {sessions === 1 ? "sesión" : "sesiones"}
         </p>
         <ul className="flex flex-col gap-1 rounded-md border border-white/10 bg-white/5 p-3 text-sm">

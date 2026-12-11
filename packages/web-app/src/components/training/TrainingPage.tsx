@@ -22,6 +22,7 @@ import { trainingBonusSources } from "@boxing-manager/sim-core/gymStaff";
 import { openOffers } from "@boxing-manager/sim-core/mail";
 import { trainingSponsor } from "@boxing-manager/sim-core/sponsors";
 import { freeSessionsFromFacilities } from "@boxing-manager/sim-core/staff";
+import { injuryBlocksTraining } from "@boxing-manager/sim-core/storyEvents";
 import { toProfile } from "../../data/boxerTraining";
 import {
   formatGameDate,
@@ -31,6 +32,14 @@ import {
 } from "../../data/trainingLabels";
 import { formatMoney } from "../../data/economyLabels";
 import { radarStats, RADAR_MAX } from "../../data/boxerStats";
+import { dayLogItemCopy } from "../../data/dayReports";
+import {
+  dayChipLabel,
+  scheduledOn,
+  trainingCalendarDays,
+  trainingDateBlock,
+} from "../../data/trainingSchedule";
+import type { DayLogBoxerEntry, DayLogEntry } from "../../data/types";
 import { useRoster } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { EconomyStrip } from "../economy/EconomyStrip";
@@ -40,6 +49,7 @@ import { StatRadar } from "../boxers/StatRadar";
 import { NutritionPage } from "../nutrition/NutritionPage";
 import { BonusCard } from "./BonusCard";
 import { SessionPicker } from "./SessionPicker";
+import { TrainingCalendar, type CalendarMark } from "./TrainingCalendar";
 import { TrainingConfirm } from "./TrainingConfirm";
 import type { BoxerFood } from "../../data/boxerNutrition";
 import { TrainingSummary } from "./TrainingSummary";
@@ -52,8 +62,6 @@ import {
 
 type Slot = TrainingSession | null;
 
-const PLAN_DAYS = 2;
-
 const TABS = [
   { id: "plan", label: "Plan" },
   { id: "nutricion", label: "Nutrición" },
@@ -61,10 +69,10 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-function emptyPlan(days: number): Slot[][] {
-  return Array.from({ length: days }, () =>
-    Array.from({ length: slotsPerDay() }, () => null),
-  );
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function emptySlots(): Slot[] {
+  return Array.from({ length: slotsPerDay() }, () => null);
 }
 
 function sessionLabel(s: TrainingSession): string {
@@ -72,13 +80,23 @@ function sessionLabel(s: TrainingSession): string {
   return s.target ? `${base} · ${targetLabel(s.target)}` : base;
 }
 
-function trainedToday(
-  dayLog: { date: string; training: { boxerId: string }[] }[],
-  gameDate: string,
+function boxerLogOn(
+  dayLog: readonly DayLogEntry[],
+  date: string,
+  boxerId: string,
+): DayLogBoxerEntry | undefined {
+  return dayLog
+    .find((d) => d.date === date)
+    ?.training.find((t) => t.boxerId === boxerId);
+}
+
+function trainedOn(
+  dayLog: readonly DayLogEntry[],
+  date: string,
   boxerId: string,
 ): boolean {
-  const entry = dayLog.find((d) => d.date === gameDate);
-  return !!entry?.training.some((t) => t.boxerId === boxerId);
+  const entry = boxerLogOn(dayLog, date, boxerId);
+  return !!entry && (entry.status ?? "trained") === "trained";
 }
 
 export function TrainingPage() {
@@ -87,16 +105,22 @@ export function TrainingPage() {
   const roster = useRoster();
   const gameDate = useManagerStore((s) => s.gameDate);
   const dayLog = useManagerStore((s) => s.dayLog);
+  const schedule = useManagerStore((s) => s.trainingSchedule);
   const events = useManagerStore((s) => s.events);
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const nextEvent = useManagerStore((s) => s.nextEvent);
   const upcomingFightDates = useManagerStore((s) => s.upcomingFightDates);
   const trainBoxer = useManagerStore((s) => s.trainBoxer);
+  const scheduleTraining = useManagerStore((s) => s.scheduleTraining);
+  const cancelScheduledTraining = useManagerStore(
+    (s) => s.cancelScheduledTraining,
+  );
   const tutorial = useManagerStore((s) => s.tutorial);
   const runTutorialTraining = useManagerStore((s) => s.runTutorialTraining);
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
   const cash = useManagerStore((s) => s.gymState.cash);
   const tutorialTraining = tutorialTrainingPending(tutorial);
+  const tutorialCalendar = tutorial.status === "active";
   const tutorialRemaining = remainingBasicMoves(tutorial.chosenMoves);
   const sponsorship = useManagerStore((s) => s.sponsorship);
   const mailbox = useManagerStore((s) => s.mailbox);
@@ -129,11 +153,26 @@ export function TrainingPage() {
   );
   const boxer = getBoxer(boxerId) ?? roster[0];
   const activeId = boxer?.id ?? "";
-  const inProgress = activeId
-    ? trainedToday(dayLog, gameDate, activeId)
-    : false;
   const tutorialMode =
     tutorialTraining && (!tutorial.boxerId || tutorial.boxerId === activeId);
+
+  const calendarDays = useMemo(
+    () => trainingCalendarDays(gameDate, tutorialCalendar),
+    [gameDate, tutorialCalendar],
+  );
+  const initialDay = params.get("dia");
+  const [selectedDate, setSelectedDate] = useState<string>(() =>
+    initialDay &&
+    ISO_DAY.test(initialDay) &&
+    calendarDays.some((d) => d.date === initialDay)
+      ? initialDay
+      : gameDate,
+  );
+  useEffect(() => {
+    setSelectedDate((prev) =>
+      calendarDays.some((d) => d.date === prev) ? prev : gameDate,
+    );
+  }, [calendarDays, gameDate]);
 
   const fight = activeId ? nextEvent(activeId) : undefined;
   const rival = fight ? getBoxer(fight.rivalId) : undefined;
@@ -151,16 +190,16 @@ export function TrainingPage() {
       e.date === gameDate,
   );
 
-  const horizon =
-    maxDays !== null ? Math.min(PLAN_DAYS, Math.max(0, maxDays)) : PLAN_DAYS;
-  const [plan, setPlan] = useState<Slot[][]>(() => emptyPlan(horizon || PLAN_DAYS));
-  const [picker, setPicker] = useState<{ day: number; slot: number } | null>(
-    null,
-  );
+  const [slots, setSlots] = useState<Slot[]>(emptySlots);
+  const [picker, setPicker] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [saved, setSaved] = useState<{ date: string; cost: number } | null>(
+    null,
+  );
   const [report, setReport] = useState<{
     report: TrainingRunReport;
+    date: string;
     toDate: string;
     boxerName: string;
     weeklyReports: WeeklyReport[];
@@ -170,9 +209,10 @@ export function TrainingPage() {
   } | null>(null);
 
   useEffect(() => {
-    setPlan(emptyPlan(horizon || PLAN_DAYS));
+    setSlots(emptySlots());
+    setPicker(null);
     setError(null);
-  }, [activeId, horizon]);
+  }, [activeId, selectedDate]);
 
   if (roster.length === 0 || !boxer) {
     return (
@@ -191,6 +231,20 @@ export function TrainingPage() {
     );
   }
 
+  const offset = daysBetween(gameDate, selectedDate);
+  const nextDate = addDays(selectedDate, 1);
+  const canAddNextDay =
+    !tutorialCalendar &&
+    trainingDateBlock(gameDate, nextDate, fightDates) === null &&
+    !scheduledOn(schedule, activeId, nextDate) &&
+    !injuryBlocksTraining(boxer.injury, nextDate);
+
+  function addNextDay() {
+    setReport(null);
+    setSaved(null);
+    setSelectedDate(nextDate);
+  }
+
   if (report) {
     return (
       <TrainingSummary
@@ -202,9 +256,10 @@ export function TrainingPage() {
         food={report.food}
         scheduledDays={report.scheduledDays}
         fightEventId={fightToday?.id ?? null}
+        onNextDay={canAddNextDay ? addNextDay : undefined}
         onAgain={() => {
           setReport(null);
-          setPlan(emptyPlan(horizon || PLAN_DAYS));
+          setSlots(emptySlots());
         }}
       />
     );
@@ -213,70 +268,79 @@ export function TrainingPage() {
   const profile = toProfile(boxer);
   const stats = radarStats(boxer);
 
-  function setSlot(day: number, slot: number, value: Slot) {
-    if (inProgress) return;
-    setPlan((prev) =>
-      prev.map((d, i) =>
-        i === day ? d.map((s, j) => (j === slot ? value : s)) : d,
-      ),
-    );
+  const selectedLog = boxerLogOn(dayLog, selectedDate, activeId);
+  const trainedSelected = trainedOn(dayLog, selectedDate, activeId);
+  const inProgress = trainedOn(dayLog, gameDate, activeId);
+  const scheduled = scheduledOn(schedule, activeId, selectedDate);
+  const forcedRest = isPreFightDay(selectedDate, fightDates);
+  const injured = injuryBlocksTraining(boxer.injury, selectedDate);
+
+  let blocked: string | null = null;
+  if (offset === 0) {
+    if (fightToday) blocked = "Hoy es día de pelea: no se entrena.";
+  } else if (offset > 0) {
+    if (tutorialCalendar) {
+      blocked = "Podrás programar días futuros cuando termines el tutorial.";
+    } else {
+      blocked = trainingDateBlock(gameDate, selectedDate, fightDates);
+    }
+  }
+  if (!blocked && offset >= 0 && injured && !trainedSelected) {
+    blocked = `${boxer.name} está lesionado hasta el ${formatGameDate(boxer.injury!.untilDate)}.`;
+  }
+  const editable =
+    offset >= 0 && !blocked && !forcedRest && !trainedSelected && !scheduled;
+
+  const marks: Record<string, CalendarMark> = {};
+  for (const d of calendarDays) {
+    if (trainedOn(dayLog, d.date, activeId)) marks[d.date] = "trained";
+    else if (scheduledOn(schedule, activeId, d.date)) marks[d.date] = "scheduled";
+    else if (
+      fightDates.includes(d.date) ||
+      (d.date === gameDate && fightToday)
+    ) {
+      marks[d.date] = "fight";
+    } else if (d.kind !== "past" && isPreFightDay(d.date, fightDates)) {
+      marks[d.date] = "rest";
+    }
   }
 
-  function repeatDay(day: number) {
-    if (inProgress) return;
-    setPlan((prev) =>
-      prev.map((d, i) => {
-        if (i <= day) return d;
-        if (isPreFightDay(addDays(gameDate, i), fightDates)) return d;
-        return prev[day]!.map((s) => (s ? { ...s } : null));
-      }),
-    );
-  }
-
-  const effectiveHorizon = horizon;
-  const preFlags = Array.from({ length: effectiveHorizon }, (_, i) =>
-    isPreFightDay(addDays(gameDate, i), fightDates),
-  );
-  const sessionsPlanned = plan
-    .slice(0, effectiveHorizon)
-    .reduce(
-      (n, d, i) =>
-        n +
-        (preFlags[i]
-          ? 0
-          : d.filter((s) => s && s.type !== "descanso").length),
-      0,
-    );
-
-  const planDays = plan.slice(0, effectiveHorizon).map((d, i) => ({
-    sessions: preFlags[i]
-      ? [{ type: "descanso" as const }]
-      : d.filter((s): s is TrainingSession => s !== null),
-  }));
+  const draft = slots.filter((x): x is TrainingSession => x !== null);
+  const sessionsPlanned = draft.filter((x) => x.type !== "descanso").length;
   const sponsor = trainingSponsor(sponsorship, gymId, gameDate);
   const discount = sponsor
     ? { pct: sponsor.pct, label: sponsor.brandName }
     : null;
-  const breakdown = planCostBreakdown(planDays, discount, freeSessions);
+  const breakdown = planCostBreakdown([{ sessions: draft }], discount, freeSessions);
   const totalCost = breakdown.net;
   const budget = Math.max(0, cash);
   const overBudget = totalCost > budget;
-  const pickedSlot = picker ? plan[picker.day]?.[picker.slot] : null;
+  const pickedSlot = picker !== null ? slots[picker] : null;
   const pickedCost = pickedSlot ? sessionCost(pickedSlot, freeSessions) : 0;
   const availableForPicker =
     budget -
     totalCost +
     pickedCost -
     (discount ? discountAmount(pickedCost, discount.pct) : 0);
-  const planEnd = addDays(gameDate, effectiveHorizon);
   const expiringOffers = openOffers(mailbox, gymId).filter(
-    (m) => m.offer.expiresOn <= planEnd,
+    (m) => m.offer.expiresOn <= nextDate,
   );
   const expiring = {
     offers: expiringOffers.filter((m) => m.offer.kind === "nueva").length,
     renewals: expiringOffers.filter((m) => m.offer.kind === "renovacion")
       .length,
   };
+  const dayTitle = `${dayChipLabel(offset, selectedDate).replace("Mañ.", "Mañana")} · ${formatGameDate(selectedDate)}`;
+
+  function setSlot(slot: number, value: Slot) {
+    if (!editable) return;
+    setSlots((prev) => prev.map((x, j) => (j === slot ? value : x)));
+  }
+
+  function selectDay(date: string) {
+    setSaved(null);
+    setSelectedDate(date);
+  }
 
   function continueTutorial() {
     const next = runTutorialTraining(tutorialRemaining);
@@ -289,8 +353,19 @@ export function TrainingPage() {
 
   function confirm() {
     setConfirming(false);
-    if (!boxer || effectiveHorizon <= 0 || inProgress) return;
-    const res = trainBoxer(boxer.id, planDays);
+    if (!boxer || !editable || draft.length === 0) return;
+    if (offset > 0) {
+      const res = scheduleTraining(boxer.id, selectedDate, draft);
+      if (!res.ok) {
+        setError(res.reason);
+        return;
+      }
+      setError(null);
+      setSlots(emptySlots());
+      setSaved({ date: selectedDate, cost: res.entry.paid });
+      return;
+    }
+    const res = trainBoxer(boxer.id, [{ sessions: draft }]);
     if (!res.ok) {
       setError(res.reason);
       return;
@@ -302,6 +377,7 @@ export function TrainingPage() {
     }
     setReport({
       report: res.report,
+      date: selectedDate,
       toDate: res.toDate,
       boxerName: boxer.name,
       weeklyReports: res.weeklyReports,
@@ -311,14 +387,18 @@ export function TrainingPage() {
     });
   }
 
-  const pickerDay = picker ? picker.day : null;
+  function cancelScheduled() {
+    const res = cancelScheduledTraining(activeId, selectedDate);
+    if (!res.ok) setError(res.reason);
+    else setError(null);
+  }
 
   return (
     <section className="flex flex-col gap-4 pb-8" data-testid="training-page">
       <header>
         <h1 className="font-display text-2xl">Entrenamiento</h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          Plan de hoy y mañana · {slotsPerDay()} sesiones por día.
+          Elige un día y agrega hasta {slotsPerDay()} sesiones.
         </p>
       </header>
 
@@ -341,6 +421,9 @@ export function TrainingPage() {
           ) : (
             <p>{tutorialConfig.copy.trainingExplain}</p>
           )}
+          <p className="mt-2 text-xs" data-testid="tutorial-calendar-hint">
+            {tutorialConfig.copy.trainingCalendar}
+          </p>
           <p className="mt-2 text-xs text-[var(--color-muted)]">
             {tutorialConfig.copy.nutritionLocked}
           </p>
@@ -407,71 +490,6 @@ export function TrainingPage() {
         )
       ) : (
         <>
-          <TrainingSectionNav
-            section={trainSection}
-            onSectionChange={setTrainSection}
-          />
-
-          <TrainingSectionBody
-            section={trainSection}
-            profile={profile}
-            onSectionChange={setTrainSection}
-          />
-
-          <div
-            className="rounded-md border border-white/10 bg-white/5 p-3"
-            data-testid="career-calendar"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
-                  Fecha del juego
-                </p>
-                <p className="font-display text-xl" data-testid="game-date">
-                  {formatGameDate(gameDate)}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
-                  Próxima pelea
-                </p>
-                {fight && maxDays !== null ? (
-                  <p className="text-sm font-semibold" data-testid="days-to-fight">
-                    En {maxDays} {maxDays === 1 ? "día" : "días"}
-                    <span className="block text-xs font-normal text-[var(--color-muted)]">
-                      {formatGameDate(fight.date)}
-                      {rival ? ` · vs ${rival.name}` : ""}
-                    </span>
-                  </p>
-                ) : (
-                  <p className="text-sm text-[var(--color-muted)]">Sin pelea</p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <EconomyStrip
-            cash={cash}
-            popularity={boxer.popularity}
-            popularityLabel={`Popularidad de ${boxer.name}`}
-            testId="train-economy"
-          />
-
-          {fightToday && (
-            <div
-              className="rounded-md border border-brand/50 bg-brand/10 p-3 text-sm"
-              data-testid="fight-today"
-            >
-              Hoy es día de pelea.{" "}
-              <Link
-                to={`/evento/${fightToday.id}/prep`}
-                className="font-semibold text-brand-light underline"
-              >
-                Ir a la preparación
-              </Link>
-            </div>
-          )}
-
           <div className="flex flex-col gap-3 rounded-md border border-white/10 p-3">
             {roster.length > 1 && (
               <label className="flex flex-col gap-1.5 text-sm" htmlFor="train-boxer">
@@ -510,6 +528,249 @@ export function TrainingPage() {
             </div>
           </div>
 
+          <div
+            className="rounded-md border border-white/10 bg-white/5 p-3"
+            data-testid="career-calendar"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+                  Fecha del juego
+                </p>
+                <p className="font-display text-xl" data-testid="game-date">
+                  {formatGameDate(gameDate)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+                  Próxima pelea
+                </p>
+                {fight && maxDays !== null ? (
+                  <p className="text-sm font-semibold" data-testid="days-to-fight">
+                    En {maxDays} {maxDays === 1 ? "día" : "días"}
+                    <span className="block text-xs font-normal text-[var(--color-muted)]">
+                      {formatGameDate(fight.date)}
+                      {rival ? ` · vs ${rival.name}` : ""}
+                    </span>
+                  </p>
+                ) : (
+                  <p className="text-sm text-[var(--color-muted)]">Sin pelea</p>
+                )}
+              </div>
+            </div>
+            <div className="mt-3">
+              <TrainingCalendar
+                days={calendarDays}
+                selected={selectedDate}
+                marks={marks}
+                tutorial={tutorialCalendar}
+                onSelect={selectDay}
+              />
+            </div>
+          </div>
+
+          <EconomyStrip
+            cash={cash}
+            popularity={boxer.popularity}
+            popularityLabel={`Popularidad de ${boxer.name}`}
+            testId="train-economy"
+          />
+
+          {fightToday && (
+            <div
+              className="rounded-md border border-brand/50 bg-brand/10 p-3 text-sm"
+              data-testid="fight-today"
+            >
+              Hoy es día de pelea.{" "}
+              <Link
+                to={`/evento/${fightToday.id}/prep`}
+                className="font-semibold text-brand-light underline"
+              >
+                Ir a la preparación
+              </Link>
+            </div>
+          )}
+
+          <section
+            className="rounded-md border border-white/10 bg-white/5 p-3"
+            data-testid="train-day"
+            data-date={selectedDate}
+            aria-labelledby="train-day-title"
+          >
+            <h2 id="train-day-title" className="font-display text-lg">
+              {dayTitle}
+            </h2>
+
+            {offset < 0 ? (
+              <div data-testid="train-day-past" className="mt-2 text-sm">
+                {selectedLog ? (
+                  <p>{dayLogItemCopy(selectedLog).detail}</p>
+                ) : (
+                  <p className="text-[var(--color-muted)]">
+                    Sin entrenamiento ese día.
+                  </p>
+                )}
+                <p className="mt-2 text-xs text-[var(--color-muted)]">
+                  Los días pasados solo se pueden ver.
+                </p>
+              </div>
+            ) : blocked ? (
+              <p
+                className="mt-2 rounded-md bg-white/10 px-3 py-3 text-sm"
+                data-testid={
+                  tutorialCalendar && offset > 0
+                    ? "train-day-tutorial-locked"
+                    : "train-day-blocked"
+                }
+              >
+                {blocked}
+              </p>
+            ) : trainedSelected ? (
+              <div className="mt-2 flex flex-col gap-2 text-sm">
+                {selectedLog && <p>{dayLogItemCopy(selectedLog).detail}</p>}
+                {!tutorialMode && (
+                  <p
+                    className="rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
+                    data-testid="training-in-progress"
+                    role="status"
+                  >
+                    Hay entrenamiento en curso para hoy. No puedes agregar más
+                    sesiones hasta avanzar el día.
+                  </p>
+                )}
+              </div>
+            ) : scheduled ? (
+              <div className="mt-2 flex flex-col gap-2" data-testid="train-day-scheduled">
+                <ul className="flex flex-col gap-1 text-sm">
+                  {scheduled.sessions.map((x, i) => (
+                    <li
+                      key={i}
+                      className="rounded-md border border-brand/60 bg-brand/15 px-3 py-2"
+                    >
+                      <span className="block text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
+                        Sesión {i + 1}
+                      </span>
+                      <span className="font-semibold">{sessionLabel(x)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-[var(--color-muted)]">
+                  Se aplica cuando llegue ese día.
+                </p>
+                <Button
+                  variant="secondary"
+                  onClick={cancelScheduled}
+                  data-testid="train-cancel-scheduled"
+                >
+                  {scheduled.paid > 0
+                    ? `Quitar entrenamiento (se devuelven ${formatMoney(scheduled.paid)})`
+                    : "Quitar entrenamiento"}
+                </Button>
+              </div>
+            ) : forcedRest ? (
+              <p
+                className="mt-2 rounded-md bg-white/10 px-3 py-3 text-sm"
+                data-testid="train-day-forced-rest"
+              >
+                Descanso obligatorio: víspera de la pelea.
+              </p>
+            ) : (
+              <div className="mt-2 grid grid-cols-1 gap-2">
+                {slots.map((slot, j) => (
+                  <button
+                    key={j}
+                    type="button"
+                    data-testid={`train-slot-${j + 1}`}
+                    className={`flex min-h-[52px] items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm ${
+                      slot
+                        ? "border-brand/60 bg-brand/15"
+                        : "border-dashed border-white/25 bg-black/20 text-[var(--color-muted)]"
+                    }`}
+                    onClick={() => setPicker(j)}
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
+                        Sesión {j + 1}
+                      </span>
+                      <span className="block truncate font-semibold">
+                        {slot ? sessionLabel(slot) : "Agregar entrenamiento"}
+                      </span>
+                    </span>
+                    <span aria-hidden className="text-lg">
+                      {slot ? "✎" : "+"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {saved && saved.date === selectedDate && (
+              <div
+                className="mt-3 rounded-md border border-green-400/40 bg-green-500/10 p-3 text-sm"
+                data-testid="train-day-saved"
+                role="status"
+              >
+                Entrenamiento programado para {formatGameDate(saved.date)}
+                {saved.cost > 0 ? ` · pagaste ${formatMoney(saved.cost)}` : ""}.
+                {canAddNextDay && (
+                  <Button
+                    className="mt-2 w-full"
+                    onClick={addNextDay}
+                    data-testid="train-add-next-day"
+                  >
+                    Agregar entrenamiento para el día siguiente
+                  </Button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {error && (
+            <p className="text-sm text-brand-light" role="alert">
+              {error}
+            </p>
+          )}
+
+          {editable && (
+            <div className="rounded-md border border-white/10 bg-white/5 p-3">
+              <p
+                className={`mb-2 text-center text-xs ${overBudget ? "text-brand-light" : "text-[var(--color-muted)]"}`}
+                data-testid="plan-cost"
+              >
+                {sessionsPlanned} {sessionsPlanned === 1 ? "sesión" : "sesiones"} ·{" "}
+                {totalCost > 0
+                  ? `Costo: ${formatMoney(totalCost)} · en caja quedan ${formatMoney(cash - totalCost)}`
+                  : "Costo: gratis"}
+                {breakdown.discount
+                  ? ` · ${breakdown.discount.label} paga ${formatMoney(breakdown.discount.amount)}`
+                  : ""}
+              </p>
+              <Button
+                className="h-14 w-full !min-h-[56px] text-base"
+                onClick={() => setConfirming(true)}
+                disabled={overBudget || draft.length === 0}
+                data-testid="confirm-training"
+              >
+                {tutorialMode
+                  ? "Aplicar entrenamiento y seguir"
+                  : offset === 0
+                    ? "Entrenar hoy"
+                    : `Programar ${formatGameDate(selectedDate)}`}
+              </Button>
+            </div>
+          )}
+
+          <TrainingSectionNav
+            section={trainSection}
+            onSectionChange={setTrainSection}
+          />
+
+          <TrainingSectionBody
+            section={trainSection}
+            profile={profile}
+            onSectionChange={setTrainSection}
+          />
+
           <section
             aria-labelledby="train-radar-title"
             className="rounded-md border border-white/10 p-3"
@@ -526,149 +787,20 @@ export function TrainingPage() {
 
           <BonusCard sources={bonusSources} />
 
-          {inProgress && !tutorialMode && (
-            <div
-              className="rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-sm"
-              data-testid="training-in-progress"
-              role="status"
-            >
-              Hay entrenamiento en curso para hoy. No puedes agregar más sesiones
-              hasta avanzar el día.
-            </div>
-          )}
-
-          {effectiveHorizon === 0 ? (
-            <p className="text-sm text-[var(--color-muted)]">
-              No hay días por planificar: hoy es la pelea.
-            </p>
-          ) : (
-            <ol className="flex flex-col gap-3" data-testid="agenda">
-              {plan.slice(0, effectiveHorizon).map((day, i) => {
-                const date = addDays(gameDate, i);
-                const forced = preFlags[i]!;
-                const dayLabel = i === 0 ? "Hoy" : "Mañana";
-                return (
-                  <li
-                    key={date}
-                    className="rounded-md border border-white/10 bg-white/5 p-3"
-                    data-testid={`day-${i + 1}`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-display text-base">
-                        {dayLabel}
-                        <span className="ml-2 text-sm font-body text-[var(--color-muted)]">
-                          {formatGameDate(date)}
-                        </span>
-                      </p>
-                      {!forced && !inProgress && i < effectiveHorizon - 1 && (
-                        <button
-                          type="button"
-                          className="min-h-touch px-2 text-xs text-brand-light underline"
-                          onClick={() => repeatDay(i)}
-                        >
-                          Repetir mañana
-                        </button>
-                      )}
-                    </div>
-                    {forced ? (
-                      <p
-                        className="mt-2 rounded-md bg-white/10 px-3 py-3 text-sm"
-                        data-testid={`day-${i + 1}-forced-rest`}
-                      >
-                        Descanso obligatorio: víspera de la pelea.
-                      </p>
-                    ) : (
-                      <div className="mt-2 grid grid-cols-1 gap-2">
-                        {day.map((slot, j) => (
-                          <button
-                            key={j}
-                            type="button"
-                            data-testid={`day-${i + 1}-slot-${j + 1}`}
-                            disabled={inProgress}
-                            className={`flex min-h-[52px] items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm disabled:opacity-60 ${
-                              slot
-                                ? "border-brand/60 bg-brand/15"
-                                : "border-dashed border-white/25 bg-black/20 text-[var(--color-muted)]"
-                            }`}
-                            onClick={() => {
-                              if (!inProgress) setPicker({ day: i, slot: j });
-                            }}
-                          >
-                            <span className="min-w-0">
-                              <span className="block text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
-                                Sesión {j + 1}
-                              </span>
-                              <span className="block truncate font-semibold">
-                                {slot ? sessionLabel(slot) : "Elegir sesión"}
-                              </span>
-                            </span>
-                            <span aria-hidden className="text-lg">
-                              {slot ? "✎" : "+"}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-
-          {error && (
-            <p className="text-sm text-brand-light" role="alert">
-              {error}
-            </p>
-          )}
-
-          {effectiveHorizon > 0 && !inProgress && (
-            <div className="rounded-md border border-white/10 bg-white/5 p-3">
-              <p className="mb-2 text-center text-xs text-[var(--color-muted)]">
-                {sessionsPlanned} sesiones planificadas · los días vacíos cuentan
-                como descanso
-              </p>
-              <p
-                className={`mb-2 text-center text-xs ${overBudget ? "text-brand-light" : "text-[var(--color-muted)]"}`}
-                data-testid="plan-cost"
-              >
-                {totalCost > 0
-                  ? `Costo: ${formatMoney(totalCost)} · en caja quedan ${formatMoney(cash - totalCost)}`
-                  : "Costo: gratis"}
-                {breakdown.discount
-                  ? ` · ${breakdown.discount.label} paga ${formatMoney(breakdown.discount.amount)}`
-                  : ""}
-              </p>
-              <Button
-                className="h-14 w-full !min-h-[56px] text-base"
-                onClick={() => setConfirming(true)}
-                disabled={overBudget}
-                data-testid="confirm-training"
-              >
-                {tutorialMode
-                  ? "Aplicar entrenamiento y seguir"
-                  : `Aplicar plan · ${effectiveHorizon} ${
-                      effectiveHorizon === 1 ? "día" : "días"
-                    }`}
-              </Button>
-            </div>
-          )}
-
           <SessionPicker
-            open={picker !== null && !inProgress}
+            open={picker !== null && editable}
             profile={profile}
             bonuses={bonusSources}
             title={
-              picker && pickerDay !== null
-                ? `${picker.day === 0 ? "Hoy" : "Mañana"} · sesión ${picker.slot + 1}`
-                : "Sesión"
+              picker !== null ? `${dayTitle} · sesión ${picker + 1}` : "Sesión"
             }
-            current={picker ? (plan[picker.day]?.[picker.slot] ?? null) : null}
+            current={picker !== null ? (slots[picker] ?? null) : null}
             available={availableForPicker}
             discount={discount}
             freeSessions={freeSessions}
             onClose={() => setPicker(null)}
             onPick={(session) => {
-              if (picker) setSlot(picker.day, picker.slot, session);
+              if (picker !== null) setSlot(picker, session);
               setPicker(null);
             }}
           />
@@ -676,7 +808,8 @@ export function TrainingPage() {
           <TrainingConfirm
             open={confirming}
             boxerName={boxer.name}
-            days={effectiveHorizon}
+            when={dayTitle}
+            days={1}
             sessions={sessionsPlanned}
             breakdown={breakdown}
             cash={cash}
