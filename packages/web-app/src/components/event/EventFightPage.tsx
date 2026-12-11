@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { simulateBout, type BoutInput } from "@boxing-manager/sim-core/bout";
 import { weightClassLabel } from "@boxing-manager/sim-core/body";
-import { fightIndexOfEvent } from "@boxing-manager/sim-core/tutorial";
+import { fightIndexOfEvent, isTutorialEvent } from "@boxing-manager/sim-core/tutorial";
+import { canFight } from "@boxing-manager/sim-core/fightCooldown";
 import { MatchPlayer } from "../match/MatchPlayer";
 import { FightIntro } from "../match/FightIntro";
 import { useManagerStore } from "../../stores/managerStore";
@@ -103,7 +104,11 @@ export function EventFightPage() {
   if (event.status === "done") {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
   }
-  if (!isFightReady(event, gameDate, gameTime)) {
+  if (
+    !isFightReady(event, gameDate, gameTime) ||
+    (!isTutorialEvent(tutorial, event.id) &&
+      !canFight(player, event.date > gameDate ? event.date : gameDate))
+  ) {
     return <Navigate to={`/evento/${event.id}/prep`} replace />;
   }
   if (event.weightLimit && (!event.weighIn || event.status === "withdrawn")) {

@@ -74,6 +74,11 @@ export type BoxerEconomyFields = {
   popularity: number;
   /** Game date of the last fight (or of creation); popularity decays from it. */
   lastFightDate: string;
+  /**
+   * Game date of the last real fight (tutorial excluded); drives the rest
+   * between fights. Absent in older saves → no cooldown.
+   */
+  lastBoutDate?: string;
 };
 
 /**

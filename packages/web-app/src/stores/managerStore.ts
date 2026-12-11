@@ -32,6 +32,11 @@ import {
 } from "@boxing-manager/sim-core/weighIn";
 import { assessEventWeight } from "@boxing-manager/sim-core/eventWeight";
 import {
+  FIGHT_COOLDOWN_DAYS,
+  fightRestBlock,
+  fightSpacingConflict,
+} from "@boxing-manager/sim-core/fightCooldown";
+import {
   assessListingWeight,
   enrollmentFightDate,
   enrollmentWeightLimit,
@@ -137,6 +142,7 @@ import {
   buildTutorialInviteMail,
   emptyTutorialState,
   fightIndexOfEvent,
+  isTutorialEvent,
   normalizeTutorialState,
   remainingBasicMoves,
   tournamentBonusAmount,
@@ -639,6 +645,29 @@ function rankingEntryBlock(
 ): string | null {
   if (!boxer?.nutrition.targetClass) return null;
   return `No puedes entrar a un ranking hasta llegar al peso de ${weightClassLabel(boxer.nutrition.targetClass)}.`;
+}
+
+/** Rest after the last fight, and spacing against the boxer's other fights. */
+function fightEntryBlock(
+  boxer: ManagerBoxer | undefined,
+  events: readonly ManagerEvent[],
+  tutorial: TutorialState,
+  gameDate: string,
+  date: string,
+): string | null {
+  if (!boxer || boxer.isRival) return null;
+  const rest = fightRestBlock(boxer, gameDate);
+  if (rest) return rest;
+  const tutorialIds = new Set(tutorial.fightIds);
+  const conflict = fightSpacingConflict(
+    date,
+    events
+      .filter((e) => e.boxerId === boxer.id && isOpenEvent(e) && !tutorialIds.has(e.id))
+      .map((e) => e.date),
+  );
+  return conflict
+    ? `Ya tiene una pelea el ${conflict}. Entre peleas debe descansar ${FIGHT_COOLDOWN_DAYS} días.`
+    : null;
 }
 
 function nutritionistEfficiency(gymState: GymState, gameDate: string): number {
@@ -1717,6 +1746,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (assessment?.status === "impossible") {
       return { ok: false, reason: assessment.message };
     }
+    const date = enrollmentFightDate(listing.kind, gameDate, assessment);
+    const restBlock = fightEntryBlock(boxer, get().events, get().tutorial, gameDate, date);
+    if (restBlock) return { ok: false, reason: restBlock };
 
     let planApplied = false;
     if (assessment?.status === "needs_plan" && assessment.recommended) {
@@ -1725,7 +1757,6 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       planApplied = true;
     }
 
-    const date = enrollmentFightDate(listing.kind, gameDate, assessment);
     const weightLimit = enrollmentWeightLimit(listing, boxer.weightClass);
     // Re-check with the final date (specials may stretch lead beyond the default).
     if (weightLimit) {
@@ -2118,6 +2149,14 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       const block = rankingEntryBlock(boxer);
       if (block) throw new Error(block);
     }
+    const restBlock = fightEntryBlock(
+      boxer,
+      get().events,
+      get().tutorial,
+      get().gameDate,
+      input.date,
+    );
+    if (restBlock) throw new Error(restBlock);
     const rounds =
       input.rounds ?? special?.rounds ?? roundsForEventType(eventType);
     const weightLimit = weightLimitFor({
@@ -2387,6 +2426,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const fromDate = get().gameDate;
     const elapsed = Math.max(0, daysBetween(fromDate, event.date));
     const fightDate = addDays(fromDate, elapsed);
+    const tutorialBout = isTutorialEvent(get().tutorial, id);
+    const fighter = get().boxers.find((b) => b.id === event.boxerId);
+    if (!tutorialBout && fighter && !fighter.isRival && fightRestBlock(fighter, fightDate)) return;
     const rival = get().boxers.find((b) => b.id === event.rivalId);
     const aged = get().boxers.map((b) =>
       advanceBoxerCalendar(b, fromDate, elapsed),
@@ -2487,7 +2529,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       });
       gymState = paid.state;
       gymReport = paid.report;
-      return withEconomy(tallied, resolved.state);
+      const rested = withEconomy(tallied, resolved.state);
+      return tutorialBout ? rested : { ...rested, lastBoutDate: fightDate };
     });
     const closed = get().events.map((e) =>
       e.id === id
@@ -3197,6 +3240,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (injuryBlocksTraining(boxer.injury, get().gameDate)) {
       return { ok: false, reason: "Ese boxeador está lesionado" };
     }
+    const rest = fightRestBlock(boxer, get().gameDate);
+    if (rest) return { ok: false, reason: rest };
     const res = fightMafiaLoan(get().story, get().gymState, get().mailbox, {
       date: get().gameDate,
       gymId: gymIdOf(get().gym),
@@ -3207,7 +3252,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (!res.ok) return res;
     const boxers = get().boxers.map((b) =>
       b.id === boxer.id
-        ? { ...b, injury: res.injury, losses: b.losses + 1 }
+        ? { ...b, injury: res.injury, losses: b.losses + 1, lastBoutDate: get().gameDate }
         : b,
     );
     if (

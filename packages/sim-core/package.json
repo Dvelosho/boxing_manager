@@ -22,6 +22,10 @@
       "types": "./dist/training.d.ts",
       "import": "./dist/training.js"
     },
+    "./fightCooldown": {
+      "types": "./dist/fightCooldown.d.ts",
+      "import": "./dist/fightCooldown.js"
+    },
     "./career": {
       "types": "./dist/career.d.ts",
       "import": "./dist/career.js"
