@@ -141,4 +141,29 @@ describe("Inicio agenda / calendario / Dev", () => {
     expect(screen.getByTestId("calendar-marker-3")).toHaveTextContent("−");
     expect(screen.getByTestId("calendar-marker-2")).toHaveTextContent("−");
   });
+
+  it("los mensajes del tutorial van antes de Noticias", () => {
+    const b = seed();
+    useManagerStore.setState((st) => ({
+      tutorial: {
+        ...st.tutorial,
+        status: "active",
+        phase: "manager_talk",
+        boxerId: b.id,
+        fightIds: ["ev-tut-1"],
+      },
+    }));
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route index element={<HomePage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const talk = screen.getByTestId("home-tutorial-manager-talk");
+    const news = screen.getByTestId("home-news");
+    expect(
+      talk.compareDocumentPosition(news) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });

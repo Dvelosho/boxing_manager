@@ -112,17 +112,17 @@ export function BoxerFormPage() {
       <section className="flex flex-col gap-4" data-testid="boxer-create-done">
         <h1 className="font-display text-2xl">¡Listo!</h1>
         <p className="text-sm text-[var(--color-muted)]">
-          Ahora tienes a tu primer boxeador en tu gym; si quieres ver detalles
-          entra a la sección Boxeador; luego ve a tu correo para continuar.
+          Ahora tienes a tu primer boxeador en tu gym. Revisa su perfil si
+          quieres y luego ve a tu correo para continuar.
         </p>
         <BoxerFacePortrait face={face} size="lg" />
         <div className="flex flex-col gap-2">
           <Link
-            to={`/boxeadores/${createdBoxerId}`}
+            to={`/boxeadores/${createdBoxerId}/perfil`}
             className="touch-target inline-flex w-full items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
             data-testid="boxer-create-to-profile"
           >
-            Ver en Boxeador
+            Ver boxeador
           </Link>
           <Link
             to="/correo"
@@ -267,7 +267,7 @@ export function BoxerFormPage() {
         </h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           {isTutorialFirst
-            ? `Novato fijo: ${TUTORIAL_FIRST_BOXER.age} años · ${TUTORIAL_FIRST_BOXER.heightCm} cm · welter. FUE/AGI/VIT parten en ${statRules.base}; reparte ${statRules.pool} puntos (máximo ${statRules.max} por estadística). Jab, cross, hook, uppercut y esquiva parten en 20.`
+            ? `Novato fijo: ${TUTORIAL_FIRST_BOXER.age} años · ${TUTORIAL_FIRST_BOXER.heightCm} cm · welter. Fuerza, Agilidad y Vitalidad parten en ${statRules.base}; reparte ${statRules.pool} puntos (máximo ${statRules.max} por estadística). Jab, cross, hook, uppercut y esquiva parten en 20.`
             : isNew
               ? `Primarios base ${statRules.base}; reparte ${statRules.pool} puntos extra. Novato: jab/cross/hook/uppercut + esquiva en 20.`
               : "Stats, golpes y guardias evolucionan con el entrenamiento."}

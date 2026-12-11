@@ -198,7 +198,7 @@ describe("App layout mobile-first", () => {
     expect(window.localStorage.getItem("bm-sidebar-collapsed")).toBe("0");
   });
 
-  it("durante tutorial offered desbloquea Boxeadores junto a Inicio y Correo", () => {
+  it("durante tutorial offered solo deja Inicio, Correo y el perfil del boxeador", () => {
     useManagerStore.setState({
       tutorial: {
         ...emptyTutorialState(),
@@ -212,12 +212,15 @@ describe("App layout mobile-first", () => {
     const sideNav = screen.getByRole("navigation", { name: "Secciones" });
     expect(within(sideNav).getByRole("link", { name: /Inicio/i })).toBeInTheDocument();
     expect(screen.getByTestId("mail-link")).toBeInTheDocument();
-    expect(within(sideNav).getByRole("link", { name: /Boxeadores/i })).toBeInTheDocument();
+    expect(within(sideNav).getByRole("link", { name: /Boxeadores/i })).toHaveAttribute(
+      "href",
+      "/boxeadores/b1/perfil",
+    );
     expect(
-      within(sideNav).getByRole("link", { name: /Configuración/i }),
-    ).toBeInTheDocument();
+      within(sideNav).queryByRole("link", { name: /Configuración/i }),
+    ).toBeNull();
     expect(screen.queryByTestId("nav-locked-B")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("nav-locked-A")).not.toBeInTheDocument();
+    expect(screen.getByTestId("nav-locked-A")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-F")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-T")).toBeInTheDocument();
@@ -227,7 +230,10 @@ describe("App layout mobile-first", () => {
 
     const bottomNav = screen.getByRole("navigation", { name: "Principal" });
     expect(within(bottomNav).getByRole("link", { name: /Inicio/i })).toBeInTheDocument();
-    expect(within(bottomNav).getByRole("link", { name: /Boxeadores/i })).toBeInTheDocument();
+    expect(within(bottomNav).getByRole("link", { name: /Boxeadores/i })).toHaveAttribute(
+      "href",
+      "/boxeadores/b1/perfil",
+    );
     expect(within(bottomNav).queryByRole("link", { name: /Configuración/i })).toBeNull();
     expect(screen.queryByTestId("nav-bottom-locked-B")).not.toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-E")).toBeInTheDocument();
@@ -260,6 +266,77 @@ describe("App layout mobile-first", () => {
     expect(within(bottomNav).getByRole("link", { name: /Entrenamiento/i })).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-F")).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-T")).toBeInTheDocument();
+  });
+
+  it("en fase fight2 vuelve a bloquear Entrenamiento y el resto", () => {
+    useManagerStore.setState({
+      tutorial: {
+        ...emptyTutorialState(),
+        status: "active",
+        phase: "fight2",
+        boxerId: "b1",
+        fightIds: ["ev1", "ev2"],
+      },
+    });
+    renderShell("/");
+    expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-bottom-locked-E")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-locked-A")).toBeInTheDocument();
+    expect(screen.getByTestId("home-train")).toHaveAttribute("data-locked", "true");
+    expect(screen.getByTestId("home-scout")).toHaveAttribute("data-locked", "true");
+    expect(screen.getByTestId("home-events")).toHaveAttribute("data-locked", "true");
+  });
+
+  it("redirige rutas bloqueadas del tutorial a Inicio", () => {
+    useManagerStore.setState({
+      tutorial: {
+        ...emptyTutorialState(),
+        status: "active",
+        phase: "fight1",
+        boxerId: "b1",
+        fightIds: ["ev1"],
+      },
+    });
+    renderShell("/finanzas");
+    expect(screen.getByRole("heading", { name: "Inicio" })).toBeInTheDocument();
+  });
+
+  it("al terminar el tutorial se libera todo el menú", () => {
+    useManagerStore.setState({
+      tutorial: {
+        ...emptyTutorialState(),
+        status: "completed",
+        phase: "done",
+        boxerId: "b1",
+      },
+    });
+    renderShell("/");
+    expect(screen.queryByTestId(/^nav-locked-/)).toBeNull();
+    expect(screen.queryByTestId(/^nav-bottom-locked-/)).toBeNull();
+    const sideNav = screen.getByRole("navigation", { name: "Secciones" });
+    expect(within(sideNav).getByRole("link", { name: /Boxeadores/i })).toHaveAttribute(
+      "href",
+      "/boxeadores",
+    );
+  });
+
+  it("barra superior muestra dinero (verde) y fama del gym (dorada) debajo", () => {
+    useManagerStore.setState((s) => ({
+      gymState: { ...s.gymState, cash: 1500, popularity: 12.4 },
+    }));
+    renderShell("/");
+    const header = screen.getByRole("banner");
+    const cash = within(header).getByTestId("header-cash");
+    const fame = within(header).getByTestId("header-fame");
+    expect(cash).toHaveTextContent("$1.500");
+    expect(cash.className).toMatch(/text-emerald-400/);
+    expect(fame).toHaveTextContent("Fama 12");
+    expect(fame.className).toMatch(/text-amber-300/);
+    expect(
+      cash.compareDocumentPosition(fame) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(header).getByRole("button", { name: "Salir" })).toBeInTheDocument();
+    expect(within(header).getByTestId("menu-toggle")).toBeInTheDocument();
   });
 
   it("botón confirmar prep tiene touch target ≥44px", () => {

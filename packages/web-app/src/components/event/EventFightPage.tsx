@@ -6,6 +6,7 @@ import { fightIndexOfEvent, isTutorialEvent } from "@boxing-manager/sim-core/tut
 import { canFight } from "@boxing-manager/sim-core/fightCooldown";
 import { MatchPlayer } from "../match/MatchPlayer";
 import { FightIntro } from "../match/FightIntro";
+import { BoxerFacePortrait } from "../boxers/BoxerFacePortrait";
 import { useManagerStore } from "../../stores/managerStore";
 import { useMatchStore } from "../../stores/matchStore";
 import { boutInputFor, fightEventResult } from "../../data/fightSetup";
@@ -140,6 +141,16 @@ export function EventFightPage() {
           fighterBName={fight.names.b}
           onComplete={onComplete}
           autoPlay={introDone}
+          fighterAPortrait={
+            <BoxerFacePortrait
+              face={player.face}
+              faceId={player.faceId}
+              boxerId={player.id}
+              size="sm"
+              className="mx-0"
+              testId="fight-hud-player-face"
+            />
+          }
         />
       </div>
       {!introDone ? (
@@ -150,6 +161,14 @@ export function EventFightPage() {
               nickname: player.nickname,
               ranking: rankingLabel,
               corner: "azul",
+              portrait: (
+                <BoxerFacePortrait
+                  face={player.face}
+                  faceId={player.faceId}
+                  boxerId={player.id}
+                  testId="fight-intro-player-face"
+                />
+              ),
             }}
             rival={{
               name: rival.name,

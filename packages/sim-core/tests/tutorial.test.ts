@@ -17,6 +17,8 @@ import {
   tournamentBonusAmount,
   tutorialConfig,
   tutorialNavItems,
+  tutorialNavTarget,
+  tutorialRouteAllowed,
   tutorialPrizeNotes,
   tutorialTrainingPending,
 } from "../src/index.js";
@@ -57,8 +59,23 @@ describe("tutorial config v2", () => {
     expect(tutorialConfig.copy.tacticRpsExplain).toMatch(/ofensiva/i);
     expect(tutorialConfig.copy.tacticLockedHint).toMatch(/defensiva/i);
     expect(tutorialConfig.copy.gymCreateTip.length).toBeGreaterThan(10);
-    expect(tutorialConfig.copy.boxerCreateTip.length).toBeGreaterThan(10);
+    expect(tutorialConfig.copy.boxerCreateTip).toBe(
+      "Reparte tus puntos para mejorar Fuerza, Agilidad y Vitalidad.",
+    );
     expect(tutorialConfig.copy.mailStepTip.length).toBeGreaterThan(10);
+    expect(tutorialConfig.copy.fight1PrepIntro).toBe(
+      "Excelente, ahora tendrás la preparación para tu primera pelea, elige los movimientos que quieres utilizar en cada round.",
+    );
+    expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/combo/);
+    expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/táctica/);
+    expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/guardia/);
+  });
+
+  it("copy en español neutro (sin voseo)", () => {
+    const voseo =
+      /\b(tenés|podés|elegí|repartí|tocá|abrí|querés|sabés|mirá|andá|vení|hacé|usá|armá)\b/i;
+    const all = JSON.stringify(tutorialConfig);
+    expect(all).not.toMatch(voseo);
   });
 
   it("documenta premios fijos iguales gane o pierda + bonus", () => {
@@ -165,7 +182,7 @@ describe("tutorial config v2", () => {
     // Fights are entered only via Boxeadores → Eventos (no free-fight entry).
     expect(items.some((i) => i.to.startsWith("/evento"))).toBe(false);
     const settingsItem = items.find((i) => i.to === "/configuracion")!;
-    expect(settingsItem.unlockWhen).toBe("always");
+    expect(settingsItem.unlockWhen).toBe("never");
 
     const inactive = emptyTutorialState();
     for (const item of items) {
@@ -181,10 +198,14 @@ describe("tutorial config v2", () => {
     expect(isTutorialNavUnlocked(offered, "after_mail")).toBe(false);
     expect(isTutorialNavUnlocked(offered, "train")).toBe(false);
     expect(isTutorialNavUnlocked(offered, "never")).toBe(false);
-    // Boxeadores uses unlockWhen "always" so it stays open post-create.
+    // Boxeadores stays open post-create but only opens the tutorial boxer's profile.
     const boxersItem = items.find((i) => i.to === "/boxeadores")!;
-    expect(boxersItem.unlockWhen).toBe("always");
+    expect(boxersItem.unlockWhen).toBe("profile");
     expect(isTutorialNavUnlocked(offered, boxersItem.unlockWhen)).toBe(true);
+    expect(tutorialNavTarget({ ...offered, boxerId: "b1" }, boxersItem)).toBe(
+      "/boxeadores/b1/perfil",
+    );
+    expect(tutorialNavTarget(inactive, boxersItem)).toBe("/boxeadores");
 
     const train1 = {
       ...emptyTutorialState(),
@@ -202,6 +223,69 @@ describe("tutorial config v2", () => {
     };
     expect(isTutorialNavUnlocked(fight1, "after_mail")).toBe(true);
     expect(isTutorialNavUnlocked(fight1, "train")).toBe(false);
+
+    const fight2 = { ...fight1, phase: "fight2" as const };
+    expect(isTutorialNavUnlocked(fight2, "train")).toBe(false);
+  });
+});
+
+describe("tutorialRouteAllowed", () => {
+  const base = {
+    ...emptyTutorialState(),
+    status: "active" as const,
+    boxerId: "b1",
+    fightIds: ["ev1"],
+  };
+
+  it("solo deja Inicio, Correo, el perfil del boxeador y lo que pide el paso", () => {
+    const fight1 = { ...base, phase: "fight1" as const };
+    expect(tutorialRouteAllowed(fight1, "/")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/correo")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/correo/m1")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/boxeadores/b1/perfil")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/boxeadores/b1")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/evento/ev1/prep")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/evento/ev1/resultado")).toBe(true);
+
+    expect(tutorialRouteAllowed(fight1, "/boxeadores")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/boxeadores?tab=eventos")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/boxeadores/otro/perfil")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/evento/otro/prep")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/entrenamiento")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/finanzas")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/tienda")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/ojeador")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/patrocinadores")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/configuracion")).toBe(false);
+  });
+
+  it("entrenamiento solo tras la pelea 1", () => {
+    for (const phase of ["post_fight1", "train1"] as const) {
+      expect(
+        tutorialRouteAllowed({ ...base, phase }, "/entrenamiento?tutorial=1"),
+      ).toBe(true);
+    }
+    for (const phase of ["manager_talk", "fight2", "calendar_discover", "sponsor_mail"] as const) {
+      expect(tutorialRouteAllowed({ ...base, phase }, "/entrenamiento")).toBe(false);
+    }
+  });
+
+  it("offered permite la pantalla post-creación y el perfil", () => {
+    const offered = { ...base, status: "offered" as const, phase: "offered" as const, fightIds: [] };
+    expect(tutorialRouteAllowed(offered, "/boxeadores/nuevo?primer=1")).toBe(true);
+    expect(tutorialRouteAllowed(offered, "/boxeadores/b1/perfil")).toBe(true);
+    expect(tutorialRouteAllowed({ ...base, phase: "fight1" as const }, "/boxeadores/nuevo")).toBe(false);
+  });
+
+  it("partidas fuera del tutorial o con datos viejos no quedan trabadas", () => {
+    expect(tutorialRouteAllowed(emptyTutorialState(), "/tienda")).toBe(true);
+    expect(tutorialRouteAllowed({ ...base, status: "completed" as const, phase: "done" as const }, "/tienda")).toBe(true);
+    expect(tutorialRouteAllowed({ ...base, status: "skipped" as const }, "/tienda")).toBe(true);
+    // Stale save: still "active" but already at the end.
+    expect(tutorialRouteAllowed({ ...base, phase: "done" as const }, "/tienda")).toBe(true);
+    expect(isTutorialNavUnlocked({ ...base, phase: "done" as const }, "never")).toBe(true);
+    // No linked boxer: roster stays reachable.
+    expect(tutorialRouteAllowed({ ...base, phase: "fight1" as const, boxerId: null }, "/boxeadores")).toBe(true);
   });
 });
 

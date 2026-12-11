@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ProgressBar } from "../common/ProgressBar";
 import { formatRoundClock } from "../../utils/formatTime";
 import type { MatchHudSnapshot } from "../../stores/matchStore";
@@ -6,6 +7,9 @@ import { paletteFor } from "../../utils/corners";
 
 type Props = {
   hud: MatchHudSnapshot;
+  /** Small face shown next to fighter A's name (the player's boxer). */
+  portraitA?: ReactNode;
+  portraitB?: ReactNode;
 };
 
 function Side({
@@ -19,8 +23,10 @@ function Side({
   ritmoMax,
   align,
   corner,
+  portrait,
 }: {
   corner: Corner;
+  portrait?: ReactNode;
   name: string;
   hp: number;
   hpMax: number;
@@ -42,17 +48,22 @@ function Side({
         backgroundImage: `linear-gradient(${palette.tint}, transparent 70%)`,
       }}
     >
-      <div className="flex flex-col leading-tight">
-        <span
-          className="font-display text-sm font-semibold tracking-wide"
-          style={{ color: palette.text }}
-          data-testid="hud-name"
-        >
-          {name}
-        </span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-          {palette.label}
-        </span>
+      <div
+        className={`flex items-center gap-2 ${align === "right" ? "flex-row-reverse" : ""}`}
+      >
+        {portrait ? <div className="shrink-0">{portrait}</div> : null}
+        <div className="flex flex-col leading-tight">
+          <span
+            className="font-display text-sm font-semibold tracking-wide"
+            style={{ color: palette.text }}
+            data-testid="hud-name"
+          >
+            {name}
+          </span>
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+            {palette.label}
+          </span>
+        </div>
       </div>
       <ProgressBar value={hp} max={hpMax} label="PV" tone="hp" className="w-full" />
       <ProgressBar
@@ -80,7 +91,7 @@ function Side({
 }
 
 /** Non-interactive combat HUD (ÉPICA 8 B.4). */
-export function HUD({ hud }: Props) {
+export function HUD({ hud, portraitA, portraitB }: Props) {
   return (
     <div
       className="pointer-events-none flex w-full items-start justify-between gap-2 px-1"
@@ -98,6 +109,7 @@ export function HUD({ hud }: Props) {
         punches={hud.fighterA.punchesLanded}
         ritmo={hud.fighterA.ritmo}
         ritmoMax={hud.fighterA.ritmoMax}
+        portrait={portraitA}
       />
       <div className="flex flex-col items-center pt-1">
         <div className="rounded bg-black/50 px-3 py-1 font-display text-lg tabular-nums">
@@ -118,6 +130,7 @@ export function HUD({ hud }: Props) {
         punches={hud.fighterB.punchesLanded}
         ritmo={hud.fighterB.ritmo}
         ritmoMax={hud.fighterB.ritmoMax}
+        portrait={portraitB}
       />
     </div>
   );

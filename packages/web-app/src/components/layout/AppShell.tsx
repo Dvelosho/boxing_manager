@@ -5,10 +5,11 @@ import {
   tutorialActive,
   tutorialConfig,
   tutorialNavItems,
+  tutorialNavTarget,
   tutorialRouteAllowed,
 } from "@boxing-manager/sim-core/tutorial";
 import { useAuth } from "../../auth/AuthContext";
-import { formatMoney } from "../../data/economyLabels";
+import { formatMoney, formatPopularity } from "../../data/economyLabels";
 import { scoutNavStatus } from "../../data/scoutLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { AppLogo } from "../common/AppLogo";
@@ -175,6 +176,7 @@ function readSidebarCollapsed(): boolean {
 export function AppShell() {
   const { logout } = useAuth();
   const cash = useManagerStore((s) => s.gymState.cash);
+  const fame = useManagerStore((s) => s.gymState.popularity);
   const tutorial = useManagerStore((s) => s.tutorial);
   const unread = useManagerStore((s) => s.unreadMail());
   const scoutMissions = useManagerStore((s) => s.scouting.missions.length);
@@ -272,13 +274,22 @@ export function AppShell() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <p
-            className={`font-display text-sm tabular-nums ${cash < 0 ? "text-red-300" : "text-white"}`}
-            data-testid="header-cash"
-            title="Caja del manager"
-          >
-            {formatMoney(cash)}
-          </p>
+          <div className="flex flex-col items-end leading-tight">
+            <p
+              className={`font-display text-sm tabular-nums ${cash < 0 ? "text-red-300" : "text-emerald-400"}`}
+              data-testid="header-cash"
+              title="Caja del manager"
+            >
+              {formatMoney(cash)}
+            </p>
+            <p
+              className="font-display text-xs tabular-nums text-amber-300"
+              data-testid="header-fame"
+              title="Fama del gym"
+            >
+              Fama {formatPopularity(fame)}
+            </p>
+          </div>
           <Button
             variant="ghost"
             className="min-h-touch px-2 text-xs"
@@ -320,7 +331,7 @@ export function AppShell() {
             return (
               <NavItem
                 key={`side-${item.to}`}
-                to={item.to}
+                to={tutorialNavTarget(tutorial, item)}
                 label={item.label}
                 mark={item.mark}
                 end={item.end}
@@ -350,7 +361,7 @@ export function AppShell() {
           return (
             <NavItem
               key={`bottom-${item.to}`}
-              to={item.to}
+              to={tutorialNavTarget(tutorial, item)}
               label={item.label}
               mark={item.mark}
               end={item.end}

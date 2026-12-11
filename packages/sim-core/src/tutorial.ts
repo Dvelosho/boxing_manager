@@ -15,7 +15,6 @@ const TutorialConfigSchema = z.object({
     subject: z.string(),
     body: z.string(),
   }),
-  intro: z.string(),
   managerTalk: z.string(),
   postFight1: z.string(),
   prizes: z.object({
@@ -81,6 +80,11 @@ const TutorialConfigSchema = z.object({
     slotPercentsExplain: z.string(),
     fight1SlotsHint: z.string(),
     fight2SlotsHint: z.string(),
+    fight1PrepIntro: z.string(),
+    fight2PrepIntro: z.string(),
+    roundEditStepPick: z.string(),
+    roundEditStepReview: z.string(),
+    roundEditStepDone: z.string(),
     unlockLaterHint: z.string(),
     trainAnimPlaceholder: z.string(),
   }),
@@ -355,60 +359,76 @@ export function remainingBasicMoves(chosen: readonly string[]): string[] {
   return tutorialConfig.basicMoves.filter((m) => !set.has(m));
 }
 
+/** The bubble is over even if a stale save still says "active". */
+function tutorialBubbleOpen(tutorial: TutorialState): boolean {
+  return tutorialActive(tutorial) && tutorial.phase !== "done";
+}
+
+function isOfferedStep(tutorial: TutorialState): boolean {
+  return tutorial.status === "offered" || tutorial.phase === "offered";
+}
+
+/** Profile (and edit form) of the tutorial boxer. */
+export function tutorialBoxerProfilePath(tutorial: TutorialState): string {
+  return tutorial.boxerId
+    ? `/boxeadores/${tutorial.boxerId}/perfil`
+    : "/boxeadores";
+}
+
 /**
- * Routes allowed while the tutorial bubble is active.
- * Prep/fight event paths are always allowed when the fight exists.
+ * Routes allowed while the tutorial bubble is active: Inicio, Correo, the
+ * tutorial boxer's profile and whatever the current step needs (tutorial
+ * fights, training after fight 1). Everything else unlocks when it ends.
  */
 export function tutorialRouteAllowed(
   tutorial: TutorialState,
   pathname: string,
 ): boolean {
-  if (!tutorialActive(tutorial) || tutorial.status === "completed") {
+  if (!tutorialBubbleOpen(tutorial)) return true;
+
+  const path = (pathname.split("?")[0] ?? pathname).replace(/\/+$/, "") || "/";
+  if (path === "/" || path === "/correo" || path.startsWith("/correo/")) {
     return true;
   }
-  if (tutorial.status === "skipped") return true;
 
-  const path = pathname.split("?")[0] ?? pathname;
-  if (path.startsWith("/correo")) return true;
-  if (path.startsWith("/evento/")) return true;
-  // Settings / logout always reachable during the tutorial bubble.
-  if (path.startsWith("/configuracion")) return true;
-
-  if (tutorial.status === "offered" || tutorial.phase === "offered") {
-    // Keep /boxeadores* so the post-create tip (perfil + correo) can show
-    // before the player opens the welcome mail.
-    return (
-      path === "/" ||
-      path.startsWith("/correo") ||
-      path.startsWith("/boxeadores")
-    );
+  if (path.startsWith("/boxeadores")) {
+    // Saves without a linked boxer must not get stuck outside the roster.
+    if (!tutorial.boxerId) return true;
+    if (
+      path === `/boxeadores/${tutorial.boxerId}` ||
+      path === `/boxeadores/${tutorial.boxerId}/perfil`
+    ) {
+      return true;
+    }
+    // Post-create screen (perfil + correo buttons) lives on /boxeadores/nuevo.
+    return isOfferedStep(tutorial) && path === "/boxeadores/nuevo";
   }
 
-  const phase = tutorial.phase;
-  if (phase === "train1") {
-    return (
-      path === "/" ||
-      path.startsWith("/correo") ||
-      path.startsWith("/entrenamiento") ||
-      path.startsWith("/boxeadores")
-    );
+  if (path.startsWith("/evento/")) {
+    const eventId = path.split("/")[2] ?? "";
+    return tutorial.fightIds.includes(eventId);
   }
 
-  // manager_talk, fight*, post_fight1, calendar_discover, …
-  return (
-    path === "/" ||
-    path.startsWith("/correo") ||
-    path.startsWith("/entrenamiento") ||
-    path.startsWith("/boxeadores")
-  );
+  if (path === "/entrenamiento" || path.startsWith("/entrenamiento/")) {
+    return tutorialTrainingPending(tutorial);
+  }
+
+  return false;
 }
+
+export type TutorialNavUnlock =
+  | "always"
+  | "after_mail"
+  | "train"
+  | "profile"
+  | "never";
 
 export function tutorialNavItems(): {
   to: string;
   label: string;
   mark: string;
   end?: boolean;
-  unlockWhen: "always" | "after_mail" | "train" | "never";
+  unlockWhen: TutorialNavUnlock;
 }[] {
   return [
     { to: "/", label: "Inicio", mark: "I", end: true, unlockWhen: "always" },
@@ -417,8 +437,8 @@ export function tutorialNavItems(): {
       to: "/boxeadores",
       label: "Boxeadores",
       mark: "B",
-      // Unlocked from post-create (offered) onward, next to Correo.
-      unlockWhen: "always",
+      // During the tutorial it opens the tutorial boxer's profile only.
+      unlockWhen: "profile",
     },
     {
       to: "/entrenamiento",
@@ -440,28 +460,30 @@ export function tutorialNavItems(): {
       to: "/configuracion",
       label: "Configuración",
       mark: "A",
-      unlockWhen: "always",
+      unlockWhen: "never",
     },
   ];
 }
 
 export function isTutorialNavUnlocked(
   tutorial: TutorialState,
-  unlockWhen: "always" | "after_mail" | "train" | "never",
+  unlockWhen: TutorialNavUnlock,
 ): boolean {
-  if (!tutorialActive(tutorial)) return true;
-  if (unlockWhen === "always") return true;
+  if (!tutorialBubbleOpen(tutorial)) return true;
+  if (unlockWhen === "always" || unlockWhen === "profile") return true;
   if (unlockWhen === "never") return false;
-  if (tutorial.status === "offered" || tutorial.phase === "offered") {
-    return false;
-  }
+  if (isOfferedStep(tutorial)) return false;
   if (unlockWhen === "after_mail") return true;
-  // train
-  return (
-    tutorial.phase === "train1" ||
-    tutorial.phase === "fight2" ||
-    tutorial.phase === "calendar_discover" ||
-    tutorial.phase === "sponsor_mail" ||
-    tutorial.phase === "post_fight1"
-  );
+  return tutorialTrainingPending(tutorial);
+}
+
+/** Where a nav item points: Boxeadores opens the tutorial boxer's profile. */
+export function tutorialNavTarget(
+  tutorial: TutorialState,
+  item: { to: string; unlockWhen: TutorialNavUnlock },
+): string {
+  if (item.unlockWhen === "profile" && tutorialBubbleOpen(tutorial)) {
+    return tutorialBoxerProfilePath(tutorial);
+  }
+  return item.to;
 }
