@@ -81,7 +81,7 @@
     "mailStepTip": "Abre y lee el correo: aceptarlo agenda tu primera pelea del tutorial.",
     "afterFight1": "Buena pelea. Arma un plan de entrenamiento; el tiempo del save no avanza.",
     "trainingExplain": "El entrenamiento se agrega por día en el calendario. Toca una sesión de hoy, elige qué mejorar (estadísticas base, movimientos o guardia) y luego el ejercicio. Al aplicar suben stats, pero el calendario del save no avanza. Después sigues a la pelea 2.",
-    "trainingCalendar": "Calendario: Ayer solo se ve, Hoy se entrena y Mañ. se programa por adelantado. Al terminar el tutorial verás 7 días hacia adelante y los días pasados.",
+    "trainingCalendar": "Calendario: Ayer solo se ve y Hoy se entrena. Mañ. muestra dónde se programan los días futuros: al terminar el tutorial podrás programar hasta 7 días hacia adelante y revisar los días pasados.",
     "trainingDoneContinue": "Ya entrenaste hoy. Sigue con el tutorial: completas los básicos que faltan, desbloqueas combos y se agenda la pelea 2.",
     "trainingReportSubject": "Informe de entrenamiento (tutorial)",
     "trainingReportBody": "Sesión lista. Abajo ves qué subió: físicos en verde y básicos con resalte. También desbloqueaste combos: en la pelea 2 eliges uno en el slot de combo. Ya tienes los 4 básicos y la táctica por asalto.",
