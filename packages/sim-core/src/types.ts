@@ -648,6 +648,8 @@ export const FighterProfileSchema = z
     aptitudes: z.record(z.string(), z.number()).default({}),
     /** Learning progress in sessions, keyed "move:id" / "combo:id" / "stance:id" / "guard:id". */
     learningProgress: z.record(z.string(), z.number()).default({}),
+    /** Training fatigue 0–100 (data/fatigue.json); missing = fresh. */
+    fatigue: z.number().min(0).max(100).optional(),
   })
   .transform((p) => ({
     ...p,

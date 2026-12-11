@@ -436,7 +436,32 @@ export {
   type RunPlanOptions,
   type RunPlanResult,
   type CalendarAdvance,
+  type PlanFatigueOptions,
+  type TrainingInjury,
 } from "./training.js";
+
+export {
+  fatigueConfig,
+  clampFatigue,
+  sessionLoad,
+  fatigueDayKind,
+  dayRecovery,
+  closeFatigueDay,
+  fatigueGainMult,
+  fatigueStartEnergy,
+  combinedStartEnergy,
+  fightFatigueLoad,
+  fatigueBand,
+  injuryChance,
+  rollsInjury,
+  previewDayFatigue,
+  type FatigueConfig,
+  type FatigueBand,
+  type FatigueDayKind,
+  type RecoverySubject,
+  type ClosedFatigueDay,
+  type DayFatiguePreview,
+} from "./fatigue.js";
 
 export {
   economyConfig,

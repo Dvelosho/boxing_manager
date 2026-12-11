@@ -23,7 +23,19 @@ import { openOffers } from "@boxing-manager/sim-core/mail";
 import { trainingSponsor } from "@boxing-manager/sim-core/sponsors";
 import { freeSessionsFromFacilities } from "@boxing-manager/sim-core/staff";
 import { injuryBlocksTraining } from "@boxing-manager/sim-core/storyEvents";
+import {
+  fatigueBand,
+  fatigueConfig,
+  injuryChance,
+  previewDayFatigue,
+} from "@boxing-manager/sim-core/fatigue";
 import { toProfile } from "../../data/boxerTraining";
+import {
+  fatigueWarningText,
+  multText,
+  projectFatigue,
+} from "../../data/boxerFatigue";
+import { FatigueMeter } from "../boxers/FatigueMeter";
 import {
   formatGameDate,
   formatLevel,
@@ -307,6 +319,36 @@ export function TrainingPage() {
 
   const draft = slots.filter((x): x is TrainingSession => x !== null);
   const sessionsPlanned = draft.filter((x) => x.type !== "descanso").length;
+
+  const fatigueBands: Record<string, string> = {};
+  if (!tutorialCalendar) {
+    for (const d of calendarDays) {
+      if (d.kind === "past") continue;
+      const projected = projectFatigue(boxer, { gameDate, date: d.date, dayLog, schedule });
+      fatigueBands[d.date] = fatigueBand(projected.fatigue).id;
+    }
+  }
+  const forecast =
+    offset >= 0
+      ? projectFatigue(boxer, { gameDate, date: selectedDate, dayLog, schedule })
+      : null;
+  const draftFatigue = forecast
+    ? previewDayFatigue(
+        forecast.fatigue,
+        draft.map((x) => x.type),
+        forecast.rested,
+      )
+    : null;
+  const fatigueWarning =
+    editable && forecast && draftFatigue
+      ? fatigueWarningText(
+          forecast.fatigue,
+          draftFatigue.after,
+          sessionsPlanned > 0
+            ? Math.max(0, ...draftFatigue.injuryChances)
+            : injuryChance(forecast.fatigue, "saco"),
+        )
+      : null;
   const sponsor = trainingSponsor(sponsorship, gymId, gameDate);
   const discount = sponsor
     ? { pct: sponsor.pct, label: sponsor.brandName }
@@ -526,6 +568,7 @@ export function TrainingPage() {
                 ))}
               </p>
             </div>
+            <FatigueMeter fatigue={boxer.fatigue ?? 0} testId="train-fatigue" />
           </div>
 
           <div
@@ -564,6 +607,7 @@ export function TrainingPage() {
                 selected={selectedDate}
                 marks={marks}
                 tutorial={tutorialCalendar}
+                fatigue={fatigueBands}
                 onSelect={selectDay}
               />
             </div>
@@ -704,6 +748,46 @@ export function TrainingPage() {
               </div>
             )}
 
+            {editable && forecast && draftFatigue && (
+              <div
+                className="mt-3 flex flex-col gap-1 rounded-md border border-white/10 bg-black/20 p-3 text-xs"
+                data-testid="train-fatigue-forecast"
+              >
+                <p>
+                  Fatiga al empezar el día:{" "}
+                  <span className="font-semibold">
+                    {Math.round(forecast.fatigue)} ({fatigueBand(forecast.fatigue).label})
+                  </span>
+                  {offset > 0 ? " (estimada)" : ""}
+                </p>
+                {sessionsPlanned > 0 && (
+                  <p data-testid="train-fatigue-after">
+                    Con estas sesiones: {Math.round(forecast.fatigue)} →{" "}
+                    {Math.round(draftFatigue.after)} · rinde{" "}
+                    {draftFatigue.mults
+                      .filter((_, i) => draft[i]?.type !== "descanso")
+                      .map(multText)
+                      .join(" / ")}
+                  </p>
+                )}
+                {forecast.rested && (
+                  <p className="text-green-300" data-testid="train-rested">
+                    Viene de descansar: la primera sesión rinde +
+                    {Math.round((fatigueConfig.gain.restedBonus - 1) * 100)} %.
+                  </p>
+                )}
+                {fatigueWarning && (
+                  <p
+                    className="rounded-md border border-orange-400/50 bg-orange-500/10 p-2"
+                    data-testid="train-fatigue-warning"
+                    role="status"
+                  >
+                    {fatigueWarning}
+                  </p>
+                )}
+              </div>
+            )}
+
             {saved && saved.date === selectedDate && (
               <div
                 className="mt-3 rounded-md border border-green-400/40 bg-green-500/10 p-3 text-sm"
@@ -814,6 +898,7 @@ export function TrainingPage() {
             breakdown={breakdown}
             cash={cash}
             expiring={expiring}
+            fatigueWarning={fatigueWarning}
             onConfirm={confirm}
             onCancel={() => setConfirming(false)}
           />

@@ -1,9 +1,10 @@
 /**
- * Training system, phase 1 (agenda, skill/stat gains, age curve, learning).
+ * Training system (agenda, skill/stat gains, age curve, learning, fatigue).
  *
- * Deterministic and rng-free: every quantity lives in data/training.json.
- * No fatigue or injuries yet; sessions carry an `intensity` field that has no
- * effect beyond a gain multiplier of 1 ("normal").
+ * Deterministic: every quantity lives in data/training.json and
+ * data/fatigue.json. The only roll is the overtraining injury, seeded by
+ * boxer, date and slot (see fatigue.ts). Sessions carry an `intensity` field
+ * that has no effect beyond a gain multiplier of 1 ("normal").
  */
 
 import { z } from "zod";
@@ -42,6 +43,15 @@ import {
   type BonusSource,
   type SessionBonus,
 } from "./bonuses.js";
+import {
+  clampFatigue,
+  closeFatigueDay,
+  fatigueConfig,
+  fatigueGainMult,
+  rollsInjury,
+  sessionLoad,
+} from "./fatigue.js";
+import type { BoxerInjury } from "./storyEvents.js";
 import type { FighterProfile } from "./types.js";
 
 const AgeBracketSchema = z.object({
@@ -719,6 +729,8 @@ export type SessionReport = {
   bonusExtra: number;
   /** Learning progress (in sessions) gained thanks to the bonuses. */
   bonusLearn: number;
+  /** Gain multiplier from fatigue and the rested bonus (missing = 1). */
+  fatigueMult?: number;
 };
 
 export type SessionResult =
@@ -759,6 +771,7 @@ export function applySession(
   input: FighterProfile,
   session: TrainingSession,
   bonus: SessionBonus = NO_BONUS,
+  opts: { gainMult?: number } = {},
 ): SessionResult {
   session = normalizeTrainingSession(session);
   const reason = validateSession(input, session);
@@ -768,12 +781,14 @@ export function applySession(
   const intensity = session.intensity ?? trainingConfig.schedule.defaultIntensity;
   const intensityMult = trainingConfig.intensities[intensity]!.gainMult;
   const bracket = ageBracket(input.age);
-  const skillMult = bracket.skillGainMult * intensityMult;
-  const statMult = bracket.statGainMult * intensityMult;
+  const fatigueMult = opts.gainMult ?? 1;
+  const skillMult = bracket.skillGainMult * intensityMult * fatigueMult;
+  const statMult = bracket.statGainMult * intensityMult * fatigueMult;
   const target = session.target;
 
   const report = emptyReport(session.type, target);
   if (session.type === "descanso") report.mode = "rest";
+  if (fatigueMult !== 1) report.fatigueMult = round4(fatigueMult);
 
   let profile = ensureTrainingFields(input);
   let skills = { ...profile.skills };
@@ -872,7 +887,7 @@ export function applySession(
       report.mode = "learn";
       const key = learningKey(target);
       const required = sessionsToLearn(target);
-      const plain = def.learnProgress * bracket.learnMult;
+      const plain = def.learnProgress * bracket.learnMult * fatigueMult;
       const boostedProgress = plain * bonusLearnMult(bonus, target.kind);
       report.bonusLearn = round4(boostedProgress - plain);
       const value = round4((learningProgress[key] ?? 0) + boostedProgress);
@@ -945,6 +960,18 @@ export type DayReport = {
   preFight: boolean;
   sessions: SessionReport[];
   birthday?: number;
+  /** Fatigue after the day's sessions, before the night's recovery. */
+  fatigueAfterSessions?: number;
+  /** True when the boxer got hurt this day (the rest of the plan is lost). */
+  injured?: boolean;
+};
+
+/** Overtraining injury suffered during a plan. */
+export type TrainingInjury = BoxerInjury & {
+  /** Game date of the session that hurt him. */
+  date: string;
+  /** Session type that hurt him. */
+  sessionType: string;
 };
 
 export type ValueChange = { from: number; to: number };
@@ -968,6 +995,12 @@ export type TrainingRunReport = {
   cost: number;
   costBreakdown: PlanCostBreakdown;
   bonus: RunBonusReport;
+  /** Fatigue at the start and at the end of the plan. */
+  fatigue?: ValueChange;
+  /** Overtraining injury, if the plan caused one. */
+  injury?: TrainingInjury;
+  /** True when the day after the plan starts rested (+bonus on its 1st session). */
+  rested?: boolean;
 };
 
 /** What trainer and facility bonuses added to a plan. */
@@ -995,6 +1028,19 @@ export type RunPlanOptions = {
   bonuses?: readonly BonusSource[];
   /** Session types made free by owned implementos / facilities. */
   freeSessions?: ReadonlySet<string> | readonly string[];
+  fatigue?: PlanFatigueOptions;
+};
+
+export type PlanFatigueOptions = {
+  /** Seeds the overtraining injury roll; without it (or a start date) no roll. */
+  boxerId?: string;
+  /** Game date whose first training session gets the rested bonus. */
+  restedOn?: string | null;
+  /**
+   * Recover at the end of the last day too (default true). The game store
+   * passes false: it closes every boxer's day itself when the clock moves.
+   */
+  closeLastDay?: boolean;
 };
 
 export type RunPlanResult =
@@ -1053,6 +1099,13 @@ export function runTrainingPlan(
   // Dry run on a scratch copy so nothing is returned on a late failure.
   let profile = ensureTrainingFields(input);
   const before = profile;
+  const fatigueOpts = opts.fatigue ?? {};
+  const closeLastDay = fatigueOpts.closeLastDay ?? true;
+  let fatigue = clampFatigue(profile.fatigue);
+  const fatigueStart = fatigue;
+  let restedToday = false;
+  let injury: TrainingInjury | undefined;
+  let rested = false;
   const dayReports: DayReport[] = [];
   const learned: TrainingTarget[] = [];
   const birthdays: { day: number; age: number }[] = [];
@@ -1079,11 +1132,51 @@ export function runTrainingPlan(
     const dayError = validateDay(day.sessions, { preFight: preFlags[i]! });
     if (dayError) return { ok: false, reason: `Día ${i + 1}: ${dayError}` };
     const reports: SessionReport[] = [];
-    for (const session of day.sessions) {
+    const date = start ? addDays(start, i) : undefined;
+    if (i === 0 && date && fatigueOpts.restedOn === date) restedToday = true;
+    let trainedIndex = 0;
+    const doneTypes: string[] = [];
+    let injuredToday = false;
+    for (const [slot, session] of day.sessions.entries()) {
+      if (injury) {
+        // Validate the rest of the plan, but a hurt boxer no longer trains.
+        const reason = validateSession(profile, normalizeTrainingSession(session));
+        if (reason) return { ok: false, reason: `Día ${i + 1}: ${reason}` };
+        continue;
+      }
+      const training = session.type !== "descanso";
+      const gainMult = training
+        ? fatigueGainMult(fatigue) *
+          (restedToday && trainedIndex === 0 ? fatigueConfig.gain.restedBonus : 1)
+        : 1;
       const sessionBonus = bonusFor(session.type);
-      const res = applySession(profile, session, sessionBonus);
+      const res = applySession(profile, session, sessionBonus, { gainMult });
       if (!res.ok) return { ok: false, reason: `Día ${i + 1}: ${res.reason}` };
       profile = res.profile;
+      doneTypes.push(session.type);
+      if (training) {
+        const hurt =
+          !!date &&
+          !!fatigueOpts.boxerId &&
+          rollsInjury(fatigue, session.type, {
+            boxerId: fatigueOpts.boxerId,
+            date,
+            slot,
+          });
+        fatigue = clampFatigue(fatigue + sessionLoad(session.type, trainedIndex));
+        trainedIndex += 1;
+        if (hurt && date) {
+          const inj = fatigueConfig.injury;
+          injury = {
+            severity: inj.severity,
+            untilDate: addDays(date, inj.days),
+            source: inj.source,
+            date,
+            sessionType: session.type,
+          };
+          injuredToday = true;
+        }
+      }
       if (sessionBonus.sources.length > 0 && session.type !== "descanso") {
         bonusReport.sessions += 1;
         bonusReport.extraPoints += res.report.bonusExtra;
@@ -1098,18 +1191,33 @@ export function runTrainingPlan(
       if (session.type !== "descanso") sessionsDone += 1;
       if (res.report.learned) learned.push(res.report.learned);
     }
+    const fatigueAfterSessions = fatigue;
+    if (i < days.length - 1 || closeLastDay) {
+      const closed = closeFatigueDay(fatigue, doneTypes, {
+        vitalidad: profile.baseStats.vitalidad,
+        ageBracketId: ageBracket(profile.age).id,
+      });
+      fatigue = closed.fatigue;
+      rested = closed.rested;
+    } else {
+      rested = false;
+    }
+    restedToday = rested;
     const adv = advanceCareerDays(profile, 1);
     profile = adv.profile;
     const birthday = adv.birthdays[0];
     if (birthday) birthdays.push({ day: i + 1, age: birthday.age });
     dayReports.push({
       day: i + 1,
-      ...(start ? { date: addDays(start, i) } : {}),
+      ...(date ? { date } : {}),
       preFight: preFlags[i]!,
       sessions: reports,
       ...(birthday ? { birthday: birthday.age } : {}),
+      fatigueAfterSessions,
+      ...(injuredToday ? { injured: true } : {}),
     });
   }
+  profile = { ...profile, fatigue };
 
   const inProgress = Object.entries(profile.learningProgress)
     .map(([key, value]) => {
@@ -1144,6 +1252,9 @@ export function runTrainingPlan(
       extraPoints: round4(bonusReport.extraPoints),
       extraLearn: round4(bonusReport.extraLearn),
     },
+    fatigue: { from: fatigueStart, to: fatigue },
+    ...(injury ? { injury } : {}),
+    ...(rested ? { rested } : {}),
   };
   return { ok: true, profile, report };
 }

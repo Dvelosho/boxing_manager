@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import { fightIndexOfEvent } from "@boxing-manager/sim-core/tutorial";
 import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
+import { fatigueSummary } from "../../data/boxerFatigue";
 import { RoundPreparation } from "../preparation/RoundPreparation";
 import {
   availableStylesFor,
@@ -177,6 +178,7 @@ export function EventPrepPage() {
   const restBlock = fightIndex
     ? null
     : fightRestBlock(player, event.date > gameDate ? event.date : gameDate);
+  const fatigue = fightIndex ? null : fatigueSummary(player.fatigue ?? 0);
 
   return (
     <>
@@ -231,6 +233,17 @@ export function EventPrepPage() {
           data-testid="prep-fight-rest"
         >
           {restBlock}
+        </aside>
+      )}
+      {fatigue && fatigue.startEnergy < 1 && (
+        <aside
+          className="mb-4 rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-sm"
+          data-testid="prep-fatigue"
+        >
+          {player.name} llega con fatiga {Math.round(fatigue.value)} (
+          {fatigue.band.label.toLowerCase()}): empezará la pelea con{" "}
+          {Math.round(fatigue.startEnergy * 100)} % de su energía. Descansar antes
+          de la pelea lo recupera.
         </aside>
       )}
       {weigh && weigh.limitKg !== null && (

@@ -24,6 +24,7 @@ import {
   getComplexion,
 } from "@boxing-manager/sim-core/body";
 import { normalizeNutrition } from "@boxing-manager/sim-core/nutrition";
+import { clampFatigue } from "@boxing-manager/sim-core/fatigue";
 import {
   createFighterProfile,
   DEFAULT_LEARNED_STANCES as CORE_STANCES,
@@ -111,6 +112,9 @@ export function withTrainingDefaults(
     careerDays: b.careerDays ?? 0,
     aptitudes: b.aptitudes ?? {},
     learningProgress,
+    fatigue: clampFatigue(b.fatigue),
+    fatigueDate: b.fatigueDate ?? gameDate,
+    restedOn: b.restedOn ?? null,
     popularity: b.popularity ?? initialPopularity(),
     lastFightDate: b.lastFightDate ?? gameDate,
     face,
@@ -191,6 +195,7 @@ export function toProfile(b: ManagerBoxer): FighterProfile {
     learnedStances: b.learnedStances,
     aptitudes: b.aptitudes,
     learningProgress: b.learningProgress,
+    fatigue: clampFatigue(b.fatigue),
   });
 }
 
@@ -209,6 +214,7 @@ export function fromProfile(b: ManagerBoxer, p: FighterProfile): ManagerBoxer {
     learnedStances: p.learnedStances,
     aptitudes: p.aptitudes,
     learningProgress: p.learningProgress,
+    ...(p.fatigue !== undefined ? { fatigue: p.fatigue } : {}),
   };
 }
 

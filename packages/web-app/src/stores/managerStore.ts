@@ -4,6 +4,7 @@
 import { create } from "zustand";
 import {
   roundsForEventType,
+  type FighterProfile,
   type MatchEventType,
 } from "@boxing-manager/sim-core/types";
 import {
@@ -188,6 +189,7 @@ import {
   trainingHorizon,
   validateDay,
   type PlanCostBreakdown,
+  type PlanFatigueOptions,
   type TrainingDay,
   type TrainingRunReport,
   type TrainingSession,
@@ -205,6 +207,12 @@ import {
   toProfile,
   withTrainingDefaults,
 } from "../data/boxerTraining";
+import {
+  closeBoxerFatigueDay,
+  dayLogSessionTypes,
+  passFatigueDays,
+  withFightFatigue,
+} from "../data/boxerFatigue";
 import { datedWeights, eatDays, type BoxerFood } from "../data/boxerNutrition";
 import {
   finalizeDayLogEntry,
@@ -390,6 +398,25 @@ function openEventOnDate(
         e.status !== "withdrawn",
     )
     .sort((a, b) => eventTime(a).localeCompare(eventTime(b)))[0];
+}
+
+/** Fatigue options of a gym boxer's training today (the store closes days itself). */
+function trainingFatigueOptions(boxer: ManagerBoxer): PlanFatigueOptions {
+  return { boxerId: boxer.id, restedOn: boxer.restedOn ?? null, closeLastDay: false };
+}
+
+/** Apply a training run to a stored boxer, overtraining injury included. */
+function withTrainingResult(
+  b: ManagerBoxer,
+  profile: FighterProfile,
+  report: TrainingRunReport,
+): ManagerBoxer {
+  const trained = fromProfile(b, profile);
+  if (!report.injury || injuryBlocksTraining(b.injury, report.injury.date)) {
+    return trained;
+  }
+  const { severity, untilDate, source } = report.injury;
+  return { ...trained, injury: { severity, untilDate, source } };
 }
 
 function clearExpiredInjuries(boxers: ManagerBoxer[], date: string): ManagerBoxer[] {
@@ -2302,10 +2329,15 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         .map((t) => t.boxerId),
     );
     // Boxers who trained today already aged one career day in runTrainingPlan.
+    // Every gym boxer recovers fatigue for the night, after what he did today.
     const aged = get().boxers.map((b) =>
-      trainedIds.has(b.id)
-        ? advanceBoxerEconomy(b, fromDate, toDate)
-        : advanceBoxerCalendar(b, fromDate, 1),
+      closeBoxerFatigueDay(
+        trainedIds.has(b.id)
+          ? advanceBoxerEconomy(b, fromDate, toDate)
+          : advanceBoxerCalendar(b, fromDate, 1),
+        dayLogSessionTypes(dayLog, fromDate, b.id),
+        toDate,
+      ),
     );
     const fed = eatDays({
       boxers: aged,
@@ -2408,13 +2440,14 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           ...storyBonusSources(synced.story, toDate),
         ],
         freeSessions: freeSessionsFromFacilities(gymState.facilities),
+        fatigue: trainingFatigueOptions(boxer),
       });
       if (!res.ok) {
         refund("no se pudo entrenar");
         continue;
       }
       boxers = boxers.map((b) =>
-        b.id === boxer.id ? fromProfile(b, res.profile) : b,
+        b.id === boxer.id ? withTrainingResult(b, res.profile, res.report) : b,
       );
       const trained = trainedDayEntry(boxer, res.report);
       dayLog = mergeDayLog(dayLog, [
@@ -2485,7 +2518,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (!tutorialBout && fighter && !fighter.isRival && fightRestBlock(fighter, fightDate)) return;
     const rival = get().boxers.find((b) => b.id === event.rivalId);
     const aged = get().boxers.map((b) =>
-      advanceBoxerCalendar(b, fromDate, elapsed),
+      passFatigueDays(
+        advanceBoxerCalendar(b, fromDate, elapsed),
+        fromDate,
+        elapsed,
+        dayLogSessionTypes(get().dayLog, fromDate, b.id),
+      ),
     );
     const fed = eatDays({
       boxers: aged,
@@ -2584,7 +2622,14 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gymState = paid.state;
       gymReport = paid.report;
       const rested = withEconomy(tallied, resolved.state);
-      return tutorialBout ? rested : { ...rested, lastBoutDate: fightDate };
+      if (tutorialBout) return rested;
+      const koLoss =
+        result.outcome === "loss" &&
+        (result.method === "ko" || result.method === "tko");
+      return {
+        ...withFightFatigue(rested, result.round ?? event.rounds, koLoss),
+        lastBoutDate: fightDate,
+      };
     });
     const closed = get().events.map((e) =>
       e.id === id
@@ -3416,6 +3461,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       ],
       discount,
       freeSessions,
+      fatigue: trainingFatigueOptions(boxer),
     });
     if (!res.ok) return res;
 
@@ -3442,7 +3488,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     };
 
     const boxers = get().boxers.map((b) =>
-      b.id === boxerId ? fromProfile(b, res.profile) : b,
+      b.id === boxerId ? withTrainingResult(b, res.profile, res.report) : b,
     );
     const trained = trainedDayEntry(boxer, res.report);
     const dayLog = mergeDayLog(get().dayLog, [

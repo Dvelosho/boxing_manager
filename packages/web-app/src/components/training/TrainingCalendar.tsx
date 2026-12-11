@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { TrainingCalendarDay } from "../../data/trainingSchedule";
+import { fatigueBandColor } from "../boxers/FatigueMeter";
 
 export type CalendarMark = "trained" | "scheduled" | "fight" | "rest" | null;
 
@@ -8,6 +9,8 @@ type Props = {
   selected: string;
   marks: Readonly<Record<string, CalendarMark>>;
   tutorial: boolean;
+  /** Projected fatigue band id at the start of each day (today and future). */
+  fatigue?: Readonly<Record<string, string>>;
   onSelect: (date: string) => void;
 };
 
@@ -28,6 +31,7 @@ export function TrainingCalendar({
   selected,
   marks,
   tutorial,
+  fatigue = {},
   onSelect,
 }: Props) {
   const todayRef = useRef<HTMLButtonElement | null>(null);
@@ -51,6 +55,7 @@ export function TrainingCalendar({
       {days.map((d) => {
         const active = d.date === selected;
         const mark = marks[d.date] ?? null;
+        const band = fatigue[d.date];
         return (
           <button
             key={d.date}
@@ -88,6 +93,14 @@ export function TrainingCalendar({
             >
               {mark ? MARK_TEXT[mark] : "·"}
             </span>
+            {band && (
+              <span
+                aria-hidden
+                className={`mt-0.5 inline-block h-1.5 w-1.5 rounded-full ${fatigueBandColor(band).bar}`}
+                data-testid={`train-cal-fatigue-${d.date}`}
+                data-band={band}
+              />
+            )}
           </button>
         );
       })}

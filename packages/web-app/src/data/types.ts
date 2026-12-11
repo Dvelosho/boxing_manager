@@ -65,6 +65,15 @@ export type BoxerTrainingFields = {
   aptitudes: Record<string, number>;
   /** Sessions invested learning something new ("move:hook" → n). */
   learningProgress: Record<string, number>;
+  /**
+   * Training fatigue 0–100 (sim-core data/fatigue.json) as of `fatigueDate`,
+   * today's sessions included. Missing in older saves → fresh.
+   */
+  fatigue?: number;
+  /** Game date `fatigue` is for. */
+  fatigueDate?: string;
+  /** Game date whose first session is rested (+bonus) after a rest day. */
+  restedOn?: string | null;
 };
 
 /**
