@@ -1,0 +1,62 @@
+{
+  "version": "1.0",
+  "max": 100,
+  "sessionLoad": {
+    "default": 10,
+    "descanso": 0,
+    "sombra": 6,
+    "cuerda": 8,
+    "saco": 10,
+    "defensivo": 10,
+    "pesas": 12,
+    "cardio": 12,
+    "sparring": 18
+  },
+  "secondSessionMult": 1.25,
+  "recovery": {
+    "restDay": 35,
+    "idleDay": 20,
+    "oneSession": 12,
+    "twoSessions": 6,
+    "vitalidadPivot": 50,
+    "vitalidadPerPoint": 0.004,
+    "ageMult": {
+      "juvenil": 1.1,
+      "pico": 1,
+      "experiencia": 0.9,
+      "veterano": 0.8
+    }
+  },
+  "gain": {
+    "freeUntil": 30,
+    "minMult": 0.4,
+    "restedBonus": 1.1,
+    "restedMaxFatigue": 30
+  },
+  "bands": [
+    { "id": "fresco", "from": 0, "label": "Fresco" },
+    { "id": "cansado", "from": 30, "label": "Cansado" },
+    { "id": "muy_cansado", "from": 60, "label": "Muy cansado" },
+    { "id": "agotado", "from": 80, "label": "Agotado" }
+  ],
+  "fight": {
+    "loadBase": 20,
+    "loadPerRound": 2,
+    "loadKoLoss": 10,
+    "startEnergyFreeUntil": 30,
+    "startEnergyMaxPenalty": 0.25,
+    "minStartEnergy": 0.5
+  },
+  "injury": {
+    "enabled": true,
+    "from": 60,
+    "base": 0.02,
+    "perPoint": 0.0015,
+    "sessionMult": {
+      "sparring": 1.5
+    },
+    "severity": "leve",
+    "days": 3,
+    "source": "sobreentrenamiento"
+  }
+}

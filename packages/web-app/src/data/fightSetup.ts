@@ -8,6 +8,7 @@ import {
   type BoutFighter,
   type BoutInput,
 } from "@boxing-manager/sim-core/bout";
+import { combinedStartEnergy } from "@boxing-manager/sim-core/fatigue";
 import { assignAiTactics } from "@boxing-manager/sim-core/tactics";
 import { normalizeRoundPlan, type RoundPlan } from "@boxing-manager/sim-core/types";
 import { emptyRoundPlan } from "../stores/preparationStore";
@@ -135,10 +136,16 @@ export function eventFightSeed(
   return fightSeed("pelea", event.id, event.boxerId, event.rivalId, event.date);
 }
 
-/** Energy the player starts with: a weigh-in fine leaves him a little drained. */
-export function startEnergyOf(event: Pick<ManagerEvent, "weighIn">): number | undefined {
+/**
+ * Energy the player starts with: a weigh-in fine and training fatigue leave
+ * him a little drained.
+ */
+export function startEnergyOf(
+  event: Pick<ManagerEvent, "weighIn">,
+  fatigue = 0,
+): number | undefined {
   const penalty = event.weighIn?.energyPenalty ?? 0;
-  return penalty > 0 ? 1 - penalty : undefined;
+  return combinedStartEnergy(penalty > 0 ? 1 - penalty : undefined, fatigue);
 }
 
 /** Player is fighter1 (blue corner, A); the rival is fighter2 (red, B). */
@@ -155,7 +162,7 @@ export function boutInputFor(
       player,
       preparedPlans(player, event.rounds, prep),
       prep?.playerStyle,
-      startEnergyOf(event),
+      startEnergyOf(event, player.fatigue ?? 0),
     ),
     fighter2: boutFighter(rival, defaultPlans(rival, event.rounds)),
   };

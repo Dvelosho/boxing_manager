@@ -17,6 +17,8 @@ type Props = {
   cash: number;
   /** Open sponsor offers / renewals that expire before the plan ends. */
   expiring: { offers: number; renewals: number };
+  /** Fatigue / overtraining warning for the day, if any. */
+  fatigueWarning?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -69,6 +71,7 @@ export function TrainingConfirm({
   breakdown,
   cash,
   expiring,
+  fatigueWarning = null,
   onConfirm,
   onCancel,
 }: Props) {
@@ -123,6 +126,14 @@ export function TrainingConfirm({
             data-testid="confirm-cash-after"
           >
             En caja quedan {formatMoney(cash - net)}.
+          </p>
+        )}
+        {fatigueWarning && (
+          <p
+            className="rounded-md border border-orange-400/50 bg-orange-500/10 p-2 text-xs"
+            data-testid="confirm-fatigue"
+          >
+            {fatigueWarning}
           </p>
         )}
         {warning && (

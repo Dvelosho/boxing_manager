@@ -18,6 +18,7 @@ import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 import { BoxerFaceEditor } from "./BoxerFaceEditor";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
+import { FatigueMeter } from "./FatigueMeter";
 import { MovePresetsSection } from "./MovePresetsSection";
 import { StatRadar } from "./StatRadar";
 
@@ -226,6 +227,11 @@ export function BoxerProfilePage() {
               Lesión {boxer.injury.severity} ({boxer.injury.source}) hasta{" "}
               {boxer.injury.untilDate}
             </p>
+          )}
+          {!boxer.isRival && (
+            <div className="mt-2 max-w-xs">
+              <FatigueMeter fatigue={boxer.fatigue ?? 0} testId="profile-fatigue" />
+            </div>
           )}
         </div>
       </header>

@@ -228,7 +228,7 @@
     },
     "descanso": {
       "label": "Descanso",
-      "description": "Recuperación, sin subida.",
+      "description": "Recupera mucha más fatiga que un día sin entrenar; la primera sesión del día siguiente rinde +10 %.",
       "target": "none"
     }
   }

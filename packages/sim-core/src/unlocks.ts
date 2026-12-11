@@ -201,6 +201,7 @@ export function createFighterProfile(
       partial.learnedCombos ?? starterCombos(partial.skills ?? {}, combosSkill, style),
     aptitudes: partial.aptitudes ?? {},
     learningProgress: partial.learningProgress ?? {},
+    ...(partial.fatigue !== undefined ? { fatigue: partial.fatigue } : {}),
     availableStyles:
       availableStyles.includes(style) || !style
         ? availableStyles

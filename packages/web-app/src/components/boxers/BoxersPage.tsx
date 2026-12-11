@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import { planLabel, qualityLabel } from "@boxing-manager/sim-core/nutrition";
 import { injuryBlocksTraining } from "@boxing-manager/sim-core/storyEvents";
+import { FatigueMeter } from "./FatigueMeter";
 import { bodyLine, complexionLabel, difficultyLabel, weightClassLabel } from "../../data/bodyLabels";
 import { styleDisplayLabel } from "../../data/boxerCreate";
 import { scoutNavStatus } from "../../data/scoutLabels";
@@ -234,6 +235,13 @@ export function BoxersPage() {
                         {Math.floor(b.vitalidad)}
                       </p>
                       <FightRestNote boxer={b} gameDate={gameDate} className="mt-1" />
+                      <p className="mt-1">
+                        <FatigueMeter
+                          fatigue={b.fatigue ?? 0}
+                          compact
+                          testId={`roster-fatigue-${b.id}`}
+                        />
+                      </p>
                     </div>
                   </div>
                   <Link
