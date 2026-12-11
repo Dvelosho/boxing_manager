@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import type { ScoutMail } from "@boxing-manager/sim-core/mail";
+import { potentialOf } from "@boxing-manager/sim-core/scouting";
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import { bodyLine, complexionLabel, weightClassLabel } from "../../data/bodyLabels";
 import {
@@ -10,7 +11,7 @@ import {
   styleDisplayLabel,
 } from "../../data/boxerCreate";
 import { daysLeftText } from "../../data/economyLabels";
-import { prospectAgeText } from "../../data/scoutLabels";
+import { potentialLabel, prospectAgeText } from "../../data/scoutLabels";
 import { formatGameDate } from "../../data/trainingLabels";
 import { useRosterSize } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
@@ -37,6 +38,9 @@ function FullSheet({ mail }: { mail: ScoutMail }) {
       <p className="mt-1 text-xs">
         {bodyLine(p)} · {complexionLabel(p.complexion)}
       </p>
+      <p className="mt-1 text-xs font-semibold" data-testid="prospect-potential">
+        {potentialLabel(potentialOf(p))}
+      </p>
       <div className="mt-3 flex flex-col gap-2">
         <RangeBar label="Fuerza" range={ranges.fuerza} exact={p.fuerza} />
         <RangeBar label="Agilidad" range={ranges.agilidad} exact={p.agilidad} />
@@ -58,7 +62,7 @@ function FullSheet({ mail }: { mail: ScoutMail }) {
   );
 }
 
-export function ProspectReport({ mail }: { mail: ScoutMail }) {
+export function ProspectReport({ mail, compact = false }: { mail: ScoutMail; compact?: boolean }) {
   const gameDate = useManagerStore((s) => s.gameDate);
   const signProspect = useManagerStore((s) => s.signProspect);
   const full = useManagerStore((s) => s.rosterFull());
@@ -67,6 +71,8 @@ export function ProspectReport({ mail }: { mail: ScoutMail }) {
   const [error, setError] = useState<string | null>(null);
   const { report } = mail;
   const open = mail.status === "abierto";
+  const fromGym = report.source === "gym";
+  const older = potentialOf(report.prospect) === "bajo";
   const left = daysBetween(gameDate, report.expiresOn) + 1;
 
   function sign() {
@@ -103,11 +109,24 @@ export function ProspectReport({ mail }: { mail: ScoutMail }) {
         <>
           <div className="rounded-md border border-white/10 bg-white/5 p-3" data-testid="prospect-ranges">
             <p className="text-xs text-[var(--color-muted)]">
-              Lo que vio el ojeador (rangos aproximados): joven de {prospectAgeText()}, categoría{" "}
+              {fromGym ? (
+                <>
+                  Lo que viste en tu gym (rangos aproximados):{" "}
+                  <span className="font-semibold text-white" data-testid="prospect-age-group">
+                    {older ? "boxeador mayor" : "boxeador joven"} de {report.prospect.age} años
+                  </span>
+                  , categoría{" "}
+                </>
+              ) : (
+                <>Lo que vio el ojeador (rangos aproximados): joven de {prospectAgeText()}, categoría </>
+              )}
               <span className="font-semibold text-white" data-testid="prospect-class">
                 {weightClassLabel(report.weightClass)}
               </span>
               .
+            </p>
+            <p className="mt-1 text-xs font-semibold" data-testid="prospect-potential">
+              {potentialLabel(potentialOf(report.prospect))}
             </p>
             <div className="mt-3 flex flex-col gap-3">
               <RangeBar label="Fuerza" range={report.ranges.fuerza} testId="range-fuerza" />
@@ -143,8 +162,13 @@ export function ProspectReport({ mail }: { mail: ScoutMail }) {
                   {error}
                 </p>
               )}
-              <Button onClick={sign} disabled={full} data-testid="prospect-sign">
-                Fichar
+              <Button
+                onClick={sign}
+                disabled={full}
+                title={full ? "Necesitas un cupo libre para fichar" : undefined}
+                data-testid="prospect-sign"
+              >
+                {full ? "Fichar · sin cupo libre" : "Fichar"}
               </Button>
             </>
           ) : (
@@ -152,18 +176,31 @@ export function ProspectReport({ mail }: { mail: ScoutMail }) {
               className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
               data-testid="prospect-lost"
             >
-              Llegaste tarde: el prospecto firmó con otro gym.
+              {fromGym
+                ? "Llegaste tarde: el boxeador se fue a entrenar a otro gym."
+                : "Llegaste tarde: el prospecto firmó con otro gym."}
             </p>
           )}
         </>
       )}
-      <Link
-        to="/ojeador"
-        className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
-        data-testid="mail-to-scout"
-      >
-        Ir al ojeador
-      </Link>
+      {!compact &&
+        (fromGym ? (
+          <Link
+            to="/boxeadores"
+            className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
+            data-testid="mail-to-boxers"
+          >
+            Ir a Boxeadores
+          </Link>
+        ) : (
+          <Link
+            to="/ojeador"
+            className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
+            data-testid="mail-to-scout"
+          >
+            Ir al ojeador
+          </Link>
+        ))}
     </>
   );
 }

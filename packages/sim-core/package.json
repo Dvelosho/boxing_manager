@@ -90,6 +90,10 @@
       "types": "./dist/scouting.d.ts",
       "import": "./dist/scouting.js"
     },
+    "./holidays": {
+      "types": "./dist/holidays.d.ts",
+      "import": "./dist/holidays.js"
+    },
     "./championships": {
       "types": "./dist/championships.d.ts",
       "import": "./dist/championships.js"

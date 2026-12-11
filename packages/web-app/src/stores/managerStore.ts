@@ -51,6 +51,7 @@ import {
   advanceScouting,
   emptyScouting,
   freeSundaySearch,
+  gymSearch,
   markSigned,
   normalizeScouting,
   startMission,
@@ -588,6 +589,7 @@ function prospectToBoxer(p: Prospect, gameDate: string, createdAt: string): Mana
       ...(p.traits ? { traits: p.traits } : {}),
       ...(p.lefty ? { lefty: true } : {}),
       ...(p.trainMovesBonus ? { trainMovesBonus: p.trainMovesBonus } : {}),
+      ...(p.potential ? { potential: p.potential } : {}),
       createdAt,
     },
     gameDate,
@@ -871,10 +873,12 @@ type ManagerState = {
     scoutId: string;
     weightClass: string | null;
   }) => { ok: true; returnsOn: string } | { ok: false; reason: string };
-  /** Free Sunday search: instant report, needs a free roster slot. */
+  /** Free Sunday search: instant report; a full roster only blocks the signing. */
   freeScoutSearch: (input?: {
     weightClass?: string | null;
   }) => { ok: true; mailId: string } | { ok: false; reason: string };
+  /** Free search in the own gym (cooldown in game days); the find arrives in the mail. */
+  searchGymBoxer: () => { ok: true; mailId: string } | { ok: false; reason: string };
   /** Sign the prospect of a scout report: needs a free slot; reveals the full sheet. */
   signProspect: (
     mailId: string,
@@ -1537,7 +1541,6 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gymId,
       seedKey: gymId,
       gymPopularity: get().gymState.popularity,
-      hasFreeSlot: !get().rosterFull(),
       weightClass: input?.weightClass ?? null,
     });
     if (!res.ok) return res;
@@ -1547,6 +1550,23 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         mailbox: res.mailbox,
       })
     ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true, mailId: res.mailId };
+  },
+
+  searchGymBoxer: () => {
+    const gymId = gymIdOf(get().gym);
+    const res = gymSearch({
+      state: get().scouting,
+      mailbox: get().mailbox,
+      date: get().gameDate,
+      gymId,
+      seedKey: `${get().uid ?? ""}:${gymId}`,
+      gymLevel: get().gymState.level,
+    });
+    if (!res.ok) return res;
+    if (!commit(set, get, { scouting: res.scouting, mailbox: res.mailbox })) {
       return { ok: false, reason: "Sin sesión activa" };
     }
     return { ok: true, mailId: res.mailId };

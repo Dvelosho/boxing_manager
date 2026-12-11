@@ -1,9 +1,13 @@
 import { weightClassLabel } from "@boxing-manager/sim-core/body";
+import { holidayOn, nextHoliday } from "@boxing-manager/sim-core/holidays";
 import {
   getScout,
+  qualityIds,
   qualityLabel,
   scoutingConfig,
+  type Potential,
   type QualityCap,
+  type ScoutReport,
   type Range,
   type ScoutDef,
   type ScoutMission,
@@ -14,6 +18,38 @@ import { formatGameDate } from "./trainingLabels";
 
 export function scoutLabel(id: string): string {
   return getScout(id)?.label ?? "Ojeador";
+}
+
+export const GYM_SEARCH_SENDER = "Tu gym";
+
+export function reportSender(report: Pick<ScoutReport, "scoutId" | "source">): string {
+  return report.source === "gym" ? GYM_SEARCH_SENDER : scoutLabel(report.scoutId);
+}
+
+const POTENTIAL_LABELS: Record<Potential, string> = {
+  alto: "Mucho potencial",
+  medio: "Potencial medio",
+  bajo: "Poco potencial · posible declive",
+};
+
+export function potentialLabel(p: Potential): string {
+  return POTENTIAL_LABELS[p];
+}
+
+/** "Flojo a Destacado": the qualities a gym search can bring with these odds. */
+export function qualitySpanText(odds: Record<string, number>): string {
+  const possible = qualityIds().filter((id) => (odds[id] ?? 0) > 0);
+  const lo = qualityLabel(possible[0]!);
+  const hi = qualityLabel(possible[possible.length - 1]!);
+  return lo === hi ? lo : `${lo} a ${hi}`;
+}
+
+/** "Hoy es Navidad del Ring" or the next holiday of the game calendar. */
+export function holidayText(date: string): string {
+  const today = holidayOn(date);
+  if (today) return `Hoy es feriado: ${today.label}. ${today.blurb}`;
+  const next = nextHoliday(date);
+  return `Hoy no es feriado. Próximo: ${next.holiday.label} (${formatGameDate(next.date)}, en ${daysText(next.daysLeft)}).`;
 }
 
 /** Sidebar / tabs: available to search vs already out. */

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { potentialOf } from "@boxing-manager/sim-core/scouting";
 import { bodyLine, weightClassLabel } from "../../data/bodyLabels";
 import { styleDisplayLabel } from "../../data/boxerCreate";
 import { resolveBoxerFace, type BoxerFaceSpec } from "../../data/boxerFaces";
@@ -11,6 +12,7 @@ import {
   OUTCOME_LABEL,
   type FightHistoryEntry,
 } from "../../data/fightHistory";
+import { potentialLabel } from "../../data/scoutLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
@@ -214,6 +216,11 @@ export function BoxerProfilePage() {
           <p className="mt-1 text-xs">
             {boxer.age} años · {bodyLine(boxer)}
           </p>
+          {!boxer.isRival && (
+            <p className="mt-1 text-xs text-[var(--color-muted)]" data-testid="profile-potential">
+              {potentialLabel(potentialOf(boxer))}
+            </p>
+          )}
           {injured && boxer.injury && (
             <p className="mt-1 text-xs text-amber-300" data-testid="profile-injury">
               Lesión {boxer.injury.severity} ({boxer.injury.source}) hasta{" "}

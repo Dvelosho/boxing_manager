@@ -48,7 +48,8 @@ export function OjeadorPage() {
   const waiting = openReports(mailbox, gymId);
   const slots = boxerSlots(gymState);
   const freeDay = isFreeSearchDay(gameDate);
-  const freeOk = canFreeSearch(scouting, gameDate) && rosterSize < slots;
+  const freeOk = canFreeSearch(scouting, gameDate);
+  const rosterFull = rosterSize >= slots;
 
   function send(scoutId: string) {
     const res = hireScout({ scoutId, weightClass: target === ANY ? null : target });
@@ -94,6 +95,16 @@ export function OjeadorPage() {
         </div>
       </div>
 
+      {rosterFull && (
+        <p
+          className="rounded-md border border-amber-400/40 bg-amber-400/10 p-3 text-xs"
+          data-testid="scout-roster-full"
+        >
+          Tu plantilla está llena ({rosterSize}/{slots}). Puedes mandar ojeadores igual: para fichar al
+          prospecto necesitarás un cupo libre antes de que venza el informe.
+        </p>
+      )}
+
       <QualityCapCard popularity={gymState.popularity} />
 
       <section
@@ -102,7 +113,7 @@ export function OjeadorPage() {
       >
         <h2 className="font-display text-lg">Búsqueda gratis (domingo)</h2>
         <p className="mt-1 text-xs text-[var(--color-muted)]">
-          1× por domingo, sin espera de informe. Requiere cupo libre. Prospectos
+          1× por domingo, sin espera de informe. Prospectos
           jóvenes con rasgos especiales (leyenda = la más rara: moves únicos y
           bonus de entrenamiento).
         </p>
@@ -127,9 +138,7 @@ export function OjeadorPage() {
           {freeDay
             ? freeOk
               ? "Buscar hoy (gratis)"
-              : rosterSize >= slots
-                ? "Sin cupo libre"
-                : "Ya usada este domingo"
+              : "Ya usada este domingo"
             : "Solo disponible el domingo"}
         </Button>
       </section>
