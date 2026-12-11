@@ -6,11 +6,12 @@ import {
   CREATE_MOVES,
   MANUAL_CREATE_AGE,
   NO_BOXER_STYLE,
+  clampCreateStat,
+  createPointsRemaining,
+  createStatRules,
+  validateCreateStats,
   defaultCreateSkills,
   pickRandom,
-  PRIMARY_BASE,
-  PRIMARY_MAX,
-  PRIMARY_POOL,
   RANDOM_MALE_NAMES,
   RANDOM_NICKNAMES,
   STAT_INFO,
@@ -83,12 +84,13 @@ export function BoxerFormPage() {
       ? resolveBoxerFace(existing)
       : randomFace(),
   );
-  const [fuerza, setFuerza] = useState(existing?.fuerza ?? PRIMARY_BASE);
+  const statRules = createStatRules(isTutorialFirst);
+  const [fuerza, setFuerza] = useState(existing?.fuerza ?? statRules.base);
   const [agilidad, setAgilidad] = useState(
-    existing?.agilidad ?? PRIMARY_BASE,
+    existing?.agilidad ?? statRules.base,
   );
   const [vitalidad, setVitalidad] = useState(
-    existing?.vitalidad ?? PRIMARY_BASE,
+    existing?.vitalidad ?? statRules.base,
   );
   const [statInfoOpen, setStatInfoOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +115,7 @@ export function BoxerFormPage() {
           Ahora tienes a tu primer boxeador en tu gym; si quieres ver detalles
           entra a la sección Boxeador; luego ve a tu correo para continuar.
         </p>
-        <BoxerFacePortrait face={face} />
+        <BoxerFacePortrait face={face} size="lg" />
         <div className="flex flex-col gap-2">
           <Link
             to={`/boxeadores/${createdBoxerId}`}
@@ -155,8 +157,10 @@ export function BoxerFormPage() {
     );
   }
 
-  const spent = fuerza + agilidad + vitalidad - PRIMARY_BASE * 3;
-  const remaining = PRIMARY_POOL - spent;
+  const remaining = createPointsRemaining(
+    { fuerza, agilidad, vitalidad },
+    statRules,
+  );
   const heights = heightRange(weightClass, age);
   const reachCm = reachFromHeight(heightCm);
   const weightKg = baseWeight(heightCm, complexion, weightClass);
@@ -185,13 +189,7 @@ export function BoxerFormPage() {
   }
 
   function clampStat(next: number, others: [number, number]): number {
-    const bounded = Math.max(
-      PRIMARY_BASE,
-      Math.min(PRIMARY_BASE + PRIMARY_POOL, Math.round(next)),
-    );
-    const otherSpent = others[0] + others[1] - PRIMARY_BASE * 2;
-    const maxForThis = PRIMARY_BASE + Math.max(0, PRIMARY_POOL - otherSpent);
-    return Math.min(bounded, maxForThis, PRIMARY_BASE + PRIMARY_POOL);
+    return clampCreateStat(next, others, statRules);
   }
 
   function onSubmit(e: FormEvent) {
@@ -200,8 +198,11 @@ export function BoxerFormPage() {
       setError("El nombre es obligatorio.");
       return;
     }
-    if (isNew && remaining < 0) {
-      setError(`Te pasaste del pool de ${PRIMARY_POOL} puntos.`);
+    const statError = isNew
+      ? validateCreateStats({ fuerza, agilidad, vitalidad }, statRules)
+      : null;
+    if (statError) {
+      setError(statError);
       return;
     }
     const payload = {
@@ -266,9 +267,9 @@ export function BoxerFormPage() {
         </h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
           {isTutorialFirst
-            ? `Novato fijo: ${TUTORIAL_FIRST_BOXER.age} años · ${TUTORIAL_FIRST_BOXER.heightCm} cm · welter. Reparte FUE/AGI/VIT; jab, cross, hook, uppercut y esquiva parten en 20.`
+            ? `Novato fijo: ${TUTORIAL_FIRST_BOXER.age} años · ${TUTORIAL_FIRST_BOXER.heightCm} cm · welter. FUE/AGI/VIT parten en ${statRules.base}; reparte ${statRules.pool} puntos (máximo ${statRules.max} por estadística). Jab, cross, hook, uppercut y esquiva parten en 20.`
             : isNew
-              ? `Primarios base ${PRIMARY_BASE}; reparte ${PRIMARY_POOL} puntos extra. Novato: jab/cross/hook/uppercut + esquiva en 20.`
+              ? `Primarios base ${statRules.base}; reparte ${statRules.pool} puntos extra. Novato: jab/cross/hook/uppercut + esquiva en 20.`
               : "Stats, golpes y guardias evolucionan con el entrenamiento."}
         </p>
         {isTutorialFirst && (
@@ -488,7 +489,7 @@ export function BoxerFormPage() {
           >
             <StatRadar
               stats={primaryRadar}
-              max={PRIMARY_MAX}
+              max={statRules.max}
               testId="create-stat-radar"
             />
             <div
@@ -523,11 +524,8 @@ export function BoxerFormPage() {
               onToggleInfo={() =>
                 setStatInfoOpen((s) => (s === "Fuerza" ? null : "Fuerza"))
               }
-              max={
-                PRIMARY_BASE +
-                (fuerza - PRIMARY_BASE) +
-                Math.max(0, remaining)
-              }
+              min={statRules.base}
+              max={Math.min(statRules.max, fuerza + Math.max(0, remaining))}
             />
             <StatStepper
               label="Agilidad"
@@ -541,11 +539,8 @@ export function BoxerFormPage() {
                   s === "Agilidad" ? null : "Agilidad",
                 )
               }
-              max={
-                PRIMARY_BASE +
-                (agilidad - PRIMARY_BASE) +
-                Math.max(0, remaining)
-              }
+              min={statRules.base}
+              max={Math.min(statRules.max, agilidad + Math.max(0, remaining))}
             />
             <StatStepper
               label="Vitalidad"
@@ -559,11 +554,8 @@ export function BoxerFormPage() {
                   s === "Vitalidad" ? null : "Vitalidad",
                 )
               }
-              max={
-                PRIMARY_BASE +
-                (vitalidad - PRIMARY_BASE) +
-                Math.max(0, remaining)
-              }
+              min={statRules.base}
+              max={Math.min(statRules.max, vitalidad + Math.max(0, remaining))}
             />
             <p
               className={`text-sm ${remaining < 0 ? "text-brand-light" : "text-[var(--color-muted)]"}`}
@@ -603,6 +595,7 @@ function StatStepper({
   onChange,
   infoOpen,
   onToggleInfo,
+  min,
   max,
 }: {
   label: string;
@@ -610,13 +603,11 @@ function StatStepper({
   onChange: (n: number) => void;
   infoOpen: boolean;
   onToggleInfo: () => void;
+  min: number;
   max: number;
 }) {
-  const hi = Math.max(
-    PRIMARY_BASE,
-    Math.min(PRIMARY_MAX, max),
-  );
-  const canDec = value > PRIMARY_BASE;
+  const hi = Math.max(min, max);
+  const canDec = value > min;
   const canInc = value < hi;
   return (
     <div className="flex flex-col gap-1 text-sm" data-testid={`stat-stepper-${label}`}>

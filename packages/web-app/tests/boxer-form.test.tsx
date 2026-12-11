@@ -15,11 +15,19 @@ import {
   PRIMARY_MAX,
   PRIMARY_POOL,
   TUTORIAL_LEARNED_GUARDS,
+  TUTORIAL_PRIMARY_BASE,
+  TUTORIAL_PRIMARY_MAX,
+  TUTORIAL_PRIMARY_POOL,
+  TUTORIAL_CREATE_STAT_RULES,
+  DEFAULT_CREATE_STAT_RULES,
+  clampCreateStat,
+  createStatRules,
+  validateCreateStats,
   canSelectSouthpaw,
   createSelectableStances,
   defaultCreateSkills,
 } from "../src/data/boxerCreate";
-import { normalizeFaceSpec } from "../src/data/boxerFaces";
+import { FACE_TEMPLATES, normalizeFaceSpec } from "../src/data/boxerFaces";
 import { radarStats } from "../src/data/boxerStats";
 
 const authState = vi.hoisted(() => ({
@@ -102,21 +110,22 @@ describe("BoxerFormPage create redesign", () => {
     });
   });
 
-  it("muestra editor de cara por partes, sin estilo ni complexión, y límite kg al elegir categoría", async () => {
+  it("muestra editor de cara con plantillas, sin estilo ni complexión, y límite kg al elegir categoría", async () => {
     const user = userEvent.setup();
     renderForm();
 
     expect(screen.getByTestId("boxer-face-editor")).toBeInTheDocument();
     expect(screen.getByTestId("boxer-face-portrait")).toBeInTheDocument();
     expect(screen.getByTestId("boxer-face-random")).toHaveTextContent(/Aleatorio/i);
+    expect(
+      within(screen.getByTestId("face-template-grid")).getAllByRole("button"),
+    ).toHaveLength(FACE_TEMPLATES.length);
     expect(screen.getByTestId("face-part-skin")).toBeInTheDocument();
     expect(screen.getByTestId("face-part-hair")).toBeInTheDocument();
+    expect(screen.getByTestId("face-part-hairColor")).toBeInTheDocument();
     expect(screen.getByTestId("face-part-eyes")).toBeInTheDocument();
-    expect(screen.getByTestId("face-part-brows")).toBeInTheDocument();
-    expect(screen.getByTestId("face-part-nose")).toBeInTheDocument();
-    expect(screen.getByTestId("face-part-mouth")).toBeInTheDocument();
-    expect(screen.getByTestId("face-part-beard")).toBeInTheDocument();
-    expect(screen.getByTestId("face-part-scar")).toBeInTheDocument();
+    expect(screen.getByTestId("face-part-accessory")).toBeInTheDocument();
+    expect(screen.queryByTestId("face-part-nose")).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Estilo$/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId("boxer-complexion")).not.toBeInTheDocument();
     expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 61 kg/);
@@ -250,17 +259,127 @@ describe("BoxerFormPage create redesign", () => {
     expect(afterRandom).toBeTruthy();
     expect(before).toBeTruthy();
 
-    const scarOption =
-      afterRandom?.includes("cicatriz-frente")
-        ? "face-option-scar-cicatriz-mejilla"
-        : "face-option-scar-cicatriz-frente";
-    const expectedScar = scarOption.includes("mejilla")
-      ? "cicatriz-mejilla"
-      : "cicatriz-frente";
-    await user.click(screen.getByTestId(scarOption));
+    await user.click(screen.getByTestId("face-template-t-leyenda"));
+    expect(screen.getByTestId("face-template-t-leyenda")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const afterTemplate = screen
+      .getByTestId("boxer-face-portrait")
+      .getAttribute("data-face-id");
+    expect(afterTemplate).toContain("barba-completa");
+
+    await user.click(screen.getByTestId("face-option-accessory-cinta"));
+    await user.click(screen.getByTestId("face-option-eyes-ojos-verde"));
     const afterPart = screen.getByTestId("boxer-face-portrait").getAttribute("data-face-id");
-    expect(afterPart).toContain(expectedScar);
-    expect(afterPart).not.toBe(afterRandom);
+    expect(afterPart).toContain("cinta");
+    expect(afterPart).toContain("ojos-verde");
+    expect(afterPart).toContain("barba-completa");
+    expect(screen.getByTestId("face-template-t-leyenda")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await user.click(screen.getByTestId("face-template-filter-joven"));
+    expect(screen.queryByTestId("face-template-t-leyenda")).not.toBeInTheDocument();
+    expect(screen.getByTestId("face-template-t-novato")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/^Nombre$/i), "Cara Nueva");
+    await user.click(screen.getByRole("button", { name: /^Crear$/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("boxer-create-done")).toBeInTheDocument();
+    });
+    const saved = useManagerStore.getState().roster()[0]!.face!;
+    expect(saved.template).toBe("t-leyenda");
+    expect(saved.accessory).toBe("cinta");
+    expect(saved.eyes).toBe("ojos-verde");
+  });
+
+  it("primer=1 parte en 15 por estadística con 60 puntos y tope por stat", async () => {
+    const user = userEvent.setup();
+    renderForm("/boxeadores/nuevo?primer=1");
+    await user.click(screen.getByTestId("tutorial-boxer-create-popup-ok"));
+
+    for (const label of ["Fuerza", "Agilidad", "Vitalidad"]) {
+      expect(screen.getByTestId(`stat-value-${label}`)).toHaveTextContent(
+        String(TUTORIAL_PRIMARY_BASE),
+      );
+    }
+    expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent(
+      String(TUTORIAL_PRIMARY_POOL),
+    );
+    expect(screen.getByTestId("stat-dec-Fuerza")).toBeDisabled();
+
+    const incFue = screen.getByTestId("stat-inc-Fuerza");
+    for (let i = 0; i < TUTORIAL_PRIMARY_POOL; i += 1) {
+      await user.click(incFue);
+    }
+    expect(screen.getByTestId("stat-value-Fuerza")).toHaveTextContent(
+      String(TUTORIAL_PRIMARY_MAX),
+    );
+    expect(incFue).toBeDisabled();
+    const leftover =
+      TUTORIAL_PRIMARY_POOL - (TUTORIAL_PRIMARY_MAX - TUTORIAL_PRIMARY_BASE);
+    expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent(
+      String(leftover),
+    );
+
+    const incAgi = screen.getByTestId("stat-inc-Agilidad");
+    for (let i = 0; i < leftover + 3; i += 1) {
+      await user.click(incAgi);
+    }
+    expect(screen.getByTestId("stat-value-Agilidad")).toHaveTextContent(
+      String(TUTORIAL_PRIMARY_BASE + leftover),
+    );
+    expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent("0");
+    expect(screen.getByTestId("stat-inc-Vitalidad")).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/^Nombre$/i), "Primer Novato");
+    await user.click(screen.getByRole("button", { name: /^Crear$/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("boxer-create-done")).toBeInTheDocument();
+    });
+    const boxer = useManagerStore.getState().roster()[0]!;
+    expect(boxer.fuerza).toBe(TUTORIAL_PRIMARY_MAX);
+    expect(boxer.agilidad).toBe(TUTORIAL_PRIMARY_BASE + leftover);
+    expect(boxer.vitalidad).toBe(TUTORIAL_PRIMARY_BASE);
+    expect(boxer.fuerza + boxer.agilidad + boxer.vitalidad).toBe(
+      TUTORIAL_PRIMARY_BASE * 3 + TUTORIAL_PRIMARY_POOL,
+    );
+  });
+
+  it("reglas de stats: tutorial 15+60, resto mantiene base/pool actuales", () => {
+    expect(TUTORIAL_PRIMARY_BASE).toBe(15);
+    expect(TUTORIAL_PRIMARY_POOL).toBe(60);
+    expect(createStatRules(true)).toEqual(TUTORIAL_CREATE_STAT_RULES);
+    expect(createStatRules(false)).toEqual({
+      base: PRIMARY_BASE,
+      pool: PRIMARY_POOL,
+      max: PRIMARY_MAX,
+    });
+    const t = TUTORIAL_CREATE_STAT_RULES;
+    expect(clampCreateStat(200, [t.base, t.base], t)).toBe(t.max);
+    expect(clampCreateStat(0, [t.base, t.base], t)).toBe(t.base);
+    expect(clampCreateStat(60, [t.base + 30, t.base + 25], t)).toBe(t.base + 5);
+    expect(
+      validateCreateStats({ fuerza: 15, agilidad: 15, vitalidad: 15 }, t),
+    ).toBeNull();
+    expect(
+      validateCreateStats({ fuerza: 35, agilidad: 35, vitalidad: 35 }, t),
+    ).toBeNull();
+    expect(
+      validateCreateStats({ fuerza: 14, agilidad: 15, vitalidad: 15 }, t),
+    ).toMatch(/parte en 15/);
+    expect(
+      validateCreateStats({ fuerza: t.max + 1, agilidad: 15, vitalidad: 15 }, t),
+    ).toMatch(/pasar de/);
+    expect(
+      validateCreateStats({ fuerza: 45, agilidad: 45, vitalidad: 16 }, t),
+    ).toMatch(/pool de 60/);
+    const d = DEFAULT_CREATE_STAT_RULES;
+    expect(
+      validateCreateStats({ fuerza: 15, agilidad: 15, vitalidad: 15 }, d),
+    ).toMatch(/parte en 35/);
   });
 
   it("steppers reparte el pool sin pasarse y actualiza radar + derivados", async () => {

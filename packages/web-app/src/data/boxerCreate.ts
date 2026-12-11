@@ -80,6 +80,78 @@ export const PRIMARY_POOL = 30;
 /** Absolute ceiling for one primary at create (base + full pool). */
 export const PRIMARY_MAX = PRIMARY_BASE + PRIMARY_POOL;
 
+/** Tutorial first boxer: low base, bigger pool to spend. */
+export const TUTORIAL_PRIMARY_BASE = 15;
+export const TUTORIAL_PRIMARY_POOL = 60;
+/** Same per-stat ceiling as any other created boxer. */
+export const TUTORIAL_PRIMARY_MAX = PRIMARY_MAX;
+
+export type CreateStatRules = { base: number; pool: number; max: number };
+
+export const DEFAULT_CREATE_STAT_RULES: CreateStatRules = {
+  base: PRIMARY_BASE,
+  pool: PRIMARY_POOL,
+  max: PRIMARY_MAX,
+};
+
+export const TUTORIAL_CREATE_STAT_RULES: CreateStatRules = {
+  base: TUTORIAL_PRIMARY_BASE,
+  pool: TUTORIAL_PRIMARY_POOL,
+  max: TUTORIAL_PRIMARY_MAX,
+};
+
+export function createStatRules(isTutorialFirst: boolean): CreateStatRules {
+  return isTutorialFirst ? TUTORIAL_CREATE_STAT_RULES : DEFAULT_CREATE_STAT_RULES;
+}
+
+export type CreatePrimaryStats = {
+  fuerza: number;
+  agilidad: number;
+  vitalidad: number;
+};
+
+export function createPointsRemaining(
+  stats: CreatePrimaryStats,
+  rules: CreateStatRules,
+): number {
+  const spent =
+    stats.fuerza + stats.agilidad + stats.vitalidad - rules.base * 3;
+  return rules.pool - spent;
+}
+
+/** Clamp one primary to [base, max] and to what the pool still allows. */
+export function clampCreateStat(
+  next: number,
+  others: [number, number],
+  rules: CreateStatRules,
+): number {
+  const otherSpent = others[0] + others[1] - rules.base * 2;
+  const poolCap = rules.base + Math.max(0, rules.pool - otherSpent);
+  return Math.max(
+    rules.base,
+    Math.min(Math.round(next), poolCap, rules.max),
+  );
+}
+
+/** Spanish error for an invalid create spread, or null when valid. */
+export function validateCreateStats(
+  stats: CreatePrimaryStats,
+  rules: CreateStatRules,
+): string | null {
+  for (const v of [stats.fuerza, stats.agilidad, stats.vitalidad]) {
+    if (!Number.isFinite(v) || v < rules.base) {
+      return `Cada estadística parte en ${rules.base}.`;
+    }
+    if (v > rules.max) {
+      return `Ninguna estadística puede pasar de ${rules.max}.`;
+    }
+  }
+  if (createPointsRemaining(stats, rules) < 0) {
+    return `Te pasaste del pool de ${rules.pool} puntos.`;
+  }
+  return null;
+}
+
 /**
  * Stub for talento “zurdo” (scout / traits backlog JUE-124).
  * Create never unlocks southpaw until this returns true.

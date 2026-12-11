@@ -165,9 +165,13 @@ describe("radar de stats", () => {
     fireEvent.click(screen.getByTestId("boxer-face-edit"));
     expect(screen.getByTestId("boxer-face-edit-modal")).toBeInTheDocument();
     expect(screen.getByTestId("boxer-face-editor")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("face-option-scar-cicatriz-frente"));
+    fireEvent.click(screen.getByTestId("face-template-t-maestro"));
+    fireEvent.click(screen.getByTestId("face-option-accessory-arete"));
     fireEvent.click(screen.getByTestId("boxer-face-edit-save"));
-    expect(state().getBoxer(b.id)!.face?.scar).toBe("cicatriz-frente");
+    const saved = state().getBoxer(b.id)!.face!;
+    expect(saved.template).toBe("t-maestro");
+    expect(saved.hair).toBe("entradas");
+    expect(saved.accessory).toBe("arete");
   });
 });
 
