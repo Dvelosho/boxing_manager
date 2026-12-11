@@ -350,5 +350,94 @@
       ],
       "trainMovesBonus": 0.05
     }
-  ]
+  ],
+  "gymSearch": {
+    "cooldownDays": 3,
+    "statRange": 12,
+    "skillRange": 12,
+    "levelQuality": [
+      {
+        "level": 1,
+        "quality": {
+          "flojo": 55,
+          "normal": 40,
+          "destacado": 5,
+          "joya": 0
+        }
+      },
+      {
+        "level": 2,
+        "quality": {
+          "flojo": 35,
+          "normal": 50,
+          "destacado": 14,
+          "joya": 1
+        }
+      },
+      {
+        "level": 3,
+        "quality": {
+          "flojo": 18,
+          "normal": 52,
+          "destacado": 26,
+          "joya": 4
+        }
+      },
+      {
+        "level": 4,
+        "quality": {
+          "flojo": 9,
+          "normal": 46,
+          "destacado": 36,
+          "joya": 9
+        }
+      },
+      {
+        "level": 5,
+        "quality": {
+          "flojo": 4,
+          "normal": 40,
+          "destacado": 42,
+          "joya": 14
+        }
+      }
+    ],
+    "holidayQuality": {
+      "flojo": 0,
+      "normal": 25,
+      "destacado": 50,
+      "joya": 25
+    },
+    "olderChance": 0.4,
+    "young": {
+      "age": [
+        18,
+        21
+      ],
+      "statMult": 0.85,
+      "moveSkill": [
+        22,
+        30
+      ],
+      "fights": [
+        0,
+        2
+      ]
+    },
+    "older": {
+      "age": [
+        31,
+        34
+      ],
+      "statMult": 1.15,
+      "moveSkill": [
+        38,
+        48
+      ],
+      "fights": [
+        10,
+        22
+      ]
+    }
+  }
 }

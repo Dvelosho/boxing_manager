@@ -21,7 +21,8 @@ import { chargeCash, type GymState } from "./gym.js";
 import { addMail, type Mailbox } from "./mail.js";
 import { generateRival, rivalsConfig, type GeneratedRival } from "./rivals.js";
 import { createRng, fightSeed, type RNG } from "./rng.js";
-import { addDays } from "./training.js";
+import { holidayOn, type GameHoliday } from "./holidays.js";
+import { addDays, ageBracket, daysBetween } from "./training.js";
 
 const RangeSchema = z.tuple([z.number(), z.number()]).refine(([a, b]) => a <= b);
 const PhrasesSchema = z.array(z.string().min(1)).min(1);
@@ -41,6 +42,14 @@ const TraitSchema = z.object({
     .optional(),
   uniqueMoves: z.array(z.string()).optional(),
   trainMovesBonus: z.number().optional(),
+});
+
+const AgeProfileSchema = z.object({
+  age: RangeSchema,
+  /** Multiplies the quality's stat total. */
+  statMult: z.number().positive(),
+  moveSkill: RangeSchema,
+  fights: RangeSchema,
 });
 
 const ScoutingConfigSchema = z.object({
@@ -103,6 +112,23 @@ const ScoutingConfigSchema = z.object({
       trainMovesBonus: z.number().nonnegative(),
     })
     .default({ weekday: 0, legendMinStrongTraits: 3, trainMovesBonus: 0.05 }),
+  /** Free search among the people who train at the gym (Boxeadores). */
+  gymSearch: z.object({
+    /** Game days between two searches. */
+    cooldownDays: z.number().int().positive(),
+    statRange: z.number().int().positive(),
+    skillRange: z.number().int().positive(),
+    /** Quality odds by gym level (one entry per level, from 1). */
+    levelQuality: z
+      .array(z.object({ level: z.number().int().positive(), quality: z.record(z.string(), z.number().nonnegative()) }))
+      .min(1),
+    /** Quality odds on a game holiday: good to excellent. */
+    holidayQuality: z.record(z.string(), z.number().nonnegative()),
+    /** Chance the boxer found is an older one. */
+    olderChance: z.number().min(0).max(1),
+    young: AgeProfileSchema,
+    older: AgeProfileSchema,
+  }),
   traits: z.array(TraitSchema).default([]),
   scouts: z
     .array(
@@ -178,6 +204,16 @@ export const scoutingConfig: ScoutingConfig = ScoutingConfigSchema.parse(scoutin
   const best = qualities[qualities.length - 1]!;
   if (top.quality !== best.id || top.maxStatTotal !== best.statTotal[1]) {
     throw new Error("scouting.json: el último tope debe abrir la mejor calidad completa");
+  }
+  const { gymSearch } = scoutingConfig;
+  const validOdds = (rec: Record<string, number>) =>
+    Object.keys(rec).every((id) => qualityIds.includes(id)) && Object.values(rec).some((w) => w > 0);
+  gymSearch.levelQuality.forEach((l, i) => {
+    if (l.level !== i + 1) throw new Error(`scouting.json: gymSearch.levelQuality[${i}] debe ser el nivel ${i + 1}`);
+    if (!validOdds(l.quality)) throw new Error(`scouting.json: gymSearch nivel ${l.level} sin probabilidades válidas`);
+  });
+  if (!validOdds(gymSearch.holidayQuality)) {
+    throw new Error("scouting.json: gymSearch.holidayQuality sin probabilidades válidas");
   }
 }
 
@@ -291,10 +327,12 @@ export type ScoutingState = {
   sent: number;
   /** Last free Sunday search date (YYYY-MM-DD). */
   lastFreeSearchOn?: string | null;
+  /** Last search in the own gym (YYYY-MM-DD). */
+  lastGymSearchOn?: string | null;
 };
 
 export function emptyScouting(): ScoutingState {
-  return { missions: [], sent: 0, lastFreeSearchOn: null };
+  return { missions: [], sent: 0, lastFreeSearchOn: null, lastGymSearchOn: null };
 }
 
 /**
@@ -316,6 +354,7 @@ export function normalizeScouting(
     missions,
     sent: Math.max(state?.sent ?? 0, missions.length),
     lastFreeSearchOn: state?.lastFreeSearchOn ?? null,
+    lastGymSearchOn: state?.lastGymSearchOn ?? null,
   };
 }
 
@@ -357,7 +396,21 @@ export type Prospect = Omit<GeneratedRival, "difficulty"> & {
   trainMovesBonus?: number;
   /** Southpaw / lefty. */
   lefty?: boolean;
+  /** Growth room; saves without it read it from the age (`potentialOf`). */
+  potential?: Potential;
 };
+
+export type Potential = "alto" | "medio" | "bajo";
+
+/** Young boxers have a lot to grow; veterans little, and they start to decline. */
+export function potentialForAge(age: number): Potential {
+  const id = ageBracket(age).id;
+  return id === "juvenil" ? "alto" : id === "pico" ? "medio" : "bajo";
+}
+
+export function potentialOf(boxer: { age: number; potential?: Potential | null }): Potential {
+  return boxer.potential ?? potentialForAge(boxer.age);
+}
 
 export type Range = [number, number];
 
@@ -372,6 +425,10 @@ export type ProspectRanges = {
 
 export type ScoutReport = {
   scoutId: string;
+  /** "gym": found in the own gym (Boxeadores); missing = a scout's report. */
+  source?: "gym";
+  /** Game holiday of a gym search made on one. */
+  holidayId?: string;
   /** Report in the scout's own words. */
   description: string;
   ranges: ProspectRanges;
@@ -545,7 +602,7 @@ export function startMission(
   return {
     ok: true,
     mission,
-    scouting: { missions: [...state.missions, mission], sent: state.sent + 1 },
+    scouting: { ...state, missions: [...state.missions, mission], sent: state.sent + 1 },
     gymState: chargeCash(gymState, {
       kind: "ojeador",
       label: `${scout.label}: tarifa de búsqueda`,
@@ -728,8 +785,9 @@ export type FreeSearchResult =
   | { ok: false; reason: string };
 
 /**
- * Free Sunday search: instant report (no wait), needs a free roster slot.
- * Rolls ~young prospect with special traits; legend is rare and brings unique moves.
+ * Free Sunday search: instant report (no wait); a full roster only stops the
+ * signing, not the search. Rolls ~young prospect with special traits; legend
+ * is rare and brings unique moves.
  */
 export function freeSundaySearch(input: {
   state: ScoutingState;
@@ -738,12 +796,8 @@ export function freeSundaySearch(input: {
   gymId: string;
   seedKey: string;
   gymPopularity: number;
-  hasFreeSlot: boolean;
   weightClass?: string | null;
 }): FreeSearchResult {
-  if (!input.hasFreeSlot) {
-    return { ok: false, reason: "Necesitas un cupo libre de boxeador" };
-  }
   if (!isFreeSearchDay(input.date)) {
     return { ok: false, reason: "La búsqueda gratis solo está disponible los domingos" };
   }
@@ -788,6 +842,163 @@ export function freeSundaySearch(input: {
         kind: "ojeador" as const,
         status: "abierto" as const,
         report: enriched,
+      },
+    ]),
+  };
+}
+
+/* ------------------------------ gym search ---------------------------- */
+
+/** Game days to wait between two searches in the own gym. */
+export const GYM_SEARCH_COOLDOWN_DAYS = scoutingConfig.gymSearch.cooldownDays;
+
+export type AgeGroup = "joven" | "mayor";
+
+/** Quality odds of a gym search: set by the gym level, or by the holiday. */
+export function gymSearchOdds(gymLevel: number, date: string): Record<string, number> {
+  const { levelQuality, holidayQuality } = scoutingConfig.gymSearch;
+  if (holidayOn(date)) return holidayQuality;
+  const i = Math.min(levelQuality.length, Math.max(1, Math.floor(gymLevel))) - 1;
+  return levelQuality[i]!.quality;
+}
+
+export type GymSearchStatus =
+  | { ready: true; holiday: GameHoliday | null }
+  | { ready: false; holiday: GameHoliday | null; daysLeft: number; nextOn: string };
+
+/** Whether the gym can search today, or how many game days are left. */
+export function gymSearchStatus(
+  state: Pick<ScoutingState, "lastGymSearchOn">,
+  date: string,
+): GymSearchStatus {
+  const holiday = holidayOn(date);
+  const last = state.lastGymSearchOn;
+  if (!last) return { ready: true, holiday };
+  const nextOn = addDays(last, GYM_SEARCH_COOLDOWN_DAYS);
+  const daysLeft = daysBetween(date, nextOn);
+  return daysLeft <= 0 ? { ready: true, holiday } : { ready: false, holiday, daysLeft, nextOn };
+}
+
+/** The boxer found in the gym: the same key and search give the same one. */
+export function generateGymReport(input: {
+  seedKey: string;
+  searchId: string;
+  gymLevel: number;
+  date: string;
+}): ScoutReport {
+  const cfg = scoutingConfig.gymSearch;
+  const seed = fightSeed("gym-busqueda", input.seedKey, input.searchId);
+  const rng = createRng(seed);
+  const classId = pick(rng, weightClasses()).id;
+  const qualityId = weighted(rng, qualityIds(), gymSearchOdds(input.gymLevel, input.date));
+  const quality = scoutingConfig.qualities.find((q) => q.id === qualityId)!;
+  const skillDef = pick(rng, scoutingConfig.skills);
+  const ageGroup: AgeGroup = rng.next() < cfg.olderChance ? "mayor" : "joven";
+  const profile = ageGroup === "mayor" ? cfg.older : cfg.young;
+  const statTotal: Range = [
+    Math.round(quality.statTotal[0] * profile.statMult),
+    Math.round(quality.statTotal[1] * profile.statMult),
+  ];
+  const rival = generateRival({
+    seed,
+    weightClass: classId,
+    difficulty: "facil",
+    idPrefix: "gym-prospecto",
+    style: "",
+    profile: {
+      ...scoutingConfig.base,
+      age: profile.age,
+      statTotal,
+      moveSkill: profile.moveSkill,
+      fights: profile.fights,
+    },
+  });
+  const skills = { ...rival.skills };
+  const left = Object.keys(skills);
+  const boosted = Math.min(left.length, int(rng, skillDef.boostMoves));
+  for (let i = 0; i < boosted; i++) {
+    const move = left.splice(Math.min(left.length - 1, Math.floor(rng.next() * left.length)), 1)[0]!;
+    skills[move] = Math.min(100, skills[move]! + int(rng, skillDef.boost));
+  }
+  const { difficulty: _difficulty, ...fighter } = rival;
+  const prospect: Prospect = {
+    ...fighter,
+    skills,
+    learnedCombos: starterCombos(skills, rival.combosSkill, rival.style),
+    quality: quality.id,
+    skillLevel: skillDef.id,
+    scoutId: scoutingConfig.scouts[0]!.id,
+    potential: ageGroup === "mayor" ? "bajo" : "alto",
+  };
+  const holiday = holidayOn(input.date);
+  const who =
+    ageGroup === "mayor"
+      ? "Un boxeador veterano que entrena en tu gym pidió una oportunidad: tiene oficio, pero le queda poco por crecer y puede empezar a declinar"
+      : "Un chico joven que entrena en tu gym quiere competir: todavía está verde, pero tiene mucho potencial";
+  const description = `${who}. Lo ves de nivel ${quality.label.toLowerCase()} y ${pick(rng, skillDef.phrases)}.`;
+  return {
+    scoutId: prospect.scoutId,
+    source: "gym",
+    ...(holiday ? { holidayId: holiday.id } : {}),
+    description,
+    ranges: {
+      fuerza: approximate(rng, prospect.fuerza, cfg.statRange),
+      agilidad: approximate(rng, prospect.agilidad, cfg.statRange),
+      vitalidad: approximate(rng, prospect.vitalidad, cfg.statRange),
+      habilidad: approximate(rng, averageSkill(skills), cfg.skillRange),
+    },
+    weightClass: classId,
+    expiresOn: addDays(input.date, scoutingConfig.validDays),
+    prospect,
+  };
+}
+
+export type GymSearchResult =
+  | { ok: true; scouting: ScoutingState; mailbox: Mailbox; report: ScoutReport; mailId: string }
+  | { ok: false; reason: string };
+
+/**
+ * Free search in the own gym, once every `GYM_SEARCH_COOLDOWN_DAYS` game
+ * days. The find arrives at once as a report in the mail; a full roster only
+ * stops the signing, not the search.
+ */
+export function gymSearch(input: {
+  state: ScoutingState;
+  mailbox: Mailbox;
+  date: string;
+  gymId: string;
+  seedKey: string;
+  gymLevel: number;
+}): GymSearchResult {
+  const status = gymSearchStatus(input.state, input.date);
+  if (!status.ready) {
+    return {
+      ok: false,
+      reason: `Podrás volver a buscar en ${status.daysLeft} ${status.daysLeft === 1 ? "día" : "días"} de juego`,
+    };
+  }
+  const searchId = `gym:${input.gymId}:${input.date}:${input.state.sent + 1}`;
+  const report = generateGymReport({
+    seedKey: input.seedKey,
+    searchId,
+    gymLevel: input.gymLevel,
+    date: input.date,
+  });
+  const mailId = scoutMailId(input.gymId, searchId);
+  return {
+    ok: true,
+    report,
+    mailId,
+    scouting: { ...input.state, sent: input.state.sent + 1, lastGymSearchOn: input.date },
+    mailbox: addMail(input.mailbox, [
+      {
+        id: mailId,
+        gymId: input.gymId,
+        date: input.date,
+        read: false,
+        kind: "ojeador" as const,
+        status: "abierto" as const,
+        report,
       },
     ]),
   };

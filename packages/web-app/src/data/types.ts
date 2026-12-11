@@ -5,7 +5,7 @@ import type { GymFightReport, GymState } from "@boxing-manager/sim-core/gym";
 import type { Mailbox } from "@boxing-manager/sim-core/mail";
 import type { WeighInResult, WeightLimit } from "@boxing-manager/sim-core/weighIn";
 import type { Nutrition } from "@boxing-manager/sim-core/nutrition";
-import type { ScoutingState } from "@boxing-manager/sim-core/scouting";
+import type { Potential, ScoutingState } from "@boxing-manager/sim-core/scouting";
 import type {
   LegacyBoxerSponsorship,
   SponsorshipState,
@@ -153,6 +153,8 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
   lefty?: boolean;
   /** Bonus to move-learning sessions (legend). */
   trainMovesBonus?: number;
+  /** Growth room of a boxer found in the gym; older saves read it from the age. */
+  potential?: Potential;
   /**
    * Legacy whole-face id from the fixed create pool (`cara-01`…`cara-06`).
    * Still read for old saves; new edits prefer `face`.

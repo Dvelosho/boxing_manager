@@ -1,6 +1,6 @@
 import type { BoxerDeparture, MailItem } from "@boxing-manager/sim-core/mail";
 import { formatMoney } from "./economyLabels";
-import { scoutLabel } from "./scoutLabels";
+import { reportSender } from "./scoutLabels";
 import { gymAlertText, gymAlertTitle } from "./gymLabels";
 import { formatGameDate } from "./trainingLabels";
 
@@ -31,7 +31,7 @@ export function mailSender(m: MailItem): string {
     case "contrato":
       return m.entry.brandName;
     case "ojeador":
-      return scoutLabel(m.report.scoutId);
+      return reportSender(m.report);
     case "mafia":
     case "historia":
     case "tutorial":
@@ -62,8 +62,12 @@ export function mailSubject(m: MailItem): string {
       return m.status === "fichado"
         ? `Fichaste a ${m.report.prospect.name}`
         : m.status === "perdido"
-          ? "El prospecto del ojeador firmó con otro gym"
-          : "Informe del ojeador: encontré un prospecto";
+          ? m.report.source === "gym"
+            ? "El boxeador de tu gym se fue a otro gym"
+            : "El prospecto del ojeador firmó con otro gym"
+          : m.report.source === "gym"
+            ? "Búsqueda en tu gym: encontraste un boxeador"
+            : "Informe del ojeador: encontré un prospecto";
     case "contrato":
       return m.entry.outcome === "finalizado"
         ? `Terminó el contrato con ${m.entry.brandName}`

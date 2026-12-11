@@ -12,6 +12,7 @@ import { Button } from "../common/Button";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
 import { EventsTab } from "./EventsTab";
 import { FightRestNote } from "./FightRestNote";
+import { GymSearchCard } from "./GymSearchCard";
 
 type Tab = "plantilla" | "eventos";
 
@@ -166,8 +167,8 @@ export function BoxersPage() {
               className="text-xs text-[var(--color-muted)]"
               data-testid="no-free-create"
             >
-              El cupo gratis de creación ya se usó. Suma boxeadores con el ojeador
-              o la búsqueda del domingo.
+              El cupo gratis de creación ya se usó. Suma boxeadores buscando en tu
+              gym, con el ojeador o con la búsqueda del domingo.
             </p>
           )}
 
@@ -266,7 +267,7 @@ export function BoxersPage() {
                   Cupo libre
                 </p>
                 <p className="text-xs text-[var(--color-muted)]">
-                  Contrata un ojeador para buscar un prospecto.
+                  Busca un boxeador en tu gym o contrata un ojeador para buscar un prospecto.
                 </p>
                 <Link
                   to="/ojeador"
@@ -278,6 +279,8 @@ export function BoxersPage() {
               </article>
             ))}
           </div>
+
+          <GymSearchCard />
 
           <div>
             <h2 className="font-display text-lg">Rivales del circuito</h2>
