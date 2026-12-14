@@ -119,7 +119,7 @@ describe("el informe llega al Correo", () => {
     expect(mail).toBeDefined();
     expect(mail!.status).toBe("abierto");
     expect(mail!.read).toBe(false);
-    expect(mail!.report.prospect.weightClass).toBe("pesado");
+    expect(mail!.report.prospect.weightClass).toBe("welter");
     expect(store().scouting.missions).toHaveLength(0);
     expect(store().unreadMail()).toBeGreaterThan(0);
   });
@@ -309,7 +309,14 @@ describe("partidas guardadas", () => {
     localStorage.setItem("bm-manager-v1:uid-scout", JSON.stringify(legacy));
     store().clear();
     store().loadForUid("uid-scout");
-    const empty: ScoutingState = { missions: [], sent: 0, lastFreeSearchOn: null, lastGymSearchOn: null };
+    const empty: ScoutingState = {
+      missions: [],
+      sent: 0,
+      lastFreeSearchOn: null,
+      freeSearchesUsed: 0,
+      freeSearchWeekStart: null,
+      lastGymSearchOn: null,
+    };
     expect(store().scouting).toEqual(empty);
     expect(store().hireScout({ scoutId: "barrio", weightClass: null }).ok).toBe(true);
   });

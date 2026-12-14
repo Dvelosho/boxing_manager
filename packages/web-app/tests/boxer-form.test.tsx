@@ -114,7 +114,7 @@ describe("BoxerFormPage create redesign", () => {
     });
   });
 
-  it("muestra editor de cara con plantillas, sin estilo ni complexión, y límite kg al elegir categoría", async () => {
+  it("muestra editor de cara con plantillas, sin estilo ni complexión, y categoría welter fija", async () => {
     const user = userEvent.setup();
     renderForm();
 
@@ -140,7 +140,9 @@ describe("BoxerFormPage create redesign", () => {
     expect(screen.queryByTestId("face-templates-panel")).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Estilo$/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId("boxer-complexion")).not.toBeInTheDocument();
-    expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 61 kg/);
+    expect(screen.getByTestId("boxer-fixed-class")).toHaveTextContent(/Welter/);
+    expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 67 kg/);
+    expect(screen.queryByLabelText(/Categoría/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("attr-points-remaining")).toHaveTextContent(
       String(PRIMARY_POOL),
     );
@@ -157,12 +159,6 @@ describe("BoxerFormPage create redesign", () => {
     ).toHaveLength(3);
     expect(screen.queryByTestId("move-picker")).not.toBeInTheDocument();
     expect(screen.queryByTestId("defense-picker")).not.toBeInTheDocument();
-
-    await user.selectOptions(screen.getByLabelText(/Categoría/i), "welter");
-    expect(screen.getByTestId("weight-range")).toHaveTextContent(/hasta 67 kg/);
-
-    await user.selectOptions(screen.getByLabelText(/Categoría/i), "pesado");
-    expect(screen.getByTestId("weight-range")).toHaveTextContent(/sin límite/);
   });
 
   it("primer=1 fija welter/edad/altura, skills fijos 20 y mensaje post-create a correo", async () => {

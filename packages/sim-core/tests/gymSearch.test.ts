@@ -132,16 +132,78 @@ describe("gym search cooldown", () => {
   });
 });
 
-describe("free Sunday search without a free slot", () => {
+describe("free weekly search", () => {
   it("searches even with a full roster (signing is what needs the slot)", () => {
     const res = freeSundaySearch({
       state: emptyScouting(),
       mailbox: emptyMailbox(),
-      date: "2026-03-01",
+      date: "2026-03-02",
       gymId: "gym-1",
       seedKey: "k",
       gymPopularity: 0,
     });
     expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.report.weightClass).toBe("welter");
+      expect(res.scouting.freeSearchesUsed).toBe(1);
+    }
+  });
+
+  it("allows perWeek searches then blocks until the Sunday reset", () => {
+    const perWeek = scoutingConfig.freeSearch.perWeek;
+    let state = emptyScouting();
+    let mailbox = emptyMailbox();
+    for (let i = 0; i < perWeek; i++) {
+      const res = freeSundaySearch({
+        state,
+        mailbox,
+        date: `2026-03-0${2 + i}`,
+        gymId: "gym-1",
+        seedKey: "k",
+        gymPopularity: 0,
+      });
+      expect(res.ok).toBe(true);
+      if (!res.ok) throw new Error(res.reason);
+      state = res.scouting;
+      mailbox = res.mailbox;
+    }
+    const blocked = freeSundaySearch({
+      state,
+      mailbox,
+      date: "2026-03-06",
+      gymId: "gym-1",
+      seedKey: "k",
+      gymPopularity: 0,
+    });
+    expect(blocked.ok).toBe(false);
+    const sunday = freeSundaySearch({
+      state,
+      mailbox,
+      date: "2026-03-08",
+      gymId: "gym-1",
+      seedKey: "k",
+      gymPopularity: 0,
+    });
+    expect(sunday.ok).toBe(true);
+  });
+
+  it("migrates a legacy Sunday search into the weekly counter", () => {
+    const state = normalizeScouting({
+      missions: [],
+      sent: 1,
+      lastFreeSearchOn: "2026-03-01",
+    });
+    expect(state.freeSearchWeekStart).toBe("2026-03-01");
+    expect(state.freeSearchesUsed).toBe(1);
+    const next = freeSundaySearch({
+      state,
+      mailbox: emptyMailbox(),
+      date: "2026-03-03",
+      gymId: "gym-1",
+      seedKey: "k",
+      gymPopularity: 0,
+    });
+    expect(next.ok).toBe(true);
+    if (next.ok) expect(next.scouting.freeSearchesUsed).toBe(2);
   });
 });

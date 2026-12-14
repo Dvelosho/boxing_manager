@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "../src/components/layout/AppShell";
 import { NutritionPage } from "../src/components/nutrition/NutritionPage";
 import { useManagerStore } from "../src/stores/managerStore";
-import { passDays } from "./helpers/time";
 import { mailOffer } from "./helpers/sponsors";
 
 vi.mock("../src/auth/AuthContext", () => ({
@@ -74,21 +73,30 @@ describe("pantalla de nutrición", () => {
     expect(nav).toHaveTextContent("Entrenamiento");
   });
 
-  it("muestra el peso, las calorías del plan y elige plan y calidad", async () => {
+  it("muestra el peso, las calorías del plan y guarda plan y calidad con alcance", async () => {
     const user = userEvent.setup();
     const b = addBoxer();
     renderAt(`/nutricion?boxeador=${b.id}`);
     expect(screen.getByTestId("nutrition-kg")).toHaveTextContent(String(b.weightKg).replace(".", ","));
     expect(screen.getByTestId("nutrition-kcal")).toHaveTextContent(/kcal/);
     expect(screen.getByTestId("nutrition-no-weigh")).toBeInTheDocument();
+    expect(screen.queryByTestId("nutrition-class")).toBeNull();
 
     await user.click(screen.getByTestId("plan-bajar"));
-    expect(store().getBoxer(b.id)!.nutrition.plan).toBe("bajar");
+    expect(store().getBoxer(b.id)!.nutrition.plan).not.toBe("bajar");
     expect(screen.getByTestId("plan-bajar")).toHaveAttribute("aria-pressed", "true");
 
     await user.click(screen.getByTestId("quality-premium"));
-    expect(store().getBoxer(b.id)!.nutrition.quality).toBe("premium");
+    await user.click(screen.getByTestId("nutrition-save-btn"));
+    await user.click(screen.getByTestId("scope-siempre"));
+    await user.click(screen.getByTestId("nutrition-save-confirm"));
+    expect(store().getBoxer(b.id)!.nutrition).toMatchObject({
+      plan: "bajar",
+      quality: "premium",
+      scope: "siempre",
+    });
     expect(screen.getByTestId("nutrition-cost")).toHaveTextContent(/\$16 por día|\$16/);
+    expect(screen.getByTestId("nutrition-message")).toHaveTextContent(/Plan guardado/);
   });
 
   it("con una pelea con límite dice cuánto falta para dar el peso", () => {
@@ -108,7 +116,7 @@ describe("pantalla de nutrición", () => {
     expect(screen.getByTestId("weight-chart")).toBeInTheDocument();
   });
 
-  it("el plan de bajar hace que se dé el peso a tiempo", async () => {
+  it("el plan de bajar hace que se dé el peso a tiempo tras guardar", async () => {
     const user = userEvent.setup();
     const b = addBoxer("welter");
     store().createEvent({
@@ -121,6 +129,15 @@ describe("pantalla de nutrición", () => {
     renderAt(`/nutricion?boxeador=${b.id}`);
     await user.click(screen.getByTestId("plan-bajar"));
     await user.click(screen.getByTestId("quality-premium"));
+    await user.click(screen.getByTestId("nutrition-save-btn"));
+    await user.click(screen.getByTestId("scope-hasta_pelea"));
+    await user.click(screen.getByTestId("nutrition-save-confirm"));
+    expect(store().getBoxer(b.id)!.nutrition).toMatchObject({
+      plan: "bajar",
+      quality: "premium",
+      scope: "hasta_pelea",
+      scopeEndsOn: "2026-03-30",
+    });
     expect(screen.getByTestId("nutrition-weigh-status")).toHaveTextContent(/Das el peso con/);
   });
 
@@ -130,23 +147,5 @@ describe("pantalla de nutrición", () => {
     renderAt(`/nutricion?boxeador=${b.id}`);
     expect(screen.getByTestId("nutrition-sponsor")).toHaveTextContent(/Wilo Wilo.*50%/);
     expect(screen.getByTestId("quality-buena")).toHaveTextContent("$4 por día");
-  });
-
-  it("bajar de categoría: inicia el plan y al llegar se confirma con sus efectos", async () => {
-    const user = userEvent.setup();
-    const b = addBoxer("welter");
-    const first = renderAt(`/nutricion?boxeador=${b.id}`);
-    await user.click(screen.getByTestId("class-start-ligero"));
-    expect(store().getBoxer(b.id)!.nutrition).toMatchObject({ plan: "bajar", targetClass: "ligero" });
-    expect(screen.getByTestId("nutrition-message")).toHaveTextContent(/Plan listo/);
-    expect(screen.getByTestId("class-progress")).toBeInTheDocument();
-
-    const days = 30;
-    passDays(days);
-    first.unmount();
-    renderAt(`/nutricion?boxeador=${b.id}`);
-    await user.click(screen.getByTestId("class-confirm-ligero"));
-    expect(store().getBoxer(b.id)!.weightClass).toBe("ligero");
-    expect(screen.getByTestId("class-changed")).toHaveTextContent(/ahora pelea en Ligero/i);
   });
 });

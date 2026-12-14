@@ -27,12 +27,13 @@ import {
   classLimitKg,
   heightRange,
   reachFromHeight,
+  weightClassLabel,
 } from "@boxing-manager/sim-core/body";
+import { PLAYABLE_WEIGHT_CLASS } from "@boxing-manager/sim-core/playableWeight";
 import {
   classLimitText,
   formatCm,
   formatKg,
-  weightClassOptions,
 } from "../../data/bodyLabels";
 import { useRosterEmpty } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
@@ -66,16 +67,17 @@ export function BoxerFormPage() {
     : isNew
       ? MANUAL_CREATE_AGE
       : (existing?.age ?? MANUAL_CREATE_AGE);
-  const fixedClass = isTutorialFirst
-    ? TUTORIAL_FIRST_BOXER.weightClass
-    : (existing?.weightClass ?? DEFAULT_WEIGHT_CLASS);
+  // One playable division for now (tutorial class); expand via PLAYABLE_WEIGHT_CLASS.
+  const fixedClass = isNew
+    ? PLAYABLE_WEIGHT_CLASS
+    : (existing?.weightClass ?? PLAYABLE_WEIGHT_CLASS);
   const fixedHeight = isTutorialFirst
     ? TUTORIAL_FIRST_BOXER.heightCm
     : (existing?.heightCm ?? defaultHeight(fixedClass, fixedAge));
 
   const [name, setName] = useState(existing?.name ?? "");
   const [nickname, setNickname] = useState(existing?.nickname ?? "");
-  const [weightClass, setWeightClass] = useState(fixedClass);
+  const weightClass = fixedClass;
   const age = fixedAge;
   const [heightCm, setHeightCm] = useState(fixedHeight);
   const complexion = existing?.complexion ?? bodyConfig.defaultComplexion;
@@ -175,14 +177,6 @@ export function BoxerFormPage() {
     vitalidad,
     style: existing?.style ?? NO_BOXER_STYLE,
   });
-  function pickClass(next: string) {
-    if (isTutorialFirst) return;
-    setWeightClass(next);
-    const range = heightRange(next, age);
-    const h = Math.min(range.maxCm, Math.max(range.minCm, heightCm));
-    setHeightCm(h);
-  }
-
   function pickHeight(h: number) {
     if (isTutorialFirst) return;
     setHeightCm(h);
@@ -208,7 +202,7 @@ export function BoxerFormPage() {
     const payload = {
       name,
       nickname,
-      weightClass: isTutorialFirst ? TUTORIAL_FIRST_BOXER.weightClass : weightClass,
+      weightClass,
       heightCm: isTutorialFirst ? TUTORIAL_FIRST_BOXER.heightCm : heightCm,
       reachCm: reachFromHeight(
         isTutorialFirst ? TUTORIAL_FIRST_BOXER.heightCm : heightCm,
@@ -350,109 +344,84 @@ export function BoxerFormPage() {
           </Button>
         </div>
 
-        {isTutorialFirst ? (
-          <div
-            className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
-            data-testid="tutorial-boxer-fixed"
-          >
-            <p>
-              Categoría: <span className="font-semibold">Welter</span>
-            </p>
-            <p className="mt-1">
-              Edad: <span className="font-semibold">{age} años</span>
-            </p>
-            <p className="mt-1">
-              Altura: <span className="font-semibold">{formatCm(heightCm)}</span>
-              {" · "}
-              Alcance: <span className="font-semibold">{formatCm(reachCm)}</span>
-            </p>
-            <p className="mt-1 text-xs text-[var(--color-muted)]">
-              Límite welter: {classLimitText(weightClass)}
-            </p>
-            <p className="mt-1 text-sm" data-testid="body-weight">
-              Peso: <span className="font-semibold">{formatKg(weightKg)}</span>
-            </p>
-          </div>
-        ) : (
-          <>
-            <label className="flex flex-col gap-1.5 text-sm" htmlFor="boxer-weight">
-              <span className="font-semibold">Categoría</span>
-              <select
-                id="boxer-weight"
-                className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3 disabled:opacity-60"
-                value={weightClass}
-                disabled={!isNew}
-                onChange={(e) => pickClass(e.target.value)}
-              >
-                {weightClassOptions().map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.label}
-                  </option>
-                ))}
-              </select>
-              <span
-                className="text-xs text-[var(--color-muted)]"
-                data-testid="weight-range"
-              >
-                Límite de la categoría: {classLimitText(weightClass)}
-                {isNew ? "" : ". No se cambia después de crearlo."}
-              </span>
-            </label>
-
-            <div
-              className="flex flex-col gap-3 rounded-md border border-white/10 bg-white/5 p-3"
-              data-testid="body-picker"
-            >
-              <RangeField
-                id="boxer-height"
-                label="Altura"
-                value={heightCm}
-                min={heights.minCm}
-                max={heights.maxCm}
-                display={formatCm(heightCm)}
-                onChange={pickHeight}
-              />
-              <p
-                className="-mt-1 text-xs text-[var(--color-muted)]"
-                data-testid="height-reach-help"
-              >
-                La altura fija el alcance ({formatCm(reachCm)}) y el peso base.
+        <div
+          className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+          data-testid={isTutorialFirst ? "tutorial-boxer-fixed" : "boxer-fixed-class"}
+        >
+          <p>
+            Categoría:{" "}
+            <span className="font-semibold">{weightClassLabel(weightClass)}</span>
+          </p>
+          <p className="mt-1 text-xs text-[var(--color-muted)]" data-testid="weight-range">
+            Límite: {classLimitText(weightClass)}. Por ahora todos los boxeadores juegan en esta
+            categoría.
+          </p>
+          {isTutorialFirst ? (
+            <>
+              <p className="mt-1">
+                Edad: <span className="font-semibold">{age} años</span>
               </p>
-              <div className="text-sm" data-testid="boxer-reach-readonly">
-                <span className="font-semibold">Alcance</span>
-                <p className="text-[var(--color-muted)]">{formatCm(reachCm)}</p>
-              </div>
-              <p className="text-sm" data-testid="body-weight">
+              <p className="mt-1">
+                Altura: <span className="font-semibold">{formatCm(heightCm)}</span>
+                {" · "}
+                Alcance: <span className="font-semibold">{formatCm(reachCm)}</span>
+              </p>
+              <p className="mt-1 text-sm" data-testid="body-weight">
                 Peso: <span className="font-semibold">{formatKg(weightKg)}</span>
-                <span className="text-xs text-[var(--color-muted)]">
-                  {" "}
-                  (según altura
-                  {classLimitKg(weightClass) === null
-                    ? ""
-                    : `, límite ${classLimitKg(weightClass)} kg`}
-                  )
-                </span>
               </p>
-            </div>
-
-            {isNew ? (
-              <div className="text-sm" data-testid="boxer-age-fixed">
-                <span className="font-semibold">Edad</span>
-                <p className="text-[var(--color-muted)]">
-                  {MANUAL_CREATE_AGE} años al crear. Luego avanza con el
-                  calendario de carrera.
+            </>
+          ) : (
+            <>
+              <div className="mt-3 flex flex-col gap-3" data-testid="body-picker">
+                <RangeField
+                  id="boxer-height"
+                  label="Altura"
+                  value={heightCm}
+                  min={heights.minCm}
+                  max={heights.maxCm}
+                  display={formatCm(heightCm)}
+                  onChange={pickHeight}
+                />
+                <p
+                  className="-mt-1 text-xs text-[var(--color-muted)]"
+                  data-testid="height-reach-help"
+                >
+                  La altura fija el alcance ({formatCm(reachCm)}) y el peso base.
+                </p>
+                <div className="text-sm" data-testid="boxer-reach-readonly">
+                  <span className="font-semibold">Alcance</span>
+                  <p className="text-[var(--color-muted)]">{formatCm(reachCm)}</p>
+                </div>
+                <p className="text-sm" data-testid="body-weight">
+                  Peso: <span className="font-semibold">{formatKg(weightKg)}</span>
+                  <span className="text-xs text-[var(--color-muted)]">
+                    {" "}
+                    (según altura
+                    {classLimitKg(weightClass) === null
+                      ? ""
+                      : `, límite ${classLimitKg(weightClass)} kg`}
+                    )
+                  </span>
                 </p>
               </div>
-            ) : (
-              <div className="text-sm" data-testid="boxer-age-readonly">
-                <span className="font-semibold">Edad</span>
-                <p className="text-[var(--color-muted)]">
-                  {existing?.age} años (avanza con el calendario)
-                </p>
-              </div>
-            )}
-          </>
-        )}
+              {isNew ? (
+                <div className="mt-3 text-sm" data-testid="boxer-age-fixed">
+                  <span className="font-semibold">Edad</span>
+                  <p className="text-[var(--color-muted)]">
+                    {MANUAL_CREATE_AGE} años al crear. Luego avanza con el calendario de carrera.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-3 text-sm" data-testid="boxer-age-readonly">
+                  <span className="font-semibold">Edad</span>
+                  <p className="text-[var(--color-muted)]">
+                    {existing?.age} años (avanza con el calendario)
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+        </div>
 
         {!isNew && existing && (
           <div
@@ -665,8 +634,6 @@ function StatStepper({
     </div>
   );
 }
-
-const DEFAULT_WEIGHT_CLASS = "ligero";
 
 function defaultHeight(classId: string, age: number): number {
   const { minCm, maxCm } = heightRange(classId, age);

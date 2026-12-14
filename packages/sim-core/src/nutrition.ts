@@ -84,6 +84,9 @@ if (!Object.values(nutritionConfig.plans).some((p) => p.direction === 0)) {
 export type PlanId = string;
 export type QualityId = string;
 
+/** How long a saved nutrition plan stays active. */
+export type NutritionScope = "hoy" | "hasta_pelea" | "siempre";
+
 /** What a boxer eats: saved on the boxer. `goalKg` ends a lose/gain plan by itself. */
 export type Nutrition = {
   plan: PlanId;
@@ -92,6 +95,13 @@ export type Nutrition = {
   goalKg?: number;
   /** Weight class the plan is heading to (shown in the UI). */
   targetClass?: string;
+  /**
+   * How long the plan stays active after saving. Missing = `siempre` (legacy
+   * saves keep working until the player changes the plan).
+   */
+  scope?: NutritionScope;
+  /** Inclusive last game day the plan applies; omitted when scope is `siempre`. */
+  scopeEndsOn?: string;
 };
 
 export function planIds(): PlanId[] {
@@ -124,6 +134,24 @@ export function defaultNutrition(): Nutrition {
   return { plan: nutritionConfig.defaultPlan, quality: nutritionConfig.defaultQuality };
 }
 
+const SCOPE_IDS: readonly NutritionScope[] = ["hoy", "hasta_pelea", "siempre"];
+
+function normalizeScope(raw: Partial<Nutrition> | undefined): {
+  scope?: NutritionScope;
+  scopeEndsOn?: string;
+} {
+  const scope =
+    raw?.scope && SCOPE_IDS.includes(raw.scope as NutritionScope)
+      ? (raw.scope as NutritionScope)
+      : undefined;
+  if (!scope || scope === "siempre") return scope ? { scope: "siempre" } : {};
+  const ends =
+    typeof raw?.scopeEndsOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.scopeEndsOn)
+      ? raw.scopeEndsOn
+      : undefined;
+  return ends ? { scope, scopeEndsOn: ends } : { scope: "siempre" };
+}
+
 /** Saved (possibly missing or old) nutrition → a valid one. */
 export function normalizeNutrition(raw: Partial<Nutrition> | undefined): Nutrition {
   const def = defaultNutrition();
@@ -138,7 +166,37 @@ export function normalizeNutrition(raw: Partial<Nutrition> | undefined): Nutriti
     quality,
     ...goal,
     ...(raw?.targetClass && goal.goalKg !== undefined ? { targetClass: raw.targetClass } : {}),
+    ...normalizeScope(raw),
   };
+}
+
+/**
+ * Plan in force on `date`: timed scopes that already ended fall back to
+ * keeping weight (same quality). Effects while active match the stored plan.
+ */
+export function nutritionOnDate(nutrition: Nutrition, date: string): Nutrition {
+  const n = normalizeNutrition(nutrition);
+  if (!n.scope || n.scope === "siempre" || !n.scopeEndsOn || date <= n.scopeEndsOn) {
+    return n;
+  }
+  return normalizeNutrition({
+    plan: nutritionConfig.defaultPlan,
+    quality: n.quality,
+    scope: "siempre",
+  });
+}
+
+/** Persist the expired fallback when the calendar has moved past the scope. */
+export function settleNutritionScope(nutrition: Nutrition, date: string): Nutrition {
+  const n = normalizeNutrition(nutrition);
+  if (!n.scope || n.scope === "siempre" || !n.scopeEndsOn || date <= n.scopeEndsOn) {
+    return n;
+  }
+  return normalizeNutrition({
+    plan: nutritionConfig.defaultPlan,
+    quality: n.quality,
+    scope: "siempre",
+  });
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -284,6 +342,10 @@ export function advanceNutrition(input: NutritionAdvanceInput): NutritionAdvance
   const logs: NutritionDayLog[] = [];
   list.forEach((sessions, i) => {
     const date = addDays(input.fromDate, i + 1);
+    // Scope is evaluated for the day being lived (fromDate + i), then the
+    // resulting weight is stamped on `date` (end of that day).
+    const dayDate = addDays(input.fromDate, i);
+    nutrition = settleNutritionScope(nutrition, dayDate);
     const plan = getPlan(nutrition.plan);
     const kcal = dayCalories({ ...input.body, weightKg: weight }, nutrition.plan, sessions);
     const pct = input.discountOn ? Math.min(1, Math.max(0, input.discountOn(addDays(input.fromDate, i)))) : 0;
@@ -402,9 +464,10 @@ export function settleWeight<T extends WeightedBoxer>(boxer: T, date: string): T
     fromDate: from!,
     days,
   });
+  const nutrition = settleNutritionScope(run.nutrition, date);
   return {
     ...withWeight(boxer, run.weightKg, date),
-    ...(boxer.nutrition ? { nutrition: run.nutrition } : {}),
+    ...(boxer.nutrition ? { nutrition } : {}),
   };
 }
 

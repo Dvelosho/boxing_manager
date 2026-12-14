@@ -112,24 +112,22 @@ describe("formulario: altura, alcance y peso", () => {
     const b = store().roster()[0]!;
     expect(b.heightCm).toBe(target);
     expect(b.reachCm).toBe(Math.round(target * 1.02));
-    expect(b.weightClass).toBe("ligero");
+    expect(b.weightClass).toBe("welter");
   });
 
-  it("el rango de altura sigue a la categoría", async () => {
-    const user = userEvent.setup();
+  it("la categoría está fija en welter al crear", () => {
     renderAt("/boxeadores/nuevo");
+    expect(screen.getByTestId("boxer-fixed-class")).toHaveTextContent(/Welter/);
+    expect(screen.queryByLabelText(/Categoría/i)).not.toBeInTheDocument();
     const height = screen.getByLabelText(/^Altura/) as HTMLInputElement;
-    const ligeroMax = Number(height.max);
-    await user.selectOptions(screen.getByLabelText(/Categoría/i), "pesado");
-    expect(Number(height.max)).toBeGreaterThan(ligeroMax);
-    expect(Number(height.value)).toBeGreaterThanOrEqual(Number(height.min));
+    expect(Number(height.max)).toBeGreaterThan(Number(height.min));
   });
 
-  it("al editar la categoría no se cambia", () => {
+  it("al editar muestra la categoría fija y la altura", () => {
     const b = addBoxer("welter");
     renderAt(`/boxeadores/${b.id}`);
     expect(screen.getByRole("heading", { name: /Editar boxeador/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Categoría/i)).toBeDisabled();
+    expect(screen.getByTestId("boxer-fixed-class")).toHaveTextContent(/Welter/);
     expect(screen.getByLabelText(/^Altura/)).toHaveValue(String(b.heightCm));
   });
 

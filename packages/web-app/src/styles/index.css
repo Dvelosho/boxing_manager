@@ -9,6 +9,8 @@
   --color-surface: #1a1a24;
   --color-text: #f5f5f7;
   --color-muted: #a0a0b0;
+  /* Brighter gold than amber-300; gym fame mark in the header. */
+  --color-fame: #ffe566;
   --header-h: 56px;
   --nav-h: 64px;
   --sidebar-w: 15rem;

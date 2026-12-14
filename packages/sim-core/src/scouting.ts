@@ -15,10 +15,11 @@
 
 import { z } from "zod";
 import scoutingJson from "../data/scouting.json" with { type: "json" };
-import { getWeightClass, weightClasses } from "./body.js";
+import { getWeightClass } from "./body.js";
 import { starterCombos } from "./combos.js";
 import { chargeCash, type GymState } from "./gym.js";
 import { addMail, type Mailbox } from "./mail.js";
+import { PLAYABLE_WEIGHT_CLASS } from "./playableWeight.js";
 import { generateRival, rivalsConfig, type GeneratedRival } from "./rivals.js";
 import { createRng, fightSeed, type RNG } from "./rng.js";
 import { holidayOn, type GameHoliday } from "./holidays.js";
@@ -106,12 +107,14 @@ const ScoutingConfigSchema = z.object({
   intros: PhrasesSchema,
   freeSearch: z
     .object({
-      /** 0=domingo. */
-      weekday: z.number().int().min(0).max(6),
+      /** Free searches available each game week. */
+      perWeek: z.number().int().positive(),
+      /** 0=domingo: week resets on this weekday (game date). */
+      resetWeekday: z.number().int().min(0).max(6),
       legendMinStrongTraits: z.number().int().positive(),
       trainMovesBonus: z.number().nonnegative(),
     })
-    .default({ weekday: 0, legendMinStrongTraits: 3, trainMovesBonus: 0.05 }),
+    .default({ perWeek: 3, resetWeekday: 0, legendMinStrongTraits: 3, trainMovesBonus: 0.05 }),
   /** Free search among the people who train at the gym (Boxeadores). */
   gymSearch: z.object({
     /** Game days between two searches. */
@@ -325,19 +328,34 @@ export type ScoutingState = {
   missions: ScoutMission[];
   /** Missions sent so far; makes every mission id (and prospect) new. */
   sent: number;
-  /** Last free Sunday search date (YYYY-MM-DD). */
+  /**
+   * Last free search date (YYYY-MM-DD). Kept for older saves; weekly quota uses
+   * `freeSearchesUsed` + `freeSearchWeekStart` when present.
+   */
   lastFreeSearchOn?: string | null;
+  /** Free searches already used in `freeSearchWeekStart`'s week. */
+  freeSearchesUsed?: number;
+  /** Start of the free-search week currently counted (YYYY-MM-DD). */
+  freeSearchWeekStart?: string | null;
   /** Last search in the own gym (YYYY-MM-DD). */
   lastGymSearchOn?: string | null;
 };
 
 export function emptyScouting(): ScoutingState {
-  return { missions: [], sent: 0, lastFreeSearchOn: null, lastGymSearchOn: null };
+  return {
+    missions: [],
+    sent: 0,
+    lastFreeSearchOn: null,
+    freeSearchesUsed: 0,
+    freeSearchWeekStart: null,
+    lastGymSearchOn: null,
+  };
 }
 
 /**
  * Saves made before the scout have no state; missions saved before the
- * quality cap take the gym's popularity at load time.
+ * quality cap take the gym's popularity at load time. Older free-search
+ * saves (one Sunday) migrate into the weekly counter.
  */
 export function normalizeScouting(
   state: Partial<ScoutingState> | undefined,
@@ -350,10 +368,19 @@ export function normalizeScouting(
           Number.isFinite(m.gymPopularity) ? m : { ...m, gymPopularity: Math.max(0, gymPopularity) },
         )
     : [];
+  const lastFree = state?.lastFreeSearchOn ?? null;
+  let freeSearchWeekStart = state?.freeSearchWeekStart ?? null;
+  let freeSearchesUsed = Math.max(0, Math.floor(state?.freeSearchesUsed ?? 0));
+  if (freeSearchWeekStart == null && lastFree) {
+    freeSearchWeekStart = freeSearchWeekStartOf(lastFree);
+    freeSearchesUsed = Math.max(1, freeSearchesUsed);
+  }
   return {
     missions,
     sent: Math.max(state?.sent ?? 0, missions.length),
-    lastFreeSearchOn: state?.lastFreeSearchOn ?? null,
+    lastFreeSearchOn: lastFree,
+    freeSearchesUsed,
+    freeSearchWeekStart,
     lastGymSearchOn: state?.lastGymSearchOn ?? null,
   };
 }
@@ -364,16 +391,51 @@ function weekdayOf(iso: string): number {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-export function isFreeSearchDay(date: string): boolean {
-  return weekdayOf(date) === scoutingConfig.freeSearch.weekday;
+/** Start of the free-search week (most recent reset weekday on or before `date`). */
+export function freeSearchWeekStartOf(date: string): string {
+  const reset = scoutingConfig.freeSearch.resetWeekday;
+  const back = (weekdayOf(date) - reset + 7) % 7;
+  return addDays(date, -back);
+}
+
+/** Free searches still available this game week. */
+export function freeSearchesRemaining(
+  state: Pick<ScoutingState, "lastFreeSearchOn" | "freeSearchesUsed" | "freeSearchWeekStart">,
+  date: string,
+): number {
+  const week = freeSearchWeekStartOf(date);
+  const used = freeSearchesUsedInWeek(state, week);
+  return Math.max(0, scoutingConfig.freeSearch.perWeek - used);
+}
+
+function freeSearchesUsedInWeek(
+  state: Pick<ScoutingState, "lastFreeSearchOn" | "freeSearchesUsed" | "freeSearchWeekStart">,
+  weekStart: string,
+): number {
+  if (state.freeSearchWeekStart === weekStart) {
+    return Math.max(0, Math.floor(state.freeSearchesUsed ?? 0));
+  }
+  // Legacy: one Sunday search counted for that week.
+  if (
+    (state.freeSearchWeekStart == null || state.freeSearchWeekStart === "") &&
+    state.lastFreeSearchOn &&
+    freeSearchWeekStartOf(state.lastFreeSearchOn) === weekStart
+  ) {
+    return Math.max(1, Math.floor(state.freeSearchesUsed ?? 0));
+  }
+  return 0;
+}
+
+/** @deprecated Free searches are usable any day; kept for older call sites. */
+export function isFreeSearchDay(_date: string): boolean {
+  return true;
 }
 
 export function canFreeSearch(
-  state: Pick<ScoutingState, "lastFreeSearchOn">,
+  state: Pick<ScoutingState, "lastFreeSearchOn" | "freeSearchesUsed" | "freeSearchWeekStart">,
   date: string,
 ): boolean {
-  if (!isFreeSearchDay(date)) return false;
-  return state.lastFreeSearchOn !== date;
+  return freeSearchesRemaining(state, date) > 0;
 }
 
 export function listTraits(): readonly ProspectTrait[] {
@@ -490,8 +552,8 @@ export function generateReport(input: {
   }
   const seed = missionSeed(input.seedKey, input.missionId);
   const rng = createRng(seed);
-  const classes = weightClasses();
-  const classId = input.weightClass ?? pick(rng, classes).id;
+  // Single playable class until more divisions open (see PLAYABLE_WEIGHT_CLASS).
+  const classId = PLAYABLE_WEIGHT_CLASS;
   // The cap only lowers what was drawn: the same draws happen with or without
   // it, so an uncapped prospect is the one the seed always gave.
   const cap = qualityCapFor(input.gymPopularity);
@@ -562,13 +624,10 @@ export function missionId(gymId: string, n: number): string {
 export function startMission(
   state: ScoutingState,
   gymState: GymState,
-  input: { scoutId: string; weightClass: string | null; date: string; gymId: string },
+  input: { scoutId: string; weightClass?: string | null; date: string; gymId: string },
 ): StartResult {
   const scout = getScout(input.scoutId);
   if (!scout) return { ok: false, reason: "Ojeador desconocido" };
-  if (input.weightClass !== null && !getWeightClass(input.weightClass)) {
-    return { ok: false, reason: "Categoría desconocida" };
-  }
   if (!scoutUnlocked(scout, gymState.popularity)) {
     return {
       ok: false,
@@ -593,7 +652,7 @@ export function startMission(
   const mission: ScoutMission = {
     id: missionId(input.gymId, state.sent + 1),
     scoutId: scout.id,
-    weightClass: input.weightClass,
+    weightClass: PLAYABLE_WEIGHT_CLASS,
     startedOn: input.date,
     returnsOn: addDays(input.date, scout.days),
     fee: scout.fee,
@@ -785,7 +844,8 @@ export type FreeSearchResult =
   | { ok: false; reason: string };
 
 /**
- * Free Sunday search: instant report (no wait); a full roster only stops the
+ * Free weekly search: instant report (no wait); usable any game day until the
+ * weekly quota runs out (resets on Sunday). A full roster only stops the
  * signing, not the search. Rolls ~young prospect with special traits; legend
  * is rare and brings unique moves.
  */
@@ -798,18 +858,21 @@ export function freeSundaySearch(input: {
   gymPopularity: number;
   weightClass?: string | null;
 }): FreeSearchResult {
-  if (!isFreeSearchDay(input.date)) {
-    return { ok: false, reason: "La búsqueda gratis solo está disponible los domingos" };
+  const remaining = freeSearchesRemaining(input.state, input.date);
+  if (remaining <= 0) {
+    return {
+      ok: false,
+      reason: `Ya usaste las ${scoutingConfig.freeSearch.perWeek} búsquedas gratis de esta semana (se reinician el domingo)`,
+    };
   }
-  if (!canFreeSearch(input.state, input.date)) {
-    return { ok: false, reason: "Ya usaste la búsqueda gratis de este domingo" };
-  }
+  const weekStart = freeSearchWeekStartOf(input.date);
+  const used = freeSearchesUsedInWeek(input.state, weekStart);
   const missionKey = `gratis:${input.gymId}:${input.date}:${input.state.sent + 1}`;
   const report = generateReport({
     seedKey: input.seedKey,
     missionId: missionKey,
     scoutId: scoutingConfig.scouts[0]!.id,
-    weightClass: input.weightClass ?? null,
+    weightClass: PLAYABLE_WEIGHT_CLASS,
     date: input.date,
     gymPopularity: input.gymPopularity,
   });
@@ -832,6 +895,8 @@ export function freeSundaySearch(input: {
       ...input.state,
       sent: input.state.sent + 1,
       lastFreeSearchOn: input.date,
+      freeSearchWeekStart: weekStart,
+      freeSearchesUsed: used + 1,
     },
     mailbox: addMail(input.mailbox, [
       {
@@ -889,7 +954,7 @@ export function generateGymReport(input: {
   const cfg = scoutingConfig.gymSearch;
   const seed = fightSeed("gym-busqueda", input.seedKey, input.searchId);
   const rng = createRng(seed);
-  const classId = pick(rng, weightClasses()).id;
+  const classId = PLAYABLE_WEIGHT_CLASS;
   const qualityId = weighted(rng, qualityIds(), gymSearchOdds(input.gymLevel, input.date));
   const quality = scoutingConfig.qualities.find((q) => q.id === qualityId)!;
   const skillDef = pick(rng, scoutingConfig.skills);

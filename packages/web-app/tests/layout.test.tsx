@@ -330,8 +330,12 @@ describe("App layout mobile-first", () => {
     const fame = within(header).getByTestId("header-fame");
     expect(cash).toHaveTextContent("$1.500");
     expect(cash.className).toMatch(/text-emerald-400/);
-    expect(fame).toHaveTextContent("Fama 12");
-    expect(fame.className).toMatch(/text-amber-300/);
+    expect(fame).toHaveAttribute("aria-label", "Fama 12");
+    expect(fame).toHaveAttribute("title", "Fama");
+    expect(fame).toHaveTextContent("F");
+    expect(fame).toHaveTextContent("12");
+    expect(fame.textContent).not.toMatch(/Fama/);
+    expect(fame.className).toMatch(/text-fame/);
     expect(
       cash.compareDocumentPosition(fame) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
