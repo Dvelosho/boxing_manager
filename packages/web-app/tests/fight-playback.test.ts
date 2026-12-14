@@ -34,7 +34,7 @@ function event(overrides: Partial<ManagerEvent> = {}): ManagerEvent {
     eventType: "friendly",
     rounds: 3,
     boxerId: "boxer-test",
-    rivalId: "rival-el-martillo",
+    rivalId: "rival-relampago",
     status: "fight",
     createdAt: "2026-03-01T00:00:00.000Z",
     ...overrides,
@@ -50,7 +50,7 @@ describe("semilla y reproducibilidad", () => {
     expect(eventFightSeed(event())).toBe(base);
     expect(eventFightSeed(event({ id: "event-fixed-2" }))).not.toBe(base);
     expect(eventFightSeed(event({ date: "2026-03-06" }))).not.toBe(base);
-    expect(eventFightSeed(event({ rivalId: "rival-la-cobra" }))).not.toBe(base);
+    expect(eventFightSeed(event({ rivalId: "rival-roca" }))).not.toBe(base);
     expect(eventFightSeed(event({ boxerId: "boxer-otro" }))).not.toBe(base);
   });
 

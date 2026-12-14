@@ -176,8 +176,18 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
    * Still read for old saves; new edits prefer `face`.
    */
   faceId?: string | null;
-  /** Layered cartoon face (piel, pelo, ojos, …). */
+  /** Layered cartoon face (piel, pelo, ojos, …). Circuit rivals always set this. */
   face?: BoxerFaceSpec | null;
+  /**
+   * Rival's home gym name (circuit NPCs). Player boxers use the manager gym.
+   * Result / intro UI can show this next to the rival.
+   */
+  gymName?: string | null;
+  /**
+   * Rival gym shield (`ManagerGymLogo` / 3-layer composer spec).
+   * Render with the gym logo silhouettes (same model as CreateGym).
+   */
+  gymLogo?: ManagerGymLogo | null;
   createdAt: string;
 };
 

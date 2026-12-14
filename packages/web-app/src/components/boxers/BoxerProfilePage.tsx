@@ -210,7 +210,10 @@ export function BoxerProfilePage() {
             <p className="text-xs text-[var(--color-muted)]">«{boxer.nickname}»</p>
           )}
           <p className="mt-1 text-xs text-[var(--color-muted)]">
-            {boxer.isRival ? "Rival del circuito" : (gym?.name ?? "Tu gym")} ·{" "}
+            {boxer.isRival
+              ? (boxer.gymName ?? "Rival del circuito")
+              : (gym?.name ?? "Tu gym")}{" "}
+            ·{" "}
             {weightClassLabel(boxer.weightClass)} ·{" "}
             <span data-testid="profile-style">{styleDisplayLabel(boxer.style)}</span>
           </p>

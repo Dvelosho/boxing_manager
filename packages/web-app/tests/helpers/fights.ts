@@ -1,18 +1,19 @@
 /**
- * Real fights for tests: seeded rival + a novice boxer through the same path
- * the app uses (fightSetup → simulateBout → buildFightPlayback). Seeds are
+ * Real fights for tests: fixed fixture rival + a novice boxer through the same
+ * path the app uses (fightSetup → simulateBout → buildFightPlayback). Seeds are
  * searched by outcome so the helpers survive sim-core tuning changes.
+ * The fixture rival is intentionally separate from DEFAULT_RIVALS so playback
+ * tests stay stable when the circuit set changes.
  */
 import { simulateBout, type SimulateMatchResult } from "@boxing-manager/sim-core/bout";
 import type { GameEvent } from "@boxing-manager/sim-core/types";
 import { withTrainingDefaults } from "../../src/data/boxerTraining";
 import { skillsFromMoves } from "../../src/data/boxerCreate";
 import { boutFighter, defaultPlans } from "../../src/data/fightSetup";
-import { seedRivals } from "../../src/data/rivals";
 import type { ManagerBoxer } from "../../src/data/types";
 import { buildFightPlayback, type FightPlayback } from "../../src/utils/fightPlayback";
 
-export const NAMES = { a: "Carlos", b: "Tomás Ríos" } as const;
+export const NAMES = { a: "Carlos", b: "Rival de prueba" } as const;
 
 export function testPlayer(): ManagerBoxer {
   return withTrainingDefaults(
@@ -38,7 +39,27 @@ export function testPlayer(): ManagerBoxer {
 }
 
 export function testRival(): ManagerBoxer {
-  return seedRivals("2026-01-01", "2026-01-01T00:00:00.000Z")[0]!;
+  return withTrainingDefaults(
+    {
+      id: "rival-test-fixture",
+      name: NAMES.b,
+      nickname: "Fixture",
+      weightClass: "mediano",
+      fuerza: 72,
+      agilidad: 52,
+      vitalidad: 60,
+      style: "fajador",
+      learnedGuards: ["alta", "philly_shell", "baja"],
+      skills: skillsFromMoves(["jab", "cross", "hook", "uppercut"], 50),
+      wins: 8,
+      losses: 2,
+      draws: 0,
+      popularity: 30,
+      isRival: true,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    },
+    "2026-01-01",
+  );
 }
 
 export type TestFight = {
