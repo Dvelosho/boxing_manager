@@ -73,6 +73,9 @@ export function HomePage() {
   const acknowledgeTutorialSponsor = useManagerStore(
     (s) => s.acknowledgeTutorialSponsor,
   );
+  const dismissTutorialCompleteMessage = useManagerStore(
+    (s) => s.dismissTutorialCompleteMessage,
+  );
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
   const advanceToNextDay = useManagerStore((s) => s.advanceToNextDay);
   const gymId = useManagerStore((s) => s.gymId());
@@ -304,6 +307,25 @@ export function HomePage() {
         </article>
       )}
 
+      {tutorial.completeMessagePending && (
+        <article
+          className="rounded-md border border-green-400/40 bg-green-500/10 p-4"
+          data-testid="tutorial-complete-message"
+        >
+          <h2 className="font-display text-lg">
+            {tutorialConfig.copy.completeTitle}
+          </h2>
+          <p className="mt-2 text-sm">{tutorialConfig.copy.completeBody}</p>
+          <Button
+            className="mt-3"
+            onClick={() => dismissTutorialCompleteMessage()}
+            data-testid="tutorial-complete-dismiss"
+          >
+            Continuar
+          </Button>
+        </article>
+      )}
+
       {tutorial.status === "active" && tutorial.phase === "sponsor_mail" && (
         <article
           className="rounded-md border border-brand/40 bg-brand/10 p-4"
@@ -327,7 +349,7 @@ export function HomePage() {
               }}
               data-testid="tutorial-sponsor-done"
             >
-              Listo, terminé el tutorial
+              Terminar sin aceptar
             </Button>
           </div>
         </article>

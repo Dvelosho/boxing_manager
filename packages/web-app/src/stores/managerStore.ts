@@ -109,8 +109,8 @@ import {
   advanceOffice,
   answerOffer as answerOfferIn,
   emptyMailbox,
-  fightMail,
   markRead,
+  stripFightReportMails,
   marketingMail,
   offerMail,
   openOffers,
@@ -142,6 +142,7 @@ import {
 import {
   buildTutorialInfoMail,
   buildTutorialInviteMail,
+  completeTutorialState,
   emptyTutorialState,
   fightIndexOfEvent,
   isTutorialEvent,
@@ -217,7 +218,6 @@ import {
   trainMailBodyLines,
   trainedDayEntry,
 } from "../data/dayReports";
-import { fightReportPayload } from "../data/fightReportMail";
 import { withRivalNames } from "../data/fightHistory";
 import {
   canFlushDailyTrainMail,
@@ -558,6 +558,20 @@ function withAlertMail(
 }
 
 /**
+ * Existing saves that already accepted the first sponsor while still on
+ * sponsor_mail must unlock the rest of the game.
+ */
+function unstickTutorial(tutorial: TutorialState, mailbox: Mailbox): TutorialState {
+  if (tutorial.status !== "active" || tutorial.phase !== "sponsor_mail") {
+    return tutorial;
+  }
+  const accepted = mailbox.items.some(
+    (m) => m.kind === "oferta" && m.status === "aceptada",
+  );
+  return accepted ? completeTutorialState(tutorial) : tutorial;
+}
+
+/**
  * Sponsorship and mail for a save made before them: the boxers' contracts
  * become the gym's, past weekly reports arrive as read mail and the gym gets
  * its first offer.
@@ -820,9 +834,18 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       events: withRivalNames(remappedEvents, normalized),
       scouting: normalizeScouting(parsed.scouting, gymState.popularity),
       sponsorship: office.sponsorship,
-      mailbox: withAlertMail(office.mailbox, gymId, gymState, normalized, gameDate),
+      mailbox: withAlertMail(
+        stripFightReportMails(office.mailbox),
+        gymId,
+        gymState,
+        normalized,
+        gameDate,
+      ),
       story: normalizeStoryState(parsed.story),
-      tutorial: normalizeTutorialState(remappedTutorial),
+      tutorial: unstickTutorial(
+        normalizeTutorialState(remappedTutorial),
+        office.mailbox,
+      ),
     };
   } catch {
     return emptySnapshot(uid);
@@ -1085,7 +1108,11 @@ type ManagerState = {
   answerOffer: (
     mailId: string,
     accept: boolean,
-  ) => { ok: true; contract?: SponsorContract } | { ok: false; reason: string };
+  ) =>
+    | { ok: true; contract?: SponsorContract; tutorialCompleted?: boolean }
+    | { ok: false; reason: string };
+  /** Dismiss the end-of-tutorial congratulations banner. */
+  dismissTutorialCompleteMessage: () => void;
   /** Accept or decline a popularity / roster story offer. */
   answerStoryMail: (
     mailId: string,
@@ -2728,35 +2755,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       }
     }
 
-    // Detailed fight report to correo (keeps the on-screen post-fight summary).
-    {
-      const closedEvent = closed.find((e) => e.id === id);
-      const playerName =
-        boxers.find((b) => b.id === event.boxerId)?.name ?? "Boxeador";
-      const rivalName =
-        closedEvent?.result?.rivalName ??
-        rival?.name ??
-        "Rival";
-      const payload = closedEvent
-        ? fightReportPayload(closedEvent, {
-            boxerName: playerName,
-            rivalName,
-          })
-        : null;
-      if (payload) {
-        office = {
-          ...office,
-          mailbox: addMail(office.mailbox, [
-            fightMail(
-              payload,
-              gymId,
-              freezeDate ? get().gameDate : fightDate,
-            ),
-          ]),
-        };
-      }
-    }
-
+    // Fight reports no longer go to correo; history stays on the boxer profile.
     let synced = syncStoryWorld({
       story: get().story,
       gymState,
@@ -2797,8 +2796,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       }
       const fightPrizes =
         tutorialConfig.prizes.fight1 + tutorialConfig.prizes.fight2;
-      // Lote D: tutorial fights only get the technical pelea mail (above),
-      // not Comisión de Novatos fight_report digests. Prize mail still ships.
+      // Prize mail still ships; technical pelea digests were removed.
       const prizeMail = buildTutorialInfoMail({
         gymId,
         boxerId: event.boxerId,
@@ -2893,15 +2891,35 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       { gymLevel: get().gymState.level, boxerPopularity: boxerPop },
     );
     if (!res.ok) return res;
+    const tutorial = get().tutorial;
+    const finishTutorial =
+      accept &&
+      tutorial.status === "active" &&
+      tutorial.phase === "sponsor_mail";
     if (
       !commit(set, get, {
         sponsorship: res.office.sponsorship,
         mailbox: res.office.mailbox,
+        ...(finishTutorial
+          ? { tutorial: completeTutorialState(tutorial) }
+          : {}),
       })
     ) {
       return { ok: false, reason: "Sin sesión activa" };
     }
-    return { ok: true, ...(res.contract ? { contract: res.contract } : {}) };
+    return {
+      ok: true,
+      ...(res.contract ? { contract: res.contract } : {}),
+      ...(finishTutorial ? { tutorialCompleted: true } : {}),
+    };
+  },
+
+  dismissTutorialCompleteMessage: () => {
+    const tutorial = get().tutorial;
+    if (!tutorial.completeMessagePending) return;
+    commit(set, get, {
+      tutorial: { ...tutorial, completeMessagePending: false },
+    });
   },
 
   answerStoryMail: (mailId, accept) => {
@@ -3299,12 +3317,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     }
     if (
       !commit(set, get, {
-        tutorial: {
-          ...tutorial,
-          status: "completed",
-          phase: "done",
-          nutritionLocked: false,
-        },
+        tutorial: completeTutorialState(tutorial),
       })
     ) {
       return { ok: false, reason: "Sin sesión activa" };
