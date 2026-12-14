@@ -56,8 +56,14 @@ const TEMPLATES: Record<
   string,
   (e: GameEvent, names: Names, ids: FighterIds) => string
 > = {
-  punch_landed: (e) =>
-    `¡${capitalize(punchLabel(e.data.actionId))} conecta${e.data.punchTarget === "body" ? " al cuerpo" : ""}!`,
+  punch_landed: (e) => {
+    const punch = punchLabel(e.data.actionId);
+    const bodySuffix =
+      e.data.punchTarget === "body" && !/cuerpo|hígado|higado/i.test(punch)
+        ? " al cuerpo"
+        : "";
+    return `¡${capitalize(punch)} conecta${bodySuffix}!`;
+  },
   punch_missed: (e) =>
     e.data.evaded === true
       ? `Lanza el ${punchLabel(e.data.actionId)}… ¡y se lo esquivan!`
