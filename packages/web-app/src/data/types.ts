@@ -20,6 +20,7 @@ import type {
 } from "@boxing-manager/sim-core/training";
 import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
 import type { TournamentInstance } from "@boxing-manager/sim-core/events";
+import type { SocialState } from "@boxing-manager/sim-core/social";
 import type { BoxerFaceSpec } from "./boxerFaces";
 
 /** 3-layer gym logo (silhouette / upload + size/color; layers 2–3 also transform). */
@@ -415,6 +416,10 @@ export type ManagerSnapshot = {
     gameDate?: string;
     boxers: import("@boxing-manager/sim-core/mail").TrainBoxerReport[];
   } | null;
+  /**
+   * Social likes and NPC counters. Missing in older saves → empty social.
+   */
+  social?: SocialState;
   updatedAt: string;
 };
 

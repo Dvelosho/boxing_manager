@@ -203,6 +203,7 @@ describe("tutorial config v2", () => {
       "Tienda",
       "Ojeador",
       "Patrocinadores",
+      "Social",
       "Configuración",
     ]);
     expect(items.map((i) => i.to)).toEqual([
@@ -214,10 +215,13 @@ describe("tutorial config v2", () => {
       "/tienda",
       "/ojeador",
       "/patrocinadores",
+      "/social",
       "/configuracion",
     ]);
-    // Fights are entered only via Boxeadores → Eventos (no free-fight entry).
+    // Fights are entered only via Social → categoría → Eventos (no free-fight entry).
     expect(items.some((i) => i.to.startsWith("/evento"))).toBe(false);
+    const socialItem = items.find((i) => i.to === "/social")!;
+    expect(socialItem.unlockWhen).toBe("never");
     const settingsItem = items.find((i) => i.to === "/configuracion")!;
     expect(settingsItem.unlockWhen).toBe("never");
 
@@ -293,6 +297,10 @@ describe("tutorialRouteAllowed", () => {
     expect(tutorialRouteAllowed(fight1, "/tienda")).toBe(false);
     expect(tutorialRouteAllowed(fight1, "/ojeador")).toBe(false);
     expect(tutorialRouteAllowed(fight1, "/patrocinadores")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/social")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/social/categoria/welter/eventos")).toBe(
+      false,
+    );
     expect(tutorialRouteAllowed(fight1, "/configuracion")).toBe(false);
   });
 

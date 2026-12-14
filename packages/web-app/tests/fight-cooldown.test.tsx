@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { PLAYABLE_WEIGHT_CLASS } from "@boxing-manager/sim-core/playableWeight";
 import { BoxersPage } from "../src/components/boxers/BoxersPage";
 import { EventPrepPage } from "../src/components/event/EventPrepPage";
+import { SocialCategoryPage } from "../src/components/social/SocialCategoryPage";
+import { EVENTS_PATH } from "../src/data/navigation";
 import { useManagerStore } from "../src/stores/managerStore";
 import { passDays } from "./helpers/time";
 
@@ -20,7 +23,7 @@ function setup() {
   return store().addBoxer({
     name: "Leo Díaz",
     nickname: "Rayo",
-    weightClass: "ligero",
+    weightClass: PLAYABLE_WEIGHT_CLASS,
     fuerza: 50,
     agilidad: 50,
     vitalidad: 50,
@@ -63,6 +66,10 @@ function renderBoxers(path = "/boxeadores") {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/boxeadores" element={<BoxersPage />} />
+        <Route
+          path="/social/categoria/:weightClass/eventos"
+          element={<SocialCategoryPage events />}
+        />
         <Route path="/evento/:id/prep" element={<EventPrepPage />} />
       </Routes>
     </MemoryRouter>,
@@ -139,7 +146,7 @@ describe("descanso entre peleas", () => {
     );
     unmount();
 
-    renderBoxers("/boxeadores?tab=eventos");
+    renderBoxers(EVENTS_PATH);
     expect(screen.getByTestId(`fight-rest-${b.id}`)).toHaveTextContent("Descansa 3 días más");
     const listings = screen.getAllByTestId(/^event-listing-/);
     expect(listings.length).toBeGreaterThan(0);

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
 import { planLabel, qualityLabel } from "@boxing-manager/sim-core/nutrition";
 import { injuryBlocksTraining } from "@boxing-manager/sim-core/storyEvents";
+import { defaultSocialEventsPath } from "@boxing-manager/sim-core/social";
 import { FatigueMeter } from "./FatigueMeter";
 import { bodyLine, complexionLabel, difficultyLabel, weightClassLabel } from "../../data/bodyLabels";
 import { styleDisplayLabel } from "../../data/boxerCreate";
@@ -11,11 +12,8 @@ import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
-import { EventsTab } from "./EventsTab";
 import { FightRestNote } from "./FightRestNote";
 import { GymSearchCard } from "./GymSearchCard";
-
-type Tab = "plantilla" | "eventos";
 
 export function BoxersPage() {
   const roster = useRoster();
@@ -27,13 +25,14 @@ export function BoxersPage() {
   const missions = useManagerStore((s) => s.scouting.missions);
   const navigate = useNavigate();
   const [fired, setFired] = useState<string | null>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tab: Tab = searchParams.get("tab") === "eventos" ? "eventos" : "plantilla";
-  const setTab = (next: Tab) =>
-    setSearchParams(next === "eventos" ? { tab: "eventos" } : {}, { replace: true });
-  const [eventsBoxerId, setEventsBoxerId] = useState(roster[0]?.id ?? "");
+  const [searchParams] = useSearchParams();
+  // Legacy ?tab=eventos → Social → categoría (eventos viven ahí).
+  if (searchParams.get("tab") === "eventos") {
+    return <Navigate to={defaultSocialEventsPath(roster)} replace />;
+  }
   const freeSlots = Math.max(0, slots - roster.length);
   const scoutStatus = scoutNavStatus(missions.length);
+  const eventsPath = defaultSocialEventsPath(roster);
 
   function fire(id: string, name: string) {
     if (
@@ -52,7 +51,7 @@ export function BoxersPage() {
         <div>
           <h1 className="font-display text-2xl">Boxeadores</h1>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
-            Plantilla, rivales y eventos del circuito.
+            Plantilla y rivales. Los eventos están en Social por categoría.
           </p>
           <p className="mt-1 text-xs" data-testid="roster-slots">
             Cupos {roster.length}/{slots}
@@ -95,11 +94,8 @@ export function BoxersPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={tab === "plantilla"}
-          className={`touch-target rounded-md px-3 py-1.5 text-sm font-semibold ${
-            tab === "plantilla" ? "bg-brand text-white" : "bg-white/10"
-          }`}
-          onClick={() => setTab("plantilla")}
+          aria-selected
+          className="touch-target rounded-md bg-brand px-3 py-1.5 text-sm font-semibold text-white"
           data-testid="tab-plantilla"
         >
           Plantilla
@@ -107,48 +103,16 @@ export function BoxersPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={tab === "eventos"}
-          className={`touch-target rounded-md px-3 py-1.5 text-sm font-semibold ${
-            tab === "eventos" ? "bg-brand text-white" : "bg-white/10"
-          }`}
-          onClick={() => setTab("eventos")}
+          aria-selected={false}
+          className="touch-target rounded-md bg-white/10 px-3 py-1.5 text-sm font-semibold"
+          onClick={() => navigate(eventsPath)}
           data-testid="tab-eventos"
         >
           Eventos
         </button>
       </div>
 
-      {tab === "eventos" && (
-        <div className="flex flex-col gap-3">
-          {roster.length === 0 ? (
-            <p className="text-sm text-[var(--color-muted)]">
-              Necesitas un boxeador para ver eventos.
-            </p>
-          ) : (
-            <>
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="font-semibold">Boxeador</span>
-                <select
-                  className="rounded-md border border-white/15 bg-black/30 px-3 py-2"
-                  value={eventsBoxerId || roster[0]!.id}
-                  onChange={(e) => setEventsBoxerId(e.target.value)}
-                  data-testid="events-boxer-select"
-                >
-                  {roster.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <EventsTab boxerId={eventsBoxerId || roster[0]!.id} />
-            </>
-          )}
-        </div>
-      )}
-
-      {tab === "plantilla" && (
-        <>
+      <>
           {fired && (
             <p
               className="rounded-md border border-amber-400/40 bg-amber-400/10 p-3 text-sm"
@@ -320,7 +284,6 @@ export function BoxersPage() {
             </ul>
           </div>
         </>
-      )}
     </section>
   );
 }

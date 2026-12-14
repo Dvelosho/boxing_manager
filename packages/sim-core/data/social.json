@@ -1,0 +1,68 @@
+{
+  "version": "1.0",
+  "likes": {
+    "famePerLike": 1,
+    "dailyFameCap": 10
+  },
+  "openWeightClasses": [],
+  "npcGyms": {
+    "count": 8,
+    "boxersPerGym": [2, 4],
+    "fame": [8, 45],
+    "names": [
+      "Puños del Sur",
+      "Ring Norte",
+      "Academia Rayo",
+      "Club Martillo",
+      "Escuela del Valle",
+      "Gym Relámpago",
+      "Arena Costera",
+      "Taller del Gancho",
+      "Centro Cobra",
+      "Dojo del Toro",
+      "Fábrica de Campeones",
+      "Boxeo Capital"
+    ],
+    "marks": ["P", "R", "A", "M", "V", "L", "C", "G", "X", "T", "F", "B"],
+    "palettes": [
+      { "id": "rojo", "primary": "#b91c1c", "secondary": "#fef2f2" },
+      { "id": "azul", "primary": "#1d4ed8", "secondary": "#eff6ff" },
+      { "id": "verde", "primary": "#15803d", "secondary": "#f0fdf4" },
+      { "id": "ambar", "primary": "#b45309", "secondary": "#fffbeb" },
+      { "id": "slate", "primary": "#334155", "secondary": "#f8fafc" },
+      { "id": "teal", "primary": "#0f766e", "secondary": "#f0fdfa" }
+    ],
+    "boxerFirst": [
+      "Leo",
+      "Marco",
+      "Diego",
+      "Andrés",
+      "Tomás",
+      "Nico",
+      "Hugo",
+      "Iván",
+      "Sara",
+      "Elena",
+      "Paula",
+      "Nora"
+    ],
+    "boxerLast": [
+      "Ruiz",
+      "Mena",
+      "Paz",
+      "Leon",
+      "Cruz",
+      "Sanz",
+      "Vera",
+      "Ortiz",
+      "Reyes",
+      "Luna",
+      "Ibarra",
+      "Cano"
+    ]
+  },
+  "npcDailyLikes": {
+    "likesPerNpc": [0, 2],
+    "chanceToLikePlayer": 0.35
+  }
+}

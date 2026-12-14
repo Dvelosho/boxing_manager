@@ -62,6 +62,10 @@
       "types": "./dist/marketing.d.ts",
       "import": "./dist/marketing.js"
     },
+    "./social": {
+      "types": "./dist/social.d.ts",
+      "import": "./dist/social.js"
+    },
     "./combos": {
       "types": "./dist/combos.d.ts",
       "import": "./dist/combos.js"
