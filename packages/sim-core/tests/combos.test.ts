@@ -432,7 +432,7 @@ describe("combos exclusivos en la simulación", () => {
     const seen = new Set<string>();
     for (const s1 of styles) {
       for (const s2 of styles) {
-        for (const seed of [3, 4, 5]) {
+        for (const seed of [3, 4, 5, 7, 11, 13, 17, 19]) {
           const r = simulateMatch(cfg, plans, seed, { style1: s1, style2: s2 });
           for (const e of comboEvents(r.eventLog)) {
             const def = getCombo(String(e.data.comboId))!;

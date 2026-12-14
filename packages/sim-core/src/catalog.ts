@@ -186,6 +186,10 @@ export const TuningCatalogSchema = z.object({
       .object({
         damageMult: z.number().min(0).max(1),
         alwaysInterceptGuarding: z.boolean(),
+        /** Damage mult when catalog covers[] catch a punch without active guarding. */
+        passiveCoverMult: z.number().min(0).max(1).optional(),
+        /** Scale applied to guards.json mitigation (passive). */
+        catalogMitigationScale: z.number().min(0).max(1).optional(),
       })
       .optional(),
     invalidDistance: z

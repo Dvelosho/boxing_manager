@@ -5,6 +5,7 @@
  */
 
 import { simulateBout, type BoutFighter, type BoutInput } from "./bout.js";
+import { guardVsStyleRelation } from "./guardStyleMatchups.js";
 import { createRng } from "./rng.js";
 import { summarizeRoundPercents } from "./slotPercents.js";
 import {
@@ -104,8 +105,27 @@ function averageTacticEdge(a: WinProbFighter, b: WinProbFighter): number {
   return sum / n;
 }
 
+function relationEdge(rel: ReturnType<typeof guardVsStyleRelation>): number {
+  if (rel === "advantage") return 1;
+  if (rel === "disadvantage") return -1;
+  return 0;
+}
+
+/** Player guard vs rival style, minus rival guard vs player style. */
+function averageGuardEdge(a: WinProbFighter, b: WinProbFighter): number {
+  const n = Math.max(a.plans.length, b.plans.length, 1);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const pa = a.plans[Math.min(i, a.plans.length - 1)];
+    const pb = b.plans[Math.min(i, b.plans.length - 1)];
+    sum += relationEdge(guardVsStyleRelation(pa?.guardia, b.style));
+    sum -= relationEdge(guardVsStyleRelation(pb?.guardia, a.style)) * 0.7;
+  }
+  return sum / n;
+}
+
 /**
- * Deterministic win-% from stats, move plans and tactics RPS.
+ * Deterministic win-% from stats, move plans, tactics RPS and guard↔style.
  * Tuned so a clear RPS + plan advantage moves the needle several points.
  */
 export function estimateWinProbability(
@@ -116,7 +136,8 @@ export function estimateWinProbability(
     (primaryPower(player) - primaryPower(rival)) / 40;
   const planEdge = (planQuality(player) - planQuality(rival)) / 18;
   const tacticEdge = averageTacticEdge(player, rival) * 1.35;
-  const edge = statsEdge + planEdge + tacticEdge;
+  const guardEdge = averageGuardEdge(player, rival) * 0.85;
+  const edge = statsEdge + planEdge + tacticEdge + guardEdge;
   // Logistic around 50%; clamp away from 0/100 for UI honesty.
   const winPercent = clamp(50 + 45 * Math.tanh(edge / 2.2), 5, 95);
   return {

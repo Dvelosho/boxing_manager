@@ -203,8 +203,8 @@ describe("log ↔ animación (playback)", () => {
 describe("invariancia del motor (presentación no altera resultados)", () => {
   const SEEDS = [1, 7, 42, 99, 12345] as const;
 
-  it("ENGINE_VERSION sigue en 4", () => {
-    expect(ENGINE_VERSION).toBe(4);
+  it("ENGINE_VERSION sigue en 5", () => {
+    expect(ENGINE_VERSION).toBe(5);
   });
 
   it("mismas seeds → mismo ganador, método y daño total", () => {

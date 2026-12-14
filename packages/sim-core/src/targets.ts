@@ -34,9 +34,9 @@ export function guardCoversTarget(
  * Hit-to-guard: damage annulled or heavily reduced.
  * Intercepts when:
  * - punch is aimed at the guard itself, or
- * - defender is actively holding guard (`guarding`) and cover applies.
- * Passive covers[] are metadata for AI / future accuracy — they do not
- * auto-absorb every punch (that starved the sim of damage).
+ * - defender is actively holding guard (`guarding`), or
+ * - punch lands on a zone listed in the catalog guard's covers[] (partial,
+ *   ENGINE_VERSION 5 — milder than active guard).
  */
 export function resolveGuardIntercept(
   defender: FighterState,
@@ -46,7 +46,9 @@ export function resolveGuardIntercept(
   const tuning = tuningCatalog.formulas.guardIntercept ?? {
     damageMult: 0.05,
     alwaysInterceptGuarding: true,
+    passiveCoverMult: 0.55,
   };
+  const passiveMult = tuning.passiveCoverMult ?? 0.55;
 
   if (punchTarget === "guard") {
     return {
@@ -72,5 +74,32 @@ export function resolveGuardIntercept(
     };
   }
 
+  // ENGINE_VERSION 5: catalog covers blunt damage without full block /
+  // ritmo-guard semantics (keeps punch_landed so the sim is not starved).
+  if (!defender.guarding) {
+    const entry = getGuardEntry(defender.guard);
+    const covers = entry?.covers ?? [];
+    if (covers.includes(punchTarget)) {
+      return {
+        intercepted: false,
+        damageMult: passiveMult,
+        reason: "catalog_cover",
+      };
+    }
+  }
+
   return { intercepted: false, damageMult: 1, reason: "open" };
+}
+
+/**
+ * Passive mitigation from the catalog guard id (scaled). Always on while that
+ * guard is equipped — stacks lightly with active `guardBonus`.
+ */
+export function catalogGuardMitigation(guardId: string | null | undefined): number {
+  if (!guardId) return 0;
+  const entry = getGuardEntry(guardId);
+  if (!entry) return 0;
+  const scale =
+    tuningCatalog.formulas.guardIntercept?.catalogMitigationScale ?? 0.4;
+  return entry.mitigation * scale;
 }

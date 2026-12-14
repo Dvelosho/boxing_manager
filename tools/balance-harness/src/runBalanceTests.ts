@@ -56,10 +56,23 @@ export type RunBalanceOptions = {
   csvPath?: string;
 };
 
-function adaptivePlan(): RoundPlan {
+/**
+ * Catalog guards swept by the balance gate so style WR does not depend on a
+ * single hardcoded `media` plan (ENGINE_VERSION 5).
+ */
+export const BALANCE_GUARDS = [
+  "alta",
+  "media",
+  "philly_shell",
+  "peek_a_boo",
+  "cruzada",
+  "larga",
+] as const;
+
+function adaptivePlan(guardia: string): RoundPlan {
   return {
     postura: "orthodox",
-    guardia: "media",
+    guardia,
     slot1: "adaptativo",
     slot2: "adaptativo",
     slot3: "adaptativo",
@@ -72,9 +85,21 @@ function adaptivePlan(): RoundPlan {
   };
 }
 
-function plansForRounds(rounds: number): MatchRoundPlans[] {
-  const p = adaptivePlan();
-  return Array.from({ length: rounds }, () => ({ plan1: p, plan2: p }));
+function plansForRounds(
+  rounds: number,
+  guard1: string,
+  guard2: string,
+): MatchRoundPlans[] {
+  const p1 = adaptivePlan(guard1);
+  const p2 = adaptivePlan(guard2);
+  return Array.from({ length: rounds }, () => ({ plan1: p1, plan2: p2 }));
+}
+
+/** Deterministic guard pick from the fight seed (stable across re-runs). */
+export function guardFromSeed(seed: number, seat: 0 | 1): string {
+  const n = BALANCE_GUARDS.length;
+  const idx = seat === 0 ? seed % n : (seed >>> 8) % n;
+  return BALANCE_GUARDS[((idx % n) + n) % n]!;
 }
 
 /** All ordered style pairs (including mirrors). */
@@ -195,7 +220,9 @@ export function runOneMatch(
     seed,
     restTicksBetweenRounds: 150,
   };
-  return simulateMatch(config, plansForRounds(rounds), seed, {
+  const guard1 = guardFromSeed(seed, 0);
+  const guard2 = guardFromSeed(seed, 1);
+  return simulateMatch(config, plansForRounds(rounds, guard1, guard2), seed, {
     style1,
     style2,
   });

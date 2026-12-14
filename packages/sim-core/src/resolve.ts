@@ -19,6 +19,11 @@ import {
   registerRitmoSuccess,
 } from "./ritmo.js";
 import type { RNG } from "./rng.js";
+import {
+  guardStyleAccuracyDelta,
+  guardStyleDamageTakenMult,
+  guardVsStyleRelation,
+} from "./guardStyleMatchups.js";
 import { matchupMultiplier, matchupRelation } from "./moveMatchups.js";
 import { skillMultipliers } from "./skills.js";
 import {
@@ -26,7 +31,10 @@ import {
   tacticCombatMods,
   type TacticId,
 } from "./tactics.js";
-import { resolveGuardIntercept } from "./targets.js";
+import {
+  catalogGuardMitigation,
+  resolveGuardIntercept,
+} from "./targets.js";
 import type {
   Action,
   FighterState,
@@ -198,6 +206,9 @@ export function resolveHit(
   if (styleMods.accuracy !== undefined) {
     p += styleMods.accuracy;
   }
+  // Catalog guard vs attacker style (ENGINE_VERSION 5).
+  const guardStyleRel = guardVsStyleRelation(defender.guard, attacker.style);
+  p += guardStyleAccuracyDelta(defender.guard, attacker.style);
   p += reachAccuracyBonus(action.id, distance, attacker.reachCm, defender.reachCm);
   if (options.combo) {
     p = (p + options.combo.modifiers.accuracyBonus) *
@@ -237,6 +248,8 @@ export function resolveHit(
         matchup,
         matchupMult,
         defenseId,
+        guardStyle: guardStyleRel,
+        guardId: defender.guard,
         ritmo: ritmoSnapshot(attacker, defender),
         ...comboData(options),
       },
@@ -263,18 +276,24 @@ export function resolveHit(
   if (defender.guarding) {
     mitigación += formulas.mitigation.guardBonus;
   }
+  // Passive catalog mitigation (ENGINE_VERSION 5) — scaled so it does not
+  // stack past a sensible feel with active guardBonus.
+  mitigación += catalogGuardMitigation(defender.guard);
   mitigación += defender.mitigationBonus ?? 0;
   mitigación += defenderTacticMods.mitigationBonus;
   mitigación = Math.min(mitigación, formulas.mitigation.guardCap);
 
   const intercept = resolveGuardIntercept(defender, action);
-  let damage = dañoBruto * (1 - mitigación) * intercept.damageMult;
+  const styleDmgMult = guardStyleDamageTakenMult(defender.guard, attacker.style);
+  let damage =
+    dañoBruto * (1 - mitigación) * intercept.damageMult * styleDmgMult;
   let equilibriumDamage = eqBase;
   if (styleMods.damage !== undefined) {
     equilibriumDamage *= 1 + styleMods.damage;
   }
   equilibriumDamage *= 1 - mitigación;
   equilibriumDamage *= intercept.damageMult;
+  equilibriumDamage *= styleDmgMult;
 
   defender.hp = Math.max(0, defender.hp - damage);
   defender.equilibrium = Math.max(0, defender.equilibrium - equilibriumDamage);
@@ -323,6 +342,9 @@ export function resolveHit(
       matchup,
       matchupMult,
       defenseId,
+      guardStyle: guardStyleRel,
+      guardId: defender.guard,
+      guardStyleDamageMult: styleDmgMult,
       ritmo: ritmoSnapshot(attacker, defender),
       ...comboData(options),
     },
