@@ -127,7 +127,15 @@ export type BoxerNutritionFields = {
 export type MovePreset = {
   id: string;
   name: string;
+  /** Base / round-1 plan (always present; legacy presets only have this). */
   plan: RoundPlan;
+  /**
+   * Per-round moves/guards from fight prep (incl. "Igualar al round 1" /
+   * "Copiar a todos"). Missing on older saves → treat as `plan` on every round.
+   */
+  plansByRound?: Record<string, RoundPlan>;
+  /** Rounds edited on their own (same meaning as prep `customRounds`). */
+  customRounds?: Record<string, boolean>;
 };
 
 export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyFields & BoxerNutritionFields & {

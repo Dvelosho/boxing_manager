@@ -6,6 +6,7 @@ import {
   type SkillTreeDef,
 } from "@boxing-manager/sim-core/skillTrees";
 import { MOVE_LABELS } from "../../data/trainingLabels";
+import { useSessionCollapse } from "../../hooks/useSessionCollapse";
 
 type Props = {
   skills: Record<string, number>;
@@ -20,16 +21,28 @@ function nodeLabel(id: string): string {
   return MOVE_LABELS[id] ?? humanize(id);
 }
 
+function collectTreeNodeIds(rootId: string): string[] {
+  const out: string[] = [rootId];
+  for (const child of skillTreeChildren(rootId)) {
+    out.push(...collectTreeNodeIds(child));
+  }
+  return out;
+}
+
 function TreeBranch({
   tree,
   nodeId,
   skills,
   depth,
+  isCollapsed,
+  onToggle,
 }: {
   tree: SkillTreeDef;
   nodeId: string;
   skills: Record<string, number>;
   depth: number;
+  isCollapsed: (id: string) => boolean;
+  onToggle: (id: string) => void;
 }) {
   const view = skillTreeNodeView(nodeId, skills);
   if (!view) return null;
@@ -38,6 +51,8 @@ function TreeBranch({
   const progress = view.learned
     ? Math.floor(view.progress + 1e-9)
     : 0;
+  const collapseId = `move:${nodeId}`;
+  const collapsed = isCollapsed(collapseId);
 
   return (
     <li className="flex flex-col gap-2">
@@ -45,6 +60,7 @@ function TreeBranch({
         data-testid={`skill-node-${nodeId}`}
         data-unlocked={view.unlocked ? "1" : "0"}
         data-learned={view.learned ? "1" : "0"}
+        data-collapsed={collapsed ? "1" : "0"}
         className={`rounded-md border px-3 py-2 ${
           locked
             ? "border-white/10 bg-black/20 opacity-55"
@@ -54,34 +70,47 @@ function TreeBranch({
         }`}
         style={{ marginLeft: depth * 12 }}
       >
-        <div className="flex items-start justify-between gap-2">
+        <button
+          type="button"
+          className="flex min-h-touch w-full items-start justify-between gap-2 text-left"
+          onClick={() => onToggle(collapseId)}
+          aria-expanded={!collapsed}
+          data-testid={`collapse-move-${nodeId}`}
+        >
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{nodeLabel(nodeId)}</p>
-            {depth === 0 && (
+            {!collapsed && depth === 0 && (
               <p className="text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
                 {tree.kind === "offense" ? "Ofensivo" : "Defensivo"} · raíz
               </p>
             )}
-            {locked && view.reason && (
+            {!collapsed && locked && view.reason && (
               <p className="text-xs text-[var(--color-muted)]">{view.reason}</p>
             )}
-            {!locked && !view.learned && (
+            {!collapsed && !locked && !view.learned && (
               <p className="text-xs text-amber-200">Listo para aprender</p>
             )}
           </div>
-          <p
-            className="shrink-0 font-mono text-sm tabular-nums"
-            data-testid={`skill-progress-${nodeId}`}
-          >
-            {locked
-              ? "—"
-              : view.learned
-                ? `${progress} / ${TREE_UNLOCK_THRESHOLD}`
-                : `0 / ${TREE_UNLOCK_THRESHOLD}`}
-          </p>
-        </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {!collapsed && (
+              <p
+                className="font-mono text-sm tabular-nums"
+                data-testid={`skill-progress-${nodeId}`}
+              >
+                {locked
+                  ? "—"
+                  : view.learned
+                    ? `${progress} / ${TREE_UNLOCK_THRESHOLD}`
+                    : `0 / ${TREE_UNLOCK_THRESHOLD}`}
+              </p>
+            )}
+            <span className="text-xs text-[var(--color-muted)]" aria-hidden>
+              {collapsed ? "▸" : "▾"}
+            </span>
+          </div>
+        </button>
       </div>
-      {children.length > 0 && (
+      {!collapsed && children.length > 0 && (
         <ul className="flex flex-col gap-2">
           {children.map((childId) => (
             <TreeBranch
@@ -90,6 +119,8 @@ function TreeBranch({
               nodeId={childId}
               skills={skills}
               depth={depth + 1}
+              isCollapsed={(id) => isCollapsed(id)}
+              onToggle={onToggle}
             />
           ))}
         </ul>
@@ -101,6 +132,20 @@ function TreeBranch({
 export function SkillTreesPanel({ skills }: Props) {
   const offense = SKILL_TREES.filter((t) => t.kind === "offense");
   const defense = SKILL_TREES.filter((t) => t.kind === "defense");
+  const { isCollapsed, toggle, collapseMany, expandMany, setAll } =
+    useSessionCollapse("profile-skills");
+
+  const offenseIds = offense.flatMap((t) =>
+    collectTreeNodeIds(t.root).map((id) => `move:${id}`),
+  );
+  const defenseIds = defense.flatMap((t) =>
+    collectTreeNodeIds(t.root).map((id) => `move:${id}`),
+  );
+  const allMoveIds = [...offenseIds, ...defenseIds];
+
+  const offenseCollapsed = offenseIds.length > 0 && offenseIds.every(isCollapsed);
+  const defenseCollapsed = defenseIds.length > 0 && defenseIds.every(isCollapsed);
+  const allCollapsed = allMoveIds.length > 0 && allMoveIds.every(isCollapsed);
 
   return (
     <div className="flex flex-col gap-4" data-testid="skill-trees-panel">
@@ -108,6 +153,36 @@ export function SkillTreesPanel({ skills }: Props) {
         Completa el padre a {TREE_UNLOCK_THRESHOLD} para desbloquear variantes.
         Los nodos bloqueados no se pueden entrenar.
       </p>
+      <div className="flex flex-wrap gap-2" data-testid="skill-collapse-controls">
+        <button
+          type="button"
+          className="touch-target rounded-md border border-white/15 bg-white/5 px-3 text-xs font-semibold"
+          data-testid="collapse-offense-group"
+          onClick={() =>
+            offenseCollapsed ? expandMany(offenseIds) : collapseMany(offenseIds)
+          }
+        >
+          {offenseCollapsed ? "Expandir ofensivos" : "Minimizar ofensivos"}
+        </button>
+        <button
+          type="button"
+          className="touch-target rounded-md border border-white/15 bg-white/5 px-3 text-xs font-semibold"
+          data-testid="collapse-defense-group"
+          onClick={() =>
+            defenseCollapsed ? expandMany(defenseIds) : collapseMany(defenseIds)
+          }
+        >
+          {defenseCollapsed ? "Expandir defensivos" : "Minimizar defensivos"}
+        </button>
+        <button
+          type="button"
+          className="touch-target rounded-md border border-white/15 bg-white/5 px-3 text-xs font-semibold"
+          data-testid="collapse-all-moves"
+          onClick={() => setAll(allMoveIds, !allCollapsed)}
+        >
+          {allCollapsed ? "Expandir todo" : "Minimizar todo"}
+        </button>
+      </div>
       <section aria-labelledby="trees-offense-title" className="flex flex-col gap-3">
         <h3 id="trees-offense-title" className="font-display text-base">
           Ofensivos
@@ -126,6 +201,8 @@ export function SkillTreesPanel({ skills }: Props) {
                   nodeId={tree.root}
                   skills={skills}
                   depth={0}
+                  isCollapsed={isCollapsed}
+                  onToggle={toggle}
                 />
               </ul>
             </article>
@@ -150,6 +227,8 @@ export function SkillTreesPanel({ skills }: Props) {
                   nodeId={tree.root}
                   skills={skills}
                   depth={0}
+                  isCollapsed={isCollapsed}
+                  onToggle={toggle}
                 />
               </ul>
             </article>

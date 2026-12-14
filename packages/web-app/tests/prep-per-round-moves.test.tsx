@@ -183,7 +183,7 @@ describe("tutorial pelea 1: edición por round guiada", () => {
     render(<RoundPreparation />);
 
     expect(screen.queryByTestId("tutorial-prep-popup")).not.toBeInTheDocument();
-    expect(screen.getByTestId("tutorial-prep-hint")).toBeInTheDocument();
+    expect(screen.queryByTestId("tutorial-prep-hint")).not.toBeInTheDocument();
 
     const guide = () => screen.getByTestId("tutorial-round-edit-guide");
     expect(guide()).toHaveAttribute("data-step", "pick");

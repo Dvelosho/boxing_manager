@@ -3,6 +3,8 @@ import {
   availableCombos,
   getCombo,
 } from "@boxing-manager/sim-core/combos";
+import { useManagerStore } from "../../stores/managerStore";
+import { capturePresetFromPlans } from "../../stores/preparationStore";
 import {
   createFighterProfile,
   DEFAULT_SKILL_CONFIG,
@@ -507,8 +509,42 @@ export function RoundPreparation({ onConfirm }: Props) {
   const setRound = usePreparationStore((s) => s.setRound);
   const copyMovesToAllRounds = usePreparationStore((s) => s.copyMovesToAllRounds);
   const resetRoundToFirst = usePreparationStore((s) => s.resetRoundToFirst);
+  const setAvailablePresets = usePreparationStore((s) => s.setAvailablePresets);
+  const updateBoxer = useManagerStore((s) => s.updateBoxer);
+  const getBoxer = useManagerStore((s) => s.getBoxer);
   const [tacticOpen, setTacticOpen] = useState(true);
   const [guardOpen, setGuardOpen] = useState(true);
+  const [presetNotice, setPresetNotice] = useState<string | null>(null);
+
+  const MAX_PRESETS = 3;
+
+  function saveCurrentAsPreset() {
+    const boxer = getBoxer(player.id);
+    if (!boxer || boxer.isRival) {
+      setPresetNotice("No se puede guardar el preset de este boxeador.");
+      return;
+    }
+    const existing = boxer.movePresets ?? [];
+    if (existing.length >= MAX_PRESETS) {
+      setPresetNotice(`Máximo ${MAX_PRESETS} presets. Borra uno en el perfil.`);
+      return;
+    }
+    const id = `preset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const name = `Prep ${String.fromCharCode(65 + existing.length)}`;
+    const preset = capturePresetFromPlans({
+      id,
+      name,
+      plansByRound,
+      customRounds,
+    });
+    const next = [...existing, preset].slice(0, MAX_PRESETS);
+    updateBoxer(boxer.id, {
+      movePresets: next,
+      primaryMovePresetId: boxer.primaryMovePresetId ?? id,
+    });
+    setAvailablePresets(next);
+    setPresetNotice(`Preset «${name}» guardado (incluye cambios por round).`);
+  }
 
   const profile = createFighterProfile({
     skills: player.skills,
@@ -639,48 +675,12 @@ export function RoundPreparation({ onConfirm }: Props) {
         </div>
       </header>
 
-      {tutorial?.introHint && (
-        <aside
-          className="rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-sm"
-          data-testid="tutorial-prep-hint"
-        >
-          {tutorial.introHint}
-        </aside>
-      )}
-
-      {tutorial?.tacticHint && (
-        <aside
-          className="rounded-md border border-teal-400/30 bg-teal-500/10 p-3 text-sm"
-          data-testid="tutorial-tactic-hint"
-        >
-          {tutorial.tacticHint}
-        </aside>
-      )}
-
       {tutorial?.percentsHint && percentsEnabled && (
         <aside
           className="rounded-md border border-orange-400/30 bg-orange-500/10 p-3 text-sm"
           data-testid="tutorial-percents-hint"
         >
           {tutorial.percentsHint}
-        </aside>
-      )}
-
-      {tutorial?.guardStanceHint && (
-        <aside
-          className="rounded-md border border-sky-400/30 bg-sky-500/10 p-3 text-sm"
-          data-testid="tutorial-guard-stance-hint"
-        >
-          {tutorial.guardStanceHint}
-        </aside>
-      )}
-
-      {tutorial?.comboHint && (
-        <aside
-          className="rounded-md border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm"
-          data-testid="tutorial-combo-hint"
-        >
-          {tutorial.comboHint}
         </aside>
       )}
 
@@ -819,12 +819,25 @@ export function RoundPreparation({ onConfirm }: Props) {
           <Button
             variant="secondary"
             className="!min-h-touch text-xs"
+            onClick={saveCurrentAsPreset}
+            data-testid="save-prep-preset"
+          >
+            Guardar plan como preset
+          </Button>
+          <Button
+            variant="secondary"
+            className="!min-h-touch text-xs"
             onClick={clearMoveSlots}
             data-testid="clear-slots"
           >
             Reiniciar a vacío
           </Button>
         </div>
+        {presetNotice && (
+          <p className="text-xs text-brand-light" role="status" data-testid="prep-preset-notice">
+            {presetNotice}
+          </p>
+        )}
 
         {percentsEnabled && (
           <div

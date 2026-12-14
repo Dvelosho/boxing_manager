@@ -147,15 +147,40 @@ export function MovePresetsSection({ boxer }: Props) {
     setDraftPlan(next);
   }
 
+  function buildPreset(id: string, name: string): MovePreset {
+    const plan: RoundPlan = { ...draftPlan, postura: "orthodox" };
+    const previous = presets.find((p) => p.id === id);
+    if (!previous?.plansByRound) {
+      return { id, name, plan };
+    }
+    const plansByRound: Record<string, RoundPlan> = {
+      ...previous.plansByRound,
+      "1": plan,
+    };
+    const custom = previous.customRounds ?? {};
+    for (const key of Object.keys(plansByRound)) {
+      if (key !== "1" && !custom[key]) {
+        plansByRound[key] = {
+          ...plansByRound[key]!,
+          ...plan,
+          postura: "orthodox",
+        };
+      }
+    }
+    return {
+      id,
+      name,
+      plan,
+      plansByRound,
+      ...(Object.keys(custom).length > 0 ? { customRounds: custom } : {}),
+    };
+  }
+
   function save(e: FormEvent, asPrimary: boolean) {
     e.preventDefault();
     const name = draftName.trim() || "Sin nombre";
     const id = editingId ?? newId();
-    const preset: MovePreset = {
-      id,
-      name,
-      plan: { ...draftPlan, postura: "orthodox" },
-    };
+    const preset = buildPreset(id, name);
     let next = presets.filter((p) => p.id !== id);
     if (next.length >= MAX_PRESETS && !editingId) {
       setMessage(`Máximo ${MAX_PRESETS} presets.`);
@@ -406,11 +431,7 @@ export function MovePresetsSection({ boxer }: Props) {
             onClick={() => {
               const name = draftName.trim() || "Sin nombre";
               const id = editingId ?? newId();
-              const preset: MovePreset = {
-                id,
-                name,
-                plan: { ...draftPlan, postura: "orthodox" },
-              };
+              const preset = buildPreset(id, name);
               let next = presets.filter((p) => p.id !== id);
               if (next.length >= MAX_PRESETS && !editingId) {
                 setMessage(`Máximo ${MAX_PRESETS} presets.`);

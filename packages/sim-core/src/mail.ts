@@ -73,8 +73,8 @@ export type BoxerDeparture = {
 
 export type DepartureMail = MailBase & { kind: "baja"; departure: BoxerDeparture };
 
-/** `abierto`: still can be signed; `perdido`: signed elsewhere after the deadline. */
-export type ScoutStatus = "abierto" | "fichado" | "perdido";
+/** `abierto`: still can be signed; `perdido`: signed elsewhere after the deadline; `descartado`: manager chose not to hire. */
+export type ScoutStatus = "abierto" | "fichado" | "perdido" | "descartado";
 
 /** A scout's find: described in words, the real sheet is hidden until signed. */
 export type ScoutMail = MailBase & {
