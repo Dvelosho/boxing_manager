@@ -146,6 +146,7 @@ import {
   emptyTutorialState,
   fightIndexOfEvent,
   isTutorialEvent,
+  markRestCadenceTipShown,
   normalizeTutorialState,
   remainingBasicMoves,
   tournamentBonusAmount,
@@ -1147,6 +1148,8 @@ type ManagerState = {
     | { ok: false; reason: string };
   /** Player tapped the calendar T marker — completes the tutorial bubble. */
   discoverTutorialCalendar: () => { ok: true } | { ok: false; reason: string };
+  /** One-shot rest-cadence tip while programming tutorial training. */
+  markTutorialRestCadenceTipShown: () => void;
   /** Finish the forced first-sponsor tutorial step. */
   acknowledgeTutorialSponsor: () => { ok: true } | { ok: false; reason: string };
   /** Sync rival style on fight 2 when the player picks a style. */
@@ -2919,6 +2922,14 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (!tutorial.completeMessagePending) return;
     commit(set, get, {
       tutorial: { ...tutorial, completeMessagePending: false },
+    });
+  },
+
+  markTutorialRestCadenceTipShown: () => {
+    const tutorial = get().tutorial;
+    if (tutorial.restCadenceTipShown) return;
+    commit(set, get, {
+      tutorial: markRestCadenceTipShown(tutorial),
     });
   },
 

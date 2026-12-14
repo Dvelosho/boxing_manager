@@ -107,6 +107,7 @@
     "roundEditStepReview": "Paso 2: toca R2 o R3 y cambia un golpe. Ese cambio solo afecta a ese round.",
     "roundEditStepDone": "¡Bien! Ese round ya tiene su propio plan. Revisa los demás o confirma la pelea.",
     "unlockLaterHint": "se desbloquea después",
-    "trainAnimPlaceholder": "Animación de entrenamiento: próximamente."
+    "trainAnimPlaceholder": "Animación de entrenamiento: próximamente.",
+    "restCadenceTip": "Recomendación: entrena dos días y descansa uno. Descansar cada tres días ayuda a controlar la fatiga."
   }
 }

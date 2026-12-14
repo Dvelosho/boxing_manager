@@ -14,6 +14,7 @@ import {
   type BoxerInjury,
   type StoryState,
 } from "@boxing-manager/sim-core/storyEvents";
+import type { BoxerFaceSpec } from "./boxerFaces";
 import type {
   DayLogEntry,
   ManagerEvent,
@@ -38,6 +39,18 @@ export type CalendarItem = {
   label: string;
   detail?: string;
   href?: string;
+  /** Present on per-boxer training-gap items. */
+  boxerId?: string;
+  boxerName?: string;
+};
+
+/** Boxer who still needs a session (train or explicit rest) that day. */
+export type TrainingGapBoxer = {
+  boxerId: string;
+  name: string;
+  href?: string;
+  face?: CalendarBoxer["face"];
+  faceId?: string | null;
 };
 
 export type CalendarDay = {
@@ -60,6 +73,8 @@ export type CalendarDay = {
   /** Tutorial isolated bubble marker on the frozen day. */
   hasTutorial?: boolean;
   items: CalendarItem[];
+  /** One badge per gym boxer without train/rest that day. */
+  trainingGaps: TrainingGapBoxer[];
   /** Short line for the strip under the marker. */
   summary: string;
 };
@@ -69,7 +84,14 @@ export type CalendarBoxer = {
   name: string;
   injury?: BoxerInjury | null;
   isRival?: boolean;
+  face?: BoxerFaceSpec | null;
+  faceId?: string | null;
 };
+
+/** Assign-training deep link for a gap badge. */
+export function trainingGapHref(boxerId: string, date: string): string {
+  return `/entrenamiento?boxeador=${boxerId}&dia=${date}`;
+}
 
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 
@@ -253,19 +275,41 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
       }
     }
 
+    const trainingGaps: TrainingGapBoxer[] = [];
+    for (const b of roster) {
+      if (
+        boxerBusyOnDate(
+          b,
+          date,
+          input.events,
+          input.dayLog,
+          input.trainingSchedule,
+        )
+      ) {
+        continue;
+      }
+      const href = isPast ? undefined : trainingGapHref(b.id, date);
+      trainingGaps.push({
+        boxerId: b.id,
+        name: b.name,
+        href,
+        face: b.face,
+        faceId: b.faceId,
+      });
+      items.push({
+        kind: "training-gap",
+        label: `${b.name}: falta entrenamiento`,
+        detail: isPast
+          ? "Sin sesión ese día"
+          : "Toca para asignar entrenamiento o descanso",
+        href,
+        boxerId: b.id,
+        boxerName: b.name,
+      });
+    }
+
     const canTrainAnyone =
-      roster.length === 0
-        ? !hasFight
-        : roster.some(
-            (b) =>
-              !boxerBusyOnDate(
-                b,
-                date,
-                input.events,
-                input.dayLog,
-                input.trainingSchedule,
-              ),
-          );
+      roster.length === 0 ? !hasFight : trainingGaps.length > 0;
     // − = someone can train; ● = everyone busy.
     const marker: CalendarDay["marker"] = canTrainAnyone ? "empty" : "event";
 
@@ -275,13 +319,6 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
           kind: "empty",
           label: "Nada que informar",
           detail: "Sin entrenamiento ni eventos ese día",
-        });
-      } else if (canTrainAnyone) {
-        items.push({
-          kind: "training-gap",
-          label: "Sin entrenamiento",
-          detail: "Hay boxeadores disponibles para entrenar",
-          href: "/entrenamiento",
         });
       } else {
         items.push({
@@ -325,8 +362,47 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
       hasScoutReport,
       hasTutorial,
       items,
+      trainingGaps,
       summary,
     });
   }
   return days;
+}
+
+/**
+ * Gym boxers without a train/rest session on `date` (same rule as home calendar).
+ * Used by the training-page calendar strip.
+ */
+export function trainingGapsForDate(input: {
+  date: string;
+  events: readonly ManagerEvent[];
+  dayLog?: readonly DayLogEntry[];
+  trainingSchedule?: readonly ScheduledTraining[];
+  roster: readonly CalendarBoxer[];
+  /** Past days are view-only: gaps have no assign href. */
+  linkable?: boolean;
+}): TrainingGapBoxer[] {
+  const roster = input.roster.filter((b) => !b.isRival);
+  const gaps: TrainingGapBoxer[] = [];
+  for (const b of roster) {
+    if (
+      boxerBusyOnDate(
+        b,
+        input.date,
+        input.events,
+        input.dayLog,
+        input.trainingSchedule,
+      )
+    ) {
+      continue;
+    }
+    gaps.push({
+      boxerId: b.id,
+      name: b.name,
+      href: input.linkable === false ? undefined : trainingGapHref(b.id, input.date),
+      face: b.face,
+      faceId: b.faceId,
+    });
+  }
+  return gaps;
 }

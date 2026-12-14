@@ -103,11 +103,25 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     const boxer = store().tutorial.boxerId!;
     renderTraining(`/entrenamiento?boxeador=${boxer}&evento=x`);
     expect(screen.getByTestId("tutorial-training-hint")).toBeInTheDocument();
+    expect(screen.getByTestId("tutorial-rest-cadence-tip")).toHaveTextContent(
+      tutorialConfig.copy.restCadenceTip,
+    );
+    expect(store().tutorial.restCadenceTipShown).toBe(true);
     await planAndApply();
     expect(await screen.findByTestId("prep-route")).toBeInTheDocument();
     expect(store().tutorial.phase).toBe("fight2");
     expect(store().tutorial.fightIds).toHaveLength(2);
     expect(store().gameDate).toBe(DATE);
+  });
+
+  it("el tip de descanso solo aparece una vez", () => {
+    const boxer = store().tutorial.boxerId!;
+    const first = renderTraining(`/entrenamiento?boxeador=${boxer}&tutorial=1`);
+    expect(screen.getByTestId("tutorial-rest-cadence-tip")).toBeInTheDocument();
+    expect(store().tutorial.restCadenceTipShown).toBe(true);
+    first.unmount();
+    renderTraining(`/entrenamiento?boxeador=${boxer}&tutorial=1`);
+    expect(screen.queryByTestId("tutorial-rest-cadence-tip")).not.toBeInTheDocument();
   });
 
   it("partida ya bloqueada (entrenó sin avanzar el tutorial) puede seguir", async () => {

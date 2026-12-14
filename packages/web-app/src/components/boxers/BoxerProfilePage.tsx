@@ -13,9 +13,11 @@ import {
   type FightHistoryEntry,
 } from "../../data/fightHistory";
 import { potentialLabel } from "../../data/scoutLabels";
+import { toProfile } from "../../data/boxerTraining";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
+import { TrainingSectionBody } from "../training/TrainingSections";
 import { BoxerFaceEditor } from "./BoxerFaceEditor";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
 import { FatigueMeter } from "./FatigueMeter";
@@ -287,6 +289,13 @@ export function BoxerProfilePage() {
           ))}
         </ul>
       </section>
+
+      {!boxer.isRival && (
+        <div className="flex flex-col gap-4" data-testid="profile-training-skills">
+          <TrainingSectionBody section="movimientos" profile={toProfile(boxer)} />
+          <TrainingSectionBody section="guardia" profile={toProfile(boxer)} />
+        </div>
+      )}
 
       {!boxer.isRival && <MovePresetsSection boxer={boxer} />}
 

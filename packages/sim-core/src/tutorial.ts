@@ -89,6 +89,7 @@ const TutorialConfigSchema = z.object({
     roundEditStepDone: z.string(),
     unlockLaterHint: z.string(),
     trainAnimPlaceholder: z.string(),
+    restCadenceTip: z.string(),
   }),
 });
 
@@ -169,6 +170,11 @@ export type TutorialState = {
   tutorialDay: number;
   /** Show the end-of-tutorial congratulations once after completion. */
   completeMessagePending?: boolean;
+  /**
+   * One-shot flag: rest-cadence tip already shown while programming training.
+   * Does not block the training flow.
+   */
+  restCadenceTipShown?: boolean;
 };
 
 export function emptyTutorialState(): TutorialState {
@@ -186,6 +192,7 @@ export function emptyTutorialState(): TutorialState {
     calendarDiscovered: false,
     tutorialDay: 0,
     completeMessagePending: false,
+    restCadenceTipShown: false,
   };
 }
 
@@ -230,6 +237,7 @@ export function normalizeTutorialState(
         ? Math.floor(raw.tutorialDay)
         : 0,
     completeMessagePending: Boolean(raw.completeMessagePending),
+    restCadenceTipShown: Boolean(raw.restCadenceTipShown),
   };
 }
 
@@ -367,6 +375,26 @@ export function tutorialTrainingPending(tutorial: TutorialState): boolean {
     tutorial.status === "active" &&
     (tutorial.phase === "post_fight1" || tutorial.phase === "train1")
   );
+}
+
+/**
+ * Soft tip while the player programs training (train1 path). Shown once;
+ * never blocks navigation or confirm.
+ */
+export function tutorialRestCadenceTipPending(
+  tutorial: TutorialState,
+): boolean {
+  return (
+    tutorialTrainingPending(tutorial) && !tutorial.restCadenceTipShown
+  );
+}
+
+/** Mark the rest-cadence tip as already shown (idempotent). */
+export function markRestCadenceTipShown(
+  tutorial: TutorialState,
+): TutorialState {
+  if (tutorial.restCadenceTipShown) return tutorial;
+  return { ...tutorial, restCadenceTipShown: true };
 }
 
 export function tournamentBonusAmount(): number {
