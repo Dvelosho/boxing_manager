@@ -1,7 +1,36 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "registrationCloseHint": "Al llenarse el cupo o llegar la fecha límite se fijan las peleas en el calendario.",
   "events": [
+    {
+      "id": "evento_diario",
+      "label": "Velada diaria",
+      "description": "Eliminación directa de 8 boxeadores en brackets por rango de Valor cercano. Inscripción gratis hasta las 20:00; las peleas empiezan a las 22:00 (hora del servidor). Sin fatiga ni pesaje; solo premios de fama y dinero según la ronda alcanzada.",
+      "format": "single_elimination",
+      "maxEntrants": 8,
+      "rounds": 3,
+      "fightDays": [0],
+      "fatigueApplies": false,
+      "skipWeighIn": true,
+      "desertionPenalty": { "fee": 0, "fame": 1 },
+      "entryFee": 0,
+      "entryMode": "valor",
+      "registrationDeadline": 1,
+      "registrationCloseTime": "20:00",
+      "eventStartTime": "22:00",
+      "daily": true,
+      "valorBandWidth": 10,
+      "intraEventCooldownExempt": true,
+      "eventType": "friendly",
+      "weightClass": "ligero",
+      "prizes": { "first": 500, "second": 200, "participation": 25 },
+      "prizeByRound": {
+        "0": { "cash": 50, "fame": 1 },
+        "1": { "cash": 150, "fame": 3 },
+        "2": { "cash": 500, "fame": 8 }
+      },
+      "alwaysListed": true
+    },
     {
       "id": "torneo_novatos",
       "label": "Torneo de novatos",

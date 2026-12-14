@@ -163,12 +163,23 @@ describe("prize", () => {
     expect(specialEventBlock("gala_regional", 40)).toBeNull();
   });
 
-  it("rates fighters from stats and skills", () => {
+  it("rates fighters from stats, skills and guards (Valor)", () => {
+    // Sin guardias: (60*0.45 + 40*0.4) / 0.85 ≈ 50.59
     const r = fighterRating({
       baseStats: { fuerza: 60, agilidad: 60, vitalidad: 60 },
       skills: { jab: 40, cross: 40 },
     });
-    expect(r).toBe(50);
+    expect(r).toBeCloseTo(50.59, 2);
+
+    // Con guardias sube el Valor: (60*0.45 + 40*0.4 + 80*0.15) / 1 = 55
+    const withGuards = fighterRating({
+      baseStats: { fuerza: 60, agilidad: 60, vitalidad: 60 },
+      skills: { jab: 40, cross: 40 },
+      learnedGuards: ["alta", "baja"],
+      aptitudes: { guard_alta: 80, guard_baja: 80 },
+    });
+    expect(withGuards).toBe(55);
+    expect(withGuards).toBeGreaterThan(r);
   });
 });
 

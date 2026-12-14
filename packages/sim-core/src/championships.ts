@@ -15,6 +15,7 @@ import {
   eventCardCopy,
   eventConfigBlock,
   getEventConfig,
+  isDailyEventConfig,
   listEventConfigs,
   type EventConfig,
   type EventFormat,
@@ -196,6 +197,16 @@ export function listEventsForBoxer(
     const popBlock = eventConfigBlock(config, boxer.popularity);
     let locked = popBlock !== null;
     let lockReason = popBlock;
+    // Daily / skip-weigh-in events: hard class gate (no pesaje fallback).
+    if (
+      config.weightClass &&
+      boxer.weightClass !== config.weightClass &&
+      !locked &&
+      (isDailyEventConfig(config) || config.skipWeighIn)
+    ) {
+      locked = true;
+      lockReason = `Solo categoría ${config.weightClass}`;
+    }
     if (config.lockedUntilTopN && config.topN !== undefined) {
       const rank = rankInWeightClass(boxer, field);
       if (rank > config.topN) {
@@ -203,9 +214,22 @@ export function listEventsForBoxer(
         lockReason = `Requiere top ${config.topN} de ${boxer.weightClass} (vas ${rank}°)`;
       }
     }
-    const open = tournaments.find(
-      (t) => t.configId === config.id && t.status === "open",
-    );
+    // Daily: prefer the open bracket where this boxer is already enrolled.
+    const open = isDailyEventConfig(config)
+      ? tournaments.find(
+          (t) =>
+            t.configId === config.id &&
+            (t.status === "open" || t.status === "in_progress") &&
+            t.entrants.some(
+              (e) =>
+                e.boxerId === boxer.id &&
+                (e.status === "registered" || e.status === "active"),
+            ),
+        ) ??
+        tournaments.find((t) => t.configId === config.id && t.status === "open")
+      : tournaments.find(
+          (t) => t.configId === config.id && t.status === "open",
+        );
     const registered = open
       ? open.entrants.filter((e) => e.status === "registered" || e.status === "active")
           .length
@@ -376,6 +400,9 @@ export function applyWeightGateToListing(
   gameDate: string,
 ): EventListing {
   if (listing.locked) return listing;
+  const configId = listing.tournament?.configId ?? listing.specialEventId;
+  const config = configId ? getEventConfig(configId) : undefined;
+  if (config?.skipWeighIn) return listing;
   const assessment = assessListingWeight(listing, body, gameDate);
   if (!assessment || assessment.status !== "impossible") return listing;
   return {
