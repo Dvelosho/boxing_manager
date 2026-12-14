@@ -9,6 +9,7 @@ import {
   eventCardCopy,
   formatLabel,
   getEventConfig,
+  isDailyEventConfig,
 } from "@boxing-manager/sim-core/events";
 import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
 import { formatMoney } from "../../data/economyLabels";
@@ -17,6 +18,7 @@ import { pickCircuitRivalId } from "../../data/rivals";
 import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { TournamentBracketView } from "../event/TournamentBracketView";
 import { FightRestNote } from "./FightRestNote";
 
 type Props = {
@@ -235,6 +237,12 @@ export function EventsTab({ boxerId }: Props) {
                       {enrolled?.status === "in_progress" && (
                         <li>Inscripción cerrada — peleas en el calendario</li>
                       )}
+                      {isDailyEventConfig(config) && enrolled?.valorBandMin != null && (
+                        <li>
+                          Bracket Valor {enrolled.valorBandMin}–
+                          {(enrolled.valorBandMax ?? enrolled.valorBandMin + 10) - 1}
+                        </li>
+                      )}
                     </ul>
                   )}
                   {!copy && l.fixedPrize !== undefined && (
@@ -263,6 +271,31 @@ export function EventsTab({ boxerId }: Props) {
                       Bloqueado: {l.lockReason}
                     </p>
                   )}
+                  {enrolled &&
+                    (enrolled.status === "in_progress" ||
+                      enrolled.status === "done") &&
+                    enrolled.matches.length > 0 &&
+                    config?.format === "single_elimination" && (
+                      <div className="mt-3">
+                        <TournamentBracketView
+                          tournament={enrolled}
+                          title={l.label}
+                          fighters={new Map(
+                            [...roster, ...rivals].map((b) => [
+                              b.id,
+                              {
+                                id: b.id,
+                                name: b.name,
+                                face: b.face,
+                                faceId: b.faceId,
+                                isNpc: b.isRival,
+                              },
+                            ]),
+                          )}
+                          testId={`bracket-${l.id}`}
+                        />
+                      </div>
+                    )}
                 </div>
                 <div className="flex shrink-0 flex-col gap-2">
                   {enrolled ? (

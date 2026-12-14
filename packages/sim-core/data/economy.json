@@ -27,8 +27,11 @@
     }
   },
   "rating": {
-    "statsWeight": 0.5,
-    "skillsWeight": 0.5
+    "label": "Valor",
+    "statsWeight": 0.45,
+    "skillsWeight": 0.4,
+    "guardsWeight": 0.15,
+    "bandWidth": 10
   },
   "rivalLevels": [
     {

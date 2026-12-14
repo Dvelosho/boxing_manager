@@ -148,6 +148,11 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
   learnedGuards: string[];
   /** Move skill map; keys present = unlocked for prep slots. */
   skills: Record<string, number>;
+  /**
+   * Cached Valor (numeric rating from stats + moves + guards).
+   * Recalculated on train/learn; backfilled on load for older saves.
+   */
+  valor?: number;
   /** Combos skill 0–100 (sim-core pivot-20 curve); backfilled on load. */
   combosSkill?: number;
   /** Learned combo ids (sim-core data/ritmoCombos.json); backfilled on load. */

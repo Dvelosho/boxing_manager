@@ -5,6 +5,13 @@
  * schedules, fills NPC slots and tracks brackets. Numbers live in
  * data/events.json.
  *
+ * Daily velada (`daily: true`): repeats every game day; inscription by Valor
+ * band; closes at registrationCloseTime; fights at eventStartTime. Cooldown:
+ * the 3-day fight rest applies to *entering* the daily event; matches inside
+ * the same daily bracket are exempt (`intraEventCooldownExempt`) so quarters /
+ * semis / final can share the same calendar day. Fatigue and weigh-in are off
+ * when configured (`fatigueApplies: false`, `skipWeighIn: true`).
+ *
  * ENGINE_VERSION: no bump. Bracket / desertion / NPC fill do not change
  * how the fight engine resolves a bout from the same seed + inputs.
  */
@@ -13,7 +20,13 @@ import { z } from "zod";
 import eventsJson from "../data/events.json" with { type: "json" };
 import { FIGHT_COOLDOWN_DAYS, fightSpacingConflict } from "./fightCooldown.js";
 import { createRng, fightSeed } from "./rng.js";
+import {
+  DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+  DAILY_EVENT_START_TIME,
+  timeReached,
+} from "./serverTime.js";
 import { addDays } from "./training.js";
+import { valorBandMin } from "./career.js";
 
 const DesertionPenaltySchema = z.object({
   /** Cash forfeited on desertion (on top of losing the entry fee refund). */
@@ -27,6 +40,11 @@ const EventPrizesSchema = z.object({
   second: z.number().int().nonnegative().optional(),
   third: z.number().int().nonnegative().optional(),
   participation: z.number().int().nonnegative().optional(),
+});
+
+const RoundPrizeSchema = z.object({
+  cash: z.number().int().nonnegative(),
+  fame: z.number().nonnegative(),
 });
 
 export const EventFormatSchema = z.enum([
@@ -59,6 +77,25 @@ export const EventConfigSchema = z.object({
   topN: z.number().int().positive().optional(),
   alwaysListed: z.boolean().optional(),
   lockedUntilTopN: z.boolean().optional(),
+  /** Skip weigh-in / weight limit on fight cards. */
+  skipWeighIn: z.boolean().optional(),
+  /** `valor` = free entry gated by Valor band; default money fee. */
+  entryMode: z.enum(["fee", "valor"]).optional(),
+  /** Repeats every game calendar day. */
+  daily: z.boolean().optional(),
+  /** HH:MM server time when inscription closes (daily). */
+  registrationCloseTime: z.string().optional(),
+  /** HH:MM server time when fights begin (daily). */
+  eventStartTime: z.string().optional(),
+  /** Valor band width for grouping brackets (daily). */
+  valorBandWidth: z.number().positive().optional(),
+  /**
+   * When true, fights inside this event do not require the 3-day rest vs
+   * other matches of the same tournament (same-day multi-round brackets).
+   */
+  intraEventCooldownExempt: z.boolean().optional(),
+  /** Cash + fame prizes scaled by single-elim round index reached. */
+  prizeByRound: z.record(z.string(), RoundPrizeSchema).optional(),
 });
 
 const EventsFileSchema = z.object({
@@ -71,11 +108,14 @@ export type EventFormat = z.infer<typeof EventFormatSchema>;
 export type EventConfig = z.infer<typeof EventConfigSchema>;
 export type DesertionPenalty = z.infer<typeof DesertionPenaltySchema>;
 export type EventPrizes = z.infer<typeof EventPrizesSchema>;
+export type RoundPrize = z.infer<typeof RoundPrizeSchema>;
 export type EventsFile = z.infer<typeof EventsFileSchema>;
 
 export const eventsFile: EventsFile = EventsFileSchema.parse(eventsJson);
 export const eventsConfig: readonly EventConfig[] = eventsFile.events;
 export const registrationCloseHint = eventsFile.registrationCloseHint;
+
+export const DAILY_EVENT_CONFIG_ID = "evento_diario";
 
 export function listEventConfigs(): readonly EventConfig[] {
   return eventsConfig;
@@ -83,6 +123,19 @@ export function listEventConfigs(): readonly EventConfig[] {
 
 export function getEventConfig(id: string): EventConfig | undefined {
   return eventsConfig.find((e) => e.id === id);
+}
+
+export function getDailyEventConfig(): EventConfig | undefined {
+  return (
+    eventsConfig.find((e) => e.daily) ?? getEventConfig(DAILY_EVENT_CONFIG_ID)
+  );
+}
+
+export function isDailyEventConfig(
+  config: Pick<EventConfig, "daily" | "id"> | null | undefined,
+): boolean {
+  if (!config) return false;
+  return Boolean(config.daily) || config.id === DAILY_EVENT_CONFIG_ID;
 }
 
 /** Spanish label for a format (UI). */
@@ -152,6 +205,12 @@ export type TournamentInstance = {
   matches: TournamentMatch[];
   /** Round-robin points by boxer id. */
   points?: Record<string, number>;
+  /** Daily event: game date this instance belongs to. */
+  dayKey?: string;
+  /** Daily event: Valor band floor for this bracket. */
+  valorBandMin?: number;
+  /** Daily event: Valor band exclusive ceiling. */
+  valorBandMax?: number;
 };
 
 export type TournamentNpcCandidate = {
@@ -182,6 +241,13 @@ export function migrateTournaments(
       entrants: t.entrants as TournamentEntrant[],
       matches: t.matches as TournamentMatch[],
       ...(t.points ? { points: t.points } : {}),
+      ...(typeof t.dayKey === "string" ? { dayKey: t.dayKey } : {}),
+      ...(typeof t.valorBandMin === "number"
+        ? { valorBandMin: t.valorBandMin }
+        : {}),
+      ...(typeof t.valorBandMax === "number"
+        ? { valorBandMax: t.valorBandMax }
+        : {}),
     });
   }
   return out;
@@ -196,20 +262,80 @@ export function openInstanceForConfig(
   );
 }
 
+/**
+ * Open daily bracket for a game day + Valor band, if any.
+ */
+export function openDailyBandInstance(
+  tournaments: readonly TournamentInstance[],
+  configId: string,
+  dayKey: string,
+  bandMin: number,
+): TournamentInstance | undefined {
+  return tournaments.find(
+    (t) =>
+      t.configId === configId &&
+      t.status === "open" &&
+      t.dayKey === dayKey &&
+      t.valorBandMin === bandMin,
+  );
+}
+
 export function createTournamentInstance(
   config: EventConfig,
   openedOn: string,
   id: string,
+  opts?: {
+    dayKey?: string;
+    valorBandMin?: number;
+    valorBandMax?: number;
+  },
 ): TournamentInstance {
+  const deadlineDays = isDailyEventConfig(config)
+    ? 0
+    : config.registrationDeadline;
   return {
     id,
     configId: config.id,
     status: "open",
     openedOn,
-    registrationDeadline: addDays(openedOn, config.registrationDeadline),
+    // Daily: closes same calendar day at registrationCloseTime.
+    registrationDeadline: addDays(openedOn, deadlineDays),
     entrants: [],
     matches: [],
+    ...(opts?.dayKey ? { dayKey: opts.dayKey } : {}),
+    ...(opts?.valorBandMin !== undefined
+      ? { valorBandMin: opts.valorBandMin }
+      : {}),
+    ...(opts?.valorBandMax !== undefined
+      ? { valorBandMax: opts.valorBandMax }
+      : {}),
   };
+}
+
+/** Create (or reuse) the open daily bracket for this Valor. */
+export function ensureDailyBandInstance(
+  tournaments: readonly TournamentInstance[],
+  config: EventConfig,
+  gameDate: string,
+  valor: number,
+  newId: string,
+): { tournaments: TournamentInstance[]; instance: TournamentInstance } {
+  const width = config.valorBandWidth ?? 10;
+  const bandMin = valorBandMin(valor, width);
+  const bandMax = bandMin + width;
+  const existing = openDailyBandInstance(
+    tournaments,
+    config.id,
+    gameDate,
+    bandMin,
+  );
+  if (existing) return { tournaments: [...tournaments], instance: existing };
+  const instance = createTournamentInstance(config, gameDate, newId, {
+    dayKey: gameDate,
+    valorBandMin: bandMin,
+    valorBandMax: bandMax,
+  });
+  return { tournaments: [instance, ...tournaments], instance };
 }
 
 /* ------------------------------ registration ------------------------- */
@@ -337,12 +463,18 @@ export function desertEntrant(
 /**
  * Resolve absolute fight dates from config.fightDays offsets after close.
  * Pads with FIGHT_COOLDOWN_DAYS spacing when the array is shorter than needed.
+ * When `sameDay` is true (daily brackets), every round shares `closedOn` and
+ * cooldown padding between rounds is skipped.
  */
 export function resolveFightDates(
   closedOn: string,
   fightDays: readonly number[],
   needed: number,
+  opts?: { sameDay?: boolean },
 ): string[] {
+  if (opts?.sameDay) {
+    return Array.from({ length: needed }, () => closedOn);
+  }
   const dates: string[] = [];
   for (let i = 0; i < needed; i++) {
     const offset =
@@ -687,7 +819,14 @@ export function closeRegistration(
         ? Math.max(1, (boxerIds.length % 2 === 0 ? boxerIds.length : boxerIds.length + 1) - 1)
         : 1;
 
-  const dates = resolveFightDates(closedOn, config.fightDays, roundsNeeded);
+  const sameDay =
+    isDailyEventConfig(config) || Boolean(config.intraEventCooldownExempt);
+  const dates = resolveFightDates(
+    closedOn,
+    config.fightDays,
+    roundsNeeded,
+    sameDay ? { sameDay: true } : undefined,
+  );
   const seed = fightSeed("bracket", tournament.id, config.id, closedOn, input.seedKey);
 
   let matches: TournamentMatch[] = [];
@@ -712,16 +851,119 @@ export function closeRegistration(
   return { tournament: closed, npcIds };
 }
 
-/** True when inscription should auto-close on this game date. */
+/**
+ * True when inscription should auto-close.
+ * Daily: closes when cupo is full, when the game day is past the instance day,
+ * or when gameDate == day and gameTime reached registrationCloseTime.
+ */
 export function shouldCloseRegistration(
   tournament: TournamentInstance,
   config: EventConfig,
   gameDate: string,
+  gameTime?: string,
 ): boolean {
   if (tournament.status !== "open") return false;
-  const registered = tournament.entrants.filter((e) => e.status === "registered").length;
+  const registered = tournament.entrants.filter(
+    (e) => e.status === "registered",
+  ).length;
   if (registered >= config.maxEntrants) return true;
+
+  if (isDailyEventConfig(config)) {
+    const day = tournament.dayKey ?? tournament.openedOn;
+    if (gameDate > day) return true;
+    if (gameDate < day) return false;
+    const closeHm =
+      config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
+    if (gameTime && timeReached(gameTime, closeHm)) return true;
+    // Day advance without an explicit clock still closes at end-of-day boundary.
+    return false;
+  }
+
   return gameDate >= tournament.registrationDeadline;
+}
+
+/** Prize (cash + fame) for reaching a single-elim round index (0 = QF…). */
+export function prizeForRound(
+  config: EventConfig,
+  roundIndex: number,
+): RoundPrize {
+  const table = config.prizeByRound;
+  if (!table) {
+    if (roundIndex === 0) {
+      return { cash: config.prizes.participation ?? 0, fame: 0 };
+    }
+    return { cash: 0, fame: 0 };
+  }
+  const hit = table[String(roundIndex)];
+  if (hit) return hit;
+  // Fall back to highest defined round ≤ requested.
+  const keys = Object.keys(table)
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n <= roundIndex)
+    .sort((a, b) => b - a);
+  if (keys.length > 0) return table[String(keys[0]!)]!;
+  return { cash: 0, fame: 0 };
+}
+
+/**
+ * Highest round index a boxer played (won or lost). Champions get the final
+ * round index; first-round losers get 0.
+ */
+export function furthestRoundReached(
+  tournament: TournamentInstance,
+  boxerId: string,
+): number {
+  let best = -1;
+  for (const m of tournament.matches) {
+    if (m.boxerAId !== boxerId && m.boxerBId !== boxerId) continue;
+    if (m.status !== "done" && m.status !== "bye") continue;
+    best = Math.max(best, m.roundIndex);
+  }
+  return best;
+}
+
+/**
+ * Auto-resolve NPC-only (and bye) scheduled matches deterministically by
+ * higher levelScore. Propagates winners into later rounds. Call after close
+ * and after each player match so the bracket does not stall.
+ */
+export function autoResolveNpcMatches(
+  tournament: TournamentInstance,
+  config: EventConfig,
+  scores: ReadonlyMap<string, number>,
+  seedKey: string,
+): TournamentInstance {
+  let current = tournament;
+  let guard = 0;
+  while (guard++ < 64) {
+    const npcMatch = current.matches.find((m) => {
+      if (m.status !== "scheduled" || !m.boxerAId || !m.boxerBId) return false;
+      const aNpc = current.entrants.find((e) => e.boxerId === m.boxerAId)?.isNpc;
+      const bNpc = current.entrants.find((e) => e.boxerId === m.boxerBId)?.isNpc;
+      return Boolean(aNpc && bNpc);
+    });
+    if (!npcMatch || !npcMatch.boxerAId || !npcMatch.boxerBId) break;
+    const a = npcMatch.boxerAId;
+    const b = npcMatch.boxerBId;
+    const sa = scores.get(a) ?? 0;
+    const sb = scores.get(b) ?? 0;
+    let winnerId = sa >= sb ? a : b;
+    if (sa === sb) {
+      const rng = createRng(
+        fightSeed("npc-bout", current.id, npcMatch.id, seedKey),
+      );
+      winnerId = rng.next() < 0.5 ? a : b;
+    }
+    current = applyMatchResult(current, config, npcMatch.id, { winnerId });
+  }
+  return current;
+}
+
+/** Fight wall-clock for a config (daily uses eventStartTime). */
+export function eventFightTime(config: EventConfig): string {
+  if (config.eventStartTime) return config.eventStartTime;
+  if (isDailyEventConfig(config)) return DAILY_EVENT_START_TIME;
+  return "21:00";
 }
 
 /**
@@ -854,29 +1096,44 @@ export function eventCardCopy(config: EventConfig): {
   deadlineLine: string;
 } {
   const days = config.fightDays;
-  const fightDaysLine =
-    days.length === 1
+  const fightDaysLine = isDailyEventConfig(config)
+    ? `Peleas el mismo día a las ${config.eventStartTime ?? DAILY_EVENT_START_TIME}`
+    : days.length === 1
       ? `Pelea a ${days[0]} ${days[0] === 1 ? "día" : "días"} de cerrar la inscripción`
       : `Peleas a ${days.join(", ")} días de cerrar la inscripción`;
   const prizeParts = [`1.º $${config.prizes.first}`];
   if (config.prizes.second !== undefined) prizeParts.push(`2.º $${config.prizes.second}`);
   if (config.prizes.third !== undefined) prizeParts.push(`3.º $${config.prizes.third}`);
+  if (config.prizeByRound) {
+    prizeParts.push("premios por ronda (fama y dinero)");
+  }
+  const valorEntry = config.entryMode === "valor" || config.entryFee === 0;
+  const desertionFeeNote =
+    config.entryFee > 0
+      ? `pierdes la cuota ($${config.entryFee}) y `
+      : "";
   return {
     formatLine: `${formatLabel(config.format)} — ${formatExplain(config.format)}`,
     cupoLine: `Cupo máximo: ${config.maxEntrants} boxeadores`,
-    closeHint: registrationCloseHint,
+    closeHint: isDailyEventConfig(config)
+      ? `Inscripción hasta las ${config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME} (hora del servidor).`
+      : registrationCloseHint,
     roundsLine: `${config.rounds} rounds por pelea`,
     fightDaysLine,
     fatigueLine: config.fatigueApplies
       ? "Las peleas aplican fatiga normal"
-      : "Este evento no aplica fatiga de pelea hasta que termine",
-    desertionLine: `Desertar: pierdes la cuota ($${config.entryFee}) y ${config.desertionPenalty.fame} de fama${
+      : "Este evento no aplica fatiga de pelea",
+    desertionLine: `Desertar: ${desertionFeeNote}${config.desertionPenalty.fame} de fama${
       config.desertionPenalty.fee > 0
         ? `, más $${config.desertionPenalty.fee} de penalización`
         : ""
     }`,
-    feeLine: `Cuota de inscripción: $${config.entryFee}`,
+    feeLine: valorEntry
+      ? "Entrada por Valor (sin cuota en dinero); entras al bracket de tu rango"
+      : `Cuota de inscripción: $${config.entryFee}`,
     prizesLine: `Premios: ${prizeParts.join(" · ")}`,
-    deadlineLine: `Inscripción abierta ${config.registrationDeadline} días desde que abre el evento`,
+    deadlineLine: isDailyEventConfig(config)
+      ? `Se repite cada día del calendario · cierra a las ${config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME}`
+      : `Inscripción abierta ${config.registrationDeadline} días desde que abre el evento`,
   };
 }

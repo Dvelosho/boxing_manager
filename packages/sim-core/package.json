@@ -114,6 +114,10 @@
       "types": "./dist/events.d.ts",
       "import": "./dist/events.js"
     },
+    "./serverTime": {
+      "types": "./dist/serverTime.d.ts",
+      "import": "./dist/serverTime.js"
+    },
     "./eventWeight": {
       "types": "./dist/eventWeight.d.ts",
       "import": "./dist/eventWeight.js"
