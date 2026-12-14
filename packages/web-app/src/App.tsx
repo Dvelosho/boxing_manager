@@ -90,6 +90,14 @@ const SettingsPage = lazyWithRetry(() =>
     default: m.SettingsPage,
   })),
 );
+const PrepUiDemoPage =
+  import.meta.env.VITE_DEMO_AUTH === "1"
+    ? lazyWithRetry(() =>
+        import("./components/dev/PrepUiDemoPage").then((m) => ({
+          default: m.PrepUiDemoPage,
+        })),
+      )
+    : null;
 
 function LazyPage({ children }: { children: ReactNode }) {
   return (
@@ -117,6 +125,16 @@ export function App() {
                   </LazyPage>
                 }
               />
+              {PrepUiDemoPage ? (
+                <Route
+                  path="/demo/prep-ui"
+                  element={
+                    <LazyPage>
+                      <PrepUiDemoPage />
+                    </LazyPage>
+                  }
+                />
+              ) : null}
             </Route>
 
             <Route element={<ProtectedRoute requireGym />}>

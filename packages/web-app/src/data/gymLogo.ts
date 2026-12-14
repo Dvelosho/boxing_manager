@@ -81,12 +81,13 @@ const DEFAULT_LAYER = (color: string): GymLogoLayer => ({
   rotation: 0,
 });
 
+/** Default crest: base shield only; gloves/accents are opt-in in the editor. */
 export function emptyGymLogo(): GymLogoSpec {
   return {
     layers: [
       { ...DEFAULT_LAYER("#c4a35a"), sourceId: "shield" },
       { ...DEFAULT_LAYER("#e8e0d0"), sourceId: "none" },
-      { ...DEFAULT_LAYER("#ffffff"), sourceId: "gloves" },
+      { ...DEFAULT_LAYER("#ffffff"), sourceId: "none" },
     ],
   };
 }

@@ -69,9 +69,11 @@ describe("gymLogo data", () => {
     expect(layer.rotation).toBe(LOGO_TRANSFORM.rotationMax);
   });
 
-  it("emptyGymLogo ya trae transform en cero", () => {
+  it("emptyGymLogo solo trae la base (sin guantes) y transform en cero", () => {
     const empty = emptyGymLogo();
-    expect(empty.layers[2]!.sourceId).toBe("gloves");
+    expect(empty.layers[0]!.sourceId).toBe("shield");
+    expect(empty.layers[1]!.sourceId).toBe("none");
+    expect(empty.layers[2]!.sourceId).toBe("none");
     expect(empty.layers[1]!.offsetX).toBe(0);
     expect(empty.layers[1]!.rotation).toBe(0);
   });

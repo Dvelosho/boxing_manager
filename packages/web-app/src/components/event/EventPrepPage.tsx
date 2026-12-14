@@ -35,10 +35,15 @@ export function toPrepCard(
       ? b.skills
       : skillsFromMoves(["jab", "cross"], NOVICE_MOVE_SKILL);
 
+  const withLogo = b as ManagerBoxer & { gymLogo?: PrepFighterCard["gymLogo"] };
   return {
     id: b.id,
     name: b.nickname ? `${b.name} «${b.nickname}»` : b.name,
     imageUrl: null,
+    face: b.face ?? null,
+    faceId: b.faceId ?? null,
+    // Rivals PR may attach gymLogo; tolerate absence until then.
+    gymLogo: withLogo.gymLogo ?? null,
     fuerza: b.fuerza,
     agilidad: b.agilidad,
     vitalidad: b.vitalidad,

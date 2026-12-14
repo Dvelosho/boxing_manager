@@ -78,8 +78,7 @@ describe("tutorial prep lote B", () => {
     });
 
     render(<RoundPreparation />);
-    expect(screen.getByTestId("tutorial-prep-popup")).toBeInTheDocument();
-    await user.click(screen.getByTestId("tutorial-prep-popup-ok"));
+    expect(screen.queryByTestId("tutorial-prep-popup")).not.toBeInTheDocument();
 
     expect(screen.queryByTestId("player-style-picker")).not.toBeInTheDocument();
     expect(screen.queryByText(/Estilo:/i)).not.toBeInTheDocument();
@@ -134,7 +133,7 @@ describe("tutorial prep lote B", () => {
     expect(screen.getByTestId("tutorial-tactic-hint")).toHaveTextContent(
       /ofensiva/i,
     );
-    await user.click(screen.getByTestId("tutorial-prep-popup-ok"));
+    expect(screen.queryByTestId("tutorial-prep-popup")).not.toBeInTheDocument();
 
     expect(screen.queryByTestId("player-style-picker")).not.toBeInTheDocument();
     const offense = within(screen.getByTestId("offense-slots")).getAllByRole(
