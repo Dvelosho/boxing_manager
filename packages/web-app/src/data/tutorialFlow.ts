@@ -3,7 +3,6 @@
  */
 import { normalizeWeightClassId } from "@boxing-manager/sim-core/body";
 import { starterCombos } from "@boxing-manager/sim-core/combos";
-import { generateRival, rivalSeed } from "@boxing-manager/sim-core/rivals";
 import {
   fightDateForIndex,
   remainingBasicMoves,
@@ -13,6 +12,7 @@ import {
   tutorialConfig,
   type TutorialState,
 } from "@boxing-manager/sim-core/tutorial";
+import { pickCircuitRivalId } from "./rivals";
 import type { ManagerBoxer, ManagerEvent } from "./types";
 
 /** Prefer these common combos when granting on the last tutorial fight. */
@@ -30,7 +30,24 @@ export function tutorialWeightClass(boxer: ManagerBoxer): string {
 }
 
 /**
- * Tutorial rivals: similar stats to the player (forced win handled in UI).
+ * Tutorial picks a circuit rival by game seed (reproducible).
+ * Fight 2 excludes the first rival id so it never repeats.
+ */
+export function pickTutorialRivalId(input: {
+  key: string;
+  index: 1 | 2;
+  excludeIds?: readonly string[];
+}): string {
+  return pickCircuitRivalId({
+    key: `${input.key}:tutorial-v2`,
+    salt: input.index,
+    excludeIds: input.excludeIds,
+  });
+}
+
+/**
+ * @deprecated Prefer `pickTutorialRivalId` + seeded circuit rivals.
+ * Kept as a thin alias so older imports keep compiling during the cutover.
  */
 export function makeTutorialRival(input: {
   key: string;
@@ -38,30 +55,18 @@ export function makeTutorialRival(input: {
   weightClass: string;
   player: ManagerBoxer;
   style?: string;
-}): ReturnType<typeof generateRival> {
-  const total =
-    input.player.fuerza + input.player.agilidad + input.player.vitalidad;
-  const seed = rivalSeed(`${input.key}:tutorial-v2`, input.index);
-  const delta = input.index === 1 ? 2 : 0;
-  return generateRival({
-    seed,
-    weightClass: input.weightClass,
-    difficulty: "facil",
-    idPrefix: `rival-tutorial-${input.index}`,
-    ...(input.style ? { style: input.style } : {}),
-    profile: {
-      statTotal: [
-        Math.max(80, total - 4 - delta),
-        Math.max(85, total + 2 - delta),
-      ],
-      moveSkill: [28, 38],
-      moveCount: 3,
-      combosSkill: [15, 28],
-      popularity: [2, 8],
-      fights: [1, 4],
-      winRate: [0.35, 0.55],
-    },
-  });
+  excludeIds?: readonly string[];
+}): { id: string } {
+  void input.weightClass;
+  void input.player;
+  void input.style;
+  return {
+    id: pickTutorialRivalId({
+      key: input.key,
+      index: input.index,
+      excludeIds: input.excludeIds,
+    }),
+  };
 }
 
 export function applyTutorialSkillGains(

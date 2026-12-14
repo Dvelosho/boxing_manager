@@ -8,6 +8,7 @@ import {
 import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
 import { formatMoney } from "../../data/economyLabels";
 import { weightClassLabel } from "../../data/bodyLabels";
+import { pickCircuitRivalId } from "../../data/rivals";
 import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -23,7 +24,9 @@ export function EventsTab({ boxerId }: Props) {
   const rivals = useRivals();
   const gameDate = useManagerStore((s) => s.gameDate);
   const enrollInListing = useManagerStore((s) => s.enrollInListing);
-  const generateRivals = useManagerStore((s) => s.generateRivals);
+  const uid = useManagerStore((s) => s.uid);
+  const gym = useManagerStore((s) => s.gym);
+  const events = useManagerStore((s) => s.events);
   const [notice, setNotice] = useState<string | null>(null);
 
   const boxer = roster.find((b) => b.id === boxerId);
@@ -85,17 +88,23 @@ export function EventsTab({ boxerId }: Props) {
       return;
     }
 
-    let rivalId = rivals.find((r) => r.weightClass === boxer!.weightClass)?.id;
-    if (!rivalId) {
-      const batch = generateRivals({
-        weightClass: boxer!.weightClass,
-        // rivals.json difficulty id for novato NPCs
-        difficulty: "facil",
-      });
-      rivalId = batch[0]?.id;
-    }
-    if (!rivalId) {
-      setNotice("No hay rival disponible. Genera rivales e inténtalo de nuevo.");
+    // Circuit set: deterministic pick; no repeats inside the same open listing
+    // window for this boxer (repeats across different events are fine).
+    const openRivalIds = events
+      .filter(
+        (e) =>
+          e.boxerId === boxerId &&
+          (e.status === "scheduled" || e.status === "prep" || e.status === "fight"),
+      )
+      .map((e) => e.rivalId);
+    const gymKey = `${uid ?? ""}:${gym?.id ?? "gym"}`;
+    const rivalId = pickCircuitRivalId({
+      key: `${gymKey}:event:${listing.id}:${boxerId}:${gameDate}`,
+      salt: openRivalIds.length,
+      excludeIds: openRivalIds,
+    });
+    if (!rivals.some((r) => r.id === rivalId)) {
+      setNotice("No hay rival disponible. Recarga la partida e inténtalo de nuevo.");
       return;
     }
 

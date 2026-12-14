@@ -42,6 +42,7 @@ import {
   skillsFromMoves,
 } from "./boxerCreate";
 import { resolveBoxerFace, type BoxerFaceSpec } from "./boxerFaces";
+import { normalizeGymLogo } from "./gymLogo";
 import type { BoxerBodyFields, LegacyBoxer, ManagerBoxer, MovePreset } from "./types";
 
 /** Face for saves: stored parts, legacy faceId, or stable id-derived default. */
@@ -94,6 +95,8 @@ export function withTrainingDefaults(
     ),
   );
   const face = resolveSavedFace(b);
+  const gymLogo =
+    b.isRival && b.gymLogo != null ? normalizeGymLogo(b.gymLogo) : b.gymLogo;
   const base: ManagerBoxer = {
     ...b,
     weightClass,
@@ -120,6 +123,8 @@ export function withTrainingDefaults(
     face,
     // Keep legacy id when present; otherwise leave unset (face is source of truth).
     ...(b.faceId ? { faceId: b.faceId } : {}),
+    ...(b.gymName != null && b.gymName !== "" ? { gymName: b.gymName } : {}),
+    ...(gymLogo ? { gymLogo } : {}),
   };
   const profile = ensureTrainingFields(toProfile(base));
   return { ...base, aptitudes: profile.aptitudes };

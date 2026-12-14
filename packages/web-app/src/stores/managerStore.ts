@@ -155,12 +155,10 @@ import {
 import {
   applyTutorialSkillGains,
   clearTutorialCombos,
-  defaultRivalStyleForTutorial,
   grantTutorialCombos,
-  makeTutorialRival,
+  pickTutorialRivalId,
   rivalStyleWeakTo,
   specialIds,
-  tutorialWeightClass,
 } from "../data/tutorialFlow";
 import {
   cancelContract as cancelSponsorContract,
@@ -230,7 +228,13 @@ import {
   trainBoxerReportFromDayLog,
   type PendingTrainMail,
 } from "../data/playerTimezone";
-import { rivalDefaultPopularity, seedRivals } from "../data/rivals";
+import {
+  enrichCircuitRival,
+  mapLegacyRivalId,
+  rivalDefaultPopularity,
+  seedRivals,
+  shouldDropLegacyRivalBoxer,
+} from "../data/rivals";
 import { normalizeGymLogo } from "../data/gymLogo";
 import { normalizeGymLocation } from "../data/gymLocations";
 import type {
@@ -274,12 +278,14 @@ function normalizeBoxer(
 ): ManagerBoxer {
   const popularity =
     b.popularity ?? (b.isRival ? rivalDefaultPopularity(b.id) : undefined);
-  return settleWeight(
-    withTrainingDefaults(
-      { ...b, ...(popularity !== undefined ? { popularity } : {}) },
+  return enrichCircuitRival(
+    settleWeight(
+      withTrainingDefaults(
+        { ...b, ...(popularity !== undefined ? { popularity } : {}) },
+        gameDate,
+      ),
       gameDate,
     ),
-    gameDate,
   );
 }
 
@@ -757,11 +763,25 @@ function loadSnapshot(uid: string): ManagerSnapshot {
     const parsed = JSON.parse(raw) as ManagerSnapshot;
     if (parsed.version !== 1 || parsed.uid !== uid) return emptySnapshot(uid);
     const gameDate = parsed.gameDate ?? todayIso();
-    // Ensure rivals always present (idempotent).
-    const existingIds = new Set(parsed.boxers.map((b) => b.id));
+    // Remap old default / tutorial rival ids onto the circuit set.
+    const remappedEvents = (parsed.events ?? []).map((e) => ({
+      ...e,
+      rivalId: mapLegacyRivalId(e.rivalId),
+    }));
+    const remappedTutorial = parsed.tutorial
+      ? {
+          ...parsed.tutorial,
+          rivalIds: (parsed.tutorial.rivalIds ?? []).map(mapLegacyRivalId),
+        }
+      : parsed.tutorial;
+    const withoutLegacy = (parsed.boxers ?? []).filter(
+      (b) => !shouldDropLegacyRivalBoxer(b),
+    );
+    // Ensure circuit rivals always present (idempotent).
+    const existingIds = new Set(withoutLegacy.map((b) => b.id));
     const missing = seedRivals(gameDate).filter((r) => !existingIds.has(r.id));
     const boxers =
-      missing.length > 0 ? [...parsed.boxers, ...missing] : parsed.boxers;
+      missing.length > 0 ? [...withoutLegacy, ...missing] : withoutLegacy;
     // Drop duplicate rival seeds if somehow duplicated.
     const seen = new Set<string>();
     const deduped = boxers.filter((b) => {
@@ -797,12 +817,12 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       gym,
       gymState,
       boxers: normalized,
-      events: withRivalNames(parsed.events ?? [], normalized),
+      events: withRivalNames(remappedEvents, normalized),
       scouting: normalizeScouting(parsed.scouting, gymState.popularity),
       sponsorship: office.sponsorship,
       mailbox: withAlertMail(office.mailbox, gymId, gymState, normalized, gameDate),
       story: normalizeStoryState(parsed.story),
-      tutorial: normalizeTutorialState(parsed.tutorial),
+      tutorial: normalizeTutorialState(remappedTutorial),
     };
   } catch {
     return emptySnapshot(uid);
@@ -2937,16 +2957,13 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const start = get().gameDate;
     const ids = specialIds();
     const key = `${get().uid ?? ""}:${gymId}`;
-    const wc = tutorialWeightClass(boxer);
     const now = new Date().toISOString();
     // Only schedule fight 1 now; fight 2 is created after training (same date).
-    const rivalSheet = makeTutorialRival({
-      key,
-      index: 1,
-      weightClass: wc,
-      player: boxer,
-    });
-    const rival = rivalToBoxer(rivalSheet, start, now);
+    const rivalId = pickTutorialRivalId({ key, index: 1 });
+    const rival = get().boxers.find((b) => b.id === rivalId && b.isRival);
+    if (!rival) {
+      return { ok: false, reason: "No hay rival de circuito disponible" };
+    }
     const special = getSpecialEvent(ids[0]!);
     const event: ManagerEvent = {
       id: newId("event"),
@@ -2993,7 +3010,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     );
     if (
       !commit(set, get, {
-        boxers: [...boxersCleared, rival],
+        boxers: boxersCleared,
         events: [event, ...get().events],
         mailbox,
         tutorial,
@@ -3135,15 +3152,15 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     );
 
     const key = `${get().uid ?? ""}:${gymId}`;
-    const wc = tutorialWeightClass(withCombos);
-    const rivalSheet = makeTutorialRival({
+    const rivalId = pickTutorialRivalId({
       key,
       index: 2,
-      weightClass: wc,
-      player: withCombos,
-      style: defaultRivalStyleForTutorial(),
+      excludeIds: tutorial.rivalIds,
     });
-    const rival = rivalToBoxer(rivalSheet, fromDate, now);
+    const rival = boxers.find((b) => b.id === rivalId && b.isRival);
+    if (!rival) {
+      return { ok: false, reason: "No hay rival de circuito disponible" };
+    }
     const ids = specialIds();
     const special = getSpecialEvent(ids[1]!);
     const event2: ManagerEvent = {
@@ -3201,7 +3218,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     });
     if (
       !commit(set, get, {
-        boxers: [...boxers, rival],
+        boxers,
         events: [event2, ...get().events],
         mailbox: addMail(get().mailbox, [trainMail]),
         tutorial: {
