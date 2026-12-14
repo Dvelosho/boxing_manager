@@ -17,7 +17,7 @@ import { Button } from "../common/Button";
 
 /**
  * Primary tabs on mobile. Full catalog stays in the drawer. No fight tab:
- * fights are only entered through Boxeadores → Eventos.
+ * fights are only entered through Social → categoría → Eventos.
  */
 const BOTTOM_NAV_PATHS = [
   "/",

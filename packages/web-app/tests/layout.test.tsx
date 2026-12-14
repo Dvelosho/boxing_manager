@@ -35,6 +35,7 @@ const SIDE_NAV_LABELS = [
   "Tienda",
   "Ojeador",
   "Patrocinadores",
+  "Social",
   "Configuración",
 ];
 
@@ -120,7 +121,8 @@ describe("App layout mobile-first", () => {
     expect(sideLabels[6]).toMatch(/Ojeador/);
     expect(sideLabels[6]).toMatch(/disponible para buscar/);
     expect(sideLabels[7]).toMatch(/Patrocinadores/);
-    expect(sideLabels[8]).toMatch(/Configuración/);
+    expect(sideLabels[8]).toMatch(/Social/);
+    expect(sideLabels[9]).toMatch(/Configuración/);
     expect(sideNav).not.toHaveTextContent("Pelea");
     expect(screen.getByTestId("nav-ojeador")).toHaveAttribute("href", "/ojeador");
     expect(screen.getByTestId("nav-ojeador-status")).toHaveTextContent(
@@ -143,6 +145,7 @@ describe("App layout mobile-first", () => {
     expect(bottomNav).not.toHaveTextContent("Correo");
     expect(bottomNav).not.toHaveTextContent("Ojeador");
     expect(bottomNav).not.toHaveTextContent("Patrocinadores");
+    expect(bottomNav).not.toHaveTextContent("Social");
     expect(bottomNav).not.toHaveTextContent("Configuración");
   });
 
@@ -221,6 +224,7 @@ describe("App layout mobile-first", () => {
     ).toBeNull();
     expect(screen.queryByTestId("nav-locked-B")).not.toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-A")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-locked-S")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-F")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-T")).toBeInTheDocument();

@@ -120,6 +120,14 @@ import {
   updateMarketingContracts,
   type MarketingTarget,
 } from "@boxing-manager/sim-core/marketing";
+import {
+  emptySocialState,
+  likeGym as likeGymIn,
+  normalizeSocialState,
+  socialKnownGymIds,
+  syncNpcDailyLikes,
+  type SocialState,
+} from "@boxing-manager/sim-core/social";
 import { freeSessionsFromFacilities } from "@boxing-manager/sim-core/staff";
 import {
   addMail,
@@ -353,6 +361,7 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     }),
     lastDailyTrainMailOn: null,
     pendingTrainMail: null,
+    social: emptySocialState(),
     updatedAt: now,
   };
 }
@@ -866,6 +875,7 @@ function loadSnapshot(uid: string): ManagerSnapshot {
         office.mailbox,
       ),
       tournaments: migrateTournaments(parsed.tournaments),
+      social: normalizeSocialState(parsed.social),
     };
   } catch {
     return emptySnapshot(uid);
@@ -1022,6 +1032,16 @@ type ManagerState = {
   tutorial: TutorialState;
   /** Inscription tournaments (EventConfig instances). */
   tournaments: TournamentInstance[];
+  /** Social likes and NPC gym counters. */
+  social: SocialState;
+  /** Give a like to another gym (one per gym per game day). */
+  likeSocialGym: (
+    targetGymId: string,
+  ) =>
+    | { ok: true; fameGranted: number; targetKind: "player" | "npc" }
+    | { ok: false; reason: string };
+  /** Apply today's NPC likes if the calendar moved (also on hydrate). */
+  syncSocialDay: () => void;
   hydrated: boolean;
   loadForUid: (uid: string) => void;
   clear: () => void;
@@ -1372,6 +1392,7 @@ function commit(
       | "playerTimezone"
       | "lastDailyTrainMailOn"
       | "pendingTrainMail"
+      | "social"
     >
   >,
 ): boolean {
@@ -1394,6 +1415,7 @@ function commit(
     playerTimezone,
     lastDailyTrainMailOn,
     pendingTrainMail,
+    social,
   } = get();
   // Without a uid, persist would write under a null key and leave React
   // state unchanged — callers (e.g. CreateGymPage) would look like a no-op.
@@ -1427,6 +1449,7 @@ function commit(
       patch.pendingTrainMail !== undefined
         ? patch.pendingTrainMail
         : pendingTrainMail,
+    social: patch.social ?? social,
     mailbox: withAlertMail(
       patch.mailbox ?? mailbox,
       gymIdOf(nextGym),
@@ -1457,6 +1480,7 @@ function commit(
     playerTimezone: next.playerTimezone ?? playerTimezone,
     lastDailyTrainMailOn: next.lastDailyTrainMailOn ?? null,
     pendingTrainMail: next.pendingTrainMail ?? null,
+    social: next.social ?? emptySocialState(),
   });
   return true;
 }
@@ -1477,6 +1501,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   story: emptyStoryState(),
   tutorial: emptyTutorialState(),
   tournaments: [],
+  social: emptySocialState(),
   playerTimezone: resolvePlayerTimezone({
     browserTz: detectBrowserTimezone(),
   }),
@@ -1502,6 +1527,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const lastDailyTrainMailOn = snap.lastDailyTrainMailOn ?? null;
     const pendingTrainMail = snap.pendingTrainMail ?? null;
     const tournaments = migrateTournaments(snap.tournaments);
+    const social = normalizeSocialState(snap.social);
     set({
       uid,
       gym: snap.gym,
@@ -1518,6 +1544,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       story: normalizeStoryState(snap.story),
       tutorial: normalizeTutorialState(snap.tutorial),
       tournaments,
+      social,
       playerTimezone,
       lastDailyTrainMailOn,
       pendingTrainMail,
@@ -1532,6 +1559,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       dayLog,
       trainingSchedule,
       tournaments,
+      social,
       playerTimezone,
       lastDailyTrainMailOn,
       pendingTrainMail,
@@ -1557,6 +1585,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       story: emptyStoryState(),
       tutorial: emptyTutorialState(),
       tournaments: [],
+      social: emptySocialState(),
       playerTimezone: resolvePlayerTimezone({
         browserTz: detectBrowserTimezone(),
       }),
@@ -1564,6 +1593,63 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       pendingTrainMail: null,
       hydrated: false,
     });
+  },
+
+  syncSocialDay: () => {
+    if (!get().uid) return;
+    const gymId = gymIdOf(get().gym);
+    const seedKey = `${get().uid ?? ""}:${gymId}`;
+    const synced = syncNpcDailyLikes({
+      social: get().social,
+      seedKey,
+      gameDate: get().gameDate,
+      playerGymId: gymId,
+    });
+    if (synced.social.npcLikesSyncedOn === get().social.npcLikesSyncedOn) {
+      return;
+    }
+    const gymState =
+      synced.playerFameGained > 0
+        ? {
+            ...get().gymState,
+            popularity: clampGymPopularity(
+              get().gymState.popularity + synced.playerFameGained,
+            ),
+          }
+        : get().gymState;
+    commit(set, get, { social: synced.social, gymState });
+  },
+
+  likeSocialGym: (targetGymId) => {
+    if (!get().uid) return { ok: false, reason: "Sin sesión activa" };
+    const gymId = gymIdOf(get().gym);
+    const seedKey = `${get().uid ?? ""}:${gymId}`;
+    const res = likeGymIn({
+      social: get().social,
+      fromGymId: gymId,
+      targetGymId,
+      playerGymId: gymId,
+      gameDate: get().gameDate,
+      knownGymIds: socialKnownGymIds(seedKey, gymId),
+    });
+    if (!res.ok) return res;
+    const gymState =
+      res.fameGranted > 0
+        ? {
+            ...get().gymState,
+            popularity: clampGymPopularity(
+              get().gymState.popularity + res.fameGranted,
+            ),
+          }
+        : get().gymState;
+    if (!commit(set, get, { social: res.social, gymState })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return {
+      ok: true,
+      fameGranted: res.fameGranted,
+      targetKind: res.targetKind,
+    };
   },
 
   setPlayerTimezone: (tz) => {
@@ -2848,6 +2934,21 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
 
     const due = openEventOnDate(events, toDate);
     const gameTime = due ? eventTime(due) : DAY_START_TIME;
+    const socialSync = syncNpcDailyLikes({
+      social: get().social,
+      seedKey: `${get().uid ?? ""}:${gymId}`,
+      gameDate: toDate,
+      playerGymId: gymId,
+    });
+    const gymStateWithLikes =
+      socialSync.playerFameGained > 0
+        ? {
+            ...synced.gymState,
+            popularity: clampGymPopularity(
+              synced.gymState.popularity + socialSync.playerFameGained,
+            ),
+          }
+        : synced.gymState;
     if (
       !commit(set, get, {
         boxers: synced.boxers,
@@ -2858,11 +2959,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         dayLog,
         trainingSchedule,
         pendingTrainMail,
-        gymState: synced.gymState,
+        gymState: gymStateWithLikes,
         sponsorship: office.sponsorship,
         mailbox: synced.mailbox,
         scouting,
         story: synced.story,
+        social: socialSync.social,
       })
     ) {
       return { ok: false, reason: "Sin sesión activa" };
