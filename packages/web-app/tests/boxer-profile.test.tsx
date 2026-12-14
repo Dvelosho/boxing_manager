@@ -166,6 +166,7 @@ describe("radar de stats", () => {
     expect(screen.getByTestId("boxer-face-edit-modal")).toBeInTheDocument();
     expect(screen.getByTestId("boxer-face-editor")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("face-template-t-maestro"));
+    fireEvent.click(screen.getByTestId("face-part-accessory-toggle"));
     fireEvent.click(screen.getByTestId("face-option-accessory-arete"));
     fireEvent.click(screen.getByTestId("boxer-face-edit-save"));
     const saved = state().getBoxer(b.id)!.face!;
