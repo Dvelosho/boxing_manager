@@ -318,8 +318,15 @@ describe("pesaje del evento", () => {
     if (!ok.ok) throw new Error(ok.reason);
     expect(ok.planApplied).toBe(true);
     expect(store().getBoxer(welter.id)!.nutrition.plan).toBe("bajar");
-    expect(ok.event.date).toBe("2026-03-16");
-    expect(ok.event.weightLimit).toEqual({ classId: "ligero", rule: "strict" });
+    // Inscription tournament: no fight card until registration closes.
+    expect(ok.tournamentId).toBeTruthy();
+    expect(ok.event).toBeUndefined();
+    const t = store().tournaments.find((x) => x.id === ok.tournamentId);
+    expect(t?.status).toBe("open");
+    expect(t?.registrationDeadline).toBe("2026-03-16");
+    expect(
+      t?.entrants.some((e) => e.boxerId === welter.id && e.status === "registered"),
+    ).toBe(true);
 
     const mediano = addBoxer("mediano", {
       name: "Pesado Medio",
