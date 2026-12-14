@@ -211,6 +211,7 @@ export { skillMultipliers, type SkillMultipliers } from "./skills.js";
 export {
   resolveGuardIntercept,
   guardCoversTarget,
+  catalogGuardMitigation,
   type PunchTarget,
   type GuardInterceptResult,
 } from "./targets.js";
@@ -379,6 +380,18 @@ export {
   type WinProbEstimate,
   type MonteCarloWinRate,
 } from "./winProbability.js";
+
+export {
+  guardStyleConfig,
+  guardVsStyleRelation,
+  guardStyleDamageTakenMult,
+  guardStyleAccuracyDelta,
+  recommendedGuardsAgainst,
+  guardStyleTip,
+  guardStyleLabel,
+  type GuardStyleRelation,
+  type GuardStyleConfig,
+} from "./guardStyleMatchups.js";
 
 // CombatDistance / PunchTarget runtime types come from distance.ts / targets.ts.
 

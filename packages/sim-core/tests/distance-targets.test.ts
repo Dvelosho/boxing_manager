@@ -149,7 +149,7 @@ describe("blancos / guard intercept", () => {
     expect(blocked.events.some((e) => e.type === "punch_blocked")).toBe(true);
   });
 
-  it("covers metadata: alta→head, baja→body; intercept only when guarding", () => {
+  it("covers: alta→head, baja→body; v5 passive cover intercepts partially", () => {
     const defHead = initFighterState(BASE, "", "orthodox", "alta", "d1");
     const defBody = initFighterState(BASE, "", "orthodox", "baja", "d2");
     const headPunch = jabAt();
@@ -164,10 +164,19 @@ describe("blancos / guard intercept", () => {
     expect(guardCoversTarget(defBody, "body")).toBe(true);
     expect(guardCoversTarget(defBody, "head")).toBe(false);
 
-    // Passive cover does not auto-intercept
-    expect(resolveGuardIntercept(defHead, headPunch).intercepted).toBe(false);
+    // ENGINE_VERSION 5: catalog covers blunt damage without a full block event
+    const passive = resolveGuardIntercept(defHead, headPunch);
+    expect(passive.intercepted).toBe(false);
+    expect(passive.reason).toBe("catalog_cover");
+    expect(passive.damageMult).toBeGreaterThan(0.05);
+    expect(passive.damageMult).toBeLessThan(1);
+    expect(resolveGuardIntercept(defHead, bodyPunch).reason).toBe("open");
+
     defHead.guarding = true;
-    expect(resolveGuardIntercept(defHead, headPunch).intercepted).toBe(true);
+    const active = resolveGuardIntercept(defHead, headPunch);
+    expect(active.intercepted).toBe(true);
+    expect(active.reason).toBe("active_guard");
+    expect(active.damageMult).toBeLessThan(passive.damageMult);
   });
 });
 

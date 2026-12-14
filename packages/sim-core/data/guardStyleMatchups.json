@@ -1,0 +1,29 @@
+{
+  "version": "1.0",
+  "advantageDamageTakenMult": 0.94,
+  "disadvantageDamageTakenMult": 1.03,
+  "advantageAccuracyPenalty": -0.028,
+  "disadvantageAccuracyBonus": 0.016,
+  "byStyle": {
+    "estilista": {
+      "advantage": ["larga", "alta"],
+      "disadvantage": ["philly_shell", "baja"]
+    },
+    "fajador": {
+      "advantage": ["philly_shell", "cruzada"],
+      "disadvantage": ["larga", "baja"]
+    },
+    "contragolpeador": {
+      "advantage": ["peek_a_boo", "alta"],
+      "disadvantage": ["flexible", "baja"]
+    },
+    "presionador": {
+      "advantage": ["peek_a_boo", "media"],
+      "disadvantage": ["larga", "baja"]
+    },
+    "movil": {
+      "advantage": ["flexible", "larga"],
+      "disadvantage": ["cruzada", "baja"]
+    }
+  }
+}

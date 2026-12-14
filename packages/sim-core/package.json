@@ -110,6 +110,10 @@
       "types": "./dist/moveMatchups.d.ts",
       "import": "./dist/moveMatchups.js"
     },
+    "./guardStyleMatchups": {
+      "types": "./dist/guardStyleMatchups.d.ts",
+      "import": "./dist/guardStyleMatchups.js"
+    },
     "./storyEvents": {
       "types": "./dist/storyEvents.d.ts",
       "import": "./dist/storyEvents.js"

@@ -365,6 +365,19 @@ describe("RoundPreparation", () => {
     expect(screen.queryByTestId("player-gym-logo")).not.toBeInTheDocument();
   });
 
+  it("muestra pista de guardia contra el estilo del rival", () => {
+    usePreparationStore.setState({
+      rival: {
+        ...usePreparationStore.getState().rival,
+        style: "fajador",
+      },
+    });
+    render(<RoundPreparation />);
+    const tip = screen.getByTestId("guard-style-tip");
+    expect(tip).toHaveTextContent(/fajador/i);
+    expect(tip).toHaveTextContent(/Philly Shell|cruzada/i);
+  });
+
   it("permite minimizar Táctica y Guardia por round", async () => {
     const user = userEvent.setup();
     render(<RoundPreparation />);

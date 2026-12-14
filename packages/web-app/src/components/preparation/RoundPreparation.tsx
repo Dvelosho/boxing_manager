@@ -22,6 +22,10 @@ import {
   summarizeRoundPercents,
   type SlotPctPreset,
 } from "@boxing-manager/sim-core/slotPercents";
+import {
+  guardStyleTip,
+  recommendedGuardsAgainst,
+} from "@boxing-manager/sim-core/guardStyleMatchups";
 import { estimateWinProbability } from "@boxing-manager/sim-core/winProbability";
 import type { TacticId } from "@boxing-manager/sim-core/types";
 import {
@@ -774,6 +778,19 @@ export function RoundPreparation({ onConfirm }: Props) {
             open={guardOpen}
             onToggle={() => setGuardOpen((v) => !v)}
           >
+            {!tutorial?.lockStanceGuard && rival.style ? (
+              <p
+                className="mb-2 text-xs text-[var(--color-muted)]"
+                data-testid="guard-style-tip"
+              >
+                {guardStyleTip(rival.style)}
+                {recommendedGuardsAgainst(rival.style).some((g) =>
+                  guardList.includes(g),
+                )
+                  ? ""
+                  : " (desbloquéala en entrenamiento si aún no la tienes)."}
+              </p>
+            ) : null}
             <OptionGrid
               label="Guardia"
               hideLabel
