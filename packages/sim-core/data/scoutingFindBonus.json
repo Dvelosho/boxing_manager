@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "description": "Bonificación de ojeadores contratados sobre stats iniciales y potencial del prospecto encontrado. Se aplica solo a informes de ojeador (no a búsqueda del gym). Escala por nivel y talento del ojeador; acotada para no romper el balance.",
+  "formula": {
+    "score": "score = 0.55 * (level / maxLevel) + 0.45 * (talent / 100), acotado a [0, 1]",
+    "stats": "fuerza/agilidad/vitalidad += floor(score * maxStatBonus), cada una acotada a [1, 100]",
+    "skills": "cada golpe conocido += floor(score * maxSkillBonus), acotado a [0, 100]",
+    "potential": "con probabilidad score * potentialBumpChanceMax, sube un escalón (bajo→medio→alto); sin efecto si ya es alto",
+    "ranges": "los rangos del informe se recentran para seguir conteniendo los valores finales"
+  },
+  "maxLevel": 4,
+  "maxStatBonus": 8,
+  "maxSkillBonus": 6,
+  "potentialBumpChanceMax": 0.35,
+  "scouts": {
+    "barrio": { "level": 1, "talent": 22 },
+    "regional": { "level": 2, "talent": 48 },
+    "nacional": { "level": 3, "talent": 72 },
+    "internacional": { "level": 4, "talent": 95 }
+  }
+}

@@ -5,6 +5,7 @@ import {
   GUARD_LABELS,
   STAT_LABELS,
 } from "../../data/trainingLabels";
+import { useSessionCollapse } from "../../hooks/useSessionCollapse";
 import { SkillTreesPanel } from "./SkillTreesPanel";
 
 export const TRAINING_SECTIONS = [
@@ -78,6 +79,75 @@ export function TrainingSectionNav({
   );
 }
 
+function GuardsPanel({ profile }: { profile: FighterProfile }) {
+  const { isCollapsed, toggle, setAll } = useSessionCollapse("profile-guards");
+  const guardIds = ALL_GUARD_IDS.map((id) => `guard:${id}`);
+  const allCollapsed = guardIds.length > 0 && guardIds.every(isCollapsed);
+
+  return (
+    <div className="mt-3 flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2" data-testid="guard-collapse-controls">
+        <button
+          type="button"
+          className="touch-target rounded-md border border-white/15 bg-white/5 px-3 text-xs font-semibold"
+          data-testid="collapse-all-guards"
+          onClick={() => setAll(guardIds, !allCollapsed)}
+        >
+          {allCollapsed ? "Expandir todo" : "Minimizar todo"}
+        </button>
+      </div>
+      <div>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+          Guardias
+        </h3>
+        <ul className="flex flex-col gap-2">
+          {ALL_GUARD_IDS.map((id) => {
+            const level = guardAptitudeLevel(profile, id);
+            const collapseId = `guard:${id}`;
+            const collapsed = isCollapsed(collapseId);
+            return (
+              <li
+                key={id}
+                className={`rounded-md border px-3 py-2 text-sm ${
+                  level === null
+                    ? "border-white/10 bg-black/20 opacity-60"
+                    : "border-white/15 bg-black/20"
+                }`}
+                data-testid={`guard-row-${id}`}
+                data-collapsed={collapsed ? "1" : "0"}
+              >
+                <button
+                  type="button"
+                  className="flex min-h-touch w-full items-center justify-between gap-2 text-left"
+                  onClick={() => toggle(collapseId)}
+                  aria-expanded={!collapsed}
+                  data-testid={`collapse-guard-${id}`}
+                >
+                  <span className="font-semibold">
+                    {GUARD_LABELS[id] ?? id}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {!collapsed && (
+                      <span className="font-mono text-xs tabular-nums text-[var(--color-muted)]">
+                        {level === null
+                          ? "Sin aprender"
+                          : `${formatLevel(level)} / 100`}
+                      </span>
+                    )}
+                    <span className="text-xs text-[var(--color-muted)]" aria-hidden>
+                      {collapsed ? "▸" : "▾"}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export function TrainingSectionBody({ section, profile }: Props) {
   if (section === "stats") {
     return (
@@ -144,38 +214,7 @@ export function TrainingSectionBody({ section, profile }: Props) {
       <p className="mt-1 text-xs text-[var(--color-muted)]">
         Sparring o drills defensivos para subir guardias.
       </p>
-      <div className="mt-3">
-        <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-            Guardias
-          </h3>
-          <ul className="flex flex-col gap-2">
-            {ALL_GUARD_IDS.map((id) => {
-              const level = guardAptitudeLevel(profile, id);
-              return (
-                <li
-                  key={id}
-                  className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${
-                    level === null
-                      ? "border-white/10 bg-black/20 opacity-60"
-                      : "border-white/15 bg-black/20"
-                  }`}
-                  data-testid={`guard-row-${id}`}
-                >
-                  <span className="font-semibold">
-                    {GUARD_LABELS[id] ?? id}
-                  </span>
-                  <span className="font-mono text-xs tabular-nums text-[var(--color-muted)]">
-                    {level === null
-                      ? "Sin aprender"
-                      : `${formatLevel(level)} / 100`}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </div>
+      <GuardsPanel profile={profile} />
     </section>
   );
 }

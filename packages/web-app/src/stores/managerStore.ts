@@ -81,6 +81,7 @@ import {
   emptyScouting,
   freeSundaySearch,
   gymSearch,
+  markDismissed,
   markSigned,
   normalizeScouting,
   startMission,
@@ -1223,6 +1224,10 @@ type ManagerState = {
   signProspect: (
     mailId: string,
   ) => { ok: true; boxer: ManagerBoxer } | { ok: false; reason: string };
+  /** Decline a prospect: removes from the open list; no hire, no refund. */
+  dismissProspect: (
+    mailId: string,
+  ) => { ok: true } | { ok: false; reason: string };
   /** Cancel a sponsor contract anytime (fame penalty, lose benefits). */
   cancelSponsor: (
     contractId: string,
@@ -2096,6 +2101,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const mail = get().mailbox.items.find((m) => m.id === mailId);
     if (!mail || mail.kind !== "ojeador") return { ok: false, reason: "Informe no encontrado" };
     if (mail.status === "fichado") return { ok: false, reason: "Ya lo fichaste" };
+    if (mail.status === "descartado") {
+      return { ok: false, reason: "Ya descartaste a este prospecto" };
+    }
     if (mail.status === "perdido") {
       return { ok: false, reason: "Llegaste tarde: el prospecto firmó con otro gym" };
     }
@@ -2119,6 +2127,20 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       return { ok: false, reason: "Sin sesión activa" };
     }
     return { ok: true, boxer };
+  },
+
+  dismissProspect: (mailId) => {
+    const mail = get().mailbox.items.find((m) => m.id === mailId);
+    if (!mail || mail.kind !== "ojeador") return { ok: false, reason: "Informe no encontrado" };
+    if (mail.status === "fichado") return { ok: false, reason: "Ya lo fichaste" };
+    if (mail.status === "descartado") return { ok: true };
+    if (mail.status === "perdido") {
+      return { ok: false, reason: "El prospecto ya no está disponible" };
+    }
+    if (!commit(set, get, { mailbox: markDismissed(get().mailbox, mailId) })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return { ok: true };
   },
 
   weighInEvent: (id) => {

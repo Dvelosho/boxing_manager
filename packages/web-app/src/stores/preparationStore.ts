@@ -242,7 +242,7 @@ type PreparationStore = {
     primaryPreset?: MovePreset | null;
     tutorial?: PrepTutorialOpts | null;
   }) => void;
-  /** Replace current round slots with a preset (keeps round; copies plan). */
+  /** Replace plans with a preset (restores per-round moves when saved). */
   applyPreset: (preset: MovePreset) => void;
   /** Clear move slots + combo of the current round (and rounds following round 1). */
   clearMoveSlots: () => void;
@@ -313,6 +313,95 @@ export function roundMovesDiffer(
   const plan = plansByRound[String(round)];
   if (!base || !plan) return false;
   return MOVE_KEYS.some((k) => (base[k] ?? null) !== (plan[k] ?? null));
+}
+
+type ExpandPresetOpts = {
+  lockStanceGuard: boolean;
+  defaultGuard?: string;
+  comboSlotEnabled: boolean;
+  forcedTactic: RoundPlan["tactica"] | null;
+};
+
+function materializePresetPlan(
+  source: RoundPlan,
+  opts: ExpandPresetOpts,
+): RoundPlan {
+  return withResolvedPercents({
+    ...emptyRoundPlan(),
+    ...source,
+    postura: "orthodox",
+    guardia: opts.lockStanceGuard
+      ? (opts.defaultGuard ?? "alta")
+      : (source.guardia ?? "alta"),
+    combo: opts.comboSlotEnabled ? (source.combo ?? null) : null,
+    tactica: opts.forcedTactic ?? source.tactica ?? "normal",
+  });
+}
+
+/**
+ * Expand a saved preset into prep plans. Legacy presets (only `plan`) fill
+ * every round the same way; newer ones restore `plansByRound` + `customRounds`.
+ */
+export function expandPresetToPlans(
+  preset: MovePreset,
+  totalRounds: number,
+  opts: ExpandPresetOpts,
+): {
+  plansByRound: Record<string, RoundPlan>;
+  customRounds: Record<string, boolean>;
+} {
+  const rounds = Math.min(12, Math.max(1, totalRounds));
+  const saved = preset.plansByRound;
+  const plansByRound: Record<string, RoundPlan> = {};
+  if (saved && Object.keys(saved).length > 0) {
+    const baseSource = saved["1"] ?? preset.plan;
+    const base = materializePresetPlan(baseSource, opts);
+    for (let r = 1; r <= rounds; r++) {
+      const key = String(r);
+      const src = saved[key];
+      plansByRound[key] = src
+        ? materializePresetPlan(src, opts)
+        : { ...base };
+    }
+    const customRounds: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(preset.customRounds ?? {})) {
+      const n = Number(k);
+      if (v && n >= 2 && n <= rounds) customRounds[k] = true;
+    }
+    return { plansByRound, customRounds };
+  }
+  const built = materializePresetPlan(preset.plan, opts);
+  for (let r = 1; r <= rounds; r++) {
+    plansByRound[String(r)] = { ...built };
+  }
+  return { plansByRound, customRounds: {} };
+}
+
+/** Snapshot prep state into a MovePreset (keeps per-round edits). */
+export function capturePresetFromPlans(input: {
+  id: string;
+  name: string;
+  plansByRound: Record<string, RoundPlan>;
+  customRounds: Record<string, boolean>;
+}): MovePreset {
+  const plansByRound: Record<string, RoundPlan> = {};
+  for (const [k, plan] of Object.entries(input.plansByRound)) {
+    plansByRound[k] = {
+      ...plan,
+      postura: "orthodox",
+    };
+  }
+  const plan = plansByRound["1"] ?? emptyRoundPlan();
+  const customRounds = Object.fromEntries(
+    Object.entries(input.customRounds).filter(([, v]) => v),
+  );
+  return {
+    id: input.id,
+    name: input.name,
+    plan,
+    plansByRound,
+    ...(Object.keys(customRounds).length > 0 ? { customRounds } : {}),
+  };
 }
 
 function isSlotInteractive(
@@ -556,37 +645,21 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   setAvailablePresets: (availablePresets) => set({ availablePresets }),
 
   applyPreset: (preset) => {
-    const { round, plansByRound, totalRounds, tutorial, customRounds } = get();
-    const built = withResolvedPercents({
-      ...emptyRoundPlan(),
-      ...preset.plan,
-      postura: "orthodox",
-      guardia: tutorial?.lockStanceGuard
-        ? tutorial.defaultGuard
-        : (preset.plan.guardia ?? "alta"),
-      combo:
-        tutorial && !tutorial.comboSlotEnabled
-          ? null
-          : (preset.plan.combo ?? null),
-      tactica: tutorial?.lockTactic
-        ? (tutorial.fixedTactic ?? "defensiva")
-        : (preset.plan.tactica ?? "normal"),
-    });
-    // Moves + guard follow the round-1 rule; percents only on the current round.
-    const current = String(round);
-    const others = moveEditTargets(round, plansByRound, customRounds).filter(
-      (k) => k !== current,
-    );
-    const nextMap = patchMoves(plansByRound, others, () => ({
-      ...movesOf(built),
-      postura: "orthodox",
-      guardia: built.guardia,
-    }));
-    nextMap[current] = built;
+    const { totalRounds, tutorial, round } = get();
+    const forcedTactic = tutorial?.lockTactic
+      ? (tutorial.fixedTactic ?? "defensiva")
+      : null;
+    const { plansByRound: nextMap, customRounds: nextCustom } =
+      expandPresetToPlans(preset, totalRounds, {
+        lockStanceGuard: Boolean(tutorial?.lockStanceGuard),
+        defaultGuard: tutorial?.defaultGuard,
+        comboSlotEnabled: tutorial ? tutorial.comboSlotEnabled : true,
+        forcedTactic,
+      });
     set({
       plansByRound: nextMap,
-      customRounds: markCustom(customRounds, round),
-      plan: built,
+      customRounds: nextCustom,
+      plan: nextMap[String(round)] ?? emptyRoundPlan(),
       totalRounds,
     });
   },
@@ -650,37 +723,16 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       guardia,
       forcedTactic ?? "normal",
     );
-    if (primaryPreset && !tutorial?.lockStanceGuard) {
-      plansByRound = {};
-      for (let r = 1; r <= totalRounds; r++) {
-        plansByRound[String(r)] = withResolvedPercents({
-          ...emptyRoundPlan(),
-          ...primaryPreset.plan,
-          postura: "orthodox",
-          combo:
-            tutorial && !tutorial.comboSlotEnabled
-              ? null
-              : (primaryPreset.plan.combo ?? null),
-          tactica:
-            forcedTactic ?? primaryPreset.plan.tactica ?? "normal",
-        });
-      }
-    } else if (primaryPreset && tutorial?.lockStanceGuard) {
-      plansByRound = {};
-      for (let r = 1; r <= totalRounds; r++) {
-        plansByRound[String(r)] = withResolvedPercents({
-          ...emptyRoundPlan(),
-          ...primaryPreset.plan,
-          postura: "orthodox",
-          guardia,
-          combo:
-            tutorial && !tutorial.comboSlotEnabled
-              ? null
-              : (primaryPreset.plan.combo ?? null),
-          tactica:
-            forcedTactic ?? primaryPreset.plan.tactica ?? "normal",
-        });
-      }
+    let customRounds: Record<string, boolean> = {};
+    if (primaryPreset) {
+      const expanded = expandPresetToPlans(primaryPreset, totalRounds, {
+        lockStanceGuard: Boolean(tutorial?.lockStanceGuard),
+        defaultGuard: tutorial?.defaultGuard ?? guardia,
+        comboSlotEnabled: tutorial ? tutorial.comboSlotEnabled : true,
+        forcedTactic,
+      });
+      plansByRound = expanded.plansByRound;
+      customRounds = expanded.customRounds;
     }
     set({
       matchId,
@@ -698,7 +750,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       search: "",
       confirmed: null,
       tutorial,
-      customRounds: {},
+      customRounds,
       availablePresets: [],
     });
   },

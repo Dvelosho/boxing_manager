@@ -200,6 +200,18 @@ describe("fichar al prospecto", () => {
     expect(store().roster().filter((b) => b.id === mail.report.prospect.id)).toHaveLength(1);
   });
 
+  it("No contratar descarta el prospecto sin fichar ni devolver dinero", () => {
+    const mail = reportArrives();
+    const cashAfterReport = store().gymState.cash;
+    const rosterBefore = store().roster().length;
+    const res = store().dismissProspect(mail.id);
+    expect(res.ok).toBe(true);
+    expect(store().roster()).toHaveLength(rosterBefore);
+    expect(store().gymState.cash).toBe(cashAfterReport);
+    expect(scoutMails()[0]!.status).toBe("descartado");
+    expect(store().signProspect(mail.id).ok).toBe(false);
+  });
+
   it("exige cupo en el gym", () => {
     const mail = reportArrives();
     while (!store().rosterFull()) addBoxer(`Boxeador ${store().roster().length}`);

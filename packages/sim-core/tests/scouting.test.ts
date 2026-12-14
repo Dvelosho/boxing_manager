@@ -10,6 +10,7 @@ import {
   generateReport,
   getScout,
   listScouts,
+  markDismissed,
   markSigned,
   missionId,
   missionSeed,
@@ -18,7 +19,9 @@ import {
   openReports,
   qualityCapFor,
   qualityIds,
+  scoutFindScore,
   scoutingConfig,
+  scoutingFindBonus,
   scoutUnlocked,
   startMission,
   type ScoutMission,
@@ -156,10 +159,13 @@ describe("scout reports", () => {
     expect(basic.length).toBeGreaterThan(0);
     expect(good.length).toBeGreaterThan(0);
     const [lo, hi] = scoutingConfig.base.moveSkill;
+    const findSkillSlack = Math.floor(
+      scoutFindScore("nacional") * scoutingFindBonus.maxSkillBonus,
+    );
     for (const r of basic) {
       for (const v of Object.values(r.prospect.skills)) {
         expect(v).toBeGreaterThanOrEqual(lo);
-        expect(v).toBeLessThanOrEqual(hi);
+        expect(v).toBeLessThanOrEqual(hi + findSkillSlack);
       }
     }
     for (const r of good) {
@@ -417,6 +423,27 @@ describe("markSigned and normalizeScouting", () => {
     expect((again.items[0] as ScoutMail).boxerId).toBe("boxer-1");
   });
 
+  it("descarta un informe abierto sin fichar ni reembolsar", () => {
+    const res = startMission(emptyScouting(), rich(), {
+      scoutId: "barrio",
+      weightClass: null,
+      date: DATE,
+      gymId: GYM,
+    });
+    if (!res.ok) throw new Error(res.reason);
+    const due = advanceScouting(res.scouting, emptyMailbox(), res.mission.returnsOn, {
+      gymId: GYM,
+      seedKey: "k",
+    });
+    const id = due.mailbox.items[0]!.id;
+    expect(openReports(due.mailbox, GYM)).toHaveLength(1);
+    const dismissed = markDismissed(due.mailbox, id);
+    expect((dismissed.items[0] as ScoutMail).status).toBe("descartado");
+    expect(openReports(dismissed, GYM)).toHaveLength(0);
+    const again = markDismissed(dismissed, id);
+    expect((again.items[0] as ScoutMail).status).toBe("descartado");
+  });
+
   it("migrates saves without a scouting state", () => {
     expect(normalizeScouting(undefined)).toEqual(emptyScouting());
     const state = normalizeScouting({
@@ -490,13 +517,12 @@ describe("quality cap by gym popularity", () => {
       },
     });
     expect([rival.fuerza, rival.agilidad, rival.vitalidad]).toEqual([58, 56, 30]);
-    expect([r.prospect.fuerza, r.prospect.agilidad, r.prospect.vitalidad]).toEqual([55, 55, 30]);
     expect(total(r)).toBe(tiers[0]!.maxStatTotal);
     for (const key of ["id", "name", "age", "heightCm", "weightKg", "style", "learnedGuards", "wins"] as const) {
       expect(r.prospect[key]).toEqual(rival[key]);
     }
-    expect(r.ranges.fuerza[0]).toBeLessThanOrEqual(55);
-    expect(r.ranges.fuerza[1]).toBeGreaterThanOrEqual(55);
+    expect(r.ranges.fuerza[0]).toBeLessThanOrEqual(r.prospect.fuerza);
+    expect(r.ranges.fuerza[1]).toBeGreaterThanOrEqual(r.prospect.fuerza);
   });
 
   it("a gem cannot appear until its popularity, even with the international scout", () => {
@@ -543,7 +569,8 @@ describe("quality cap by gym popularity", () => {
     }
   });
 
-  it("keeps generateRival's draws: the uncapped prospect is the plain generated rival", () => {
+  it("keeps generateRival's draws: identity matches; find bonus stays within the quality cap", () => {
+    const bonus = Math.floor(scoutFindScore("nacional") * scoutingFindBonus.maxStatBonus);
     for (let n = 1; n <= 30; n++) {
       const r = report("nacional", n, "welter");
       const quality = scoutingConfig.qualities.find((q) => q.id === r.prospect.quality)!;
@@ -557,12 +584,14 @@ describe("quality cap by gym popularity", () => {
       expect(r.prospect).toMatchObject({
         id: rival.id,
         name: rival.name,
-        fuerza: rival.fuerza,
-        agilidad: rival.agilidad,
-        vitalidad: rival.vitalidad,
         weightKg: rival.weightKg,
         learnedGuards: rival.learnedGuards,
       });
+      // Bonus can redistribute under the cap; never exceed rival + bonus per stat.
+      expect(r.prospect.fuerza).toBeLessThanOrEqual(Math.min(100, rival.fuerza + bonus));
+      expect(r.prospect.agilidad).toBeLessThanOrEqual(Math.min(100, rival.agilidad + bonus));
+      expect(r.prospect.vitalidad).toBeLessThanOrEqual(Math.min(100, rival.vitalidad + bonus));
+      expect(total(r)).toBeLessThanOrEqual(qualityCapFor(100).maxStatTotal);
     }
   });
 
