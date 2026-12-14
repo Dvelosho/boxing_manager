@@ -139,7 +139,7 @@ describe("lote E timezone helpers", () => {
 describe("lote E fight report mail", () => {
   beforeEach(() => seedGym());
 
-  it("finishEvent manda correo pelea con daño por golpe", () => {
+  it("finishEvent no manda correo pelea; guarda daño en el resultado", () => {
     const boxer = addBoxer();
     const rival = store().rivals()[0]!;
     const { event, summary, bout, input } = boutWithPlayerDamage(
@@ -156,16 +156,18 @@ describe("lote E fight report mail", () => {
       finishedAt: "2026-06-01T21:00:00.000Z",
     });
 
-    const mail = store().mailbox.items.find((m) => m.kind === "pelea");
-    expect(mail).toBeTruthy();
-    if (!mail || mail.kind !== "pelea") return;
-    expect(mail.report.dealt.length).toBeGreaterThan(0);
-    expect(mail.report.boxerName).toBe(boxer.name);
-    const payload = fightReportPayload(
-      store().getEvent(event.id)!,
-      { boxerName: boxer.name, rivalName: rival.name },
+    expect(
+      store().mailbox.items.some((m) => m.kind === "pelea"),
+    ).toBe(false);
+    const closed = store().getEvent(event.id)!;
+    expect(Object.keys(closed.result?.damageByMove?.player ?? {}).length).toBeGreaterThan(
+      0,
     );
-    expect(payload?.dealt.length).toBe(mail.report.dealt.length);
+    const payload = fightReportPayload(closed, {
+      boxerName: boxer.name,
+      rivalName: rival.name,
+    });
+    expect(payload?.dealt.length).toBeGreaterThan(0);
   });
 });
 

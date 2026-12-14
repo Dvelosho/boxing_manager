@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
-  FightMail,
   MafiaMail,
   MarketingMail,
   OfferMail,
@@ -37,72 +36,12 @@ import { WeeklyReportCard } from "../gym/WeeklyReportCard";
 import { ProspectReport } from "../scout/ProspectReport";
 import { SponsorTerms } from "../sponsors/SponsorTerms";
 
-function moveLabel(id: string): string {
-  return MOVE_LABELS[id] ?? id.replace(/_/g, " ");
-}
-
 function skillLabel(id: string): string {
   return MOVE_LABELS[id] ?? id.replace(/_/g, " ");
 }
 
 function comboLabel(id: string): string {
   return getCombo(id)?.name ?? skillLabel(id);
-}
-
-function FightReportBody({ mail }: { mail: FightMail }) {
-  const { report } = mail;
-  return (
-    <>
-      <p className="text-sm leading-relaxed" data-testid="mail-body">
-        {report.summary}
-      </p>
-      <div
-        className="rounded-md border border-sky-400/40 bg-sky-500/15 p-3 text-sm"
-        data-testid="fight-mail-dealt"
-      >
-        <p className="font-semibold text-sky-100">Daño que conectaste</p>
-        {report.dealt.length === 0 ? (
-          <p className="mt-1 text-xs text-[var(--color-muted)]">Sin golpes limpios.</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-1">
-            {report.dealt.map((line) => (
-              <li
-                key={line.moveId}
-                className="flex justify-between gap-3 tabular-nums"
-              >
-                <span>{moveLabel(line.moveId)}</span>
-                <span>{line.damage.toFixed(1)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div
-        className="rounded-md border border-rose-400/40 bg-rose-500/15 p-3 text-sm"
-        data-testid="fight-mail-taken"
-      >
-        <p className="font-semibold text-rose-100">Daño que recibiste</p>
-        {report.taken.length === 0 ? (
-          <p className="mt-1 text-xs text-[var(--color-muted)]">Sin golpes limpios del rival.</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-1">
-            {report.taken.map((line) => (
-              <li
-                key={line.moveId}
-                className="flex justify-between gap-3 tabular-nums"
-              >
-                <span>{moveLabel(line.moveId)}</span>
-                <span>{line.damage.toFixed(1)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <Link to={`/evento/${report.eventId}/resultado`} className={LINK}>
-        Ver resultado en pantalla
-      </Link>
-    </>
-  );
 }
 
 function TrainReportBody({ mail }: { mail: TrainMail }) {
@@ -185,6 +124,7 @@ const LINK =
   "touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold";
 
 function OfferBody({ mail }: { mail: OfferMail }) {
+  const navigate = useNavigate();
   const gameDate = useManagerStore((s) => s.gameDate);
   const sponsorship = useManagerStore((s) => s.sponsorship);
   const answerOffer = useManagerStore((s) => s.answerOffer);
@@ -201,7 +141,14 @@ function OfferBody({ mail }: { mail: OfferMail }) {
 
   function answer(accept: boolean) {
     const res = answerOffer(mail.id, accept);
-    setError(res.ok ? null : res.reason);
+    if (!res.ok) {
+      setError(res.reason);
+      return;
+    }
+    setError(null);
+    if (res.tutorialCompleted) {
+      navigate("/");
+    }
   }
 
   return (
@@ -825,6 +772,32 @@ function MarketingBody({ mail }: { mail: MarketingMail }) {
   );
 }
 
+function MailBackLink() {
+  return (
+    <Link
+      to="/correo"
+      className="touch-target inline-flex items-center gap-2 self-start rounded-md border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold text-white transition hover:border-brand/50 hover:bg-brand/15"
+      data-testid="mail-back"
+    >
+      <svg
+        viewBox="0 0 20 20"
+        className="h-4 w-4 shrink-0 text-brand-light"
+        aria-hidden
+      >
+        <path
+          d="M12.5 4.5 7 10l5.5 5.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      Volver
+    </Link>
+  );
+}
+
 export function MailDetailPage() {
   const { id = "" } = useParams();
   const mail = useManagerStore((s) => s.mailbox.items.find((m) => m.id === id));
@@ -837,12 +810,7 @@ export function MailDetailPage() {
 
   return (
     <section className="flex flex-col gap-4 pb-8" data-testid="mail-detail">
-      <Link
-        to="/correo"
-        className="self-start text-sm text-brand-light underline"
-      >
-        ← Correo
-      </Link>
+      <MailBackLink />
       {!mail ? (
         <p
           className="text-sm text-[var(--color-muted)]"
@@ -879,8 +847,6 @@ export function MailDetailPage() {
           {mail.kind === "tutorial" && <TutorialBody mail={mail} />}
 
           {mail.kind === "ojeador" && <ProspectReport mail={mail} />}
-
-          {mail.kind === "pelea" && <FightReportBody mail={mail} />}
 
           {mail.kind === "entreno" && <TrainReportBody mail={mail} />}
 

@@ -69,6 +69,20 @@ describe("tutorial config v2", () => {
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/combo/);
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/táctica/);
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/guardia/);
+    expect(tutorialConfig.copy.fight2PrepIntro.length).toBeLessThan(140);
+    expect(tutorialConfig.copy.completeTitle.length).toBeGreaterThan(5);
+    expect(tutorialConfig.copy.completeBody.length).toBeGreaterThan(20);
+  });
+
+  it("normalizeTutorialState desbloquea phase done atascada", () => {
+    const stuck = normalizeTutorialState({
+      ...emptyTutorialState(),
+      status: "active",
+      phase: "done",
+      nutritionLocked: true,
+    });
+    expect(stuck.status).toBe("completed");
+    expect(stuck.nutritionLocked).toBe(false);
   });
 
   it("copy en español neutro (sin voseo)", () => {

@@ -4,13 +4,18 @@ import { useManagerStore } from "../../stores/managerStore";
 import { FightEconomySummary } from "../economy/FightEconomySummary";
 import { METHOD_LABEL } from "../../data/fightHistory";
 import { formatMoney } from "../../data/economyLabels";
+import { damageTakenBySide } from "../../data/faceDamage";
 import { Button } from "../common/Button";
+import { BoxerFacePortrait } from "../boxers/BoxerFacePortrait";
+import { GymLogoMark } from "../gym/GymLogoMark";
+import { VictoryConfetti } from "./VictoryConfetti";
 import { EVENTS_PATH } from "../../data/navigation";
 
 export function EventResultPage() {
   const { id } = useParams<{ id: string }>();
   const getEvent = useManagerStore((s) => s.getEvent);
   const getBoxer = useManagerStore((s) => s.getBoxer);
+  const gym = useManagerStore((s) => s.gym);
   const tutorial = useManagerStore((s) => s.tutorial);
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
   const navigate = useNavigate();
@@ -43,8 +48,16 @@ export function EventResultPage() {
     };
   }
 
+  const faces = damageTakenBySide({
+    outcome: result?.outcome,
+    damageByMove: result?.damageByMove,
+  });
+  const playerWon = result?.outcome === "win";
+
   return (
-    <section className="flex flex-col gap-6" data-testid="fight-result">
+    <section className="relative flex flex-col gap-6" data-testid="fight-result">
+      {playerWon && <VictoryConfetti active />}
+
       <div>
         <h1 className="font-display text-2xl">Resultado</h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
@@ -52,7 +65,7 @@ export function EventResultPage() {
         </p>
       </div>
 
-      <div className="rounded-md border border-white/10 bg-gradient-to-br from-brand/30 to-transparent p-5 text-center">
+      <div className="relative overflow-hidden rounded-md border border-white/10 bg-gradient-to-br from-brand/30 to-transparent p-5 text-center">
         <p className="font-display text-3xl">
           {result?.outcome === "win"
             ? "Victoria"
@@ -62,13 +75,62 @@ export function EventResultPage() {
                 ? "Empate"
                 : "Sin resultado"}
         </p>
-        <p className="mt-3 text-sm">
-          {player?.name ?? "Boxeador"} vs {rival?.name ?? "Rival"}
-        </p>
-        {result?.summary && (
-          <p className="mt-3 text-sm text-[var(--color-muted)]">
-            {result.summary}
+
+        <div
+          className="mt-5 grid grid-cols-[1fr_auto_1fr] items-end gap-2 sm:gap-4"
+          data-testid="result-faces"
+        >
+          <div className="flex flex-col items-center gap-2" data-testid="result-corner-player">
+            <GymLogoMark
+              logo={gym?.logo}
+              logoUrl={gym?.logoUrl}
+              fallbackId={gym?.id ?? event.boxerId}
+              size="sm"
+              testId="result-gym-player"
+              label={gym?.name ? `Escudo de ${gym.name}` : "Escudo del gym"}
+            />
+            <BoxerFacePortrait
+              face={player?.face}
+              faceId={player?.faceId}
+              boxerId={player?.id ?? event.boxerId}
+              size="md"
+              damage={faces.player}
+              testId="result-face-player"
+              className="mx-0"
+            />
+            <p className="max-w-[9rem] truncate text-xs font-semibold sm:text-sm">
+              {player?.name ?? "Boxeador"}
+            </p>
+          </div>
+
+          <p className="pb-16 font-display text-lg text-[var(--color-muted)] sm:pb-20">
+            VS
           </p>
+
+          <div className="flex flex-col items-center gap-2" data-testid="result-corner-rival">
+            <GymLogoMark
+              fallbackId={rival?.id ?? event.rivalId}
+              size="sm"
+              testId="result-gym-rival"
+              label="Escudo del gym rival"
+            />
+            <BoxerFacePortrait
+              face={rival?.face}
+              faceId={rival?.faceId}
+              boxerId={rival?.id ?? event.rivalId}
+              size="md"
+              damage={faces.rival}
+              testId="result-face-rival"
+              className="mx-0"
+            />
+            <p className="max-w-[9rem] truncate text-xs font-semibold sm:text-sm">
+              {rival?.name ?? event.result?.rivalName ?? "Rival"}
+            </p>
+          </div>
+        </div>
+
+        {result?.summary && (
+          <p className="mt-4 text-sm text-[var(--color-muted)]">{result.summary}</p>
         )}
       </div>
 

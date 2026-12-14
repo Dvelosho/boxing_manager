@@ -4,6 +4,9 @@
  * Layer 3 is gloves/boxing accents (color + transform).
  */
 
+import { createRng } from "@boxing-manager/sim-core";
+import { fightSeed } from "@boxing-manager/sim-core/bout";
+
 export type GymLogoLayer = {
   /** Silhouette id from the pool, or "upload". */
   sourceId: string;
@@ -377,6 +380,41 @@ export function silhouettesForLayer(layer: 1 | 2 | 3): LogoSilhouette[] {
 
 export function findSilhouette(id: string): LogoSilhouette | undefined {
   return LOGO_SILHOUETTES.find((s) => s.id === id);
+}
+
+/**
+ * Stable generated shield for rivals / missing gym logos (same id → same mark).
+ * Used until a parallel rivals PR ships real gym faces and logos.
+ */
+export function gymLogoForId(seedId: string): GymLogoSpec {
+  const rng = createRng(fightSeed("escudo", seedId || "gym"));
+  const pick = <T>(pool: readonly T[]): T =>
+    pool[Math.floor(rng.next() * pool.length)]!;
+  const bases = silhouettesForLayer(1).filter((s) => s.id !== "none");
+  const emblems = silhouettesForLayer(2).filter((s) => s.id !== "none");
+  const accents = silhouettesForLayer(3).filter((s) => s.id !== "none");
+  const palette = pick(LOGO_PALETTES);
+  return {
+    layers: [
+      {
+        ...DEFAULT_LAYER(palette.colors[0]),
+        sourceId: pick(bases).id,
+        scale: 0.95 + rng.next() * 0.15,
+      },
+      {
+        ...DEFAULT_LAYER(palette.colors[1]),
+        sourceId: pick(emblems).id,
+        scale: 0.75 + rng.next() * 0.25,
+        offsetY: -4 + rng.next() * 8,
+      },
+      {
+        ...DEFAULT_LAYER(palette.colors[2]),
+        sourceId: pick(accents).id,
+        scale: 0.7 + rng.next() * 0.25,
+        offsetY: 8 + rng.next() * 10,
+      },
+    ],
+  };
 }
 
 export function findPalette(id: string): LogoPalette | undefined {
