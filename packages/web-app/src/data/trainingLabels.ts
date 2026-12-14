@@ -10,6 +10,7 @@ export const MOVE_LABELS: Record<string, string> = {
   jab_body_setup: "Jab de setup",
   jab_power_snap: "Jab power snap",
   cross: "Cross (recto)",
+  directo: "Directo",
   cross_fuerte: "Cross fuerte",
   cross_body: "Cross al cuerpo",
   cross_body_rib: "Cross a la costilla",

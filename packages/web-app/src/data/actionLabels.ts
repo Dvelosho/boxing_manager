@@ -1,4 +1,10 @@
-/** Spanish names of sim-core punches (data/actions.json ids) for narration. */
+import { MOVE_LABELS } from "./trainingLabels";
+
+/**
+ * Spanish names of sim-core punches for fight narration.
+ * Prefers the shared training/prep labels so log text matches what the player
+ * saw when picking moves; falls back to short fight aliases, then the raw id.
+ */
 const PUNCH_LABELS: Record<string, string> = {
   jab: "jab",
   jab_body: "jab al cuerpo",
@@ -17,5 +23,8 @@ const PUNCH_LABELS: Record<string, string> = {
 };
 
 export function punchLabel(actionId: unknown): string {
-  return typeof actionId === "string" ? (PUNCH_LABELS[actionId] ?? actionId) : "golpe";
+  if (typeof actionId !== "string" || actionId.length === 0) return "golpe";
+  const fromMoves = MOVE_LABELS[actionId];
+  if (fromMoves) return fromMoves;
+  return PUNCH_LABELS[actionId] ?? actionId;
 }
