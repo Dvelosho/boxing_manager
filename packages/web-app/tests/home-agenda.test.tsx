@@ -94,18 +94,47 @@ describe("Inicio agenda / calendario / Dev", () => {
     expect(screen.getByTestId("round-preparation")).toBeInTheDocument();
   });
 
-  it("tap en un día pasado vacío dice nada que informar", async () => {
+  it("tap en un día pasado sin sesión muestra falta de entrenamiento del boxeador", async () => {
     const user = userEvent.setup();
-    seed();
+    const b = seed();
     render(
       <MemoryRouter>
         <HomePage />
       </MemoryRouter>,
     );
+    expect(screen.getByTestId("calendar-gaps-0")).toBeInTheDocument();
+    const badge = screen.getByTestId(`calendar-gap-${addDays(START, -2)}-${b.id}`);
+    expect(badge.getAttribute("aria-label") ?? "").toMatch(/falta entrenamiento/i);
     await user.click(screen.getByTestId("calendar-day-0"));
-    expect(screen.getByTestId("calendar-detail-items")).toHaveTextContent(
-      /Nada que informar/i,
+    expect(screen.getByTestId("calendar-item-training-gap")).toHaveTextContent(
+      /falta entrenamiento/i,
     );
+  });
+
+  it("con 2 boxeadores sin sesión muestra 2 badges de falta", () => {
+    seed();
+    const b2 = useManagerStore.getState().addBoxer({
+      name: "Ana Ruiz",
+      nickname: "",
+      weightClass: "Ligero",
+      fuerza: 40,
+      agilidad: 40,
+      vitalidad: 40,
+      style: "estilista",
+      learnedGuards: ["alta"],
+      skills: { jab: 10 },
+      age: 23,
+    });
+    render(
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>,
+    );
+    const todayGaps = screen.getByTestId("calendar-gaps-2");
+    expect(todayGaps.querySelectorAll("[data-boxer-id]")).toHaveLength(2);
+    expect(
+      screen.getByTestId(`calendar-gap-${START}-${b2.id}`),
+    ).toBeInTheDocument();
   });
 
   it("muestra pelea en el día con combate y − si alguien puede entrenar", async () => {

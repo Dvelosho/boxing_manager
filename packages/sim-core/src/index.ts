@@ -724,6 +724,8 @@ export {
   isTutorialEvent,
   tutorialActive,
   tutorialTrainingPending,
+  tutorialRestCadenceTipPending,
+  markRestCadenceTipShown,
   tournamentBonusAmount,
   tutorialPrizeNotes,
   remainingBasicMoves,

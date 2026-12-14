@@ -10,6 +10,7 @@ import {
 import type { FaceDamageLevel } from "../../data/faceDamage";
 
 const SIZE_CLASS = {
+  xs: "w-5",
   sm: "w-12",
   thumb: "w-16",
   md: "w-[140px]",

@@ -152,6 +152,17 @@ describe("radar de stats", () => {
     expect(screen.getByTestId("fight-history-empty")).toBeInTheDocument();
   });
 
+  it("muestra movimientos y guardias con el mismo formato que entrenamiento", () => {
+    const b = setup();
+    renderProfile(b.id);
+    expect(screen.getByTestId("profile-training-skills")).toBeInTheDocument();
+    expect(screen.getByTestId("training-section-body-movimientos")).toBeInTheDocument();
+    expect(screen.getByTestId("training-section-body-guardia")).toBeInTheDocument();
+    expect(screen.getByTestId("skill-node-jab")).toBeInTheDocument();
+    expect(screen.getByTestId("guard-row-alta")).toBeInTheDocument();
+    expect(screen.getByTestId("guard-row-alta")).toHaveTextContent(/\/ 100|Sin aprender/);
+  });
+
   it("no muestra el botón Editar; la ruta de edición sigue existiendo aparte", () => {
     const b = setup();
     renderProfile(b.id);

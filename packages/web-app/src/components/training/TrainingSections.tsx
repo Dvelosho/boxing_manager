@@ -33,7 +33,6 @@ export function parseTrainingSection(
 type Props = {
   section: TrainingSectionId;
   profile: FighterProfile;
-  onSectionChange: (id: TrainingSectionId) => void;
 };
 
 function guardAptitudeLevel(
