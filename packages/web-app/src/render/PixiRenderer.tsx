@@ -70,9 +70,9 @@ const FACING: Record<Side, 1 | -1> = { a: 1, b: -1 };
 const MOVE_MS = 160;
 
 /**
- * PixiJS ring renderer (ÉPICA 8 B.8). Draws the art from
- * /sprites/fighters/fighters.json when present (layered, tinted, mirrored for
- * the red corner) and the procedural figures for whatever is missing.
+ * PixiJS ring renderer (ÉPICA 8 B.8). Final layered art from
+ * /sprites/fighters/fighters.json when `placeholder` is false; otherwise the
+ * flat comic procedural rig (and procedural for any missing state).
  */
 export function PixiRenderer({
   event,
@@ -355,10 +355,16 @@ export function PixiRenderer({
     }
 
     const attachArt = (art: CombatArt) => {
-      artRef.current = art;
+      // Placeholder atlases stay available for future final art, but the comic
+      // stick-fight rig is the live look while `placeholder: true`.
+      const useSprites = Boolean(art.fighter && art.fighter.manifest.placeholder !== true);
+      artRef.current = {
+        fighter: useSprites ? art.fighter : null,
+        ring: art.ring,
+      };
       artReady = true;
       laidOut = { w: 0, h: 0 };
-      const fighter = art.fighter;
+      const fighter = artRef.current.fighter;
       for (const side of SIDES) {
         const node = fighterNodes[side];
         node.root.visible = true;
@@ -370,6 +376,8 @@ export function PixiRenderer({
           node.root.addChild(sprite);
           return sprite;
         });
+        // Show procedural immediately when we skip placeholder sprites.
+        if (!fighter) node.procedural.visible = true;
       }
     };
     void loadCombatArt().then((art) => {

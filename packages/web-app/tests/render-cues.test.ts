@@ -50,9 +50,18 @@ describe("animaciones según quién ataca", () => {
   it("bloqueo y esquiva animan al defensor", () => {
     expect(eventCues(ev("punch_blocked", "fighter2", { attackerId: "fighter1", actionId: "jab" })).b.anim).toBe("block");
     const dodge = eventCues(ev("punch_missed", "fighter1", { attackerId: "fighter2", actionId: "cross", evaded: true }));
-    expect(dodge.a.anim).toBe("dodge");
+    expect(dodge.a.anim).toBe("dodge_pull");
     expect(dodge.b.anim).toBe("cross");
     expect(dodge.impact).toBeNull();
+    const slip = eventCues(
+      ev("punch_missed", "fighter2", {
+        attackerId: "fighter1",
+        actionId: "jab",
+        evaded: true,
+        defenseId: "esquiva_slip_izq",
+      }),
+    );
+    expect(slip.b.anim).toBe("dodge_slip_l");
   });
 
   it("la caída tumba al boxeador que cae, sea A o B, y después queda en la lona", () => {

@@ -158,15 +158,38 @@ export function punchAnim(actionId: unknown): FighterAnim {
   return "jab";
 }
 
+/**
+ * Maps a defensive action id to a dodge family for the comic rig.
+ * Unknown / missing → pull-back (default evade).
+ */
+export function dodgeAnimFromDefense(actionId: unknown): FighterAnim {
+  if (typeof actionId !== "string") return "dodge_pull";
+  if (
+    actionId === "esquiva_slip_izq" ||
+    actionId === "esquiva_slip_counter_izq"
+  ) {
+    return "dodge_slip_l";
+  }
+  if (
+    actionId === "esquiva_slip_der" ||
+    actionId === "esquiva_slip_counter_der" ||
+    actionId === "esquiva_counter_slip"
+  ) {
+    return "dodge_slip_r";
+  }
+  if (actionId.startsWith("esquiva")) return "dodge_pull";
+  return "dodge_pull";
+}
+
 /** Defensive `info` moves and footwork (see PlaybackVisual). */
 const DEFENSIVE_ANIM: Record<string, FighterAnim> = {
-  esquiva: "dodge",
-  esquiva_adelante: "dodge",
-  esquiva_slip_izq: "dodge",
-  esquiva_slip_der: "dodge",
-  esquiva_counter_slip: "dodge",
-  esquiva_slip_counter_izq: "dodge",
-  esquiva_slip_counter_der: "dodge",
+  esquiva: "dodge_pull",
+  esquiva_adelante: "dodge_pull",
+  esquiva_slip_izq: "dodge_slip_l",
+  esquiva_slip_der: "dodge_slip_r",
+  esquiva_counter_slip: "dodge_slip_r",
+  esquiva_slip_counter_izq: "dodge_slip_l",
+  esquiva_slip_counter_der: "dodge_slip_r",
   guardia: "guard_up",
   clinch: "clinch",
   clinch_break: "clinch",
@@ -259,7 +282,7 @@ export function eventCues(
     } else if (event.type === "punch_blocked") {
       cues[target].anim = "block";
     } else if (event.data?.evaded === true) {
-      cues[target].anim = "dodge";
+      cues[target].anim = dodgeAnimFromDefense(event.data?.defenseId);
     }
   }
   if (event.type === "KNOCKDOWN" && target) {

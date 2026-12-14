@@ -157,7 +157,9 @@ describe("log ↔ animación (playback)", () => {
       } else if (event.type === "punch_blocked") {
         expect(cues[defenderSide].anim).toBe("block");
       } else if (event.data.evaded === true) {
-        expect(cues[defenderSide].anim).toBe("dodge");
+        expect(["dodge", "dodge_pull", "dodge_slip_l", "dodge_slip_r"]).toContain(
+          cues[defenderSide].anim,
+        );
       }
     }
   });
