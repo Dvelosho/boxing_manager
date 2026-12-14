@@ -75,3 +75,18 @@ export const GETUP_SLOWMO_EVENTS = 2;
 
 /** White-amber flash when a boxer stands, at speed ×1. */
 export const GETUP_FLASH_MS = 650;
+
+/**
+ * Hard camera cut hold (close-up) at ×1 for comic beats (counter / KD / KO).
+ * Kept well under EVENT_INTERVAL_MS so the cut never lengthens the fight.
+ */
+export const COMIC_CUT_HOLD_MS = 480;
+
+/** Scale of a hard cut: counter / strong hit. */
+export const COMIC_CUT_SCALE_COUNTER = 1.22;
+
+/** Scale of a hard cut on knockdown. */
+export const COMIC_CUT_SCALE_KD = 1.3;
+
+/** Scale of a hard cut on KO / TKO. */
+export const COMIC_CUT_SCALE_KO = 1.38;

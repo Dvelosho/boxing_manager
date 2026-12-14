@@ -8,12 +8,19 @@ import { useMatch } from "../../hooks/useMatch";
 import { useMatchStore, type PlaybackSpeed, type MatchHudSnapshot } from "../../stores/matchStore";
 import { RoundRestOverlay } from "./RoundRestOverlay";
 import { haptic, isReduceVibration, setReduceVibration } from "../../utils/haptic";
+import {
+  isFightFxEnabled,
+  isFightShakeEnabled,
+  setFightFxEnabled,
+  setFightShakeEnabled,
+} from "../../utils/fightFxPrefs";
 import { GETUP_SLOWMO_FACTOR, PLAYBACK_SPEEDS } from "../../config/fightTiming";
 import { roundAt } from "../../utils/playbackTiming";
 import { ritmoAt } from "../../utils/ritmo";
 import { detectHitStreak } from "../../utils/hitStreak";
 import { StreakZoom } from "./StreakZoom";
 import { CountZoom } from "./CountZoom";
+import { FightCameraCut } from "./FightCameraCut";
 import { GetupFlash } from "./GetupFlash";
 import { RefereeCount } from "./RefereeCount";
 import { Narrator, type NarratorCue } from "./Narrator";
@@ -84,9 +91,14 @@ export function MatchPlayer({
 }: Props) {
   const { playing, speed, seekIndex, currentEvent, progress, rest, skipRest, skipToNextRound, skipToFightEnd, down, slowMo } =
     useMatch(eventLog, onComplete);
-  const reduced = usePrefersReducedMotion();
+  const prefersReduced = usePrefersReducedMotion();
   const [vibration, setVibration] = useState(() => !isReduceVibration());
+  const [fightShake, setFightShake] = useState(() => isFightShakeEnabled());
+  const [fightFx, setFightFx] = useState(() => isFightFxEnabled());
   const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
+  /** OS reduced-motion or in-app “efectos de pelea: no”. */
+  const reduced = prefersReduced || !fightFx;
+  const shakeOn = !prefersReduced && fightShake && fightFx;
 
   const togglePlaying = useMatchStore((s) => s.togglePlaying);
   const setSpeed = useMatchStore((s) => s.setSpeed);
@@ -145,23 +157,35 @@ export function MatchPlayer({
   return (
     <section className="flex w-full flex-col gap-3" data-testid="match-player">
       <div className={`relative ${major ? "ring-2 ring-amber-400" : ""}`}>
-        <StreakZoom streak={streak} eventKey={seekIndex} speed={speed}>
-          <CountZoom side={countSide} count={counting ? (down?.count ?? 0) : 0} speed={speed}>
-            <ErrorBoundary scope="route">
-              <Suspense fallback={<RouteFallback label="Cargando ring…" />}>
-                <PixiRenderer
-                  event={currentEvent}
-                  eventKey={seekIndex}
-                  fighterAName={fighterAName}
-                  fighterBName={fighterBName}
-                  speed={speed * (slowMo && !rest ? GETUP_SLOWMO_FACTOR : 1)}
-                  shake={!reduced && vibration}
-                  reducedMotion={reduced}
-                />
-              </Suspense>
-            </ErrorBoundary>
-          </CountZoom>
-        </StreakZoom>
+        <FightCameraCut
+          event={currentEvent}
+          eventKey={seekIndex}
+          speed={speed}
+          enabled={!reduced}
+        >
+          <StreakZoom streak={streak} eventKey={seekIndex} speed={speed} enabled={!reduced}>
+            <CountZoom
+              side={countSide}
+              count={counting ? (down?.count ?? 0) : 0}
+              speed={speed}
+              enabled={!reduced}
+            >
+              <ErrorBoundary scope="route">
+                <Suspense fallback={<RouteFallback label="Cargando ring…" />}>
+                  <PixiRenderer
+                    event={currentEvent}
+                    eventKey={seekIndex}
+                    fighterAName={fighterAName}
+                    fighterBName={fighterBName}
+                    speed={speed * (slowMo && !rest ? GETUP_SLOWMO_FACTOR : 1)}
+                    shake={shakeOn}
+                    reducedMotion={reduced}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </CountZoom>
+          </StreakZoom>
+        </FightCameraCut>
         {comboActive ? (
           <div
             className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-sm border border-white/25 bg-black/75 px-3 py-1 font-display text-sm font-semibold uppercase tracking-[0.2em] text-[#f5f5f7]"
@@ -255,20 +279,49 @@ export function MatchPlayer({
         </Button>
       </div>
 
-      {canVibrate ? (
+      <div className="flex flex-wrap items-center justify-center gap-2">
         <Button
           variant="secondary"
-          className="!min-h-touch self-center px-4 text-sm"
-          aria-pressed={vibration}
+          className="!min-h-touch px-4 text-sm"
+          data-testid="toggle-fight-fx"
+          aria-pressed={fightFx}
           onClick={() => {
-            const next = !vibration;
-            setReduceVibration(!next);
-            setVibration(next);
+            const next = !fightFx;
+            setFightFxEnabled(next);
+            setFightFx(next);
           }}
         >
-          Vibración: {vibration ? "sí" : "no"}
+          Efectos de pelea: {fightFx ? "sí" : "no"}
         </Button>
-      ) : null}
+        <Button
+          variant="secondary"
+          className="!min-h-touch px-4 text-sm"
+          data-testid="toggle-fight-shake"
+          aria-pressed={fightShake}
+          disabled={!fightFx || prefersReduced}
+          onClick={() => {
+            const next = !fightShake;
+            setFightShakeEnabled(next);
+            setFightShake(next);
+          }}
+        >
+          Temblor de pantalla: {fightShake && fightFx ? "sí" : "no"}
+        </Button>
+        {canVibrate ? (
+          <Button
+            variant="secondary"
+            className="!min-h-touch px-4 text-sm"
+            aria-pressed={vibration}
+            onClick={() => {
+              const next = !vibration;
+              setReduceVibration(!next);
+              setVibration(next);
+            }}
+          >
+            Vibración: {vibration ? "sí" : "no"}
+          </Button>
+        ) : null}
+      </div>
 
       <label className="flex flex-col gap-1 text-xs text-[var(--color-muted)]">
         Posición

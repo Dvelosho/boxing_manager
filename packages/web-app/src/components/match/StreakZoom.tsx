@@ -12,6 +12,8 @@ type Props = {
   /** Changes with every event so the push-in restarts for each hit. */
   eventKey: number;
   speed: number;
+  /** Off with reduced motion or in-app fight FX off (default: follow OS). */
+  enabled?: boolean;
   children: ReactNode;
 };
 
@@ -22,10 +24,11 @@ type Props = {
  * prefers-reduced-motion. The children are never remounted (the Pixi canvas
  * must survive); the effect only animates the wrapper's transform.
  */
-export function StreakZoom({ streak, eventKey, speed, children }: Props) {
+export function StreakZoom({ streak, eventKey, speed, enabled, children }: Props) {
   const reduced = usePrefersReducedMotion();
+  const allow = enabled ?? !reduced;
   const ref = useRef<HTMLDivElement>(null);
-  const active = streak !== null && !reduced;
+  const active = streak !== null && allow && !reduced;
   const side = active && streak ? streak.side : null;
   const durationMs = Math.round(STREAK_ZOOM_MS / speed);
 
