@@ -90,11 +90,10 @@ describe("scout reports", () => {
     }
   });
 
-  it("respects the asked weight class, or picks one by seed", () => {
-    for (const c of CLASSES) expect(report("barrio", 1, c).prospect.weightClass).toBe(c);
+  it("always uses the single playable weight class", () => {
+    for (const c of CLASSES) expect(report("barrio", 1, c).prospect.weightClass).toBe("welter");
     const seen = new Set(reports("barrio").map((r) => r.prospect.weightClass));
-    expect(seen.size).toBeGreaterThan(3);
-    for (const c of seen) expect(CLASSES).toContain(c);
+    expect([...seen]).toEqual(["welter"]);
   });
 
   it("reports ranges that contain the real values, as wide as the scout allows", () => {
@@ -262,9 +261,11 @@ describe("startMission", () => {
     if (!full.ok) expect(full.reason).toMatch(/buscando/i);
   });
 
-  it("refuses an unknown scout or class", () => {
+  it("refuses an unknown scout; class arg is ignored (playable class only)", () => {
     expect(ask(rich(), emptyScouting(), "nadie").ok).toBe(false);
-    expect(ask(rich(), emptyScouting(), "barrio", "supermosca").ok).toBe(false);
+    const res = ask(rich(), emptyScouting(), "barrio", "supermosca");
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.mission.weightClass).toBe("welter");
   });
 
   it("gives every mission a new id even after missions came back", () => {
@@ -303,13 +304,13 @@ describe("advanceScouting", () => {
     expect(mail.read).toBe(false);
     expect(mail.date).toBe(mission.returnsOn);
     expect(mail.gymId).toBe(GYM);
-    expect(mail.report.prospect.weightClass).toBe("ligero");
+    expect(mail.report.prospect.weightClass).toBe("welter");
     expect(mail.report).toEqual(
       generateReport({
         seedKey: ctx.seedKey,
         missionId: mission.id,
         scoutId: "barrio",
-        weightClass: "ligero",
+        weightClass: "welter",
         date: mission.returnsOn,
         gymPopularity: mission.gymPopularity,
       }),

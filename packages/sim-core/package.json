@@ -78,6 +78,10 @@
       "types": "./dist/body.d.ts",
       "import": "./dist/body.js"
     },
+    "./playableWeight": {
+      "types": "./dist/playableWeight.d.ts",
+      "import": "./dist/playableWeight.js"
+    },
     "./nutrition": {
       "types": "./dist/nutrition.d.ts",
       "import": "./dist/nutrition.js"

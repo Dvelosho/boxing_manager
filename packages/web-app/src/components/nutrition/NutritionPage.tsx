@@ -1,33 +1,26 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  canChangeClass,
-  feasibleClassChanges,
-  weightClassLabel,
-  weightClassOfWeight,
-} from "@boxing-manager/sim-core/body";
+import { weightClassLabel } from "@boxing-manager/sim-core/body";
 import {
   dayCalories,
-  daysToReach,
   foodCostPerDay,
   getPlan,
   getQuality,
   nutritionConfig,
   nutritionistHireCost,
   nutritionistUnlocked,
-  weightBounds,
+  type NutritionScope,
   weightTrend,
 } from "@boxing-manager/sim-core/nutrition";
 import { discountAmount, daysBetween } from "@boxing-manager/sim-core/training";
 import { foodSponsor } from "@boxing-manager/sim-core/sponsors";
-import { classLimitText, formatKg } from "../../data/bodyLabels";
+import { formatKg } from "../../data/bodyLabels";
 import { formatMoney } from "../../data/economyLabels";
 import {
   formatKcal,
   nextWeighIn,
   planOptions,
   qualityOptions,
-  signedKg,
   weighStatus,
   weighStatusText,
 } from "../../data/nutritionLabels";
@@ -37,7 +30,6 @@ import { useRoster } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { WeightChart } from "./WeightChart";
-import { EVENTS_PATH } from "../../data/navigation";
 
 function Card({
   title,
@@ -90,6 +82,33 @@ function Choice({
   );
 }
 
+const SCOPE_OPTIONS: {
+  id: NutritionScope;
+  label: string;
+  detail: string;
+}[] = [
+  {
+    id: "hoy",
+    label: "Solo hoy",
+    detail: "El plan rige solo el día de juego actual; mañana vuelve a mantener peso.",
+  },
+  {
+    id: "hasta_pelea",
+    label: "Hasta la próxima pelea",
+    detail: "Se mantiene hasta el día de la próxima pelea con pesaje (o pelea agendada).",
+  },
+  {
+    id: "siempre",
+    label: "Siempre",
+    detail: "Queda activo hasta que lo cambies y lo vuelvas a guardar.",
+  },
+];
+
+function scopeLabel(scope: NutritionScope | undefined): string {
+  if (!scope || scope === "siempre") return "Siempre";
+  return SCOPE_OPTIONS.find((o) => o.id === scope)?.label ?? "Siempre";
+}
+
 export function NutritionPage({ embedded = false }: NutritionPageProps) {
   const [params] = useSearchParams();
   const roster = useRoster();
@@ -101,28 +120,37 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
   const sponsorship = useManagerStore((s) => s.sponsorship);
   const gymId = useManagerStore((s) => s.gymId());
   const setNutrition = useManagerStore((s) => s.setNutrition);
-  const startClassChange = useManagerStore((s) => s.startClassChange);
-  const cancelClassChange = useManagerStore((s) => s.cancelClassChange);
-  const changeWeightClass = useManagerStore((s) => s.changeWeightClass);
   const hireNutritionist = useManagerStore((s) => s.hireNutritionist);
   const nutritionLocked = useManagerStore((s) => s.tutorial.nutritionLocked);
 
   const [boxerId, setBoxerId] = useState(params.get("boxeador") ?? roster[0]?.id ?? "");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [changed, setChanged] = useState<{
-    name: string;
-    from: string;
-    to: string;
-    openEvents: number;
-  } | null>(null);
-  const [rankingConfirm, setRankingConfirm] = useState<{
-    target: string;
-    message: string;
-  } | null>(null);
   const [hireDays, setHireDays] = useState(3);
+  const [draftPlan, setDraftPlan] = useState<string | null>(null);
+  const [draftQuality, setDraftQuality] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [scopePick, setScopePick] = useState<NutritionScope>("siempre");
   const boxer = roster.find((b) => b.id === boxerId) ?? roster[0];
 
+  useEffect(() => {
+    setDraftPlan(null);
+    setDraftQuality(null);
+    setSaving(false);
+    setScopePick("siempre");
+    setMessage(null);
+  }, [boxer?.id]);
+
   const event = boxer ? nextWeighIn(events, boxer.id, gameDate) : undefined;
+  const nextFight = boxer
+    ? events
+        .filter(
+          (e) =>
+            e.boxerId === boxer.id &&
+            (e.status === "scheduled" || e.status === "prep" || e.status === "fight") &&
+            e.date >= gameDate,
+        )
+        .sort((a, b) => a.date.localeCompare(b.date))[0]
+    : undefined;
   const trend = useMemo(() => {
     if (!boxer) return [];
     const until = event?.date ?? gameDate;
@@ -171,143 +199,58 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
   const status = event ? weighStatus(boxer, event, gameDate) : null;
   const body = { heightCm: boxer.heightCm, weightKg: boxer.weightKg, age: boxer.age };
   const { nutrition } = boxer;
-  const plan = getPlan(nutrition.plan);
-  const quality = getQuality(nutrition.quality);
-  const rest = dayCalories(body, nutrition.plan, []);
-  const trained = dayCalories(body, nutrition.plan, ["saco", "sparring"]);
+  const planId = draftPlan ?? nutrition.plan;
+  const qualityId = draftQuality ?? nutrition.quality;
+  const rest = dayCalories(body, planId, []);
+  const trained = dayCalories(body, planId, ["saco", "sparring"]);
   const costOf = (q: string) => {
     const gross = foodCostPerDay(q);
     return gross - (sponsor ? discountAmount(gross, sponsor.pct) : 0);
   };
-  const dailyTotal = roster.reduce((n, b) => n + costOf(b.nutrition.quality), 0);
-  const nutriActive =
-    !!nutritionistUntil && nutritionistUntil > gameDate
-      ? nutritionConfig.nutritionist.efficiencyMult
-      : 1;
-  const goalDays =
-    nutrition.goalKg !== undefined
-      ? daysToReach(body, nutrition, nutrition.goalKg, nutriActive)
-      : null;
-  const feasible = feasibleClassChanges({
-    currentClass: boxer.weightClass,
-    heightCm: boxer.heightCm,
-    age: boxer.age,
-    complexion: boxer.complexion,
-  });
-  const bounds = weightBounds(boxer.heightCm);
-  const insideOther = weightClassOfWeight(boxer.weightKg);
+  const dailyTotal = roster.reduce(
+    (n, b) => n + costOf(b.id === boxer.id ? qualityId : b.nutrition.quality),
+    0,
+  );
   const unlocked = nutritionistUnlocked(gymPopularity);
   const nutriDaysLeft =
     nutritionistUntil && nutritionistUntil > gameDate
       ? daysBetween(gameDate, nutritionistUntil)
       : 0;
+  const dirty = planId !== nutrition.plan || qualityId !== nutrition.quality;
 
-  function pick(patch: Parameters<typeof setNutrition>[1]) {
-    const res = setNutrition(boxer!.id, patch);
-    setMessage(res.ok ? null : { ok: false, text: res.reason });
-  }
-
-  function tryStartClass(target: string, confirmLeaveRanking = false) {
-    const res = startClassChange(boxer!.id, target, { confirmLeaveRanking });
-    if ("needsConfirm" in res && res.needsConfirm) {
-      setRankingConfirm({ target, message: res.message });
-      return;
-    }
-    setRankingConfirm(null);
-    if (res.ok) {
-      setMessage({
-        ok: true,
-        text: `Plan listo: meta ${formatKg(res.goalKg)}${
-          res.days ? `, unos ${res.days} días sin entrenar` : ""
-        }${res.leftRanking ? " · Saliste del ranking." : ""}.`,
-      });
-    } else {
+  function saveWithScope(scope: NutritionScope) {
+    const scopeEndsOn =
+      scope === "hoy"
+        ? gameDate
+        : scope === "hasta_pelea"
+          ? (nextFight?.date ?? event?.date)
+          : undefined;
+    if (scope === "hasta_pelea" && !scopeEndsOn) {
       setMessage({
         ok: false,
-        text: "reason" in res ? res.reason : res.message,
+        text: "No hay una pelea agendada: elige Solo hoy o Siempre, o agenda una pelea primero.",
       });
+      return;
     }
-  }
-
-  function classOption(option: (typeof feasible)[number]) {
-    const { id: target, direction, goalKg } = option;
-    const heading = nutrition.targetClass === target;
-    const ready = canChangeClass(boxer!.weightKg, target);
-    const previewDays = daysToReach(
-      body,
-      {
-        plan: direction === "down" ? "bajar" : "subir",
-        quality: nutrition.quality,
-        goalKg,
-        targetClass: target,
-      },
-      goalKg,
-      nutriActive,
-    );
-    return (
-      <div
-        key={target}
-        className="flex flex-col gap-2 rounded-md border border-white/10 bg-black/20 p-3"
-        data-testid={`class-${direction}-${target}`}
-      >
-        <p className="text-sm font-semibold">
-          {direction === "down" ? "Bajar a" : "Subir a"} {weightClassLabel(target)}
-        </p>
-        <p className="text-xs text-[var(--color-muted)]">
-          {classLimitText(target)} · meta {formatKg(goalKg)}
-          {previewDays !== null
-            ? ` · unos ${previewDays} ${previewDays === 1 ? "día" : "días"}`
-            : ""}
-        </p>
-        {heading && !ready && (
-          <p className="text-xs" data-testid="class-progress">
-            En camino: faltan {signedKg(Math.abs(boxer!.weightKg - goalKg)).replace(/^[+-]/, "")}
-            {goalDays !== null && goalDays > 0 ? `, unos ${goalDays} días sin entrenar` : ""}.
-          </p>
-        )}
-        {ready ? (
-          <Button
-            onClick={() => {
-              const res = changeWeightClass(boxer!.id, target);
-              if (res.ok) {
-                setMessage(null);
-                setChanged({
-                  name: boxer!.name,
-                  from: res.from,
-                  to: res.to,
-                  openEvents: res.openEvents,
-                });
-              } else setMessage({ ok: false, text: res.reason });
-            }}
-            data-testid={`class-confirm-${target}`}
-          >
-            Pasar a {weightClassLabel(target)}
-          </Button>
-        ) : heading ? (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              cancelClassChange(boxer!.id);
-              setMessage({
-                ok: true,
-                text: "Cancelaste el cambio: no llegarás al peso pedido.",
-              });
-            }}
-            data-testid="class-cancel"
-          >
-            Cancelar cambio de categoría
-          </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            onClick={() => tryStartClass(target)}
-            data-testid={`class-start-${target}`}
-          >
-            {direction === "down" ? "Empezar a bajar de peso" : "Empezar a subir de peso"}
-          </Button>
-        )}
-      </div>
-    );
+    const res = setNutrition(boxer!.id, {
+      plan: planId,
+      quality: qualityId,
+      scope,
+      ...(scopeEndsOn ? { scopeEndsOn } : {}),
+    });
+    if (res.ok) {
+      setDraftPlan(null);
+      setDraftQuality(null);
+      setSaving(false);
+      setMessage({
+        ok: true,
+        text: `Plan guardado (${scopeLabel(scope)}${
+          scopeEndsOn ? ` · hasta ${formatGameDate(scopeEndsOn)}` : ""
+        }).`,
+      });
+    } else {
+      setMessage({ ok: false, text: res.reason });
+    }
   }
 
   return (
@@ -318,7 +261,8 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
       <header>
         {!embedded && <h1 className="font-display text-2xl">Nutrición</h1>}
         <p className={`text-sm text-[var(--color-muted)] ${embedded ? "" : "mt-1"}`}>
-          Lo que come tu boxeador mueve su peso día a día. La comida sale de la caja del gym.
+          Lo que come tu boxeador mueve su peso día a día. La comida sale de la caja del gym. Elige el
+          plan y pulsa Guardar para dejarlo activo.
         </p>
       </header>
 
@@ -331,9 +275,6 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
             value={boxer.id}
             onChange={(e) => {
               setBoxerId(e.target.value);
-              setMessage(null);
-              setChanged(null);
-              setRankingConfirm(null);
             }}
           >
             {roster.map((b) => (
@@ -357,9 +298,11 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
             </p>
           </div>
           <p className="text-right text-xs text-[var(--color-muted)]">
-            {plan.label}
+            {getPlan(nutrition.plan).label}
             <br />
-            comida {quality.label.toLowerCase()}
+            comida {getQuality(nutrition.quality).label.toLowerCase()}
+            <br />
+            <span data-testid="nutrition-scope-active">{scopeLabel(nutrition.scope)}</span>
           </p>
         </div>
         {status ? (
@@ -400,8 +343,8 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
           {planOptions().map((p) => (
             <Choice
               key={p.id}
-              selected={nutrition.plan === p.id}
-              onClick={() => pick({ plan: p.id })}
+              selected={planId === p.id}
+              onClick={() => setDraftPlan(p.id)}
               title={p.label}
               detail={p.description}
               testId={`plan-${p.id}`}
@@ -445,8 +388,8 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
           {qualityOptions().map((q) => (
             <Choice
               key={q.id}
-              selected={nutrition.quality === q.id}
-              onClick={() => pick({ quality: q.id })}
+              selected={qualityId === q.id}
+              onClick={() => setDraftQuality(q.id)}
               title={`${q.label} · ${formatMoney(costOf(q.id))} por día`}
               detail={`${q.description}${
                 sponsor ? ` (sin descuento ${formatMoney(q.cost)})` : ""
@@ -464,6 +407,62 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
             La caja no alcanza para una semana de comida: la comida se cobra igual y puede dejar
             deuda.
           </p>
+        )}
+      </Card>
+
+      <Card title="Guardar plan" testId="nutrition-save">
+        {!saving ? (
+          <>
+            <p className="text-sm text-[var(--color-muted)]">
+              {dirty
+                ? "Hay cambios sin guardar. Elige Guardar y el alcance del plan."
+                : "Puedes volver a guardar para cambiar el alcance del plan activo."}
+            </p>
+            <Button
+              className="w-full"
+              data-testid="nutrition-save-btn"
+              onClick={() => {
+                setSaving(true);
+                setScopePick(nutrition.scope ?? "siempre");
+                setMessage(null);
+              }}
+            >
+              Guardar
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="text-sm font-semibold">¿Hasta cuándo aplica este plan?</p>
+            <div className="grid grid-cols-1 gap-2" data-testid="nutrition-scope-options">
+              {SCOPE_OPTIONS.map((o) => (
+                <Choice
+                  key={o.id}
+                  selected={scopePick === o.id}
+                  onClick={() => setScopePick(o.id)}
+                  title={o.label}
+                  detail={o.detail}
+                  testId={`scope-${o.id}`}
+                />
+              ))}
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                className="w-full"
+                data-testid="nutrition-save-confirm"
+                onClick={() => saveWithScope(scopePick)}
+              >
+                Confirmar · {SCOPE_OPTIONS.find((o) => o.id === scopePick)?.label}
+              </Button>
+              <Button
+                variant="secondary"
+                className="w-full"
+                data-testid="nutrition-save-cancel"
+                onClick={() => setSaving(false)}
+              >
+                Cancelar
+              </Button>
+            </div>
+          </>
         )}
       </Card>
 
@@ -511,72 +510,6 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
               Contratar · {formatMoney(nutritionistHireCost(hireDays))}
             </Button>
           </>
-        )}
-      </Card>
-
-      <Card title="Categoría de peso" testId="nutrition-class">
-        <p className="text-sm">
-          Hoy peleas en <strong>{weightClassLabel(boxer.weightClass)}</strong> (
-          {classLimitText(boxer.weightClass)}). Rango saludable con su altura: {formatKg(bounds.minKg)}{" "}
-          – {formatKg(bounds.maxKg)}.
-          {insideOther !== boxer.weightClass &&
-            ` Con ${formatKg(boxer.weightKg)} ya estás en ${weightClassLabel(insideOther)}.`}
-        </p>
-        {rankingConfirm && (
-          <div
-            className="rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-sm"
-            data-testid="ranking-leave-confirm"
-            role="alertdialog"
-          >
-            <p>{rankingConfirm.message}</p>
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-              <Button
-                data-testid="ranking-leave-yes"
-                onClick={() => tryStartClass(rankingConfirm.target, true)}
-              >
-                Continuar
-              </Button>
-              <Button
-                variant="secondary"
-                data-testid="ranking-leave-no"
-                onClick={() => setRankingConfirm(null)}
-              >
-                Cancelar
-              </Button>
-            </div>
-          </div>
-        )}
-        {changed && (
-          <div
-            className="rounded-md border border-green-400/40 bg-green-500/10 p-3 text-sm"
-            data-testid="class-changed"
-          >
-            <p className="font-semibold">
-              {changed.name} ahora pelea en {weightClassLabel(changed.to)}
-            </p>
-            <ul className="mt-1 list-disc pl-5 text-xs">
-              <li>Su límite de pesaje pasa a {classLimitText(changed.to)}.</li>
-              <li>Los rivales nuevos se buscan en {weightClassLabel(changed.to)}.</li>
-              <li>Vuelve al plan de mantener el peso.</li>
-              {changed.openEvents > 0 && (
-                <li>
-                  {changed.openEvents === 1
-                    ? "Una pelea pendiente conserva"
-                    : `${changed.openEvents} peleas pendientes conservan`}{" "}
-                  el límite pactado.
-                </li>
-              )}
-            </ul>
-            <Link to={EVENTS_PATH} className="mt-2 inline-block text-brand-light underline">
-              Buscar eventos en la nueva categoría
-            </Link>
-          </div>
-        )}
-        {feasible.map((f) => classOption(f))}
-        {feasible.length === 0 && (
-          <p className="text-sm text-[var(--color-muted)]">
-            No hay categorías viables con su altura.
-          </p>
         )}
       </Card>
 

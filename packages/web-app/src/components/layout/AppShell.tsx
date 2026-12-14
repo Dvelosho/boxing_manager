@@ -283,11 +283,15 @@ export function AppShell() {
               {formatMoney(cash)}
             </p>
             <p
-              className="font-display text-xs tabular-nums text-amber-300"
+              className="flex items-baseline gap-1 text-xs tabular-nums text-fame"
               data-testid="header-fame"
-              title="Fama del gym"
+              title="Fama"
+              aria-label={`Fama ${formatPopularity(fame)}`}
             >
-              Fama {formatPopularity(fame)}
+              <span className="font-fame text-base italic leading-none" aria-hidden="true">
+                F
+              </span>
+              <span className="font-display">{formatPopularity(fame)}</span>
             </p>
           </div>
           <Button

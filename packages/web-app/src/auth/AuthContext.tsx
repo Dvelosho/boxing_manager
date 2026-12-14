@@ -86,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         store.addBoxer({
           name: "Sofía Vega",
           nickname: "La Relámpago",
-          weightClass: "ligero",
+          weightClass: "welter",
           fuerza: 45,
           agilidad: 50,
           vitalidad: 40,

@@ -993,7 +993,9 @@ type ManagerState = {
   /** Change the food plan and/or quality of a boxer. Pass goalKg when setting a cut/gain. */
   setNutrition: (
     id: string,
-    patch: Partial<Pick<Nutrition, "plan" | "quality" | "goalKg" | "targetClass">>,
+    patch: Partial<
+      Pick<Nutrition, "plan" | "quality" | "goalKg" | "targetClass" | "scope" | "scopeEndsOn">
+    >,
   ) => { ok: true } | { ok: false; reason: string };
   /**
    * Enroll a boxer in an Events-tab listing: weight gate, optional sensible
@@ -1851,6 +1853,23 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
                   : {}),
               }
             : {}),
+      ...(patch.scope !== undefined
+        ? {
+            scope: patch.scope,
+            ...(patch.scopeEndsOn !== undefined
+              ? { scopeEndsOn: patch.scopeEndsOn }
+              : patch.scope === "siempre"
+                ? {}
+                : boxer.nutrition.scopeEndsOn
+                  ? { scopeEndsOn: boxer.nutrition.scopeEndsOn }
+                  : {}),
+          }
+        : {
+            ...(boxer.nutrition.scope ? { scope: boxer.nutrition.scope } : {}),
+            ...(boxer.nutrition.scopeEndsOn
+              ? { scopeEndsOn: boxer.nutrition.scopeEndsOn }
+              : {}),
+          }),
     });
     const boxers = get().boxers.map((b) => (b.id === id ? { ...b, nutrition: next } : b));
     if (!commit(set, get, { boxers })) return { ok: false, reason: "Sin sesión activa" };
@@ -1891,7 +1910,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
 
     let planApplied = false;
     if (assessment?.status === "needs_plan" && assessment.recommended) {
-      const applied = get().setNutrition(boxer.id, assessment.recommended);
+      const applied = get().setNutrition(boxer.id, {
+        ...assessment.recommended,
+        scope: "hasta_pelea",
+        scopeEndsOn: date,
+      });
       if (!applied.ok) return applied;
       planApplied = true;
     }
