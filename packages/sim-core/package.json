@@ -102,6 +102,10 @@
       "types": "./dist/championships.d.ts",
       "import": "./dist/championships.js"
     },
+    "./events": {
+      "types": "./dist/events.d.ts",
+      "import": "./dist/events.js"
+    },
     "./eventWeight": {
       "types": "./dist/eventWeight.d.ts",
       "import": "./dist/eventWeight.js"

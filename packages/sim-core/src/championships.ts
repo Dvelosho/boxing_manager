@@ -12,6 +12,15 @@ import {
   type SpecialEventDef,
 } from "./career.js";
 import {
+  eventCardCopy,
+  eventConfigBlock,
+  getEventConfig,
+  listEventConfigs,
+  type EventConfig,
+  type EventFormat,
+  type TournamentInstance,
+} from "./events.js";
+import {
   assessEventWeight,
   type EventWeightAssessment,
   type EventWeightBody,
@@ -63,7 +72,27 @@ export type ChampionshipSpecial = ChampionshipsConfig["specials"][number];
 export const championshipsConfig: ChampionshipsConfig =
   ChampionshipsConfigSchema.parse(championshipsJson);
 
-export type EventListingKind = "novatos" | "ranking" | "special" | "circuit";
+export type EventListingKind =
+  | "novatos"
+  | "ranking"
+  | "special"
+  | "circuit"
+  | "tournament";
+
+export type EventListingTournament = {
+  configId: string;
+  format: EventFormat;
+  maxEntrants: number;
+  entrants: number;
+  registrationDeadline: string | null;
+  entryFee: number;
+  fightDays: number[];
+  fatigueApplies: boolean;
+  desertionPenalty: EventConfig["desertionPenalty"];
+  prizes: EventConfig["prizes"];
+  instanceId: string | null;
+  instanceStatus: TournamentInstance["status"] | null;
+};
 
 export type EventListing = {
   id: string;
@@ -80,7 +109,16 @@ export type EventListing = {
   topN?: number;
   fixedPrize?: number;
   loserPrize?: number;
+  /** Present when the listing is a configurable inscription tournament. */
+  tournament?: EventListingTournament;
 };
+
+function listingKindForConfig(config: EventConfig): EventListingKind {
+  if (config.id === championshipsConfig.novatos.id) return "novatos";
+  if (config.alwaysListed || config.lockedUntilTopN) return "special";
+  if (config.format === "single_fight") return "circuit";
+  return "tournament";
+}
 
 export type ListingBoxer = {
   id: string;
@@ -127,42 +165,23 @@ export function specialUnlock(
 }
 
 /**
- * Filtered list for a boxer: novatos + ranking + circuit specials that fit,
- * plus summer/year-end always listed (possibly locked).
+ * Filtered list for a boxer: ranking + EventConfig tournaments (inscription),
+ * including summer/year-end always listed (possibly locked). Legacy economy
+ * specials not mirrored in events.json remain as circuit rows.
  */
 export function listEventsForBoxer(
   boxer: ListingBoxer,
   field: readonly ListingBoxer[],
+  tournaments: readonly TournamentInstance[] = [],
 ): EventListing[] {
   const out: EventListing[] = [];
-  const nov = championshipsConfig.novatos;
-  const novDef = getSpecialEvent(nov.id);
-  const novOk = novatosEligible(boxer);
-  out.push({
-    id: nov.id,
-    kind: "novatos",
-    label: novDef?.label ?? "Torneo de novatos",
-    description:
-      novDef?.description ??
-      `Bracket de ${nov.bracketSize}. ${nov.daysUntilStart} días hasta el torneo (categoría ${novDef?.weightClass ?? "ligero"}); sin fatiga ni lesión hasta el final.`,
-    eventType: novDef?.eventType ?? "friendly",
-    rounds: novDef?.rounds ?? 3,
-    eligible: novOk,
-    locked: !novOk,
-    lockReason: novOk
-      ? null
-      : `Solo novatos (popularidad ≤ ${nov.maxPopularity})`,
-    specialEventId: nov.id,
-    ...(novDef?.fixedPrize !== undefined ? { fixedPrize: novDef.fixedPrize } : {}),
-    ...(novDef?.loserPrize !== undefined ? { loserPrize: novDef.loserPrize } : {}),
-  });
 
   out.push({
     id: "ranking_peso",
     kind: "ranking",
     label: "Ranking de peso",
     description:
-      "Inscripción con pelea semanal. El día siguiente a la pelea queda libre. Las peleas mejoran los skills usados.",
+      "Inscripción con pelea semanal en fecha fija. El día siguiente a la pelea queda libre. Las peleas mejoran los skills usados.",
     eventType: "ranking",
     rounds: 5,
     eligible: true,
@@ -170,28 +189,63 @@ export function listEventsForBoxer(
     lockReason: null,
   });
 
-  for (const special of championshipsConfig.specials) {
-    const unlock = specialUnlock(special, boxer, field);
+  const covered = new Set<string>();
+  for (const config of listEventConfigs()) {
+    covered.add(config.id);
+    const kind = listingKindForConfig(config);
+    const popBlock = eventConfigBlock(config, boxer.popularity);
+    let locked = popBlock !== null;
+    let lockReason = popBlock;
+    if (config.lockedUntilTopN && config.topN !== undefined) {
+      const rank = rankInWeightClass(boxer, field);
+      if (rank > config.topN) {
+        locked = true;
+        lockReason = `Requiere top ${config.topN} de ${boxer.weightClass} (vas ${rank}°)`;
+      }
+    }
+    const open = tournaments.find(
+      (t) => t.configId === config.id && t.status === "open",
+    );
+    const registered = open
+      ? open.entrants.filter((e) => e.status === "registered" || e.status === "active")
+          .length
+      : 0;
     out.push({
-      id: special.id,
-      kind: "special",
-      label: special.label,
-      description: special.description,
-      eventType: special.eventType,
-      rounds: special.rounds,
-      eligible: !unlock.locked,
-      locked: unlock.locked,
-      lockReason: unlock.reason,
-      specialEventId: special.id,
-      topN: special.topN,
-      fixedPrize: special.fixedPrize,
-      loserPrize: special.loserPrize,
+      id: config.id,
+      kind,
+      label: config.label,
+      description: `${config.description} ${eventCardCopy(config).closeHint}`,
+      eventType: config.eventType,
+      rounds: config.rounds,
+      eligible: !locked,
+      locked,
+      lockReason,
+      specialEventId: config.id,
+      ...(config.topN !== undefined ? { topN: config.topN } : {}),
+      fixedPrize: config.prizes.first,
+      ...(config.prizes.second !== undefined
+        ? { loserPrize: config.prizes.second }
+        : {}),
+      tournament: {
+        configId: config.id,
+        format: config.format,
+        maxEntrants: config.maxEntrants,
+        entrants: registered,
+        registrationDeadline: open?.registrationDeadline ?? null,
+        entryFee: config.entryFee,
+        fightDays: [...config.fightDays],
+        fatigueApplies: config.fatigueApplies,
+        desertionPenalty: config.desertionPenalty,
+        prizes: config.prizes,
+        instanceId: open?.id ?? null,
+        instanceStatus: open?.status ?? null,
+      },
     });
   }
 
+  // Legacy economy specials not yet migrated into events.json.
   for (const ev of listSpecialEvents()) {
-    if (ev.id === nov.id) continue;
-    if (championshipsConfig.specials.some((s) => s.id === ev.id)) continue;
+    if (covered.has(ev.id)) continue;
     if (ev.id.startsWith("tutorial_")) continue;
     const block = specialEventBlock(ev.id, boxer.popularity);
     out.push({
@@ -235,9 +289,17 @@ export function novatosWindow(enrolledOn: string): {
 }
 
 /** Default lead days for a listing kind (before tightening with the gap). */
-export function defaultEnrollmentLeadDays(kind: EventListingKind): number {
-  if (kind === "novatos") return championshipsConfig.novatos.daysUntilStart;
+export function defaultEnrollmentLeadDays(
+  kind: EventListingKind,
+  configId?: string,
+): number {
   if (kind === "ranking") return 7;
+  const config = configId ? getEventConfig(configId) : undefined;
+  if (config) {
+    const firstFight = config.fightDays[0] ?? 0;
+    return config.registrationDeadline + firstFight;
+  }
+  if (kind === "novatos") return championshipsConfig.novatos.daysUntilStart;
   return championshipsConfig.weightGate.specialMinLeadDays;
 }
 
@@ -258,7 +320,7 @@ export function enrollmentWeightLimit(
 
 /** Assess whether the boxer can make the listing's weigh-in in its lead time. */
 export function assessListingWeight(
-  listing: Pick<EventListing, "kind" | "eventType" | "specialEventId">,
+  listing: Pick<EventListing, "kind" | "eventType" | "specialEventId" | "tournament">,
   body: EventWeightBody,
   gameDate: string,
 ): EventWeightAssessment | null {
@@ -268,21 +330,35 @@ export function assessListingWeight(
     body,
     limit,
     fromDate: gameDate,
-    daysAvailable: defaultEnrollmentLeadDays(listing.kind),
+    daysAvailable: defaultEnrollmentLeadDays(
+      listing.kind,
+      listing.tournament?.configId ?? listing.specialEventId,
+    ),
   });
 }
 
 /**
- * Fight date for an enrollment. Novatos keeps its window; ranking is weekly;
- * specials/circuit use today when already on weight, else enough lead for the cut.
+ * Fight date for an enrollment. Ranking is weekly; inscription tournaments
+ * schedule on close (caller uses tournament matches). Other listings use
+ * weight lead or same-day when already on weight.
  */
 export function enrollmentFightDate(
   kind: EventListingKind,
   gameDate: string,
   assessment: EventWeightAssessment | null,
+  configId?: string,
 ): string {
-  if (kind === "novatos") return novatosWindow(gameDate).startsOn;
   if (kind === "ranking") return nextRankingFightDate(gameDate);
+  const config = configId ? getEventConfig(configId) : undefined;
+  if (config) {
+    // Plan weight cuts against the deadline close (cupo may close earlier;
+    // weigh-in still enforces the real fight date).
+    return addDays(
+      gameDate,
+      config.registrationDeadline + (config.fightDays[0] ?? 0),
+    );
+  }
+  if (kind === "novatos") return novatosWindow(gameDate).startsOn;
   if (!assessment || (assessment.status === "ok" && (assessment.daysNeeded ?? 0) <= 0)) {
     return gameDate;
   }

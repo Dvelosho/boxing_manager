@@ -19,6 +19,7 @@ import type {
   TrainingSession,
 } from "@boxing-manager/sim-core/training";
 import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
+import type { TournamentInstance } from "@boxing-manager/sim-core/events";
 import type { BoxerFaceSpec } from "./boxerFaces";
 
 /** 3-layer gym logo (silhouette / upload + size/color; layers 2–3 also transform). */
@@ -312,6 +313,10 @@ export type ManagerEvent = {
   rivalId: string;
   /** Special event id from sim-core data/economy.json (fixed prize). */
   specialEventId?: string;
+  /** Inscription tournament instance this card belongs to. */
+  tournamentId?: string;
+  /** Match id inside the tournament bracket / league. */
+  tournamentMatchId?: string;
   status: EventStatus;
   /** Weight class limit of the event; none means open weight. */
   weightLimit?: WeightLimit;
@@ -386,6 +391,11 @@ export type ManagerSnapshot = {
    * treated as inactive.
    */
   tutorial?: TutorialState;
+  /**
+   * Inscription tournaments (EventConfig instances). Missing in older saves:
+   * treated as [].
+   */
+  tournaments?: TournamentInstance[];
   /**
    * Player real-world IANA timezone for daily training mails. Captured from
    * the browser and/or country+city at gym create. Missing in older saves.
