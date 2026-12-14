@@ -179,7 +179,9 @@ describe("migración de saldos por boxeador", () => {
     expect(a).not.toHaveProperty("money");
     expect(a.popularity).toBe(18);
     expect(a.wins).toBe(3);
-    expect(boxerNow("rival-el-martillo")).not.toHaveProperty("money");
+    // Legacy default rival remaps onto the circuit set.
+    expect(boxerNow("rival-el-martillo")).toBeUndefined();
+    expect(boxerNow("rival-relampago")).not.toHaveProperty("money");
   });
 
   it("recargar no vuelve a migrar ni duplica la caja", () => {

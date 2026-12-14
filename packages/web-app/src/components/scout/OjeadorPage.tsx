@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { boxerSlots } from "@boxing-manager/sim-core/gym";
+import { PLAYABLE_WEIGHT_CLASS } from "@boxing-manager/sim-core/playableWeight";
 import {
   bestQualityOf,
   canFreeSearch,
-  isFreeSearchDay,
+  freeSearchesRemaining,
   listScouts,
   openReports,
   qualityLabel,
   scoutUnlocked,
   scoutingConfig,
 } from "@boxing-manager/sim-core/scouting";
-import { weightClassOptions } from "../../data/bodyLabels";
 import { formatMoney } from "../../data/economyLabels";
 import {
   daysText,
@@ -27,9 +27,6 @@ import { mailPath } from "../../data/mailLabels";
 import { useRosterSize } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
-import { QualityCapCard } from "./QualityCapCard";
-
-const ANY = "";
 
 export function OjeadorPage() {
   const gymState = useManagerStore((s) => s.gymState);
@@ -40,19 +37,19 @@ export function OjeadorPage() {
   const rosterSize = useRosterSize();
   const hireScout = useManagerStore((s) => s.hireScout);
   const freeScoutSearch = useManagerStore((s) => s.freeScoutSearch);
-  const [target, setTarget] = useState(ANY);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   const scouts = listScouts();
   const full = scouting.missions.length >= scoutingConfig.maxActive;
   const waiting = openReports(mailbox, gymId);
   const slots = boxerSlots(gymState);
-  const freeDay = isFreeSearchDay(gameDate);
+  const freeLeft = freeSearchesRemaining(scouting, gameDate);
   const freeOk = canFreeSearch(scouting, gameDate);
   const rosterFull = rosterSize >= slots;
+  const freePerWeek = scoutingConfig.freeSearch.perWeek;
 
   function send(scoutId: string) {
-    const res = hireScout({ scoutId, weightClass: target === ANY ? null : target });
+    const res = hireScout({ scoutId, weightClass: PLAYABLE_WEIGHT_CLASS });
     setNotice(
       res.ok
         ? {
@@ -105,26 +102,29 @@ export function OjeadorPage() {
         </p>
       )}
 
-      <QualityCapCard popularity={gymState.popularity} />
-
       <section
         className="rounded-md border border-white/10 bg-white/5 p-3"
-        data-testid="scout-free-sunday"
+        data-testid="scout-free-search"
       >
-        <h2 className="font-display text-lg">Búsqueda gratis (domingo)</h2>
+        <h2 className="font-display text-lg">Búsqueda gratis</h2>
         <p className="mt-1 text-xs text-[var(--color-muted)]">
-          1× por domingo, sin espera de informe. Prospectos
-          jóvenes con rasgos especiales (leyenda = la más rara: moves únicos y
-          bonus de entrenamiento).
+          {freePerWeek} búsquedas gratis por semana de juego, utilizables cualquier día. Se reinician
+          los domingos. Prospectos jóvenes con rasgos especiales (leyenda = la más rara: moves únicos
+          y bonus de entrenamiento).
+        </p>
+        <p className="mt-2 text-sm" data-testid="scout-free-remaining">
+          Te quedan{" "}
+          <span className="font-semibold">
+            {freeLeft} de {freePerWeek}
+          </span>{" "}
+          esta semana.
         </p>
         <Button
           className="mt-2 w-full"
           disabled={!freeOk}
-          data-testid="scout-free-search"
+          data-testid="scout-free-search-btn"
           onClick={() => {
-            const res = freeScoutSearch({
-              weightClass: target === ANY ? null : target,
-            });
+            const res = freeScoutSearch({ weightClass: PLAYABLE_WEIGHT_CLASS });
             setNotice(
               res.ok
                 ? {
@@ -135,11 +135,7 @@ export function OjeadorPage() {
             );
           }}
         >
-          {freeDay
-            ? freeOk
-              ? "Buscar hoy (gratis)"
-              : "Ya usada este domingo"
-            : "Solo disponible el domingo"}
+          {freeOk ? "Buscar (gratis)" : "Sin búsquedas gratis esta semana"}
         </Button>
       </section>
 
@@ -196,23 +192,6 @@ export function OjeadorPage() {
 
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-lg">Contratar una búsqueda</h2>
-        <label className="flex flex-col gap-1.5 text-sm" htmlFor="scout-class">
-          Categoría que buscas
-          <select
-            id="scout-class"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3 py-2"
-            data-testid="scout-class"
-          >
-            <option value={ANY}>Cualquiera</option>
-            {weightClassOptions().map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
         {full && (
           <p className="text-xs text-brand-light" data-testid="scout-busy">
             {scoutingConfig.maxActive === 1

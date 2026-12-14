@@ -129,10 +129,10 @@ describe("aplicar un cue al estado actual", () => {
   });
 });
 
-describe("combo: secuencia de golpes sin flash", () => {
+describe("combo: anuncio sin inventar golpes", () => {
   const frames = (a: FighterAnim) => ANIM_STATES[a].frames;
 
-  it("eventCues arma la cola de golpes del combo sin flash", () => {
+  it("eventCues del anuncio no preproduce la cola planificada", () => {
     const cues = eventCues({
       type: "combo",
       target: "fighter1",
@@ -144,15 +144,14 @@ describe("combo: secuencia de golpes sin flash", () => {
       },
     });
     expect(cues.a).toMatchObject({
-      anim: "jab",
-      queue: ["cross", "hook"],
+      anim: "idle",
       flash: false,
     });
+    expect(cues.a.queue).toBeUndefined();
     expect(cues.b.anim).toBeUndefined();
-    expect(cues.a.flash).toBe(false);
   });
 
-  it("advanceAnim reproduce jab → cross → hook y luego idle", () => {
+  it("advanceAnim aún puede reproducir jab → cross → hook desde punch_*", () => {
     let s = applyCue(createAnimState("idle"), "jab", frames, null, ["cross", "hook"]);
     expect(s.anim).toBe("jab");
     s = tickAnim(s, animDurationMs("jab", s.frames));

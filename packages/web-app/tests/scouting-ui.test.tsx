@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { getScout, scoutingConfig } from "@boxing-manager/sim-core/scouting";
+import { getScout } from "@boxing-manager/sim-core/scouting";
 import type { ScoutMail } from "@boxing-manager/sim-core/mail";
 import { AppShell } from "../src/components/layout/AppShell";
 import { BoxersPage } from "../src/components/boxers/BoxersPage";
@@ -116,7 +116,8 @@ describe("pantalla del ojeador", () => {
   it("enviar cobra la tarifa y deja la búsqueda en marcha", async () => {
     const user = userEvent.setup();
     renderAt("/ojeador");
-    await user.selectOptions(screen.getByTestId("scout-class"), "welter");
+    expect(screen.queryByTestId("scout-class")).toBeNull();
+    expect(screen.queryByTestId("scout-cap")).toBeNull();
     await user.click(screen.getByTestId("scout-send-barrio"));
     expect(screen.getByTestId("scout-notice")).toHaveTextContent(/Vuelve el/);
     expect(screen.getByTestId("scout-cash")).toHaveTextContent("$4.850");
@@ -124,6 +125,16 @@ describe("pantalla del ojeador", () => {
     expect(mission).toHaveTextContent(/Welter/);
     expect(mission).toHaveTextContent(/Vuelve en 3 días/);
     expect(store().scouting.missions[0]!.weightClass).toBe("welter");
+  });
+
+  it("muestra búsquedas gratis restantes y permite usarlas cualquier día", async () => {
+    const user = userEvent.setup();
+    // START is 2026-03-02 (lunes); free searches no longer require domingo.
+    renderAt("/ojeador");
+    expect(screen.getByTestId("scout-free-remaining")).toHaveTextContent(/3 de 3/);
+    await user.click(screen.getByTestId("scout-free-search-btn"));
+    expect(screen.getByTestId("scout-notice")).toHaveTextContent(/informe llegó al Correo/);
+    expect(screen.getByTestId("scout-free-remaining")).toHaveTextContent(/2 de 3/);
   });
 
   it("sin dinero no deja enviar y dice cuánto falta", () => {
@@ -186,53 +197,11 @@ describe("pantalla del ojeador", () => {
   });
 });
 
-describe("techo de calidad por fama del gym", () => {
-  const tiers = scoutingConfig.qualityCap;
-
-  it("con poca fama muestra la calidad máxima de hoy y cuánta fama falta para la siguiente", () => {
-    seed(5000, 5);
-    renderAt("/ojeador");
-    const current = screen.getByTestId("scout-cap-current");
-    expect(current).toHaveTextContent("Normal");
-    expect(current).toHaveTextContent(`stats hasta ${tiers[0]!.maxStatTotal}`);
-    const next = screen.getByTestId("scout-cap-next");
-    expect(next).toHaveTextContent(`Destacado · stats hasta ${tiers[1]!.maxStatTotal}`);
-    expect(next).toHaveTextContent(`fama ${tiers[1]!.popularity}`);
-    expect(screen.getByTestId("scout-cap-missing")).toHaveTextContent(`Te faltan ${tiers[1]!.popularity - 5} de fama`);
-    expect(within(next).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "5");
-    expect(screen.getByTestId("scout-cap-tier-0")).toHaveAttribute("data-state", "actual");
-    expect(screen.getByTestId(`scout-cap-tier-${tiers.at(-1)!.popularity}`)).toHaveAttribute("data-state", "bloqueado");
-    expect(screen.getByTestId(`scout-cap-tier-${tiers.at(-1)!.popularity}`)).toHaveTextContent(
-      `Fama ${tiers.at(-1)!.popularity}`,
-    );
-  });
-
-  it("con fama intermedia abre la joya parcial y muestra los decimales que faltan", () => {
-    const joya = tiers.find((t) => t.quality === "joya")!;
-    const after = tiers[tiers.indexOf(joya) + 1]!;
-    seed(5000, joya.popularity + 2.5);
-    renderAt("/ojeador");
-    expect(screen.getByTestId("scout-fame")).toHaveTextContent(String(joya.popularity + 2.5).replace(".", ","));
-    expect(screen.getByTestId("scout-cap-current")).toHaveTextContent(`Joya · stats hasta ${joya.maxStatTotal}`);
-    expect(screen.getByTestId("scout-cap-missing")).toHaveTextContent(
-      `Te faltan ${String(after.popularity - joya.popularity - 2.5).replace(".", ",")} de fama`,
-    );
-    expect(screen.getByTestId(`scout-cap-tier-${joya.popularity}`)).toHaveAttribute("data-state", "actual");
-    expect(screen.getByTestId("scout-cap-tier-0")).toHaveAttribute("data-state", "abierto");
-  });
-
-  it("con la fama máxima dice que ya abre los mejores prospectos", () => {
-    seed(5000, 100);
-    renderAt("/ojeador");
-    expect(screen.getByTestId("scout-cap-current")).toHaveTextContent(`Joya · stats hasta ${tiers.at(-1)!.maxStatTotal}`);
-    expect(screen.getByTestId("scout-cap-next")).toHaveTextContent(/ya abre los mejores prospectos/);
-    expect(screen.queryByTestId("scout-cap-missing")).toBeNull();
-    expect(screen.getByTestId("scout-cap")).toHaveTextContent(/los mejores talentos quieren firmar/);
-  });
-
+describe("mejor prospecto por ojeador según fama", () => {
   it("cada ojeador dice el mejor prospecto que puede traer con la fama de hoy", () => {
     seed(5000, 5);
     const first = renderAt("/ojeador");
+    expect(screen.queryByTestId("scout-cap")).toBeNull();
     expect(screen.getByTestId("scout-best-barrio")).toHaveTextContent("Normal");
     expect(screen.queryByTestId("scout-best-internacional")).toBeNull();
     first.unmount();
@@ -267,7 +236,7 @@ describe("informe del ojeador en el Correo", () => {
     expect(screen.getByTestId("scout-description")).toHaveTextContent(mail.report.description);
     expect(screen.getByTestId("range-fuerza-text")).toHaveTextContent(`${ranges.fuerza[0]}–${ranges.fuerza[1]}`);
     expect(screen.getByTestId("range-habilidad-text")).toBeInTheDocument();
-    expect(screen.getByTestId("prospect-class")).toHaveTextContent("Ligero");
+    expect(screen.getByTestId("prospect-class")).toHaveTextContent("Welter");
     expect(screen.getByTestId("prospect-hidden")).toBeInTheDocument();
     const page = screen.getByTestId("mail-detail");
     expect(page).not.toHaveTextContent(p.name);

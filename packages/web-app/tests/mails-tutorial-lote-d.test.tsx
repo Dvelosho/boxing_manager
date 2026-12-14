@@ -89,11 +89,11 @@ function renderMail(id: string) {
 describe("Lote D — mails tutorial pelea", () => {
   beforeEach(() => seedGym());
 
-  it("peleas tutorial envían informe técnico pelea y no comisión fight_report", () => {
+  it("peleas tutorial no envían informe pelea ni comisión fight_report", () => {
     const boxer = runToTrainPhase();
-    const afterFight1 = store().mailbox.items.filter((m) => m.kind === "pelea");
-    expect(afterFight1).toHaveLength(1);
-    expect(afterFight1[0]?.sender).toMatch(/Corner técnico/i);
+    expect(
+      store().mailbox.items.filter((m) => m.kind === "pelea"),
+    ).toHaveLength(0);
     expect(
       store().mailbox.items.some(
         (m) => m.kind === "tutorial" && m.payload.variant === "fight_report",
@@ -112,8 +112,9 @@ describe("Lote D — mails tutorial pelea", () => {
       finishedAt: new Date().toISOString(),
     });
 
-    const peleaMails = store().mailbox.items.filter((m) => m.kind === "pelea");
-    expect(peleaMails).toHaveLength(2);
+    expect(
+      store().mailbox.items.filter((m) => m.kind === "pelea"),
+    ).toHaveLength(0);
     expect(
       store().mailbox.items.some(
         (m) => m.kind === "tutorial" && m.payload.variant === "fight_report",

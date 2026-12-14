@@ -251,7 +251,8 @@
     }
   ],
   "freeSearch": {
-    "weekday": 0,
+    "perWeek": 3,
+    "resetWeekday": 0,
     "legendMinStrongTraits": 3,
     "trainMovesBonus": 0.05
   },

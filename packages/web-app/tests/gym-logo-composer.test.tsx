@@ -124,11 +124,11 @@ describe("GymLogoComposer", () => {
     );
     await user.click(screen.getByTestId("gym-logo-carousel-3-next"));
     expect(screen.getByTestId("gym-logo-carousel-3-name")).toHaveTextContent(
-      "Cinturón",
+      "Guantes",
     );
     const last = spy.mock.calls.at(-1)![0] as GymLogoSpec;
     expect(last.layers[1]!.sourceId).toBe("star");
-    expect(last.layers[2]!.sourceId).toBe("belt");
+    expect(last.layers[2]!.sourceId).toBe("gloves");
     // No hay rejilla grande de botones por figura.
     expect(screen.queryByRole("button", { name: /^Laurel$/i })).toBeNull();
   });

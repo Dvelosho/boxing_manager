@@ -44,6 +44,23 @@ import {
   type EventListing,
 } from "@boxing-manager/sim-core/championships";
 import {
+  applyMatchResult,
+  closeRegistration,
+  createTournamentInstance,
+  desertEntrant,
+  getEventConfig,
+  isInsideEventFatigueShield,
+  migrateTournaments,
+  openInstanceForConfig,
+  registerEntrant,
+  shouldCloseRegistration,
+  type TournamentInstance,
+} from "@boxing-manager/sim-core/events";
+import {
+  circuitNpcPool,
+  playerLevelScore,
+} from "../data/tournaments";
+import {
   generateRivalBatch,
   rivalsConfig,
   type GeneratedRival,
@@ -109,8 +126,8 @@ import {
   advanceOffice,
   answerOffer as answerOfferIn,
   emptyMailbox,
-  fightMail,
   markRead,
+  stripFightReportMails,
   marketingMail,
   offerMail,
   openOffers,
@@ -142,9 +159,11 @@ import {
 import {
   buildTutorialInfoMail,
   buildTutorialInviteMail,
+  completeTutorialState,
   emptyTutorialState,
   fightIndexOfEvent,
   isTutorialEvent,
+  markRestCadenceTipShown,
   normalizeTutorialState,
   remainingBasicMoves,
   tournamentBonusAmount,
@@ -155,12 +174,10 @@ import {
 import {
   applyTutorialSkillGains,
   clearTutorialCombos,
-  defaultRivalStyleForTutorial,
   grantTutorialCombos,
-  makeTutorialRival,
+  pickTutorialRivalId,
   rivalStyleWeakTo,
   specialIds,
-  tutorialWeightClass,
 } from "../data/tutorialFlow";
 import {
   cancelContract as cancelSponsorContract,
@@ -219,7 +236,6 @@ import {
   trainMailBodyLines,
   trainedDayEntry,
 } from "../data/dayReports";
-import { fightReportPayload } from "../data/fightReportMail";
 import { withRivalNames } from "../data/fightHistory";
 import {
   canFlushDailyTrainMail,
@@ -230,7 +246,13 @@ import {
   trainBoxerReportFromDayLog,
   type PendingTrainMail,
 } from "../data/playerTimezone";
-import { rivalDefaultPopularity, seedRivals } from "../data/rivals";
+import {
+  enrichCircuitRival,
+  mapLegacyRivalId,
+  rivalDefaultPopularity,
+  seedRivals,
+  shouldDropLegacyRivalBoxer,
+} from "../data/rivals";
 import { normalizeGymLogo } from "../data/gymLogo";
 import { normalizeGymLocation } from "../data/gymLocations";
 import type {
@@ -274,12 +296,14 @@ function normalizeBoxer(
 ): ManagerBoxer {
   const popularity =
     b.popularity ?? (b.isRival ? rivalDefaultPopularity(b.id) : undefined);
-  return settleWeight(
-    withTrainingDefaults(
-      { ...b, ...(popularity !== undefined ? { popularity } : {}) },
+  return enrichCircuitRival(
+    settleWeight(
+      withTrainingDefaults(
+        { ...b, ...(popularity !== undefined ? { popularity } : {}) },
+        gameDate,
+      ),
       gameDate,
     ),
-    gameDate,
   );
 }
 
@@ -323,6 +347,7 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     scouting: emptyScouting(),
     story: emptyStoryState(),
     tutorial: emptyTutorialState(),
+    tournaments: [],
     playerTimezone: resolvePlayerTimezone({
       browserTz: detectBrowserTimezone(),
     }),
@@ -552,6 +577,20 @@ function withAlertMail(
 }
 
 /**
+ * Existing saves that already accepted the first sponsor while still on
+ * sponsor_mail must unlock the rest of the game.
+ */
+function unstickTutorial(tutorial: TutorialState, mailbox: Mailbox): TutorialState {
+  if (tutorial.status !== "active" || tutorial.phase !== "sponsor_mail") {
+    return tutorial;
+  }
+  const accepted = mailbox.items.some(
+    (m) => m.kind === "oferta" && m.status === "aceptada",
+  );
+  return accepted ? completeTutorialState(tutorial) : tutorial;
+}
+
+/**
  * Sponsorship and mail for a save made before them: the boxers' contracts
  * become the gym's, past weekly reports arrive as read mail and the gym gets
  * its first offer.
@@ -757,11 +796,25 @@ function loadSnapshot(uid: string): ManagerSnapshot {
     const parsed = JSON.parse(raw) as ManagerSnapshot;
     if (parsed.version !== 1 || parsed.uid !== uid) return emptySnapshot(uid);
     const gameDate = parsed.gameDate ?? todayIso();
-    // Ensure rivals always present (idempotent).
-    const existingIds = new Set(parsed.boxers.map((b) => b.id));
+    // Remap old default / tutorial rival ids onto the circuit set.
+    const remappedEvents = (parsed.events ?? []).map((e) => ({
+      ...e,
+      rivalId: mapLegacyRivalId(e.rivalId),
+    }));
+    const remappedTutorial = parsed.tutorial
+      ? {
+          ...parsed.tutorial,
+          rivalIds: (parsed.tutorial.rivalIds ?? []).map(mapLegacyRivalId),
+        }
+      : parsed.tutorial;
+    const withoutLegacy = (parsed.boxers ?? []).filter(
+      (b) => !shouldDropLegacyRivalBoxer(b),
+    );
+    // Ensure circuit rivals always present (idempotent).
+    const existingIds = new Set(withoutLegacy.map((b) => b.id));
     const missing = seedRivals(gameDate).filter((r) => !existingIds.has(r.id));
     const boxers =
-      missing.length > 0 ? [...parsed.boxers, ...missing] : parsed.boxers;
+      missing.length > 0 ? [...withoutLegacy, ...missing] : withoutLegacy;
     // Drop duplicate rival seeds if somehow duplicated.
     const seen = new Set<string>();
     const deduped = boxers.filter((b) => {
@@ -797,12 +850,22 @@ function loadSnapshot(uid: string): ManagerSnapshot {
       gym,
       gymState,
       boxers: normalized,
-      events: withRivalNames(parsed.events ?? [], normalized),
+      events: withRivalNames(remappedEvents, normalized),
       scouting: normalizeScouting(parsed.scouting, gymState.popularity),
       sponsorship: office.sponsorship,
-      mailbox: withAlertMail(office.mailbox, gymId, gymState, normalized, gameDate),
+      mailbox: withAlertMail(
+        stripFightReportMails(office.mailbox),
+        gymId,
+        gymState,
+        normalized,
+        gameDate,
+      ),
       story: normalizeStoryState(parsed.story),
-      tutorial: normalizeTutorialState(parsed.tutorial),
+      tutorial: unstickTutorial(
+        normalizeTutorialState(remappedTutorial),
+        office.mailbox,
+      ),
+      tournaments: migrateTournaments(parsed.tournaments),
     };
   } catch {
     return emptySnapshot(uid);
@@ -825,6 +888,106 @@ function newId(prefix: string): string {
     globalThis.crypto?.randomUUID?.() ??
     `${Date.now().toString(36)}-${Math.random().toString(16).slice(2)}`;
   return `${prefix}-${uuid}`;
+}
+
+/**
+ * Close an open tournament: fill NPCs, build bracket, and create ManagerEvent
+ * cards for every scheduled match that involves a player boxer (player side
+ * is always `boxerId`).
+ */
+function materializeTournamentClose(input: {
+  tournament: TournamentInstance;
+  config: NonNullable<ReturnType<typeof getEventConfig>>;
+  closedOn: string;
+  boxers: readonly ManagerBoxer[];
+  gameDate: string;
+  gameTime: string;
+}): { tournament: TournamentInstance; events: ManagerEvent[] } {
+  const playerIds = new Set(
+    input.boxers.filter((b) => !b.isRival).map((b) => b.id),
+  );
+  const playerScores = input.tournament.entrants
+    .filter((e) => e.status === "registered" && playerIds.has(e.boxerId))
+    .map((e) => {
+      const b = input.boxers.find((x) => x.id === e.boxerId);
+      return playerLevelScore(b ?? { id: e.boxerId, popularity: 0 });
+    });
+  const closed = closeRegistration({
+    tournament: input.tournament,
+    config: input.config,
+    closedOn: input.closedOn,
+    playerScores,
+    npcPool: circuitNpcPool(input.boxers),
+    seedKey: `${input.tournament.id}:${input.closedOn}`,
+  });
+  let tournament = closed.tournament;
+  const events: ManagerEvent[] = [];
+  const matches = tournament.matches.map((m) => {
+    if (m.status !== "scheduled" || !m.boxerAId || !m.boxerBId) return m;
+    const aPlayer = playerIds.has(m.boxerAId);
+    const bPlayer = playerIds.has(m.boxerBId);
+    if (!aPlayer && !bPlayer) return m;
+    const boxerId = aPlayer ? m.boxerAId : m.boxerBId;
+    const rivalId = aPlayer ? m.boxerBId : m.boxerAId;
+    const eventId = newId("event");
+    const weightLimit = weightLimitFor({
+      eventType: input.config.eventType,
+      specialEventId: input.config.id,
+      ...(input.config.weightClass
+        ? { weightClass: input.config.weightClass }
+        : {
+            weightClass:
+              input.boxers.find((b) => b.id === boxerId)?.weightClass,
+          }),
+    });
+    const time =
+      m.date <= input.gameDate ? input.gameTime : DEFAULT_FIGHT_TIME;
+    events.push({
+      id: eventId,
+      date: m.date,
+      time,
+      eventType: input.config.eventType,
+      rounds: input.config.rounds,
+      boxerId,
+      rivalId,
+      specialEventId: input.config.id,
+      tournamentId: tournament.id,
+      tournamentMatchId: m.id,
+      ...(weightLimit ? { weightLimit } : {}),
+      status: "scheduled",
+      createdAt: new Date().toISOString(),
+    });
+    return { ...m, managerEventId: eventId };
+  });
+  tournament = { ...tournament, matches };
+  return { tournament, events };
+}
+
+/** Auto-close open tournaments whose deadline or cupo is due. */
+function closeDueTournaments(input: {
+  tournaments: TournamentInstance[];
+  boxers: readonly ManagerBoxer[];
+  gameDate: string;
+  gameTime: string;
+}): { tournaments: TournamentInstance[]; events: ManagerEvent[] } {
+  const events: ManagerEvent[] = [];
+  const tournaments = input.tournaments.map((t) => {
+    if (t.status !== "open") return t;
+    const config = getEventConfig(t.configId);
+    if (!config) return t;
+    if (!shouldCloseRegistration(t, config, input.gameDate)) return t;
+    const closed = materializeTournamentClose({
+      tournament: t,
+      config,
+      closedOn: input.gameDate,
+      boxers: input.boxers,
+      gameDate: input.gameDate,
+      gameTime: input.gameTime,
+    });
+    events.push(...closed.events);
+    return closed.tournament;
+  });
+  return { tournaments, events };
 }
 
 type ManagerState = {
@@ -857,6 +1020,8 @@ type ManagerState = {
   pendingTrainMail: PendingTrainMail | null;
   /** Skippable post-onboarding tutorial tournament. */
   tutorial: TutorialState;
+  /** Inscription tournaments (EventConfig instances). */
+  tournaments: TournamentInstance[];
   hydrated: boolean;
   loadForUid: (uid: string) => void;
   clear: () => void;
@@ -949,19 +1114,33 @@ type ManagerState = {
   /** Change the food plan and/or quality of a boxer. Pass goalKg when setting a cut/gain. */
   setNutrition: (
     id: string,
-    patch: Partial<Pick<Nutrition, "plan" | "quality" | "goalKg" | "targetClass">>,
+    patch: Partial<
+      Pick<Nutrition, "plan" | "quality" | "goalKg" | "targetClass" | "scope" | "scopeEndsOn">
+    >,
   ) => { ok: true } | { ok: false; reason: string };
   /**
    * Enroll a boxer in an Events-tab listing: weight gate, optional sensible
-   * nutrition plan, fight date, then createEvent.
+   * nutrition plan; ranking/legacy create a fight card, tournaments register
+   * into an inscription pool (fights appear when registration closes).
    */
   enrollInListing: (input: {
     listing: EventListing;
     boxerId: string;
     rivalId: string;
   }) =>
-    | { ok: true; event: ManagerEvent; notice: string; planApplied: boolean }
+    | {
+        ok: true;
+        event?: ManagerEvent;
+        notice: string;
+        planApplied: boolean;
+        tournamentId?: string;
+      }
     | { ok: false; reason: string };
+  /** Desert an open/in-progress tournament inscription (lose fee + fame). */
+  desertTournament: (
+    tournamentId: string,
+    boxerId: string,
+  ) => { ok: true; notice: string } | { ok: false; reason: string };
   /** Head for another feasible class: sets the plan and the goal weight. */
   startClassChange: (
     id: string,
@@ -1065,7 +1244,11 @@ type ManagerState = {
   answerOffer: (
     mailId: string,
     accept: boolean,
-  ) => { ok: true; contract?: SponsorContract } | { ok: false; reason: string };
+  ) =>
+    | { ok: true; contract?: SponsorContract; tutorialCompleted?: boolean }
+    | { ok: false; reason: string };
+  /** Dismiss the end-of-tutorial congratulations banner. */
+  dismissTutorialCompleteMessage: () => void;
   /** Accept or decline a popularity / roster story offer. */
   answerStoryMail: (
     mailId: string,
@@ -1100,6 +1283,8 @@ type ManagerState = {
     | { ok: false; reason: string };
   /** Player tapped the calendar T marker — completes the tutorial bubble. */
   discoverTutorialCalendar: () => { ok: true } | { ok: false; reason: string };
+  /** One-shot rest-cadence tip while programming tutorial training. */
+  markTutorialRestCadenceTipShown: () => void;
   /** Finish the forced first-sponsor tutorial step. */
   acknowledgeTutorialSponsor: () => { ok: true } | { ok: false; reason: string };
   /** Sync rival style on fight 2 when the player picks a style. */
@@ -1183,6 +1368,7 @@ function commit(
       | "scouting"
       | "story"
       | "tutorial"
+      | "tournaments"
       | "playerTimezone"
       | "lastDailyTrainMailOn"
       | "pendingTrainMail"
@@ -1204,6 +1390,7 @@ function commit(
     scouting,
     story,
     tutorial,
+    tournaments,
     playerTimezone,
     lastDailyTrainMailOn,
     pendingTrainMail,
@@ -1230,6 +1417,7 @@ function commit(
     scouting: patch.scouting ?? scouting,
     story: patch.story ?? story,
     tutorial: patch.tutorial ?? tutorial,
+    tournaments: patch.tournaments ?? tournaments,
     playerTimezone: patch.playerTimezone ?? playerTimezone,
     lastDailyTrainMailOn:
       patch.lastDailyTrainMailOn !== undefined
@@ -1265,6 +1453,7 @@ function commit(
     scouting: next.scouting,
     story: next.story,
     tutorial: next.tutorial,
+    tournaments: next.tournaments ?? [],
     playerTimezone: next.playerTimezone ?? playerTimezone,
     lastDailyTrainMailOn: next.lastDailyTrainMailOn ?? null,
     pendingTrainMail: next.pendingTrainMail ?? null,
@@ -1287,6 +1476,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   scouting: emptyScouting(),
   story: emptyStoryState(),
   tutorial: emptyTutorialState(),
+  tournaments: [],
   playerTimezone: resolvePlayerTimezone({
     browserTz: detectBrowserTimezone(),
   }),
@@ -1311,6 +1501,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     });
     const lastDailyTrainMailOn = snap.lastDailyTrainMailOn ?? null;
     const pendingTrainMail = snap.pendingTrainMail ?? null;
+    const tournaments = migrateTournaments(snap.tournaments);
     set({
       uid,
       gym: snap.gym,
@@ -1326,6 +1517,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       scouting: snap.scouting ?? emptyScouting(),
       story: normalizeStoryState(snap.story),
       tutorial: normalizeTutorialState(snap.tutorial),
+      tournaments,
       playerTimezone,
       lastDailyTrainMailOn,
       pendingTrainMail,
@@ -1339,6 +1531,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       gameTime,
       dayLog,
       trainingSchedule,
+      tournaments,
       playerTimezone,
       lastDailyTrainMailOn,
       pendingTrainMail,
@@ -1363,6 +1556,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       scouting: emptyScouting(),
       story: emptyStoryState(),
       tutorial: emptyTutorialState(),
+      tournaments: [],
       playerTimezone: resolvePlayerTimezone({
         browserTz: detectBrowserTimezone(),
       }),
@@ -1801,6 +1995,23 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
                   : {}),
               }
             : {}),
+      ...(patch.scope !== undefined
+        ? {
+            scope: patch.scope,
+            ...(patch.scopeEndsOn !== undefined
+              ? { scopeEndsOn: patch.scopeEndsOn }
+              : patch.scope === "siempre"
+                ? {}
+                : boxer.nutrition.scopeEndsOn
+                  ? { scopeEndsOn: boxer.nutrition.scopeEndsOn }
+                  : {}),
+          }
+        : {
+            ...(boxer.nutrition.scope ? { scope: boxer.nutrition.scope } : {}),
+            ...(boxer.nutrition.scopeEndsOn
+              ? { scopeEndsOn: boxer.nutrition.scopeEndsOn }
+              : {}),
+          }),
     });
     const boxers = get().boxers.map((b) => (b.id === id ? { ...b, nutrition: next } : b));
     if (!commit(set, get, { boxers })) return { ok: false, reason: "Sin sesión activa" };
@@ -1835,13 +2046,22 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (assessment?.status === "impossible") {
       return { ok: false, reason: assessment.message };
     }
-    const date = enrollmentFightDate(listing.kind, gameDate, assessment);
+    const date = enrollmentFightDate(
+      listing.kind,
+      gameDate,
+      assessment,
+      listing.tournament?.configId ?? listing.specialEventId,
+    );
     const restBlock = fightEntryBlock(boxer, get().events, get().tutorial, gameDate, date);
     if (restBlock) return { ok: false, reason: restBlock };
 
     let planApplied = false;
     if (assessment?.status === "needs_plan" && assessment.recommended) {
-      const applied = get().setNutrition(boxer.id, assessment.recommended);
+      const applied = get().setNutrition(boxer.id, {
+        ...assessment.recommended,
+        scope: "hasta_pelea",
+        scopeEndsOn: date,
+      });
       if (!applied.ok) return applied;
       planApplied = true;
     }
@@ -1873,6 +2093,94 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       }
     }
 
+    const planNote = planApplied
+      ? ` Plan de nutrición aplicado para llegar a ${assessment?.targetKg?.toFixed(1).replace(".", ",") ?? "?"} kg.`
+      : "";
+
+    // Inscription tournaments: pay fee, join pool; fights appear on close.
+    const config =
+      listing.tournament
+        ? getEventConfig(listing.tournament.configId)
+        : listing.specialEventId
+          ? getEventConfig(listing.specialEventId)
+          : undefined;
+    if (config && listing.kind !== "ranking") {
+      let gymState = get().gymState;
+      if (config.entryFee > 0) {
+        const spent = spendCash(gymState, {
+          kind: "compra",
+          label: `Inscripción ${config.label}`,
+          amount: config.entryFee,
+          date: gameDate,
+          boxerId: boxer.id,
+        });
+        if (!spent.ok) return { ok: false, reason: spent.reason };
+        gymState = spent.state;
+      }
+
+      let tournaments = [...get().tournaments];
+      let instance =
+        openInstanceForConfig(tournaments, config.id) ??
+        createTournamentInstance(config, gameDate, newId("tournament"));
+      if (!tournaments.some((t) => t.id === instance.id)) {
+        tournaments = [instance, ...tournaments];
+      }
+      const registered = registerEntrant(instance, config, {
+        boxerId: boxer.id,
+        gameDate,
+        feePaid: config.entryFee,
+      });
+      if (!registered.ok) return { ok: false, reason: registered.reason };
+      instance = registered.tournament;
+      tournaments = tournaments.map((t) => (t.id === instance.id ? instance : t));
+
+      let events = [...get().events];
+      let notice = `Inscrito en ${config.label}. Cupo ${instance.entrants.filter((e) => e.status === "registered" || e.status === "active").length}/${config.maxEntrants}. Fecha límite ${instance.registrationDeadline}.${planNote}`;
+
+      if (
+        registered.closed ||
+        shouldCloseRegistration(instance, config, gameDate)
+      ) {
+        const closed = materializeTournamentClose({
+          tournament: instance,
+          config,
+          closedOn: gameDate,
+          boxers: get().boxers,
+          gameTime: get().gameTime,
+          gameDate,
+        });
+        instance = closed.tournament;
+        events = [...closed.events, ...events];
+        notice = `Inscrito en ${config.label}. Inscripción cerrada: peleas fijadas en el calendario.${planNote}`;
+      }
+      tournaments = tournaments.map((t) =>
+        t.id === instance.id ? instance : t,
+      );
+
+      if (
+        !commit(set, get, {
+          gymState,
+          tournaments,
+          events,
+        })
+      ) {
+        return { ok: false, reason: "Sin sesión activa" };
+      }
+      const playerEvent = events.find(
+        (e) =>
+          e.tournamentId === instance.id &&
+          e.boxerId === boxer.id &&
+          isOpenEvent(e),
+      );
+      return {
+        ok: true,
+        notice,
+        planApplied,
+        tournamentId: instance.id,
+        ...(playerEvent ? { event: playerEvent } : {}),
+      };
+    }
+
     try {
       const event = get().createEvent({
         date,
@@ -1886,14 +2194,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           ? { weightClass: boxer.weightClass }
           : {}),
       });
-      const nov = listing.kind === "novatos" ? ` Empieza el ${date}.` : "";
-      const planNote = planApplied
-        ? ` Plan de nutrición aplicado para llegar a ${assessment?.targetKg?.toFixed(1).replace(".", ",") ?? "?"} kg.`
-        : "";
       return {
         ok: true,
         event,
-        notice: `Inscrito en ${listing.label}.${nov}${planNote}`,
+        notice: `Inscrito en ${listing.label}.${planNote}`,
         planApplied,
       };
     } catch (err) {
@@ -1902,6 +2206,57 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         reason: err instanceof Error ? err.message : "No se pudo inscribir",
       };
     }
+  },
+
+  desertTournament: (tournamentId, boxerId) => {
+    const tournament = get().tournaments.find((t) => t.id === tournamentId);
+    if (!tournament) return { ok: false, reason: "Evento no encontrado" };
+    const config = getEventConfig(tournament.configId);
+    if (!config) return { ok: false, reason: "Configuración de evento desconocida" };
+    const result = desertEntrant(tournament, config, boxerId);
+    if (!result.ok) return result;
+
+    let gymState = get().gymState;
+    if (result.extraFee > 0) {
+      const spent = spendCash(gymState, {
+        kind: "multa",
+        label: `Penalización por desertar (${config.label})`,
+        amount: result.extraFee,
+        date: get().gameDate,
+        boxerId,
+      });
+      if (!spent.ok) return { ok: false, reason: spent.reason };
+      gymState = spent.state;
+    }
+
+    const boxers = get().boxers.map((b) =>
+      b.id === boxerId
+        ? {
+            ...b,
+            popularity: clampPopularity(b.popularity - result.fameLost),
+          }
+        : b,
+    );
+    // Withdraw linked open fight cards for this boxer in the tournament.
+    const events = get().events.map((e) =>
+      e.tournamentId === tournamentId &&
+      e.boxerId === boxerId &&
+      isOpenEvent(e)
+        ? { ...e, status: "withdrawn" as const }
+        : e,
+    );
+    const tournaments = get().tournaments.map((t) =>
+      t.id === tournamentId ? result.tournament : t,
+    );
+    if (!commit(set, get, { gymState, boxers, events, tournaments })) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return {
+      ok: true,
+      notice: `Desertaste de ${config.label}. Pierdes la cuota ($${result.feeForfeited}) y ${result.fameLost} de fama${
+        result.extraFee > 0 ? `, más $${result.extraFee} de multa` : ""
+      }.`,
+    };
   },
 
   startClassChange: (id, targetClass, opts) => {
@@ -2481,12 +2836,23 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       date: toDate,
     });
 
+    // Close inscription tournaments whose deadline landed today.
+    const closedTourneys = closeDueTournaments({
+      tournaments: get().tournaments,
+      boxers: synced.boxers,
+      gameDate: toDate,
+      gameTime: DAY_START_TIME,
+    });
+    events = [...closedTourneys.events, ...events];
+    const tournaments = closedTourneys.tournaments;
+
     const due = openEventOnDate(events, toDate);
     const gameTime = due ? eventTime(due) : DAY_START_TIME;
     if (
       !commit(set, get, {
         boxers: synced.boxers,
         events,
+        tournaments,
         gameDate: toDate,
         gameTime,
         dayLog,
@@ -2631,8 +2997,19 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       const koLoss =
         result.outcome === "loss" &&
         (result.method === "ko" || result.method === "tko");
+      const tourney = event.tournamentId
+        ? get().tournaments.find((t) => t.id === event.tournamentId)
+        : undefined;
+      const tourneyCfg = tourney
+        ? getEventConfig(tourney.configId)
+        : event.specialEventId
+          ? getEventConfig(event.specialEventId)
+          : undefined;
+      const skipFatigue = isInsideEventFatigueShield(tourney, tourneyCfg);
       return {
-        ...withFightFatigue(rested, result.round ?? event.rounds, koLoss),
+        ...(skipFatigue
+          ? rested
+          : withFightFatigue(rested, result.round ?? event.rounds, koLoss)),
         lastBoutDate: fightDate,
       };
     });
@@ -2650,6 +3027,29 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         : e,
     );
     let { boxers, events } = withoutDeparted(fought, closed, week.departures);
+
+    // Advance inscription tournament bracket / league points.
+    let tournaments = get().tournaments;
+    if (event.tournamentId && event.tournamentMatchId) {
+      const tIdx = tournaments.findIndex((t) => t.id === event.tournamentId);
+      if (tIdx >= 0) {
+        const t = tournaments[tIdx]!;
+        const cfg = getEventConfig(t.configId);
+        if (cfg) {
+          const winnerId =
+            result.outcome === "win"
+              ? event.boxerId
+              : result.outcome === "loss"
+                ? event.rivalId
+                : null;
+          const next = applyMatchResult(t, cfg, event.tournamentMatchId, {
+            winnerId,
+            draw: result.outcome === "draw",
+          });
+          tournaments = tournaments.map((x, i) => (i === tIdx ? next : x));
+        }
+      }
+    }
 
     // Ranking fights: small skill bump on moves used in prep plans.
     if (event.eventType === "ranking" && event.preparation?.plansByRound) {
@@ -2708,35 +3108,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       }
     }
 
-    // Detailed fight report to correo (keeps the on-screen post-fight summary).
-    {
-      const closedEvent = closed.find((e) => e.id === id);
-      const playerName =
-        boxers.find((b) => b.id === event.boxerId)?.name ?? "Boxeador";
-      const rivalName =
-        closedEvent?.result?.rivalName ??
-        rival?.name ??
-        "Rival";
-      const payload = closedEvent
-        ? fightReportPayload(closedEvent, {
-            boxerName: playerName,
-            rivalName,
-          })
-        : null;
-      if (payload) {
-        office = {
-          ...office,
-          mailbox: addMail(office.mailbox, [
-            fightMail(
-              payload,
-              gymId,
-              freezeDate ? get().gameDate : fightDate,
-            ),
-          ]),
-        };
-      }
-    }
-
+    // Fight reports no longer go to correo; history stays on the boxer profile.
     let synced = syncStoryWorld({
       story: get().story,
       gymState,
@@ -2777,8 +3149,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       }
       const fightPrizes =
         tutorialConfig.prizes.fight1 + tutorialConfig.prizes.fight2;
-      // Lote D: tutorial fights only get the technical pelea mail (above),
-      // not Comisión de Novatos fight_report digests. Prize mail still ships.
+      // Prize mail still ships; technical pelea digests were removed.
       const prizeMail = buildTutorialInfoMail({
         gymId,
         boxerId: event.boxerId,
@@ -2809,6 +3180,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     }
     commit(set, get, {
       events,
+      tournaments,
       boxers: synced.boxers,
       gymState: synced.gymState,
       sponsorship: office.sponsorship,
@@ -2873,15 +3245,43 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       { gymLevel: get().gymState.level, boxerPopularity: boxerPop },
     );
     if (!res.ok) return res;
+    const tutorial = get().tutorial;
+    const finishTutorial =
+      accept &&
+      tutorial.status === "active" &&
+      tutorial.phase === "sponsor_mail";
     if (
       !commit(set, get, {
         sponsorship: res.office.sponsorship,
         mailbox: res.office.mailbox,
+        ...(finishTutorial
+          ? { tutorial: completeTutorialState(tutorial) }
+          : {}),
       })
     ) {
       return { ok: false, reason: "Sin sesión activa" };
     }
-    return { ok: true, ...(res.contract ? { contract: res.contract } : {}) };
+    return {
+      ok: true,
+      ...(res.contract ? { contract: res.contract } : {}),
+      ...(finishTutorial ? { tutorialCompleted: true } : {}),
+    };
+  },
+
+  dismissTutorialCompleteMessage: () => {
+    const tutorial = get().tutorial;
+    if (!tutorial.completeMessagePending) return;
+    commit(set, get, {
+      tutorial: { ...tutorial, completeMessagePending: false },
+    });
+  },
+
+  markTutorialRestCadenceTipShown: () => {
+    const tutorial = get().tutorial;
+    if (tutorial.restCadenceTipShown) return;
+    commit(set, get, {
+      tutorial: markRestCadenceTipShown(tutorial),
+    });
   },
 
   answerStoryMail: (mailId, accept) => {
@@ -2937,16 +3337,13 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const start = get().gameDate;
     const ids = specialIds();
     const key = `${get().uid ?? ""}:${gymId}`;
-    const wc = tutorialWeightClass(boxer);
     const now = new Date().toISOString();
     // Only schedule fight 1 now; fight 2 is created after training (same date).
-    const rivalSheet = makeTutorialRival({
-      key,
-      index: 1,
-      weightClass: wc,
-      player: boxer,
-    });
-    const rival = rivalToBoxer(rivalSheet, start, now);
+    const rivalId = pickTutorialRivalId({ key, index: 1 });
+    const rival = get().boxers.find((b) => b.id === rivalId && b.isRival);
+    if (!rival) {
+      return { ok: false, reason: "No hay rival de circuito disponible" };
+    }
     const special = getSpecialEvent(ids[0]!);
     const event: ManagerEvent = {
       id: newId("event"),
@@ -2993,7 +3390,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     );
     if (
       !commit(set, get, {
-        boxers: [...boxersCleared, rival],
+        boxers: boxersCleared,
         events: [event, ...get().events],
         mailbox,
         tutorial,
@@ -3135,15 +3532,15 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     );
 
     const key = `${get().uid ?? ""}:${gymId}`;
-    const wc = tutorialWeightClass(withCombos);
-    const rivalSheet = makeTutorialRival({
+    const rivalId = pickTutorialRivalId({
       key,
       index: 2,
-      weightClass: wc,
-      player: withCombos,
-      style: defaultRivalStyleForTutorial(),
+      excludeIds: tutorial.rivalIds,
     });
-    const rival = rivalToBoxer(rivalSheet, fromDate, now);
+    const rival = boxers.find((b) => b.id === rivalId && b.isRival);
+    if (!rival) {
+      return { ok: false, reason: "No hay rival de circuito disponible" };
+    }
     const ids = specialIds();
     const special = getSpecialEvent(ids[1]!);
     const event2: ManagerEvent = {
@@ -3201,7 +3598,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     });
     if (
       !commit(set, get, {
-        boxers: [...boxers, rival],
+        boxers,
         events: [event2, ...get().events],
         mailbox: addMail(get().mailbox, [trainMail]),
         tutorial: {
@@ -3282,12 +3679,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     }
     if (
       !commit(set, get, {
-        tutorial: {
-          ...tutorial,
-          status: "completed",
-          phase: "done",
-          nutritionLocked: false,
-        },
+        tutorial: completeTutorialState(tutorial),
       })
     ) {
       return { ok: false, reason: "Sin sesión activa" };

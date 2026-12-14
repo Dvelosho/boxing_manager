@@ -78,6 +78,10 @@
       "types": "./dist/body.d.ts",
       "import": "./dist/body.js"
     },
+    "./playableWeight": {
+      "types": "./dist/playableWeight.d.ts",
+      "import": "./dist/playableWeight.js"
+    },
     "./nutrition": {
       "types": "./dist/nutrition.d.ts",
       "import": "./dist/nutrition.js"
@@ -102,6 +106,10 @@
       "types": "./dist/championships.d.ts",
       "import": "./dist/championships.js"
     },
+    "./events": {
+      "types": "./dist/events.d.ts",
+      "import": "./dist/events.js"
+    },
     "./eventWeight": {
       "types": "./dist/eventWeight.d.ts",
       "import": "./dist/eventWeight.js"
@@ -109,6 +117,10 @@
     "./moveMatchups": {
       "types": "./dist/moveMatchups.d.ts",
       "import": "./dist/moveMatchups.js"
+    },
+    "./guardStyleMatchups": {
+      "types": "./dist/guardStyleMatchups.d.ts",
+      "import": "./dist/guardStyleMatchups.js"
     },
     "./storyEvents": {
       "types": "./dist/storyEvents.d.ts",

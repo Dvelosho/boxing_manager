@@ -165,7 +165,7 @@ describe("tutorial v2 post-onboarding", () => {
 
     expect(
       store().mailbox.items.filter((m) => m.kind === "pelea"),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
 
     const event2 = store().getEvent(train.nextEventId)!;
     store().finishEvent(event2.id, {
@@ -186,7 +186,7 @@ describe("tutorial v2 post-onboarding", () => {
     ).toBe(true);
     expect(
       store().mailbox.items.filter((m) => m.kind === "pelea"),
-    ).toHaveLength(2);
+    ).toHaveLength(0);
     expect(
       store().mailbox.items.some(
         (m) => m.kind === "tutorial" && m.payload.variant === "fight_report",
@@ -198,15 +198,16 @@ describe("tutorial v2 post-onboarding", () => {
     expect(store().tutorial.phase).toBe("sponsor_mail");
     expect(store().tutorial.nutritionLocked).toBe(false);
     expect(store().tutorial.calendarDiscovered).toBe(true);
-    expect(
-      store().mailbox.items.some(
-        (m) => m.kind === "oferta" && m.status === "pendiente",
-      ),
-    ).toBe(true);
+    const sponsorMail = store().mailbox.items.find(
+      (m) => m.kind === "oferta" && m.status === "pendiente",
+    );
+    expect(sponsorMail).toBeTruthy();
+    if (!sponsorMail) return;
 
-    expect(store().acknowledgeTutorialSponsor().ok).toBe(true);
+    expect(store().answerOffer(sponsorMail.id, true).ok).toBe(true);
     expect(store().tutorial.status).toBe("completed");
     expect(store().tutorial.phase).toBe("done");
+    expect(store().tutorial.completeMessagePending).toBe(true);
   });
 
   it("las peleas 1–2 del tutorial no envían ofertas de patrocinio", () => {

@@ -99,11 +99,16 @@ describe("animaciones según quién ataca", () => {
   it("cada golpe usa su animación", () => {
     expect(punchAnim("jab")).toBe("jab");
     expect(punchAnim("jab_body")).toBe("jab");
+    expect(punchAnim("jab_fuerte")).toBe("jab");
     expect(punchAnim("cross")).toBe("cross");
     expect(punchAnim("directo")).toBe("cross");
+    expect(punchAnim("cross_fuerte")).toBe("cross");
     expect(punchAnim("gancho")).toBe("hook");
+    expect(punchAnim("hook_fuerte")).toBe("hook");
     expect(punchAnim("liver_shot")).toBe("hook");
     expect(punchAnim("uppercut")).toBe("uppercut");
+    expect(punchAnim("uppercut_fuerte")).toBe("uppercut");
+    expect(punchAnim("clinch_maul")).toBe("uppercut");
     expect(punchAnim("desconocido")).toBe("jab");
   });
 });

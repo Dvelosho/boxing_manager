@@ -101,6 +101,10 @@ export function advanceAnim(
   return createAnimState(next, framesOf(next));
 }
 
+/**
+ * Explicit family overrides for catalog ids that do not follow the prefix
+ * heuristics below (aliases, style punches, clinch work).
+ */
 const PUNCH_ANIM: Record<string, FighterAnim> = {
   jab: "jab",
   jab_body: "jab",
@@ -115,21 +119,64 @@ const PUNCH_ANIM: Record<string, FighterAnim> = {
   check_hook: "hook",
   liver_shot: "hook",
   clinch_work: "uppercut",
+  clinch_control: "uppercut",
+  clinch_exit_punch: "uppercut",
+  clinch_maul: "uppercut",
   uppercut: "uppercut",
 };
 
-/** Sprite animation for a sim-core punch id. */
+/**
+ * Maps a sim-core offensive action id to the sprite family shown on canvas.
+ * Covers every catalog punch via explicit map + prefix/alias rules so the
+ * animation never invents a jab when the log says hook/cross/uppercut.
+ */
 export function punchAnim(actionId: unknown): FighterAnim {
-  return (typeof actionId === "string" && PUNCH_ANIM[actionId]) || "jab";
+  if (typeof actionId !== "string" || actionId.length === 0) return "jab";
+  const mapped = PUNCH_ANIM[actionId];
+  if (mapped) return mapped;
+  if (actionId.startsWith("jab")) return "jab";
+  if (
+    actionId.startsWith("cross") ||
+    actionId === "directo" ||
+    actionId.startsWith("overhand") ||
+    actionId.startsWith("long_guard")
+  ) {
+    return "cross";
+  }
+  if (
+    actionId.startsWith("hook") ||
+    actionId.startsWith("gancho") ||
+    actionId.includes("hook") ||
+    actionId.startsWith("liver") ||
+    actionId.startsWith("peek_")
+  ) {
+    return "hook";
+  }
+  if (actionId.startsWith("uppercut") || actionId.startsWith("clinch_")) {
+    return "uppercut";
+  }
+  return "jab";
 }
 
 /** Defensive `info` moves and footwork (see PlaybackVisual). */
 const DEFENSIVE_ANIM: Record<string, FighterAnim> = {
   esquiva: "dodge",
+  esquiva_adelante: "dodge",
+  esquiva_slip_izq: "dodge",
+  esquiva_slip_der: "dodge",
+  esquiva_counter_slip: "dodge",
+  esquiva_slip_counter_izq: "dodge",
+  esquiva_slip_counter_der: "dodge",
   guardia: "guard_up",
   clinch: "clinch",
+  clinch_break: "clinch",
+  clinch_dirty: "clinch",
   respiro: "breathe",
   juegoPies: "walk",
+  juegoPies_atras: "walk",
+  juegoPies_lateral: "walk",
+  juegoPies_angle: "walk",
+  juegoPies_circle: "walk",
 };
 
 export type FighterCue = {
@@ -239,15 +286,11 @@ export function eventCues(
       sideOfFighter(event.data?.attackerId, ids) ??
       sideOfFighter(event.target, ids);
     if (comboAttacker) {
-      const punches = Array.isArray(event.data?.punches)
-        ? (event.data.punches as unknown[])
-        : [];
-      const sequence = punches.map((id) => punchAnim(id));
-      const first = sequence[0] ?? "jab";
-      // Sequence of punches + COMBO label in the UI; no hit flash on announce.
+      // Announce only: the narrator says the combo name. Actual punches land
+      // later as punch_* events — do not preplay planned ids that may miss,
+      // block, or drop mid-combo (that invented strikes the log never shows).
       cues[comboAttacker] = {
-        anim: first,
-        queue: sequence.slice(1),
+        anim: "idle",
         flash: false,
       };
     }

@@ -7,6 +7,7 @@ import {
   fightDateForIndex,
   fightIndexOfEvent,
   isTutorialNavUnlocked,
+  markRestCadenceTipShown,
   normalizeTutorialState,
   remainingBasicMoves,
   rivalStyleWeakTo,
@@ -20,6 +21,7 @@ import {
   tutorialNavTarget,
   tutorialRouteAllowed,
   tutorialPrizeNotes,
+  tutorialRestCadenceTipPending,
   tutorialTrainingPending,
 } from "../src/index.js";
 import { getSpecialEvent } from "../src/career.js";
@@ -69,6 +71,41 @@ describe("tutorial config v2", () => {
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/combo/);
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/táctica/);
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/guardia/);
+    expect(tutorialConfig.copy.fight2PrepIntro.length).toBeLessThan(140);
+    expect(tutorialConfig.copy.completeTitle.length).toBeGreaterThan(5);
+    expect(tutorialConfig.copy.completeBody.length).toBeGreaterThan(20);
+  });
+
+  it("normalizeTutorialState desbloquea phase done atascada", () => {
+    const stuck = normalizeTutorialState({
+      ...emptyTutorialState(),
+      status: "active",
+      phase: "done",
+      nutritionLocked: true,
+    });
+    expect(stuck.status).toBe("completed");
+    expect(stuck.nutritionLocked).toBe(false);
+  });
+
+  it("tip de descanso: pendiente en train1, una sola vez y sin bloquear", () => {
+    expect(tutorialConfig.copy.restCadenceTip).toMatch(/descansa/i);
+    expect(tutorialConfig.copy.restCadenceTip).toMatch(/fatiga/i);
+    const base = {
+      ...emptyTutorialState(),
+      status: "active" as const,
+      phase: "train1" as const,
+    };
+    expect(tutorialRestCadenceTipPending(base)).toBe(true);
+    const marked = markRestCadenceTipShown(base);
+    expect(marked.restCadenceTipShown).toBe(true);
+    expect(tutorialRestCadenceTipPending(marked)).toBe(false);
+    expect(markRestCadenceTipShown(marked)).toBe(marked);
+    expect(
+      tutorialRestCadenceTipPending({
+        ...base,
+        phase: "fight2",
+      }),
+    ).toBe(false);
   });
 
   it("copy en español neutro (sin voseo)", () => {

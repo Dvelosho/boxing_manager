@@ -21,6 +21,8 @@ import {
   ROUND_PLAN_SLOT_KEYS,
   roundsForEventType,
 } from "@boxing-manager/sim-core/types";
+import type { BoxerFaceSpec } from "../data/boxerFaces";
+import type { GymLogoSpec } from "../data/gymLogo";
 import type { MovePreset } from "../data/types";
 
 export type PrepFighterCard = {
@@ -28,6 +30,15 @@ export type PrepFighterCard = {
   name: string;
   /** Placeholder until real portrait art exists. */
   imageUrl: string | null;
+  /** Layered face; missing → BoxerFacePortrait falls back via id / faceId. */
+  face?: BoxerFaceSpec | null;
+  /** Legacy whole-face id for old saves. */
+  faceId?: string | null;
+  /**
+   * Optional gym crest (rivals PR may populate). Missing is fine —
+   * prep shows the face alone.
+   */
+  gymLogo?: GymLogoSpec | null;
   fuerza: number;
   agilidad: number;
   vitalidad: number;

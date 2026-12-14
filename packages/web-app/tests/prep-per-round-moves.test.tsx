@@ -177,15 +177,13 @@ describe("prep: golpes editables por round", () => {
 });
 
 describe("tutorial pelea 1: edición por round guiada", () => {
-  it("popup con el mensaje nuevo y pasos pick → review → done", async () => {
+  it("sin popup modal; pasos pick → review → done", async () => {
     const user = userEvent.setup();
     configure(fight1Tutorial);
     render(<RoundPreparation />);
 
-    expect(screen.getByTestId("tutorial-prep-popup")).toHaveTextContent(
-      tutorialConfig.copy.fight1PrepIntro,
-    );
-    await user.click(screen.getByTestId("tutorial-prep-popup-ok"));
+    expect(screen.queryByTestId("tutorial-prep-popup")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tutorial-prep-hint")).toBeInTheDocument();
 
     const guide = () => screen.getByTestId("tutorial-round-edit-guide");
     expect(guide()).toHaveAttribute("data-step", "pick");

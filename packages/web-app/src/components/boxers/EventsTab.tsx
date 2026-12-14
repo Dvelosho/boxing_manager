@@ -5,9 +5,15 @@ import {
   listEventsForBoxer,
   type EventListing,
 } from "@boxing-manager/sim-core/championships";
+import {
+  eventCardCopy,
+  formatLabel,
+  getEventConfig,
+} from "@boxing-manager/sim-core/events";
 import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
 import { formatMoney } from "../../data/economyLabels";
 import { weightClassLabel } from "../../data/bodyLabels";
+import { pickCircuitRivalId } from "../../data/rivals";
 import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -23,7 +29,11 @@ export function EventsTab({ boxerId }: Props) {
   const rivals = useRivals();
   const gameDate = useManagerStore((s) => s.gameDate);
   const enrollInListing = useManagerStore((s) => s.enrollInListing);
-  const generateRivals = useManagerStore((s) => s.generateRivals);
+  const desertTournament = useManagerStore((s) => s.desertTournament);
+  const uid = useManagerStore((s) => s.uid);
+  const gym = useManagerStore((s) => s.gym);
+  const events = useManagerStore((s) => s.events);
+  const tournaments = useManagerStore((s) => s.tournaments);
   const [notice, setNotice] = useState<string | null>(null);
 
   const boxer = roster.find((b) => b.id === boxerId);
@@ -54,6 +64,7 @@ export function EventsTab({ boxerId }: Props) {
         draws: boxer.draws,
       },
       field,
+      tournaments,
     );
     const body = {
       heightCm: boxer.heightCm,
@@ -68,13 +79,30 @@ export function EventsTab({ boxerId }: Props) {
       const gated = applyWeightGateToListing(l, body, gameDate);
       return rest && !gated.locked ? { ...gated, locked: true, lockReason: rest } : gated;
     });
-  }, [boxer, field, gameDate]);
+  }, [boxer, field, gameDate, tournaments]);
 
   if (!boxer) {
     return (
       <p className="text-sm text-[var(--color-muted)]">
         Elige un boxeador de la plantilla.
       </p>
+    );
+  }
+
+  function enrolledInstance(listing: EventListing) {
+    const configId = listing.tournament?.configId ?? listing.specialEventId;
+    if (!configId) return null;
+    return (
+      tournaments.find(
+        (t) =>
+          t.configId === configId &&
+          (t.status === "open" || t.status === "in_progress") &&
+          t.entrants.some(
+            (e) =>
+              e.boxerId === boxerId &&
+              (e.status === "registered" || e.status === "active"),
+          ),
+      ) ?? null
     );
   }
 
@@ -85,17 +113,23 @@ export function EventsTab({ boxerId }: Props) {
       return;
     }
 
-    let rivalId = rivals.find((r) => r.weightClass === boxer!.weightClass)?.id;
-    if (!rivalId) {
-      const batch = generateRivals({
-        weightClass: boxer!.weightClass,
-        // rivals.json difficulty id for novato NPCs
-        difficulty: "facil",
-      });
-      rivalId = batch[0]?.id;
-    }
-    if (!rivalId) {
-      setNotice("No hay rival disponible. Genera rivales e inténtalo de nuevo.");
+    // Circuit / ranking set: deterministic pick; no repeats inside the same open listing
+    // window for this boxer (repeats across different events are fine).
+    const openRivalIds = events
+      .filter(
+        (e) =>
+          e.boxerId === boxerId &&
+          (e.status === "scheduled" || e.status === "prep" || e.status === "fight"),
+      )
+      .map((e) => e.rivalId);
+    const gymKey = `${uid ?? ""}:${gym?.id ?? "gym"}`;
+    const rivalId = pickCircuitRivalId({
+      key: `${gymKey}:event:${listing.id}:${boxerId}:${gameDate}`,
+      salt: openRivalIds.length,
+      excludeIds: openRivalIds,
+    });
+    if (!rivals.some((r) => r.id === rivalId)) {
+      setNotice("No hay rival disponible. Recarga la partida e inténtalo de nuevo.");
       return;
     }
 
@@ -109,7 +143,21 @@ export function EventsTab({ boxerId }: Props) {
       return;
     }
     setNotice(res.notice);
-    navigate(`/evento/${res.event.id}/prep`);
+    // Ranking / pelea inmediata → prep. Torneos con inscripción → se queda en la lista.
+    if (res.event && listing.kind === "ranking") {
+      navigate(`/evento/${res.event.id}/prep`);
+      return;
+    }
+    if (res.event && !listing.tournament) {
+      navigate(`/evento/${res.event.id}/prep`);
+    }
+  }
+
+  function desert(listing: EventListing) {
+    const inst = enrolledInstance(listing);
+    if (!inst) return;
+    const res = desertTournament(inst.id, boxerId);
+    setNotice(res.ok ? res.notice : res.reason);
   }
 
   return (
@@ -118,9 +166,9 @@ export function EventsTab({ boxerId }: Props) {
         <h2 className="font-display text-lg">Eventos y campeonatos</h2>
         <p className="mt-1 text-xs text-[var(--color-muted)]">
           Lista filtrada por aptitud de {boxer.name} (
-          {weightClassLabel(boxer.weightClass)}). Verano y fin de año siempre
-          aparecen, aunque estén bloqueados. Si no das el peso a tiempo, la
-          inscripción se bloquea con el motivo.
+          {weightClassLabel(boxer.weightClass)}). Los torneos con inscripción
+          fijan las peleas al llenarse el cupo o llegar la fecha límite. Verano
+          y fin de año siempre aparecen, aunque estén bloqueados.
         </p>
         <FightRestNote boxer={boxer} gameDate={gameDate} className="mt-2" />
       </header>
@@ -135,53 +183,113 @@ export function EventsTab({ boxerId }: Props) {
         </p>
       )}
 
-      <ul className="flex flex-col gap-2">
-        {listings.map((l) => (
-          <li
-            key={l.id}
-            className={`rounded-md border p-3 ${
-              l.locked
-                ? "border-white/10 bg-black/20 opacity-80"
-                : "border-brand/30 bg-brand/10"
-            }`}
-            data-testid={`event-listing-${l.id}`}
-            data-locked={l.locked ? "true" : "false"}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-display text-base">{l.label}</p>
-                <p className="mt-0.5 text-xs text-[var(--color-muted)]">
-                  {l.description}
-                </p>
-                {l.fixedPrize !== undefined && (
-                  <p className="mt-1 text-xs">
-                    Premio {formatMoney(l.fixedPrize)}
-                    {l.loserPrize !== undefined
-                      ? ` · perdedor ${formatMoney(l.loserPrize)}`
-                      : ""}
+      <ul className="flex flex-col gap-3">
+        {listings.map((l) => {
+          const config = getEventConfig(l.tournament?.configId ?? l.id);
+          const copy = config ? eventCardCopy(config) : null;
+          const enrolled = enrolledInstance(l);
+          const cupo =
+            l.tournament != null
+              ? `${l.tournament.entrants}/${l.tournament.maxEntrants}`
+              : null;
+          return (
+            <li
+              key={l.id}
+              className={`rounded-md border p-3 ${
+                l.locked
+                  ? "border-white/10 bg-black/20 opacity-80"
+                  : "border-brand/30 bg-brand/10"
+              }`}
+              data-testid={`event-listing-${l.id}`}
+              data-locked={l.locked ? "true" : "false"}
+              data-format={l.tournament?.format ?? l.kind}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-display text-base">{l.label}</p>
+                  <p className="mt-0.5 text-xs text-[var(--color-muted)]">
+                    {config?.description ?? l.description}
                   </p>
-                )}
-                {l.locked && l.lockReason && (
-                  <p
-                    className="mt-1 text-xs text-amber-300"
-                    data-testid={`event-lock-${l.id}`}
-                  >
-                    Bloqueado: {l.lockReason}
-                  </p>
-                )}
+                  {copy && (
+                    <ul
+                      className="mt-2 space-y-0.5 text-xs text-[var(--color-muted)]"
+                      data-testid={`event-details-${l.id}`}
+                    >
+                      <li>{copy.formatLine}</li>
+                      <li>
+                        {copy.cupoLine}
+                        {cupo ? ` · inscritos ${cupo}` : ""}
+                      </li>
+                      <li>{copy.closeHint}</li>
+                      <li>{copy.roundsLine}</li>
+                      <li>{copy.fightDaysLine}</li>
+                      <li>{copy.fatigueLine}</li>
+                      <li>{copy.desertionLine}</li>
+                      <li>{copy.feeLine}</li>
+                      <li>{copy.prizesLine}</li>
+                      {enrolled?.registrationDeadline && enrolled.status === "open" && (
+                        <li>
+                          Tu inscripción vence el {enrolled.registrationDeadline}
+                        </li>
+                      )}
+                      {enrolled?.status === "in_progress" && (
+                        <li>Inscripción cerrada — peleas en el calendario</li>
+                      )}
+                    </ul>
+                  )}
+                  {!copy && l.fixedPrize !== undefined && (
+                    <p className="mt-1 text-xs">
+                      Premio {formatMoney(l.fixedPrize)}
+                      {l.loserPrize !== undefined
+                        ? ` · perdedor ${formatMoney(l.loserPrize)}`
+                        : ""}
+                    </p>
+                  )}
+                  {l.kind === "ranking" && (
+                    <p className="mt-1 text-xs text-[var(--color-muted)]">
+                      Formato: pelea semanal de ranking (sin bracket).
+                    </p>
+                  )}
+                  {l.tournament && (
+                    <p className="mt-1 text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
+                      {formatLabel(l.tournament.format)}
+                    </p>
+                  )}
+                  {l.locked && l.lockReason && (
+                    <p
+                      className="mt-1 text-xs text-amber-300"
+                      data-testid={`event-lock-${l.id}`}
+                    >
+                      Bloqueado: {l.lockReason}
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 flex-col gap-2">
+                  {enrolled ? (
+                    <Button
+                      variant="secondary"
+                      className="text-xs"
+                      onClick={() => desert(l)}
+                      data-testid={`event-desert-${l.id}`}
+                    >
+                      Desertar
+                    </Button>
+                  ) : (
+                    <Button
+                      variant={l.locked ? "secondary" : "primary"}
+                      className="text-xs"
+                      disabled={l.locked}
+                      onClick={() => enroll(l)}
+                      data-testid={`event-enroll-${l.id}`}
+                    >
+                      {l.locked ? "Bloqueado" : "Inscribir"}
+                    </Button>
+                  )}
+                </div>
               </div>
-              <Button
-                variant={l.locked ? "secondary" : "primary"}
-                className="shrink-0 text-xs"
-                disabled={l.locked}
-                onClick={() => enroll(l)}
-                data-testid={`event-enroll-${l.id}`}
-              >
-                {l.locked ? "Bloqueado" : "Inscribir"}
-              </Button>
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

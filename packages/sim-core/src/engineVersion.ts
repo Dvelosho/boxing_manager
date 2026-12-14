@@ -15,13 +15,17 @@
  *       (replacing fixed slot1>slot2 priority); energy fallback to cheaper moves;
  *       rival AI assigns percents with tactics. Legacy plans without pct fields
  *       parse as equal share among filled slots.
+ *  - 5: catalog guard id matters — style↔guard RPS (damage taken / accuracy),
+ *       moderate passive mitigation from guards.json, and covers[] can partially
+ *       intercept without the active guardia action. Active guardBonus retuned
+ *       so DR does not stack past the old feel.
  *
  * Adding purely descriptive events (no RNG draw, no state change, such as
  * COUNTER_HIT and STAGGER) keeps outcomes and does not need a bump.
  *
  * Fights saved before this field existed carry no version and count as 1.
  */
-export const ENGINE_VERSION = 4;
+export const ENGINE_VERSION = 5;
 
 /** Version assumed for fights saved without an `engineVersion`. */
 export const LEGACY_ENGINE_VERSION = 1;

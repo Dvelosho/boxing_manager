@@ -10,10 +10,15 @@ describe("managerStore local persistence", () => {
   it("carga rivales por defecto al hidratar uid", () => {
     useManagerStore.getState().loadForUid("uid-a");
     const rivals = useManagerStore.getState().rivals();
-    expect(rivals.length).toBeGreaterThanOrEqual(2);
+    expect(rivals).toHaveLength(5);
     expect(rivals.map((r) => r.nickname)).toEqual(
-      expect.arrayContaining(["El Martillo", "La Cobra"]),
+      expect.arrayContaining(["Relámpago", "La Roca", "Esquina", "Halcón", "El Muro"]),
     );
+    for (const r of rivals) {
+      expect(r.face).toBeTruthy();
+      expect(r.gymName).toBeTruthy();
+      expect(r.gymLogo?.layers).toHaveLength(3);
+    }
   });
 
   it("un boxeador nuevo recibe los combos de sus 2 golpes iniciales", () => {

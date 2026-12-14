@@ -13,9 +13,11 @@ import {
   type FightHistoryEntry,
 } from "../../data/fightHistory";
 import { potentialLabel } from "../../data/scoutLabels";
+import { toProfile } from "../../data/boxerTraining";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
+import { TrainingSectionBody } from "../training/TrainingSections";
 import { BoxerFaceEditor } from "./BoxerFaceEditor";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
 import { FatigueMeter } from "./FatigueMeter";
@@ -210,7 +212,10 @@ export function BoxerProfilePage() {
             <p className="text-xs text-[var(--color-muted)]">«{boxer.nickname}»</p>
           )}
           <p className="mt-1 text-xs text-[var(--color-muted)]">
-            {boxer.isRival ? "Rival del circuito" : (gym?.name ?? "Tu gym")} ·{" "}
+            {boxer.isRival
+              ? (boxer.gymName ?? "Rival del circuito")
+              : (gym?.name ?? "Tu gym")}{" "}
+            ·{" "}
             {weightClassLabel(boxer.weightClass)} ·{" "}
             <span data-testid="profile-style">{styleDisplayLabel(boxer.style)}</span>
           </p>
@@ -284,6 +289,13 @@ export function BoxerProfilePage() {
           ))}
         </ul>
       </section>
+
+      {!boxer.isRival && (
+        <div className="flex flex-col gap-4" data-testid="profile-training-skills">
+          <TrainingSectionBody section="movimientos" profile={toProfile(boxer)} />
+          <TrainingSectionBody section="guardia" profile={toProfile(boxer)} />
+        </div>
+      )}
 
       {!boxer.isRival && <MovePresetsSection boxer={boxer} />}
 

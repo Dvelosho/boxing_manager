@@ -88,8 +88,8 @@ describe("slot percent utils", () => {
 });
 
 describe("DecisionEngine weighted percents", () => {
-  it("ENGINE_VERSION is 4", () => {
-    expect(ENGINE_VERSION).toBe(4);
+  it("ENGINE_VERSION is 5", () => {
+    expect(ENGINE_VERSION).toBe(5);
   });
 
   it("selects the 100% offense slot almost always", () => {

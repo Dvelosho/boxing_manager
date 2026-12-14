@@ -211,6 +211,7 @@ export { skillMultipliers, type SkillMultipliers } from "./skills.js";
 export {
   resolveGuardIntercept,
   guardCoversTarget,
+  catalogGuardMitigation,
   type PunchTarget,
   type GuardInterceptResult,
 } from "./targets.js";
@@ -379,6 +380,18 @@ export {
   type WinProbEstimate,
   type MonteCarloWinRate,
 } from "./winProbability.js";
+
+export {
+  guardStyleConfig,
+  guardVsStyleRelation,
+  guardStyleDamageTakenMult,
+  guardStyleAccuracyDelta,
+  recommendedGuardsAgainst,
+  guardStyleTip,
+  guardStyleLabel,
+  type GuardStyleRelation,
+  type GuardStyleConfig,
+} from "./guardStyleMatchups.js";
 
 // CombatDistance / PunchTarget runtime types come from distance.ts / targets.ts.
 
@@ -594,6 +607,46 @@ export {
 } from "./championships.js";
 
 export {
+  eventsFile,
+  eventsConfig,
+  registrationCloseHint,
+  listEventConfigs,
+  getEventConfig,
+  formatLabel,
+  formatExplain,
+  eventConfigBlock,
+  migrateTournaments,
+  openInstanceForConfig,
+  createTournamentInstance,
+  canRegisterBoxer,
+  registerEntrant,
+  desertEntrant,
+  resolveFightDates,
+  pickNpcFillIds,
+  generateSingleElimination,
+  generateRoundRobin,
+  generateSingleFight,
+  closeRegistration,
+  shouldCloseRegistration,
+  applyMatchResult,
+  isInsideEventFatigueShield,
+  eventCardCopy,
+  type EventFormat,
+  type EventConfig,
+  type DesertionPenalty,
+  type EventPrizes,
+  type EventsFile,
+  type TournamentEntrant,
+  type TournamentMatch,
+  type TournamentInstance,
+  type TournamentNpcCandidate,
+  type RegisterResult,
+  type DesertResult,
+  type CloseRegistrationInput,
+  type CloseRegistrationResult,
+} from "./events.js";
+
+export {
   SENSIBLE_QUALITY,
   eventTargetKg,
   sensibleEventPlan,
@@ -613,6 +666,7 @@ export {
   offerMail,
   reportMail,
   fightMail,
+  stripFightReportMails,
   trainMail,
   contractMail,
   alertMailId,
@@ -699,6 +753,7 @@ export {
   TUTORIAL_STANCES,
   emptyTutorialState,
   normalizeTutorialState,
+  completeTutorialState,
   tutorialMailId,
   buildTutorialInviteMail,
   buildTutorialInfoMail,
@@ -709,6 +764,8 @@ export {
   isTutorialEvent,
   tutorialActive,
   tutorialTrainingPending,
+  tutorialRestCadenceTipPending,
+  markRestCadenceTipShown,
   tournamentBonusAmount,
   tutorialPrizeNotes,
   remainingBasicMoves,

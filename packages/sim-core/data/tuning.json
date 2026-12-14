@@ -79,7 +79,9 @@
     },
     "guardIntercept": {
       "damageMult": 0.05,
-      "alwaysInterceptGuarding": true
+      "alwaysInterceptGuarding": true,
+      "passiveCoverMult": 0.92,
+      "catalogMitigationScale": 0.15
     },
     "invalidDistance": {
       "mode": "miss"
@@ -97,7 +99,7 @@
     },
     "mitigation": {
       "defenseCoefficient": 200,
-      "guardBonus": 0.3,
+      "guardBonus": 0.22,
       "guardCap": 0.7
     },
     "fatigue": [

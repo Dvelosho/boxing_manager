@@ -152,6 +152,17 @@ describe("radar de stats", () => {
     expect(screen.getByTestId("fight-history-empty")).toBeInTheDocument();
   });
 
+  it("muestra movimientos y guardias con el mismo formato que entrenamiento", () => {
+    const b = setup();
+    renderProfile(b.id);
+    expect(screen.getByTestId("profile-training-skills")).toBeInTheDocument();
+    expect(screen.getByTestId("training-section-body-movimientos")).toBeInTheDocument();
+    expect(screen.getByTestId("training-section-body-guardia")).toBeInTheDocument();
+    expect(screen.getByTestId("skill-node-jab")).toBeInTheDocument();
+    expect(screen.getByTestId("guard-row-alta")).toBeInTheDocument();
+    expect(screen.getByTestId("guard-row-alta")).toHaveTextContent(/\/ 100|Sin aprender/);
+  });
+
   it("no muestra el botón Editar; la ruta de edición sigue existiendo aparte", () => {
     const b = setup();
     renderProfile(b.id);
@@ -166,6 +177,7 @@ describe("radar de stats", () => {
     expect(screen.getByTestId("boxer-face-edit-modal")).toBeInTheDocument();
     expect(screen.getByTestId("boxer-face-editor")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("face-template-t-maestro"));
+    fireEvent.click(screen.getByTestId("face-part-accessory-toggle"));
     fireEvent.click(screen.getByTestId("face-option-accessory-arete"));
     fireEvent.click(screen.getByTestId("boxer-face-edit-save"));
     const saved = state().getBoxer(b.id)!.face!;

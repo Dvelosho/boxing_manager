@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import {
   availableCombos,
   getCombo,
@@ -22,6 +22,10 @@ import {
   summarizeRoundPercents,
   type SlotPctPreset,
 } from "@boxing-manager/sim-core/slotPercents";
+import {
+  guardStyleTip,
+  recommendedGuardsAgainst,
+} from "@boxing-manager/sim-core/guardStyleMatchups";
 import { estimateWinProbability } from "@boxing-manager/sim-core/winProbability";
 import type { TacticId } from "@boxing-manager/sim-core/types";
 import {
@@ -32,12 +36,19 @@ import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { actionPreview } from "@boxing-manager/sim-core/actionPreview";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
+import { BoxerFacePortrait } from "../boxers/BoxerFacePortrait";
 import { usePreparation } from "../../hooks/usePreparation";
 import {
   actionLabel,
   prepActionsByKind,
   type PrepActionOption,
 } from "../../data/prepActions";
+import {
+  findSilhouette,
+  layerPositionStyle,
+  normalizeGymLogo,
+  type GymLogoSpec,
+} from "../../data/gymLogo";
 import {
   emptyRoundPlan,
   isSlotInteractive,
@@ -141,27 +152,115 @@ function labelOf(map: Record<string, string>, id: string): string {
   return map[id] ?? id;
 }
 
-function FighterPlaceholder({
-  name,
-  side,
+/** Compact gym crest; empty / invalid logos render nothing. */
+function PrepGymLogoBadge({
+  logo,
+  testId,
 }: {
-  name: string;
-  side: "player" | "rival";
+  logo?: GymLogoSpec | null;
+  testId: string;
 }) {
+  if (!logo) return null;
+  const spec = normalizeGymLogo(logo);
+  const hasLayer = spec.layers.some((layer) => {
+    if (layer.imageUrl) return true;
+    const sil = findSilhouette(layer.sourceId);
+    return Boolean(sil && sil.paths.length > 0);
+  });
+  if (!hasLayer) return null;
   return (
     <div
-      className="flex aspect-[3/4] w-[88px] shrink-0 flex-col items-center justify-center border border-dashed border-white/25 bg-gradient-to-b from-white/10 to-black/40"
-      data-testid={`${side}-portrait`}
-      aria-label={`Imagen de ${name} (placeholder)`}
-      role="img"
+      className="absolute -bottom-1 -right-1 h-9 w-9 overflow-hidden rounded-full border border-white/30 bg-black/70 shadow"
+      data-testid={testId}
+      aria-hidden
     >
-      <span className="font-display text-2xl text-white/40" aria-hidden>
-        {side === "player" ? "TÚ" : "VS"}
-      </span>
-      <span className="mt-1 px-1 text-center text-[10px] uppercase tracking-wide text-[var(--color-muted)]">
-        Sin imagen
-      </span>
+      <div className="relative h-full w-full">
+        {spec.layers.map((layer, i) => {
+          const sil = findSilhouette(layer.sourceId);
+          const pos = layerPositionStyle(layer);
+          if (!layer.imageUrl && !(sil && sil.paths.length > 0)) return null;
+          return (
+            <div
+              key={i}
+              className="pointer-events-none absolute h-[90%] w-[90%]"
+              style={{
+                left: pos.left,
+                top: pos.top,
+                transform: pos.transform,
+              }}
+            >
+              {layer.imageUrl ? (
+                <img
+                  src={layer.imageUrl}
+                  alt=""
+                  className="h-full w-full object-contain"
+                  draggable={false}
+                />
+              ) : (
+                <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
+                  {sil!.paths.map((d, pi) => (
+                    <path key={pi} d={d} fill={layer.color || "#fff"} />
+                  ))}
+                </svg>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
+  );
+}
+
+function CollapsiblePrepSection({
+  id,
+  title,
+  summary,
+  open,
+  onToggle,
+  children,
+}: {
+  id: string;
+  title: string;
+  summary: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const panelId = `${useId()}-panel`;
+  return (
+    <section
+      className={`rounded-md border ${
+        open ? "border-brand/50 bg-white/5" : "border-white/10 bg-white/[0.03]"
+      }`}
+      data-testid={`${id}-section`}
+    >
+      <h3>
+        <button
+          type="button"
+          className="flex min-h-touch w-full items-center gap-3 px-3 text-left"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={onToggle}
+          data-testid={`${id}-toggle`}
+        >
+          <span className="font-display text-sm">{title}</span>
+          <span className="ml-auto truncate text-xs text-[var(--color-muted)]">
+            {summary}
+          </span>
+          <span
+            className={`shrink-0 text-xs transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          >
+            ▾
+          </span>
+        </button>
+      </h3>
+      {open && (
+        <div id={panelId} className="px-3 pb-3" data-testid={`${id}-panel`}>
+          {children}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -184,6 +283,7 @@ function OptionGrid({
   locked,
   lockedSuffix = "fija (tutorial)",
   testId,
+  hideLabel,
 }: {
   label: string;
   options: string[];
@@ -194,13 +294,21 @@ function OptionGrid({
   locked?: boolean;
   lockedSuffix?: string;
   testId?: string;
+  hideLabel?: boolean;
 }) {
   return (
     <div data-testid={testId}>
-      <p className="mb-2 text-xs uppercase tracking-wide text-[var(--color-muted)]">
-        {label}
-        {locked ? ` · ${lockedSuffix}` : ""}
-      </p>
+      {!hideLabel && (
+        <p className="mb-2 text-xs uppercase tracking-wide text-[var(--color-muted)]">
+          {label}
+          {locked ? ` · ${lockedSuffix}` : ""}
+        </p>
+      )}
+      {hideLabel && locked && (
+        <p className="mb-2 text-xs text-[var(--color-muted)]">
+          {lockedSuffix}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-2">
         {options.map((id) => {
           const selected = id === value;
@@ -242,7 +350,23 @@ function FighterStrip({
 }) {
   return (
     <div className="flex gap-3" data-testid={`${side}-ficha`}>
-      <FighterPlaceholder name={fighter.name} side={side} />
+      <div
+        className="relative w-[88px] shrink-0"
+        data-testid={`${side}-portrait`}
+      >
+        <BoxerFacePortrait
+          face={fighter.face}
+          faceId={fighter.faceId}
+          boxerId={fighter.id}
+          size="thumb"
+          className="mx-0 w-full"
+          testId={`${side}-face`}
+        />
+        <PrepGymLogoBadge
+          logo={fighter.gymLogo}
+          testId={`${side}-gym-logo`}
+        />
+      </div>
       <div className="min-w-0 flex-1">
         <div className="font-display text-lg leading-tight">{fighter.name}</div>
         {!hideStyle && (
@@ -383,20 +507,8 @@ export function RoundPreparation({ onConfirm }: Props) {
   const setRound = usePreparationStore((s) => s.setRound);
   const copyMovesToAllRounds = usePreparationStore((s) => s.copyMovesToAllRounds);
   const resetRoundToFirst = usePreparationStore((s) => s.resetRoundToFirst);
-  const [tipOpen, setTipOpen] = useState(false);
-
-  useEffect(() => {
-    if (!tutorial?.introHint && !tutorial?.tacticHint && !tutorial?.percentsHint) {
-      setTipOpen(false);
-      return;
-    }
-    setTipOpen(true);
-  }, [
-    tutorial?.fightIndex,
-    tutorial?.introHint,
-    tutorial?.tacticHint,
-    tutorial?.percentsHint,
-  ]);
+  const [tacticOpen, setTacticOpen] = useState(true);
+  const [guardOpen, setGuardOpen] = useState(true);
 
   const profile = createFighterProfile({
     skills: player.skills,
@@ -492,12 +604,6 @@ export function RoundPreparation({ onConfirm }: Props) {
   const comboName = plan.combo
     ? (getCombo(plan.combo)?.name ?? plan.combo)
     : null;
-  const tipBody = tutorial
-    ? (tutorial.popupBody ??
-      [tutorial.introHint, tutorial.tacticHint, tutorial.percentsHint]
-        .filter(Boolean)
-        .join(" "))
-    : "";
   const roundOwn = (r: number) => r > 1 && Boolean(customRounds[String(r)]);
   const currentOwn = roundOwn(round);
   const roundNumbers = Array.from({ length: totalRounds }, (_, i) => i + 1);
@@ -630,37 +736,73 @@ export function RoundPreparation({ onConfirm }: Props) {
           </button>
         </div>
 
-        <div className="flex flex-col gap-4">
-          <OptionGrid
-            label="Táctica"
-            options={[...TACTIC_IDS]}
-            value={
+        <div className="flex flex-col gap-2">
+          <CollapsiblePrepSection
+            id="tactic"
+            title="Táctica"
+            summary={labelOf(
+              TACTIC_LABELS,
               tutorial?.lockTactic
                 ? (tutorial.fixedTactic ?? "defensiva")
-                : (plan.tactica ?? "normal")
-            }
-            labels={TACTIC_LABELS}
-            blurbs={TACTIC_BLURBS}
-            locked={Boolean(tutorial?.lockTactic)}
-            lockedSuffix={tutorialConfig.copy.unlockLaterHint}
-            onPick={(id) =>
-              patchCurrentPlan({
-                tactica: id as TacticId,
-                postura: "orthodox",
-              })
-            }
-            testId="tactic-picker"
-          />
-          <OptionGrid
-            label="Guardia"
-            options={guardList}
-            value={plan.guardia}
-            labels={GUARD_LABELS}
-            blurbs={GUARD_BLURBS}
-            locked={Boolean(tutorial?.lockStanceGuard)}
-            onPick={(id) => patchCurrentPlan({ guardia: id })}
-            testId="guard-picker"
-          />
+                : (plan.tactica ?? "normal"),
+            )}
+            open={tacticOpen}
+            onToggle={() => setTacticOpen((v) => !v)}
+          >
+            <OptionGrid
+              label="Táctica"
+              hideLabel
+              options={[...TACTIC_IDS]}
+              value={
+                tutorial?.lockTactic
+                  ? (tutorial.fixedTactic ?? "defensiva")
+                  : (plan.tactica ?? "normal")
+              }
+              labels={TACTIC_LABELS}
+              blurbs={TACTIC_BLURBS}
+              locked={Boolean(tutorial?.lockTactic)}
+              lockedSuffix={tutorialConfig.copy.unlockLaterHint}
+              onPick={(id) =>
+                patchCurrentPlan({
+                  tactica: id as TacticId,
+                  postura: "orthodox",
+                })
+              }
+              testId="tactic-picker"
+            />
+          </CollapsiblePrepSection>
+          <CollapsiblePrepSection
+            id="guard"
+            title="Guardia"
+            summary={labelOf(GUARD_LABELS, plan.guardia)}
+            open={guardOpen}
+            onToggle={() => setGuardOpen((v) => !v)}
+          >
+            {!tutorial?.lockStanceGuard && rival.style ? (
+              <p
+                className="mb-2 text-xs text-[var(--color-muted)]"
+                data-testid="guard-style-tip"
+              >
+                {guardStyleTip(rival.style)}
+                {recommendedGuardsAgainst(rival.style).some((g) =>
+                  guardList.includes(g),
+                )
+                  ? ""
+                  : " (desbloquéala en entrenamiento si aún no la tienes)."}
+              </p>
+            ) : null}
+            <OptionGrid
+              label="Guardia"
+              hideLabel
+              options={guardList}
+              value={plan.guardia}
+              labels={GUARD_LABELS}
+              blurbs={GUARD_BLURBS}
+              locked={Boolean(tutorial?.lockStanceGuard)}
+              onPick={(id) => patchCurrentPlan({ guardia: id })}
+              testId="guard-picker"
+            />
+          </CollapsiblePrepSection>
         </div>
 
         <div className="flex flex-wrap gap-2" data-testid="preset-actions">
@@ -958,25 +1100,6 @@ export function RoundPreparation({ onConfirm }: Props) {
           Confirmar pelea
         </Button>
       </div>
-
-      {tutorial && tipBody && (
-        <Modal
-          open={tipOpen}
-          title={`Tutorial · pelea ${tutorial.fightIndex}`}
-          onClose={() => setTipOpen(false)}
-        >
-          <p className="text-sm leading-relaxed" data-testid="tutorial-prep-popup">
-            {tipBody}
-          </p>
-          <Button
-            className="mt-4 w-full"
-            onClick={() => setTipOpen(false)}
-            data-testid="tutorial-prep-popup-ok"
-          >
-            Entendido
-          </Button>
-        </Modal>
-      )}
 
       <Modal
         open={modalOpen}

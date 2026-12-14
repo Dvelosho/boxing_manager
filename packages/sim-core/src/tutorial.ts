@@ -70,6 +70,8 @@ const TutorialConfigSchema = z.object({
     prizeBody: z.string(),
     calendarDiscover: z.string(),
     sponsorMailTip: z.string(),
+    completeTitle: z.string(),
+    completeBody: z.string(),
     nutritionLocked: z.string(),
     navLocked: z.string(),
     guardStanceExplain: z.string(),
@@ -87,6 +89,7 @@ const TutorialConfigSchema = z.object({
     roundEditStepDone: z.string(),
     unlockLaterHint: z.string(),
     trainAnimPlaceholder: z.string(),
+    restCadenceTip: z.string(),
   }),
 });
 
@@ -165,6 +168,13 @@ export type TutorialState = {
    * touching the save's normal `gameDate`.
    */
   tutorialDay: number;
+  /** Show the end-of-tutorial congratulations once after completion. */
+  completeMessagePending?: boolean;
+  /**
+   * One-shot flag: rest-cadence tip already shown while programming training.
+   * Does not block the training flow.
+   */
+  restCadenceTipShown?: boolean;
 };
 
 export function emptyTutorialState(): TutorialState {
@@ -181,6 +191,8 @@ export function emptyTutorialState(): TutorialState {
     chosenMoves: [],
     calendarDiscovered: false,
     tutorialDay: 0,
+    completeMessagePending: false,
+    restCadenceTipShown: false,
   };
 }
 
@@ -200,14 +212,20 @@ export function normalizeTutorialState(
     raw.lastFinishedFight === 3
       ? raw.lastFinishedFight
       : null;
+  const phase = migratePhase(raw.phase ?? null);
+  let status = raw.status ?? "inactive";
+  // Old saves stuck with phase "done" but still "active" must unlock the UI.
+  if (status === "active" && phase === "done") {
+    status = "completed";
+  }
   return {
-    status: raw.status ?? "inactive",
-    phase: migratePhase(raw.phase ?? null),
+    status,
+    phase,
     boxerId: raw.boxerId ?? null,
     mailId: raw.mailId ?? null,
     fightIds: Array.isArray(raw.fightIds) ? raw.fightIds.filter(Boolean) : [],
     rivalIds: Array.isArray(raw.rivalIds) ? raw.rivalIds.filter(Boolean) : [],
-    nutritionLocked: Boolean(raw.nutritionLocked),
+    nutritionLocked: status === "active" ? Boolean(raw.nutritionLocked) : false,
     tournamentBonusPaid: Boolean(raw.tournamentBonusPaid),
     lastFinishedFight: last,
     chosenMoves: Array.isArray(raw.chosenMoves)
@@ -218,6 +236,19 @@ export function normalizeTutorialState(
       typeof raw.tutorialDay === "number" && raw.tutorialDay >= 0
         ? Math.floor(raw.tutorialDay)
         : 0,
+    completeMessagePending: Boolean(raw.completeMessagePending),
+    restCadenceTipShown: Boolean(raw.restCadenceTipShown),
+  };
+}
+
+/** Mark the tutorial finished and queue the congratulations banner. */
+export function completeTutorialState(tutorial: TutorialState): TutorialState {
+  return {
+    ...tutorial,
+    status: "completed",
+    phase: "done",
+    nutritionLocked: false,
+    completeMessagePending: true,
   };
 }
 
@@ -344,6 +375,26 @@ export function tutorialTrainingPending(tutorial: TutorialState): boolean {
     tutorial.status === "active" &&
     (tutorial.phase === "post_fight1" || tutorial.phase === "train1")
   );
+}
+
+/**
+ * Soft tip while the player programs training (train1 path). Shown once;
+ * never blocks navigation or confirm.
+ */
+export function tutorialRestCadenceTipPending(
+  tutorial: TutorialState,
+): boolean {
+  return (
+    tutorialTrainingPending(tutorial) && !tutorial.restCadenceTipShown
+  );
+}
+
+/** Mark the rest-cadence tip as already shown (idempotent). */
+export function markRestCadenceTipShown(
+  tutorial: TutorialState,
+): TutorialState {
+  if (tutorial.restCadenceTipShown) return tutorial;
+  return { ...tutorial, restCadenceTipShown: true };
 }
 
 export function tournamentBonusAmount(): number {

@@ -88,7 +88,9 @@
     "prizeSubject": "Premio del tutorial de novatos",
     "prizeBody": "Completaste el tutorial. Aquí va el resumen de recompensas: premios de pelea, bonus, skills y combos. Toca el calendario (marca T) para descubrirlo; el tiempo normal del juego sigue congelado hasta que termines.",
     "calendarDiscover": "Toca el día marcado con T en el calendario para descubrirlo.",
-    "sponsorMailTip": "Llegó tu primer correo de patrocinio. Ábrelo en el buzón: es el último paso del tutorial.",
+    "sponsorMailTip": "Llegó tu primer correo de patrocinio. Ábrelo y acéptalo: así termina el tutorial.",
+    "completeTitle": "Tutorial terminado",
+    "completeBody": "Bien hecho. Ya tienes el flujo básico. A partir de ahora puedes entrenar, buscar peleas, fichar y gestionar el gym a tu ritmo.",
     "nutritionLocked": "Nutrición bloqueada: más adelante.",
     "navLocked": "Eso llega más adelante en el tutorial.",
     "guardStanceExplain": "Guardia: mitiga daño según cobertura (alta protege cabeza; shell/cruzada reparten). Cuesta visión o energía.",
@@ -98,13 +100,14 @@
     "tacticRpsExplain": "Táctica por asalto (piedra-papel-tijera): ofensiva gana a normal, normal a defensiva, defensiva a ofensiva. Elige una por round.",
     "slotPercentsExplain": "Porcentajes por golpe: repartes con qué frecuencia se usa cada movimiento en el asalto (ofensivos suman 100%, defensivos otro 100%). Más % en golpes fuertes gasta más energía; puedes bajar el ritmo al round siguiente.",
     "fight1SlotsHint": "Pelea 1: 2 slots ofensivos y 1 defensivo. Combo, táctica y porcentajes visibles pero bloqueados o fijos.",
-    "fight2SlotsHint": "Pelea 2: 4 ofensivos + 2 defensivos + 1 combo. Elige táctica y porcentajes por asalto.",
+    "fight2SlotsHint": "Pelea 2: 4 golpes, 2 defensas y 1 combo. Elige táctica y % por asalto.",
     "fight1PrepIntro": "Excelente, ahora tendrás la preparación para tu primera pelea, elige los movimientos que quieres utilizar en cada round.",
-    "fight2PrepIntro": "Pelea 2: ahora puedes editar más. Usa 4 golpes ofensivos (jab, cross, gancho y uppercut) y 2 defensivos, elige un combo y, en cada round, la táctica, la guardia y el % de uso de cada golpe.",
+    "fight2PrepIntro": "Pelea 2: elige 4 golpes, 2 defensas y un combo. En cada round ajusta táctica, guardia y el % de cada golpe.",
     "roundEditStepPick": "Paso 1: elige tus golpes en el round 1. Se copian a todos los rounds.",
     "roundEditStepReview": "Paso 2: toca R2 o R3 y cambia un golpe. Ese cambio solo afecta a ese round.",
     "roundEditStepDone": "¡Bien! Ese round ya tiene su propio plan. Revisa los demás o confirma la pelea.",
     "unlockLaterHint": "se desbloquea después",
-    "trainAnimPlaceholder": "Animación de entrenamiento: próximamente."
+    "trainAnimPlaceholder": "Animación de entrenamiento: próximamente.",
+    "restCadenceTip": "Recomendación: entrena dos días y descansa uno. Descansar cada tres días ayuda a controlar la fatiga."
   }
 }

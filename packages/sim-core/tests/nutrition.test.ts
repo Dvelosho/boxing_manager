@@ -9,7 +9,9 @@ import {
   foodCostPerDay,
   normalizeNutrition,
   nutritionConfig,
+  nutritionOnDate,
   projectWeight,
+  settleNutritionScope,
   settleWeight,
   weightBounds,
   weightTrend,
@@ -305,5 +307,47 @@ describe("class changes", () => {
       false,
     );
     expect(strong.some((c) => c.id === "welter")).toBe(true);
+  });
+});
+
+describe("nutrition scope", () => {
+  it("legacy saves without scope keep working as always-on", () => {
+    const n = normalizeNutrition({ plan: "bajar", quality: "buena" });
+    expect(n.scope).toBeUndefined();
+    expect(nutritionOnDate(n, D0).plan).toBe("bajar");
+  });
+
+  it("solo hoy expires after the save day", () => {
+    const n = normalizeNutrition({
+      plan: "bajar",
+      quality: "premium",
+      scope: "hoy",
+      scopeEndsOn: D0,
+    });
+    expect(nutritionOnDate(n, D0).plan).toBe("bajar");
+    expect(nutritionOnDate(n, "2026-03-03").plan).toBe("mantener");
+    expect(settleNutritionScope(n, "2026-03-03")).toMatchObject({
+      plan: "mantener",
+      quality: "premium",
+      scope: "siempre",
+    });
+  });
+
+  it("advanceNutrition stops applying a timed plan after scopeEndsOn", () => {
+    const run = advanceNutrition({
+      body: BODY,
+      nutrition: {
+        plan: "bajar",
+        quality: "buena",
+        scope: "hoy",
+        scopeEndsOn: D0,
+      },
+      fromDate: D0,
+      days: 3,
+    });
+    // Day D0 uses bajar; later days keep weight.
+    expect(run.logs[0]!.deltaKg).toBeLessThan(0);
+    expect(run.logs.slice(1).every((l) => l.deltaKg === 0)).toBe(true);
+    expect(run.nutrition.plan).toBe("mantener");
   });
 });

@@ -7,8 +7,10 @@ import {
   type BoxerFaceSpec,
   type FacePartOption,
 } from "../../data/boxerFaces";
+import type { FaceDamageLevel } from "../../data/faceDamage";
 
 const SIZE_CLASS = {
+  xs: "w-5",
   sm: "w-12",
   thumb: "w-16",
   md: "w-[140px]",
@@ -26,6 +28,7 @@ export function BoxerFacePortrait({
   className = "",
   size = "md",
   testId = "boxer-face-portrait",
+  damage = 0,
 }: {
   face?: Partial<BoxerFaceSpec> | null;
   faceId?: string | null;
@@ -34,6 +37,8 @@ export function BoxerFacePortrait({
   className?: string;
   size?: keyof typeof SIZE_CLASS;
   testId?: string;
+  /** Post-fight bruise / cut overlays (0 = clean). */
+  damage?: FaceDamageLevel | number;
 }) {
   const uid = useId().replace(/:/g, "");
   const headClip = `face-head-${uid}`;
@@ -57,6 +62,7 @@ export function BoxerFacePortrait({
       className={`mx-auto flex aspect-square ${SIZE_CLASS[size]} items-center justify-center overflow-hidden rounded-full border border-white/20 bg-gradient-to-b from-[#3a2b4a] to-[#120d18] ${className}`}
       data-testid={testId}
       data-face-id={faceKey(spec)}
+      data-face-damage={damage > 0 ? String(damage) : undefined}
       aria-label="Cara del boxeador"
       role="img"
     >
@@ -169,8 +175,77 @@ export function BoxerFacePortrait({
         <Strokes items={parts.brows.strokes} color={browColor} />
 
         <Accessory id={parts.accessory.id} part={parts.accessory} />
+        {damage > 0 && <FaceDamageOverlays level={damage} />}
       </svg>
     </div>
+  );
+}
+
+/** Bruises, swelling, cut and black eye; opacity scales with damage level. */
+function FaceDamageOverlays({ level }: { level: number }) {
+  const t = Math.min(1, Math.max(0, level));
+  const soft = 0.25 + t * 0.55;
+  const hard = 0.35 + t * 0.55;
+  return (
+    <g data-face-layer="damage" opacity={0.95}>
+      {/* Cheek bruise */}
+      <ellipse
+        cx={68}
+        cy={58}
+        rx={7 + t * 2}
+        ry={5 + t * 1.5}
+        fill="#6b2a4a"
+        opacity={soft}
+      />
+      {/* Forehead swelling */}
+      <ellipse
+        cx={42}
+        cy={34}
+        rx={6 + t * 2}
+        ry={3.5 + t}
+        fill="#8a4a5a"
+        opacity={soft * 0.85}
+      />
+      {/* Black eye (left) */}
+      {t >= 0.35 && (
+        <g opacity={hard}>
+          <ellipse cx={40} cy={50.6} rx={6.2} ry={4.2} fill="#2a1a38" opacity={0.55} />
+          <ellipse cx={40} cy={49.2} rx={5.4} ry={2.2} fill="#5a2a6a" opacity={0.45} />
+        </g>
+      )}
+      {/* Cut on brow */}
+      {t >= 0.55 && (
+        <path
+          d="M34 44 L38 42.5 L39 44.2 L35.2 45.6 Z"
+          fill="#9a3030"
+          stroke="#5a1010"
+          strokeWidth={0.4}
+          opacity={hard}
+        />
+      )}
+      {/* Nose / lip bruise */}
+      {t >= 0.75 && (
+        <ellipse
+          cx={50}
+          cy={66}
+          rx={5}
+          ry={2.8}
+          fill="#7a3048"
+          opacity={soft}
+        />
+      )}
+      {/* Jaw swelling */}
+      {t >= 0.55 && (
+        <ellipse
+          cx={32}
+          cy={64}
+          rx={5 + t}
+          ry={4}
+          fill="#6a3a48"
+          opacity={soft * 0.7}
+        />
+      )}
+    </g>
   );
 }
 

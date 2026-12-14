@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { faceFromTemplate, faceKey } from "../src/data/boxerFaces";
+import { emptyGymLogo } from "../src/data/gymLogo";
 import { RoundPreparation } from "../src/components/preparation/RoundPreparation";
 import { usePreparationStore } from "../src/stores/preparationStore";
 
@@ -18,6 +20,8 @@ describe("RoundPreparation", () => {
     expect(screen.getByTestId("player-ficha")).toBeInTheDocument();
     expect(screen.getByTestId("rival-ficha")).toBeInTheDocument();
     expect(screen.getByTestId("player-portrait")).toBeInTheDocument();
+    expect(screen.getByTestId("player-face")).toBeInTheDocument();
+    expect(screen.getByTestId("rival-face")).toBeInTheDocument();
     expect(screen.getAllByText("Fuerza").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByTestId("round-nav")).toHaveTextContent(/Round 1/);
 
@@ -310,5 +314,85 @@ describe("RoundPreparation", () => {
     expect(plan.slot5).toBe("esquiva");
     expect(plan.combo).toBe("jab_jab");
     expect(usePreparationStore.getState().plansByRound["3"]?.slot1).toBe("jab");
+  });
+
+  it("muestra caras (con fallback) y tolera logo de gym ausente o presente", () => {
+    const face = faceFromTemplate("t-novato");
+    usePreparationStore.getState().configureMatch({
+      matchId: "faces-1",
+      eventType: "friendly",
+      rounds: 3,
+      player: {
+        id: "p-face",
+        name: "Con cara",
+        imageUrl: null,
+        face,
+        fuerza: 50,
+        agilidad: 50,
+        vitalidad: 50,
+        style: "estilista",
+        availableStyles: ["estilista"],
+        learnedStances: ["orthodox"],
+        learnedGuards: ["alta"],
+        skills: { jab: 30 },
+        combosSkill: 10,
+        learnedCombos: [],
+      },
+      rival: {
+        id: "r-face",
+        name: "Sin cara",
+        imageUrl: null,
+        gymLogo: emptyGymLogo(),
+        fuerza: 48,
+        agilidad: 48,
+        vitalidad: 48,
+        style: "fajador",
+        availableStyles: ["fajador"],
+        learnedStances: ["orthodox"],
+        learnedGuards: ["alta"],
+        skills: { jab: 30 },
+        combosSkill: 10,
+        learnedCombos: [],
+      },
+    });
+    render(<RoundPreparation />);
+    expect(screen.getByTestId("player-face")).toHaveAttribute(
+      "data-face-id",
+      faceKey(face),
+    );
+    expect(screen.getByTestId("rival-face")).toHaveAttribute("data-face-id");
+    expect(screen.getByTestId("rival-gym-logo")).toBeInTheDocument();
+    expect(screen.queryByTestId("player-gym-logo")).not.toBeInTheDocument();
+  });
+
+  it("muestra pista de guardia contra el estilo del rival", () => {
+    usePreparationStore.setState({
+      rival: {
+        ...usePreparationStore.getState().rival,
+        style: "fajador",
+      },
+    });
+    render(<RoundPreparation />);
+    const tip = screen.getByTestId("guard-style-tip");
+    expect(tip).toHaveTextContent(/fajador/i);
+    expect(tip).toHaveTextContent(/Philly Shell|cruzada/i);
+  });
+
+  it("permite minimizar Táctica y Guardia por round", async () => {
+    const user = userEvent.setup();
+    render(<RoundPreparation />);
+
+    expect(screen.getByTestId("tactic-panel")).toBeInTheDocument();
+    expect(screen.getByTestId("guard-panel")).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("tactic-toggle"));
+    expect(screen.queryByTestId("tactic-panel")).not.toBeInTheDocument();
+    expect(screen.getByTestId("guard-panel")).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("guard-toggle"));
+    expect(screen.queryByTestId("guard-panel")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("tactic-toggle"));
+    expect(screen.getByTestId("tactic-panel")).toBeInTheDocument();
   });
 });

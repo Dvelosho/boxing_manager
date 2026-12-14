@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   remainingBasicMoves,
   tutorialConfig,
+  tutorialRestCadenceTipPending,
   tutorialTrainingPending,
 } from "@boxing-manager/sim-core/tutorial";
 import {
@@ -45,6 +46,10 @@ import {
 import { formatMoney } from "../../data/economyLabels";
 import { radarStats, RADAR_MAX } from "../../data/boxerStats";
 import { dayLogItemCopy } from "../../data/dayReports";
+import {
+  trainingGapsForDate,
+  type TrainingGapBoxer,
+} from "../../data/calendarEvents";
 import {
   dayChipLabel,
   scheduledOn,
@@ -130,6 +135,13 @@ export function TrainingPage() {
   const tutorial = useManagerStore((s) => s.tutorial);
   const runTutorialTraining = useManagerStore((s) => s.runTutorialTraining);
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
+  const markTutorialRestCadenceTipShown = useManagerStore(
+    (s) => s.markTutorialRestCadenceTipShown,
+  );
+  const restCadenceTipPending = tutorialRestCadenceTipPending(tutorial);
+  const [restCadenceTipOpen, setRestCadenceTipOpen] = useState(
+    restCadenceTipPending,
+  );
   const cash = useManagerStore((s) => s.gymState.cash);
   const tutorialTraining = tutorialTrainingPending(tutorial);
   const tutorialCalendar = tutorial.status === "active";
@@ -226,6 +238,20 @@ export function TrainingPage() {
     setError(null);
   }, [activeId, selectedDate]);
 
+  useEffect(() => {
+    if (restCadenceTipPending && tutorialMode) setRestCadenceTipOpen(true);
+  }, [restCadenceTipPending, tutorialMode]);
+
+  useEffect(() => {
+    if (!tutorialMode || !restCadenceTipOpen || !restCadenceTipPending) return;
+    markTutorialRestCadenceTipShown();
+  }, [
+    tutorialMode,
+    restCadenceTipOpen,
+    restCadenceTipPending,
+    markTutorialRestCadenceTipShown,
+  ]);
+
   if (roster.length === 0 || !boxer) {
     return (
       <section className="flex flex-col gap-4" data-testid="training-empty">
@@ -315,6 +341,28 @@ export function TrainingPage() {
     } else if (d.kind !== "past" && isPreFightDay(d.date, fightDates)) {
       marks[d.date] = "rest";
     }
+  }
+
+  const gapsByDate: Record<string, TrainingGapBoxer[]> = {};
+  for (const d of calendarDays) {
+    gapsByDate[d.date] = trainingGapsForDate({
+      date: d.date,
+      events,
+      dayLog,
+      trainingSchedule: schedule,
+      roster,
+      linkable: d.kind !== "past",
+    });
+  }
+
+  function selectGapBoxer(gap: TrainingGapBoxer, date: string) {
+    setBoxerId(gap.boxerId);
+    setSelectedDate(date);
+    setSaved(null);
+    const next = new URLSearchParams(params);
+    next.set("boxeador", gap.boxerId);
+    next.set("dia", date);
+    setParams(next, { replace: true });
   }
 
   const draft = slots.filter((x): x is TrainingSession => x !== null);
@@ -483,6 +531,16 @@ export function TrainingPage() {
         </aside>
       )}
 
+      {tutorialMode && restCadenceTipOpen && (
+        <aside
+          className="rounded-md border border-sky-400/30 bg-sky-500/10 p-3 text-sm"
+          data-testid="tutorial-rest-cadence-tip"
+          role="status"
+        >
+          <p>{tutorialConfig.copy.restCadenceTip}</p>
+        </aside>
+      )}
+
       <div
         role="tablist"
         aria-label="Secciones de entrenamiento"
@@ -608,7 +666,9 @@ export function TrainingPage() {
                 marks={marks}
                 tutorial={tutorialCalendar}
                 fatigue={fatigueBands}
+                gapsByDate={gapsByDate}
                 onSelect={selectDay}
+                onGapSelect={selectGapBoxer}
               />
             </div>
           </div>
@@ -849,11 +909,7 @@ export function TrainingPage() {
             onSectionChange={setTrainSection}
           />
 
-          <TrainingSectionBody
-            section={trainSection}
-            profile={profile}
-            onSectionChange={setTrainSection}
-          />
+          <TrainingSectionBody section={trainSection} profile={profile} />
 
           <section
             aria-labelledby="train-radar-title"

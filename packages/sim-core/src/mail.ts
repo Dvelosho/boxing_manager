@@ -389,6 +389,15 @@ export function fightMail(
   };
 }
 
+/**
+ * Drop legacy post-fight report mails from existing saves.
+ * Fight history stays on the boxer profile / event result.
+ */
+export function stripFightReportMails(box: Mailbox): Mailbox {
+  if (!box.items.some((m) => m.kind === "pelea")) return box;
+  return { items: box.items.filter((m) => m.kind !== "pelea") };
+}
+
 export function trainMail(
   payload: TrainMailPayload,
   gymId: string,
