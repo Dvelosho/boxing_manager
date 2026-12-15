@@ -22,6 +22,8 @@ describe("functions foundation smoke", () => {
       entry.likeGym,
       entry.enrollDailyEvent,
       entry.claimDailyReward,
+      entry.reportGym,
+      entry.validateGymNameCallable,
       entry.closeDailyRegistration,
       entry.resolveDailyEvents,
     ]) {

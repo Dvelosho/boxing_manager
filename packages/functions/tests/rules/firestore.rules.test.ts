@@ -163,6 +163,17 @@ describe("firestore.rules foundation", () => {
     await assertFails(getDoc(doc(db, "reports/r1")));
   });
 
+  it("rateLimits: no client access", async () => {
+    const user = testEnv.authenticatedContext("uid-a");
+    const db = user.firestore();
+    await assertFails(
+      setDoc(doc(db, "rateLimits/uid-a/reports/2026-12-15"), { count: 1 }),
+    );
+    await assertFails(
+      getDoc(doc(db, "rateLimits/uid-a/reports/2026-12-15")),
+    );
+  });
+
   it("rewards: owner can read, nobody can write", async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), "rewards/uid-a/items/r1"), {

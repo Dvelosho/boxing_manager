@@ -172,6 +172,7 @@ import {
   updateMarketingContracts,
   type MarketingTarget,
 } from "@boxing-manager/sim-core/marketing";
+import { validateGymName } from "@boxing-manager/sim-core/moderation";
 import {
   emptySocialState,
   isNpcSocialGymId,
@@ -2028,10 +2029,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   },
 
   setGym: (input) => {
+    const nameCheck = validateGymName(input.name);
+    if (!nameCheck.ok) return null;
     const previousId = gymIdOf(get().gym);
     const gym: ManagerGym = {
       id: get().gym?.id ?? newId("gym"),
-      name: input.name.trim(),
+      name: nameCheck.name,
       city: input.city.trim(),
       country: input.country.trim(),
       countryId: input.countryId ?? null,

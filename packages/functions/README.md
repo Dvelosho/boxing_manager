@@ -1,6 +1,8 @@
 # `@boxing-manager/functions`
 
-Cloud Functions (Node 22) del multijugador. PR1–5: reloj, likes, velada diaria MP.
+Cloud Functions (Node 22) del multijugador. PR1–5 + PR8 ops/mod.
+
+Checklist de deploy / secretos / privacidad: [`docs/multijugador-ops.md`](../../docs/multijugador-ops.md).
 
 ## Qué exporta
 
@@ -11,6 +13,8 @@ Cloud Functions (Node 22) del multijugador. PR1–5: reloj, likes, velada diaria
 | `likeGym` | Callable | 1 like/gym/día Santiago |
 | `enrollDailyEvent` | Callable | Inscripción velada (&lt;20:00 CL) |
 | `claimDailyReward` | Callable | Premio reclamable idempotente |
+| `reportGym` | Callable | Reportes + rate limit diario |
+| `validateGymNameCallable` | Callable | Denylist / normalize nombres |
 | `closeDailyRegistration` | Schedule 20:00 CL | Cierra cupos, NPC fill, bracket |
 | `resolveDailyEvents` | Schedule 22:00 CL | `simulateBout` autoritativo + rewards |
 

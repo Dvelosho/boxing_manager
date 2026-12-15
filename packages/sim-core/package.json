@@ -66,6 +66,10 @@
       "types": "./dist/social.d.ts",
       "import": "./dist/social.js"
     },
+    "./moderation": {
+      "types": "./dist/moderation.d.ts",
+      "import": "./dist/moderation.js"
+    },
     "./combos": {
       "types": "./dist/combos.d.ts",
       "import": "./dist/combos.js"
