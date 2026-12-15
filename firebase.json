@@ -1,4 +1,44 @@
 {
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "functions": [
+    {
+      "source": "packages/functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "src",
+        "tests",
+        "scripts",
+        "*.ts",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "vitest.rules.config.ts",
+        "README.md"
+      ],
+      "predeploy": [
+        "pnpm --filter @boxing-manager/functions build"
+      ]
+    }
+  ],
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "functions": {
+      "port": 5001
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    },
+    "singleProjectMode": true
+  },
   "hosting": {
     "site": "boxingmanager-9334e",
     "public": "packages/web-app/dist",

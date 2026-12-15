@@ -5,3 +5,5 @@ allowBuilds:
   esbuild: true
   "@firebase/util": false
   protobufjs: false
+  # firebase-tools (rules emulator / deploy CLI in functions)
+  re2: true
