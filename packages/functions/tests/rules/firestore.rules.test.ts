@@ -162,4 +162,26 @@ describe("firestore.rules foundation", () => {
     );
     await assertFails(getDoc(doc(db, "reports/r1")));
   });
+
+  it("rewards: owner can read, nobody can write", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "rewards/uid-a/items/r1"), {
+        cash: 50,
+        fame: 1,
+        status: "pending",
+      });
+    });
+    const owner = testEnv.authenticatedContext("uid-a");
+    const other = testEnv.authenticatedContext("uid-b");
+    await assertSucceeds(
+      getDoc(doc(owner.firestore(), "rewards/uid-a/items/r1")),
+    );
+    await assertFails(getDoc(doc(other.firestore(), "rewards/uid-a/items/r1")));
+    await assertFails(
+      setDoc(doc(owner.firestore(), "rewards/uid-a/items/r2"), {
+        cash: 1,
+        status: "pending",
+      }),
+    );
+  });
 });

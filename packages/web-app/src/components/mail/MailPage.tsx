@@ -10,6 +10,7 @@ import {
 } from "../../data/mailLabels";
 import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
+import { VeladaRewardsPanel } from "./VeladaRewardsPanel";
 
 function StatusChip({ mail, gameDate }: { mail: MailItem; gameDate: string }) {
   if (mail.kind === "ojeador") {
@@ -97,6 +98,8 @@ export function MailPage() {
           borran al vencer.
         </p>
       </header>
+
+      <VeladaRewardsPanel />
 
       {items.length === 0 ? (
         <p

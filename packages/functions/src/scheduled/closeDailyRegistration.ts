@@ -2,11 +2,12 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { ENGINE_VERSION } from "@boxing-manager/sim-core";
 import { SERVER_TIMEZONE } from "@boxing-manager/sim-core/serverTime";
 import { getDb } from "../lib/admin.js";
+import { dayKeyForDaily } from "../lib/dailyEventLogic.js";
+import { runCloseForDay } from "../lib/dailyEventOps.js";
 import { ensureMetaServer } from "../lib/engineMeta.js";
 
 /**
- * 20:00 America/Santiago — foundation stub.
- * PR5 will close inscriptions, fill NPC, and seed brackets here.
+ * 20:00 America/Santiago — close inscriptions, NPC fill, seed brackets.
  */
 export const closeDailyRegistration = onSchedule(
   {
@@ -15,11 +16,16 @@ export const closeDailyRegistration = onSchedule(
     region: "us-central1",
   },
   async () => {
-    const meta = await ensureMetaServer(getDb());
-    console.info("closeDailyRegistration stub", {
+    const db = getDb();
+    const meta = await ensureMetaServer(db);
+    const dayKey = dayKeyForDaily();
+    const result = await runCloseForDay(db, dayKey);
+    console.info("closeDailyRegistration", {
       engineVersion: ENGINE_VERSION,
       engineVersionMin: meta.engineVersionMin,
       tz: SERVER_TIMEZONE,
+      dayKey: result.dayKey,
+      closedBands: result.closed,
     });
   },
 );

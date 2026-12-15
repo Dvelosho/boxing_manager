@@ -22,7 +22,7 @@
       "valorBandWidth": 10,
       "intraEventCooldownExempt": true,
       "eventType": "friendly",
-      "weightClass": "ligero",
+      "weightClass": "welter",
       "prizes": { "first": 500, "second": 200, "participation": 25 },
       "prizeByRound": {
         "0": { "cash": 50, "fame": 1 },

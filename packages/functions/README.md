@@ -1,6 +1,6 @@
 # `@boxing-manager/functions`
 
-Cloud Functions (Node 22) del multijugador. **PR1 fundación**: callables/`scheduled` stubs, `engineVersion` en `meta/server`, sin UX.
+Cloud Functions (Node 22) del multijugador. PR1–5: reloj, likes, velada diaria MP.
 
 ## Qué exporta
 
@@ -8,8 +8,11 @@ Cloud Functions (Node 22) del multijugador. **PR1 fundación**: callables/`sched
 |---------|------|--------|
 | `ping` | Callable | Smoke autenticado |
 | `getServerNow` | Callable | Reloj `America/Santiago` + `engineVersion` / `engineVersionMin` |
-| `closeDailyRegistration` | Schedule 20:00 CL | Stub (PR5) |
-| `resolveDailyEvents` | Schedule 22:00 CL | Stub (PR5/PR6) |
+| `likeGym` | Callable | 1 like/gym/día Santiago |
+| `enrollDailyEvent` | Callable | Inscripción velada (&lt;20:00 CL) |
+| `claimDailyReward` | Callable | Premio reclamable idempotente |
+| `closeDailyRegistration` | Schedule 20:00 CL | Cierra cupos, NPC fill, bracket |
+| `resolveDailyEvents` | Schedule 22:00 CL | `simulateBout` autoritativo + rewards |
 
 El build (esbuild) empaqueta `@boxing-manager/sim-core` dentro de `lib/index.js` para que el deploy de Firebase no dependa de `workspace:*`.
 
@@ -38,6 +41,15 @@ firebase deploy --only firestore:rules,firestore:indexes,functions --project box
 ```
 
 **PR3 — hora de servidor:** el cliente llama `getServerNow` (region `us-central1`). Sin Functions desplegadas, el reloj del header muestra `—:—` y la inscripción a la velada diaria queda bloqueada con mensaje claro. Tras el deploy, la app cachea el offset ~5 min.
+
+**PR5 — schedulers de velada:** tras `firebase deploy --only functions`, Cloud Scheduler crea (o actualiza) dos jobs en `us-central1` con `timeZone: America/Santiago`:
+
+| Job (función) | Cron | Efecto |
+|---------------|------|--------|
+| `closeDailyRegistration` | `0 20 * * *` | Cierra bandas `open` del `dayKey` de hoy, rellena NPC (`npc:…`), escribe bracket + pelea seeds |
+| `resolveDailyEvents` | `0 22 * * *` | Simula cada bout con `simulateBout`, marca `settled`, crea `rewards/{uid}/items/{id}` pendientes |
+
+Sin este deploy, la UI de velada MP no cierra ni reparte premios (solo demo local). Verifica en Firebase Console → Functions / Cloud Scheduler que ambos jobs existan y no estén en pausa. App Check sigue opcional (círculo íntimo).
 
 Si CI aún no despliega Functions/Firestore, el secret necesario es el mismo JSON de service account (`FIREBASE_SERVICE_ACCOUNT`). No hace falta un secret nuevo de Functions salvo que separes staging/prod más adelante.
 

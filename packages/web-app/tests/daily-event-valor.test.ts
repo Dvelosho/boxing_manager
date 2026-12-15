@@ -3,6 +3,7 @@ import {
   getDailyEventConfig,
   isDailyEventConfig,
 } from "@boxing-manager/sim-core/events";
+import { PLAYABLE_WEIGHT_CLASS } from "@boxing-manager/sim-core/playableWeight";
 import { SERVER_TIMEZONE } from "@boxing-manager/sim-core/serverTime";
 import { boxerValor } from "../src/data/boxerTraining";
 import { useManagerStore } from "../src/stores/managerStore";
@@ -33,7 +34,7 @@ function addBoxer(over: { fuerza?: number; agilidad?: number; skills?: Record<st
   return store().addBoxer({
     name: "Luis Valor",
     nickname: "El Número",
-    weightClass: "ligero",
+    weightClass: PLAYABLE_WEIGHT_CLASS,
     fuerza: over.fuerza ?? 50,
     agilidad: over.agilidad ?? 50,
     vitalidad: 50,

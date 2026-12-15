@@ -20,6 +20,8 @@ describe("functions foundation smoke", () => {
       entry.ping,
       entry.getServerNow,
       entry.likeGym,
+      entry.enrollDailyEvent,
+      entry.claimDailyReward,
       entry.closeDailyRegistration,
       entry.resolveDailyEvents,
     ]) {

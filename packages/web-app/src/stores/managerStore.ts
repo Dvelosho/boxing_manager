@@ -20,6 +20,15 @@ import {
   socialCloudEnabled,
 } from "../lib/socialCloud";
 import {
+  boxerToDailySnapshot,
+  claimDailyRewardCallable,
+  dailyCloudEnabled,
+  dailyCloudErrorMessage,
+  enrollDailyEventCallable,
+  listPendingDailyRewards,
+  type DailyRewardItem,
+} from "../lib/dailyCloud";
+import {
   resolveSaveSources,
   type SaveConflict,
 } from "../lib/saveResolve";
@@ -1330,6 +1339,24 @@ type ManagerState = {
     tournamentId: string,
     boxerId: string,
   ) => { ok: true; notice: string } | { ok: false; reason: string };
+  /** Pending velada rewards from Firestore (cloud only). */
+  pendingDailyRewards: DailyRewardItem[];
+  /** Refresh pending velada prize mails from the server. */
+  syncDailyRewards: () => Promise<void>;
+  /** Claim a velada prize (idempotent); applies cash/fame locally. */
+  claimDailyReward: (
+    rewardId: string,
+  ) => Promise<
+    | { ok: true; cash: number; fame: number; alreadyClaimed: boolean }
+    | { ok: false; reason: string }
+  >;
+  /** Last cloud daily enrollment (UI bracket). */
+  cloudDailyEnrollment: {
+    dayKey: string;
+    bandKey: string;
+    boxerId: string;
+    gymId: string;
+  } | null;
   /** Head for another feasible class: sets the plan and the goal weight. */
   startClassChange: (
     id: string,
@@ -1682,6 +1709,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   pendingTrainMail: null,
   hydrated: false,
   saveConflict: null,
+  pendingDailyRewards: [],
+  cloudDailyEnrollment: null,
 
   loadForUid: (uid) => {
     const snap = loadSnapshot(uid);
@@ -1859,6 +1888,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       pendingTrainMail: null,
       hydrated: false,
       saveConflict: null,
+      pendingDailyRewards: [],
+      cloudDailyEnrollment: null,
     });
   },
 
@@ -2564,7 +2595,46 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
             };
           }
         }
-        // dayKey sigue el calendario de partida (dualidad hasta PR5 MP).
+
+        // Multijugador: inscripción autoritativa en Firestore.
+        if (dailyCloudEnabled()) {
+          const gymId = gymIdOf(get().gym);
+          if (!get().gym) {
+            return { ok: false, reason: "Crea tu gym primero" };
+          }
+          try {
+            const valor = boxer.valor ?? boxerValor(boxer);
+            const fighter = boxerToDailySnapshot(boxer, valor);
+            const remote = await enrollDailyEventCallable({
+              gymId,
+              boxerId: boxer.id,
+              fighter,
+            });
+            set({
+              cloudDailyEnrollment: {
+                dayKey: remote.dayKey,
+                bandKey: remote.bandKey,
+                boxerId: boxer.id,
+                gymId,
+              },
+            });
+            const bandNote = ` Bracket Valor ${remote.valorBandMin}–${remote.valorBandMax - 1}.`;
+            return {
+              ok: true,
+              notice: `Inscrito en ${config.label} (multijugador).${bandNote} Cupo ${remote.entrantCount}/${remote.maxEntrants}. Cierra a las ${config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME} (hora de Chile).${planNote}${
+                remote.closedEarly
+                  ? " Cupo lleno: bracket cerrado con relleno NPC."
+                  : ""
+              }`,
+              planApplied,
+              tournamentId: `daily-${remote.dayKey}-${remote.bandKey}`,
+            };
+          } catch (e) {
+            return { ok: false, reason: dailyCloudErrorMessage(e) };
+          }
+        }
+
+        // Demo / local: dayKey = calendario de partida.
         const ensured = ensureDailyBandInstance(
           tournaments,
           config,
@@ -2683,6 +2753,68 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         ok: false,
         reason: err instanceof Error ? err.message : "No se pudo inscribir",
       };
+    }
+  },
+
+  syncDailyRewards: async () => {
+    const uid = get().uid;
+    if (!uid || !dailyCloudEnabled()) {
+      set({ pendingDailyRewards: [] });
+      return;
+    }
+    try {
+      const pending = await listPendingDailyRewards(uid);
+      set({ pendingDailyRewards: pending });
+    } catch {
+      /* keep previous */
+    }
+  },
+
+  claimDailyReward: async (rewardId) => {
+    if (!get().uid) return { ok: false, reason: "Sin sesión activa" };
+    if (!dailyCloudEnabled()) {
+      return { ok: false, reason: "Premios de velada solo en modo nube" };
+    }
+    try {
+      const res = await claimDailyRewardCallable(rewardId);
+      if (!res.alreadyClaimed) {
+        let gymState = get().gymState;
+        if (res.cash > 0) {
+          gymState = addIncome(gymState, {
+            kind: "premio",
+            label: `Premio velada ${res.dayKey}`,
+            amount: res.cash,
+            date: get().gameDate,
+            boxerId: res.boxerId,
+          });
+        }
+        if (res.fame > 0) {
+          gymState = {
+            ...gymState,
+            popularity: clampGymPopularity(gymState.popularity + res.fame),
+          };
+        }
+        const boxers = get().boxers.map((b) =>
+          b.id === res.boxerId && res.fame > 0
+            ? {
+                ...b,
+                popularity: clampPopularity(b.popularity + res.fame),
+              }
+            : b,
+        );
+        if (!commit(set, get, { gymState, boxers })) {
+          return { ok: false, reason: "Sin sesión activa" };
+        }
+      }
+      await get().syncDailyRewards();
+      return {
+        ok: true,
+        cash: res.cash,
+        fame: res.fame,
+        alreadyClaimed: res.alreadyClaimed,
+      };
+    } catch (e) {
+      return { ok: false, reason: dailyCloudErrorMessage(e) };
     }
   },
 
