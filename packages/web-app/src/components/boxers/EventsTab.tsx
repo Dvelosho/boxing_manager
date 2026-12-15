@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   applyWeightGateToListing,
   listEventsForBoxer,
@@ -22,6 +22,11 @@ import { weightClassLabel } from "../../data/bodyLabels";
 import { pickCircuitRivalId } from "../../data/rivals";
 import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useServerClock } from "../../hooks/useServerClock";
+import {
+  dailyCloudEnabled,
+  fetchDailyBand,
+  type CloudDailyBand,
+} from "../../lib/dailyCloud";
 import { serverClockEnforced } from "../../lib/serverClock";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -44,7 +49,26 @@ export function EventsTab({ boxerId }: Props) {
   const events = useManagerStore((s) => s.events);
   const tournaments = useManagerStore((s) => s.tournaments);
   const serverClock = useServerClock();
+  const cloudEnrollment = useManagerStore((s) => s.cloudDailyEnrollment);
   const [notice, setNotice] = useState<string | null>(null);
+  const [cloudBand, setCloudBand] = useState<CloudDailyBand | null>(null);
+
+  useEffect(() => {
+    if (!dailyCloudEnabled() || !cloudEnrollment) {
+      setCloudBand(null);
+      return;
+    }
+    if (cloudEnrollment.boxerId !== boxerId) return;
+    let cancelled = false;
+    void fetchDailyBand(cloudEnrollment.dayKey, cloudEnrollment.bandKey).then(
+      (band) => {
+        if (!cancelled) setCloudBand(band);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [cloudEnrollment, boxerId, notice]);
 
   const boxer = roster.find((b) => b.id === boxerId);
   const field = useMemo(
@@ -345,9 +369,71 @@ export function EventsTab({ boxerId }: Props) {
                         />
                       </div>
                     )}
+                  {isDailyEventConfig(config) &&
+                    cloudBand?.tournament &&
+                    cloudEnrollment?.boxerId === boxerId &&
+                    (cloudBand.status === "closed" ||
+                      cloudBand.status === "settled") &&
+                    cloudBand.tournament.matches.length > 0 && (
+                      <div className="mt-3" data-testid="cloud-daily-bracket">
+                        <p className="mb-1 text-xs text-[var(--color-muted)]">
+                          Bracket multijugador · {cloudBand.dayKey} · Valor{" "}
+                          {cloudBand.valorBandMin}–{cloudBand.valorBandMax - 1} ·
+                          estado {cloudBand.status}
+                        </p>
+                        <TournamentBracketView
+                          tournament={cloudBand.tournament}
+                          title={l.label}
+                          fighters={
+                            new Map([
+                              ...roster.map((b) => [
+                                b.id,
+                                {
+                                  id: b.id,
+                                  name: b.name,
+                                  face: b.face,
+                                  faceId: b.faceId,
+                                  isNpc: false as boolean,
+                                },
+                              ]),
+                              ...cloudBand.npcFill.map((n) => [
+                                n.boxerId,
+                                {
+                                  id: n.boxerId,
+                                  name: n.name,
+                                  isNpc: true as boolean,
+                                },
+                              ]),
+                            ] as [string, { id: string; name: string; isNpc?: boolean; face?: (typeof roster)[0]["face"]; faceId?: string | null }][])
+                          }
+                          testId={`cloud-bracket-${l.id}`}
+                        />
+                        {cloudBand.status === "settled" &&
+                          cloudBand.matches
+                            .filter(
+                              (m) =>
+                                m.status === "done" &&
+                                (m.boxerAId === boxerId ||
+                                  m.boxerBId === boxerId),
+                            )
+                            .map((m) => (
+                              <Link
+                                key={m.id}
+                                to={`/velada/${cloudBand.dayKey}/${cloudBand.bandKey}/pelea/${m.id}`}
+                                className="mt-2 inline-block text-xs text-brand-light underline"
+                                data-testid={`cloud-replay-${m.id}`}
+                              >
+                                Ver pelea (replay)
+                              </Link>
+                            ))}
+                      </div>
+                    )}
                 </div>
                 <div className="flex shrink-0 flex-col gap-2">
-                  {enrolled ? (
+                  {enrolled ||
+                  (isDailyEventConfig(config) &&
+                    cloudEnrollment?.boxerId === boxerId) ? (
+                    enrolled ? (
                     <Button
                       variant="secondary"
                       className="text-xs"
@@ -356,6 +442,14 @@ export function EventsTab({ boxerId }: Props) {
                     >
                       Desertar
                     </Button>
+                    ) : (
+                      <span
+                        className="rounded-md border border-white/10 px-2 py-1 text-xs text-[var(--color-muted)]"
+                        data-testid={`event-cloud-enrolled-${l.id}`}
+                      >
+                        Inscrito (nube)
+                      </span>
+                    )
                   ) : (
                     <Button
                       variant={l.locked ? "secondary" : "primary"}

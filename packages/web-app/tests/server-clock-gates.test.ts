@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDailyEventConfig } from "@boxing-manager/sim-core/events";
+import { PLAYABLE_WEIGHT_CLASS } from "@boxing-manager/sim-core/playableWeight";
 
 const syncServerClock = vi.fn(async () => true);
 const serverClockEnforced = vi.fn(() => true);
@@ -83,7 +84,7 @@ describe("gates de velada con hora de servidor", () => {
     store().addBoxer({
       name: "Luis Valor",
       nickname: "El Número",
-      weightClass: "ligero",
+      weightClass: PLAYABLE_WEIGHT_CLASS,
       fuerza: 50,
       agilidad: 50,
       vitalidad: 50,

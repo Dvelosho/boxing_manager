@@ -85,6 +85,11 @@ const EventReplayPage = lazyWithRetry(() =>
     default: m.EventReplayPage,
   })),
 );
+const CloudDailyReplayPage = lazyWithRetry(() =>
+  import("./components/event/CloudDailyReplayPage").then((m) => ({
+    default: m.CloudDailyReplayPage,
+  })),
+);
 const SettingsPage = lazyWithRetry(() =>
   import("./components/settings/SettingsPage").then((m) => ({
     default: m.SettingsPage,
@@ -294,6 +299,14 @@ export function App() {
                   element={
                     <LazyPage>
                       <EventReplayPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="velada/:dayKey/:bandKey/pelea/:fightId"
+                  element={
+                    <LazyPage>
+                      <CloudDailyReplayPage />
                     </LazyPage>
                   }
                 />

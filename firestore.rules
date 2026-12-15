@@ -121,6 +121,17 @@ service cloud.firestore {
       }
     }
 
+    // --- rewards/{uid}/items/{id}: premios reclamables; solo Functions escribe ---
+    match /rewards/{uid} {
+      allow read: if isUser(uid);
+      allow write: if false;
+
+      match /items/{rewardId} {
+        allow read: if isUser(uid);
+        allow write: if false;
+      }
+    }
+
     // --- reports/**: cola vía Functions en PRs posteriores ---
     match /reports/{id} {
       allow read, write: if false;
