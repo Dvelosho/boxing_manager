@@ -1,6 +1,6 @@
 /**
  * Cloud Functions entry (Firebase codebase `default`).
- * PR1–5: clock, likes, velada MP (enroll / close 20:00 / settle 22:00 / claim).
+ * PR1–5 + PR8: clock, likes, velada MP, reportes / validación de nombres.
  * Settle uses authoritative simulateBout (covers mp-5 anti-trampa for velada).
  */
 import { ensureAdminApp } from "./lib/admin.js";
@@ -12,6 +12,8 @@ export { getServerNow } from "./callables/getServerNow.js";
 export { likeGym } from "./callables/likeGym.js";
 export { enrollDailyEvent } from "./callables/enrollDailyEvent.js";
 export { claimDailyReward } from "./callables/claimDailyReward.js";
+export { reportGym } from "./callables/reportGym.js";
+export { validateGymNameCallable } from "./callables/validateGymName.js";
 export { closeDailyRegistration } from "./scheduled/closeDailyRegistration.js";
 export { resolveDailyEvents } from "./scheduled/resolveDailyEvents.js";
 export {

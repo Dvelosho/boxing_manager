@@ -132,9 +132,18 @@ service cloud.firestore {
       }
     }
 
-    // --- reports/**: cola vía Functions en PRs posteriores ---
+    // --- reports/**: cola vía Functions (reportGym); sin acceso cliente ---
     match /reports/{id} {
       allow read, write: if false;
+    }
+
+    // --- rateLimits/**: contadores de abuse (solo Admin SDK) ---
+    match /rateLimits/{uid} {
+      allow read, write: if false;
+
+      match /{document=**} {
+        allow read, write: if false;
+      }
     }
 
     // --- meta/server: engineVersionMin / maintenance; solo Admin escribe ---

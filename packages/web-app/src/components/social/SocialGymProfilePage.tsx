@@ -22,6 +22,7 @@ import {
 } from "../../lib/serverClock";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { ReportGymPanel } from "./ReportGymPanel";
 import { SocialGymMark } from "./SocialGymMark";
 
 export function SocialGymProfilePage() {
@@ -232,6 +233,8 @@ export function SocialGymProfilePage() {
           </ul>
         )}
       </div>
+
+      <ReportGymPanel targetGymId={profile.id} isSelf={isSelf} />
     </section>
   );
 }

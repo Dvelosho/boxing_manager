@@ -217,7 +217,7 @@ describe("CreateGymPage flow", () => {
       renderFlow();
       await user.click(screen.getByTestId("tutorial-gym-popup-ok"));
 
-      await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "X");
+      await user.type(screen.getByLabelText(/Nombre del gimnasio/i), "Ring Fallido");
       await user.click(screen.getByRole("button", { name: /Crear gimnasio/i }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(

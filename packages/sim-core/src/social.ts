@@ -10,8 +10,11 @@
 import { z } from "zod";
 import socialJson from "../data/social.json" with { type: "json" };
 import { weightClassLabel, getWeightClass } from "./body.js";
+import { normalizeGymName } from "./moderation.js";
 import { PLAYABLE_WEIGHT_CLASS } from "./playableWeight.js";
 import { createRng, fightSeed } from "./rng.js";
+
+export { normalizeGymName } from "./moderation.js";
 
 const PaletteSchema = z.object({
   id: z.string().min(1),
@@ -626,14 +629,4 @@ export function creditPublicGymLikeFame(input: {
     likeFameToday: used + fameGranted,
     fameGranted,
   };
-}
-
-/** Normalize a gym name for duplicate / search keys. */
-export function normalizeGymName(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, " ");
 }

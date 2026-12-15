@@ -14,9 +14,9 @@ import {
   where,
   type DocumentData,
 } from "firebase/firestore";
+import { validateGymName } from "@boxing-manager/sim-core/moderation";
 import {
   featuredBoxers,
-  normalizeGymName,
   type SocialGymBoxer,
   type SocialGymLogo,
   type SocialGymProfile,
@@ -90,6 +90,10 @@ export function buildPublicGymCosmetic(input: {
   PublicGymDoc,
   "fame" | "likesTotal" | "likeFameDate" | "likeFameToday"
 > {
+  const validated = validateGymName(input.gym.name);
+  if (!validated.ok) {
+    throw new Error(validated.reason);
+  }
   const roster = input.boxers.filter((b) => !b.isRival);
   const featured = featuredBoxers(
     roster.map(boxerToSocial),
@@ -98,18 +102,18 @@ export function buildPublicGymCosmetic(input: {
   const weightClassesPresent = [
     ...new Set(roster.map((b) => b.weightClass).filter(Boolean)),
   ].sort();
-  const mark = markFromName(input.gym.name);
-  const palette = paletteFromGym(input.gym);
+  const mark = markFromName(validated.name);
+  const palette = paletteFromGym({ ...input.gym, name: validated.name });
   return {
     ownerUid: input.uid,
-    name: input.gym.name.trim().slice(0, 48),
+    name: validated.name,
     mark,
     palette,
     logoUrl: input.gym.logoUrl ?? null,
     featuredBoxers: featured,
     weightClassesPresent,
     updatedAt: input.updatedAt ?? new Date().toISOString(),
-    nameNormalized: normalizeGymName(input.gym.name),
+    nameNormalized: validated.nameNormalized,
     moderated: null,
   };
 }

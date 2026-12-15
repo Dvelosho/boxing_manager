@@ -956,3 +956,14 @@ export {
   type NpcDailyLikeSync,
   type RosterWeightBoxer,
 } from "./social.js";
+
+export {
+  moderationConfig,
+  normalizeGymName as normalizeModerationGymName,
+  validateGymName,
+  isAllowedReportReason,
+  reportReasonLabel,
+  type ModerationConfig,
+  type GymNameValidation,
+  type ReportReason,
+} from "./moderation.js";
