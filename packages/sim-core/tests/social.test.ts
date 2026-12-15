@@ -4,12 +4,16 @@ import {
   accessibleSocialWeightClasses,
   canEnterSocialWeightClass,
   canLikeGym,
+  creditPublicGymLikeFame,
   defaultSocialEventsPath,
   emptySocialState,
   featuredBoxers,
+  fillSocialHubProfiles,
   getNpcGym,
+  isNpcSocialGymId,
   likeGym,
   listNpcGyms,
+  normalizeGymName,
   normalizeSocialState,
   npcGymProfiles,
   openSocialWeightClasses,
@@ -180,6 +184,93 @@ describe("likes", () => {
     });
     expect(again.playerLikesGained).toBe(0);
     expect(again.playerFameGained).toBe(0);
+  });
+
+  it("nunca otorga likes NPC → jugador (fama solo servidor)", () => {
+    expect(socialConfig.npcDailyLikes.chanceToLikePlayer).toBe(0);
+    const playerId = "gym-player";
+    for (const day of [D0, D1, "2026-07-01", "2026-12-15"]) {
+      const synced = syncNpcDailyLikes({
+        social: emptySocialState(),
+        seedKey: SEED + day,
+        gameDate: day,
+        playerGymId: playerId,
+      });
+      expect(synced.playerLikesGained).toBe(0);
+      expect(synced.playerFameGained).toBe(0);
+      expect(synced.social.likesReceived).toBe(0);
+    }
+  });
+});
+
+describe("hub fill + public fame", () => {
+  it("rellena con NPC hasta el umbral y excluye el gym propio", () => {
+    expect(socialConfig.npcSocialFill).toBe(true);
+    expect(socialConfig.npcSocialFillTarget).toBe(12);
+    const npcs = listNpcGyms(SEED);
+    const real = [
+      playerSocialProfile(
+        {
+          id: "real-1",
+          name: "A",
+          fame: 1,
+          ownerPlayerId: "u1",
+          boxers: [],
+        },
+        emptySocialState(),
+      ),
+      playerSocialProfile(
+        {
+          id: "mine",
+          name: "Yo",
+          fame: 2,
+          ownerPlayerId: "me",
+          boxers: [],
+        },
+        emptySocialState(),
+      ),
+    ];
+    const filled = fillSocialHubProfiles({
+      realGyms: real,
+      npcGyms: npcs,
+      excludeGymId: "mine",
+    });
+    expect(filled.every((g) => g.id !== "mine")).toBe(true);
+    expect(filled[0]!.id).toBe("real-1");
+    expect(filled).toHaveLength(socialConfig.npcSocialFillTarget);
+    expect(filled.filter((g) => g.kind === "npc").length).toBe(
+      socialConfig.npcSocialFillTarget - 1,
+    );
+  });
+
+  it("identifica ids NPC y acredita fama pública con tope diario", () => {
+    expect(isNpcSocialGymId("npc-social-00")).toBe(true);
+    expect(isNpcSocialGymId("gym-abc")).toBe(false);
+    expect(normalizeGymName("  Café  Norte ")).toBe("cafe norte");
+
+    let state = {
+      fame: 10,
+      likesTotal: 0,
+      likeFameDate: null as string | null,
+      likeFameToday: 0,
+    };
+    const cap = socialConfig.likes.dailyFameCap;
+    let granted = 0;
+    for (let i = 0; i < cap + 3; i++) {
+      const next = creditPublicGymLikeFame({
+        dayKey: D0,
+        ...state,
+      });
+      granted += next.fameGranted;
+      state = {
+        fame: next.fame,
+        likesTotal: next.likesTotal,
+        likeFameDate: next.likeFameDate,
+        likeFameToday: next.likeFameToday,
+      };
+    }
+    expect(granted).toBe(cap);
+    expect(state.likesTotal).toBe(cap + 3);
   });
 });
 

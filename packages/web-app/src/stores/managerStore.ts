@@ -11,6 +11,15 @@ import {
   cloudSavesEnabled,
 } from "../lib/cloudSave";
 import {
+  flushPublicGymPublish,
+  schedulePublicGymPublish,
+} from "../lib/publicGym";
+import {
+  likeGymCallable,
+  likeGymCloudErrorMessage,
+  socialCloudEnabled,
+} from "../lib/socialCloud";
+import {
   resolveSaveSources,
   type SaveConflict,
 } from "../lib/saveResolve";
@@ -156,6 +165,7 @@ import {
 } from "@boxing-manager/sim-core/marketing";
 import {
   emptySocialState,
+  isNpcSocialGymId,
   likeGym as likeGymIn,
   normalizeSocialState,
   socialKnownGymIds,
@@ -1168,12 +1178,17 @@ type ManagerState = {
   tournaments: TournamentInstance[];
   /** Social likes and NPC gym counters. */
   social: SocialState;
-  /** Give a like to another gym (one per gym per game day). */
+  /**
+   * Give a like to another gym.
+   * Real gyms: Cloud Function (1/from→to per America/Santiago day).
+   * NPC fill / demo: local sim-core (no fame to the player from NPCs).
+   */
   likeSocialGym: (
     targetGymId: string,
-  ) =>
+  ) => Promise<
     | { ok: true; fameGranted: number; targetKind: "player" | "npc" }
-    | { ok: false; reason: string };
+    | { ok: false; reason: string }
+  >;
   /** Apply today's NPC likes if the calendar moved (also on hydrate). */
   syncSocialDay: () => void;
   hydrated: boolean;
@@ -1191,7 +1206,7 @@ type ManagerState = {
   importSnapshot: (
     raw: unknown,
   ) => { ok: true } | { ok: false; reason: string };
-  /** Flush pending cloud write (logout / tests). */
+  /** Flush pending cloud write + public gym denorm (logout / tests). */
   flushCloudSave: () => Promise<void>;
   clear: () => void;
   setGym: (input: {
@@ -1617,6 +1632,9 @@ function commit(
   // blocked localStorage cannot throw out of setGym / AuthProvider hydrate.
   persist(next);
   scheduleCloudPersist(uid, next);
+  if (next.gym) {
+    schedulePublicGymPublish(uid, next.gym, next.boxers);
+  }
   set({
     gym: next.gym,
     boxers: next.boxers,
@@ -1810,7 +1828,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return { ok: true };
   },
 
-  flushCloudSave: () => flushCloudPersist(),
+  flushCloudSave: async () => {
+    await flushCloudPersist();
+    await flushPublicGymPublish();
+  },
 
   clear: () => {
     void flushCloudPersist();
@@ -1866,17 +1887,60 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     commit(set, get, { social: synced.social, gymState });
   },
 
-  likeSocialGym: (targetGymId) => {
+  likeSocialGym: async (targetGymId) => {
     if (!get().uid) return { ok: false, reason: "Sin sesión activa" };
+    if (!get().gym) {
+      return { ok: false, reason: "Crea tu gym primero" };
+    }
     const gymId = gymIdOf(get().gym);
+    if (targetGymId === gymId) {
+      return { ok: false, reason: "No puedes darte like a tu propio gym" };
+    }
+
+    // Real gyms go through the callable when cloud social is on.
+    if (socialCloudEnabled() && !isNpcSocialGymId(targetGymId)) {
+      try {
+        const remote = await likeGymCallable({
+          toGymId: targetGymId,
+          fromGymId: gymId,
+        });
+        const social: SocialState = {
+          ...get().social,
+          likesGivenByDate: {
+            ...get().social.likesGivenByDate,
+            [targetGymId]: remote.dayKey,
+          },
+        };
+        if (!commit(set, get, { social })) {
+          return { ok: false, reason: "Sin sesión activa" };
+        }
+        return {
+          ok: true,
+          fameGranted: 0,
+          targetKind: "player",
+        };
+      } catch (e) {
+        return { ok: false, reason: likeGymCloudErrorMessage(e) };
+      }
+    }
+
     const seedKey = `${get().uid ?? ""}:${gymId}`;
+    const known = socialKnownGymIds(seedKey, gymId);
+    // Allow local likes to real ids already recorded in likesGivenByDate
+    // (offline cache) plus NPC fill ids.
+    if (!known.has(targetGymId) && !get().social.likesGivenByDate[targetGymId]) {
+      // Still permit liking NPC-only ids; unknown non-NPC fails.
+      if (!isNpcSocialGymId(targetGymId)) {
+        return { ok: false, reason: "Gym no encontrado" };
+      }
+    }
     const res = likeGymIn({
       social: get().social,
       fromGymId: gymId,
       targetGymId,
       playerGymId: gymId,
       gameDate: get().gameDate,
-      knownGymIds: socialKnownGymIds(seedKey, gymId),
+      knownGymIds: new Set([...known, targetGymId]),
     });
     if (!res.ok) return res;
     const gymState =

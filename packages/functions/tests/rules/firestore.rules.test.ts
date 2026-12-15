@@ -106,8 +106,28 @@ describe("firestore.rules foundation", () => {
     const db = owner.firestore();
 
     await assertSucceeds(updateDoc(doc(db, "gyms/gym-1"), { name: "Gym A2" }));
+    await assertSucceeds(
+      updateDoc(doc(db, "gyms/gym-1"), {
+        featuredBoxers: [
+          {
+            id: "b1",
+            name: "Ana",
+            nickname: "",
+            weightClass: "welter",
+            popularity: 3,
+            wins: 1,
+            losses: 0,
+            draws: 0,
+          },
+        ],
+        logoUrl: null,
+      }),
+    );
     await assertFails(updateDoc(doc(db, "gyms/gym-1"), { fame: 99 }));
     await assertFails(updateDoc(doc(db, "gyms/gym-1"), { likesTotal: 5 }));
+    await assertFails(
+      updateDoc(doc(db, "gyms/gym-1"), { likeFameToday: 9 }),
+    );
   });
 
   it("meta/server: authenticated read, no client write", async () => {

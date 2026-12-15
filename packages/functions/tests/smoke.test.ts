@@ -19,6 +19,7 @@ describe("functions foundation smoke", () => {
     for (const fn of [
       entry.ping,
       entry.getServerNow,
+      entry.likeGym,
       entry.closeDailyRegistration,
       entry.resolveDailyEvents,
     ]) {

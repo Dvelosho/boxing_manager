@@ -2,13 +2,24 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   canEnterSocialWeightClass,
+  fillSocialHubProfiles,
   npcGymProfiles,
   openSocialWeightClasses,
   playerSocialProfile,
   socialWeightClassLabel,
   type SocialGymBoxer,
+  type SocialGymProfile,
 } from "@boxing-manager/sim-core/social";
 import { useRoster } from "../../hooks/useRoster";
+import {
+  listPublicGyms,
+  publicGymsEnabled,
+} from "../../lib/publicGym";
+import {
+  getLastServerNowPayload,
+  serverClockEnforced,
+} from "../../lib/serverClock";
+import { serverDateIso } from "@boxing-manager/sim-core/serverTime";
 import { useManagerStore } from "../../stores/managerStore";
 import { SocialGymCard } from "./SocialGymCard";
 
@@ -23,10 +34,39 @@ export function SocialHubPage() {
   const likeSocialGym = useManagerStore((s) => s.likeSocialGym);
   const syncSocialDay = useManagerStore((s) => s.syncSocialDay);
   const [notice, setNotice] = useState<string | null>(null);
+  const [likingId, setLikingId] = useState<string | null>(null);
+  const [remoteGyms, setRemoteGyms] = useState<SocialGymProfile[]>([]);
+  const [remoteStatus, setRemoteStatus] = useState<
+    "idle" | "loading" | "ready" | "error"
+  >("idle");
 
   useEffect(() => {
     syncSocialDay();
   }, [syncSocialDay, gameDate]);
+
+  useEffect(() => {
+    if (!publicGymsEnabled()) {
+      setRemoteGyms([]);
+      setRemoteStatus("idle");
+      return;
+    }
+    let cancelled = false;
+    setRemoteStatus("loading");
+    void listPublicGyms()
+      .then((list) => {
+        if (cancelled) return;
+        setRemoteGyms(list);
+        setRemoteStatus("ready");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRemoteGyms([]);
+        setRemoteStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [gymId, social.likesReceived]);
 
   const seedKey = `${uid ?? ""}:${gymId}`;
   const openClasses = openSocialWeightClasses();
@@ -66,9 +106,40 @@ export function SocialHubPage() {
     [seedKey, social],
   );
 
-  function onLike(targetId: string) {
-    const res = likeSocialGym(targetId);
-    setNotice(res.ok ? "Like enviado." : res.reason);
+  const circuitGyms = useMemo(
+    () =>
+      fillSocialHubProfiles({
+        realGyms: remoteGyms,
+        npcGyms: npcs,
+        excludeGymId: gymId,
+      }),
+    [remoteGyms, npcs, gymId],
+  );
+
+  async function onLike(targetId: string) {
+    setLikingId(targetId);
+    try {
+      const res = await likeSocialGym(targetId);
+      setNotice(res.ok ? "Like enviado." : res.reason);
+      if (res.ok && publicGymsEnabled()) {
+        const list = await listPublicGyms();
+        setRemoteGyms(list);
+      }
+    } finally {
+      setLikingId(null);
+    }
+  }
+
+  const likeDayKey = serverClockEnforced()
+    ? (getLastServerNowPayload()?.dateIso ?? serverDateIso())
+    : gameDate;
+
+  function likedToday(profile: SocialGymProfile): boolean {
+    const last = social.likesGivenByDate[profile.id];
+    if (!last) return false;
+    // NPC fill uses gameDate; real gyms use Santiago dayKey when cloud is on.
+    if (profile.kind === "npc") return last === gameDate;
+    return last === likeDayKey || last === gameDate;
   }
 
   return (
@@ -79,6 +150,16 @@ export function SocialHubPage() {
           Gyms del circuito, likes y categorías de peso. Los eventos se abren
           dentro de cada categoría.
         </p>
+        {publicGymsEnabled() ? (
+          <p className="mt-1 text-xs text-[var(--color-muted)]">
+            Likes entre gyms reales: 1 por día (hora de Chile). Los NPC solo
+            rellenan la lista.
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-[var(--color-muted)]">
+            Modo local: gyms NPC de relleno. Conéctate para ver gyms reales.
+          </p>
+        )}
       </header>
 
       {notice && (
@@ -146,17 +227,28 @@ export function SocialHubPage() {
       <div data-testid="social-gym-list">
         <h2 className="font-display text-lg">Gyms del circuito</h2>
         <p className="mt-1 text-xs text-[var(--color-muted)]">
-          Puedes dar un like por gym cada día de juego. Cada like recibido suma
-          fama (con tope diario).
+          Puedes dar un like por gym cada día. En gyms reales la fama la suma
+          el servidor (con tope diario).
         </p>
+        {remoteStatus === "loading" && (
+          <p className="mt-2 text-xs text-[var(--color-muted)]">
+            Cargando gyms reales…
+          </p>
+        )}
+        {remoteStatus === "error" && (
+          <p className="mt-2 text-xs text-amber-200/90">
+            No se pudieron cargar gyms reales; mostrando relleno NPC.
+          </p>
+        )}
         <div className="mt-3 flex flex-col gap-3">
-          {npcs.map((g) => (
+          {circuitGyms.map((g) => (
             <SocialGymCard
               key={g.id}
               profile={g}
-              likedToday={social.likesGivenByDate[g.id] === gameDate}
+              likedToday={likedToday(g)}
               isSelf={false}
-              onLike={() => onLike(g.id)}
+              likeBusy={likingId === g.id}
+              onLike={() => void onLike(g.id)}
             />
           ))}
         </div>
