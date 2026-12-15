@@ -103,4 +103,16 @@ describe("Social hub", () => {
     expect(store().social.npcLikesReceived[id]).toBe(before + 1);
     expect(screen.getByTestId(`social-like-${id}`)).toBeDisabled();
   });
+
+  it("rellena con NPC hasta el umbral en modo local", () => {
+    renderSocial("/social");
+    const cards = screen
+      .getByTestId("social-gym-list")
+      .querySelectorAll("article[data-kind]");
+    expect(cards.length).toBe(12);
+    expect(
+      screen.getByTestId("social-gym-list").querySelectorAll('[data-kind="npc"]')
+        .length,
+    ).toBe(12);
+  });
 });

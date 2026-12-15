@@ -1,11 +1,11 @@
 rules_version = '2';
 
 /**
- * Multijugador foundation (PR1).
+ * Multijugador (PR1–4).
  *
  * Competitive surfaces (likes, velada, premios, meta) are Admin SDK only.
  * Saves are private to the owner. Gym public profile: authenticated read;
- * owner may only edit cosmetic fields (not fame/likes/moderation).
+ * owner may only edit cosmetic / denorm roster fields (not fame/likes).
  */
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -19,6 +19,21 @@ service cloud.firestore {
 
     function isStringMax(value, maxLen) {
       return value is string && value.size() <= maxLen;
+    }
+
+    function gymCosmeticKeys() {
+      return [
+        'name', 'mark', 'palette', 'logoUrl', 'updatedAt', 'nameNormalized',
+        'featuredBoxers', 'featuredBoxerIds', 'weightClassesPresent'
+      ];
+    }
+
+    function gymCreateKeys() {
+      return [
+        'ownerUid', 'name', 'mark', 'palette', 'logoUrl', 'fame', 'likesTotal',
+        'featuredBoxers', 'featuredBoxerIds', 'weightClassesPresent',
+        'updatedAt', 'nameNormalized', 'moderated'
+      ];
     }
 
     // --- users/{uid}: perfil privado del dueño; roles solo servidor ---
@@ -54,11 +69,7 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && isStringMax(request.resource.data.name, 48)
-        && request.resource.data.keys().hasOnly([
-          'ownerUid', 'name', 'mark', 'palette', 'fame', 'likesTotal',
-          'featuredBoxerIds', 'weightClassesPresent', 'updatedAt',
-          'nameNormalized', 'moderated'
-        ])
+        && request.resource.data.keys().hasOnly(gymCreateKeys())
         && request.resource.data.fame == 0
         && request.resource.data.likesTotal == 0
         && (!('moderated' in request.resource.data)
@@ -69,10 +80,7 @@ service cloud.firestore {
         && resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly([
-            'name', 'mark', 'palette', 'updatedAt', 'nameNormalized',
-            'featuredBoxerIds', 'weightClassesPresent'
-          ])
+          .hasOnly(gymCosmeticKeys())
         && isStringMax(request.resource.data.name, 48);
 
       allow delete: if false;
