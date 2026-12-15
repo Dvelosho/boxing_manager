@@ -19,6 +19,7 @@ import {
 import { getFirebaseAuth, googleProvider, isFirebaseConfigured } from "../lib/firebase";
 import { authErrorMessage } from "../lib/authErrors";
 import { useManagerStore } from "../stores/managerStore";
+import { SaveConflictModal } from "../components/auth/SaveConflictModal";
 
 type AuthContextValue = {
   user: User | null;
@@ -68,6 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const configured = demoAuth || isFirebaseConfigured();
   const loadForUid = useManagerStore((s) => s.loadForUid);
+  const hydrateForUid = useManagerStore((s) => s.hydrateForUid);
+  const flushCloudSave = useManagerStore((s) => s.flushCloudSave);
   const clearManager = useManagerStore((s) => s.clear);
 
   useEffect(() => {
@@ -106,14 +109,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const unsub = onAuthStateChanged(auth, (next) => {
       setUser(next);
       if (next) {
-        loadForUid(next.uid);
+        void hydrateForUid(next.uid).finally(() => setLoading(false));
       } else {
         clearManager();
+        setLoading(false);
       }
-      setLoading(false);
     });
     return () => unsub();
-  }, [configured, demoAuth, loadForUid, clearManager]);
+  }, [configured, demoAuth, loadForUid, hydrateForUid, clearManager]);
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -176,8 +179,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearManager();
       return;
     }
+    try {
+      await flushCloudSave();
+    } catch {
+      /* best-effort cloud flush before sign-out */
+    }
     await signOut(getFirebaseAuth());
-  }, [demoAuth, clearManager]);
+  }, [demoAuth, clearManager, flushCloudSave]);
 
   const value = useMemo(
     () => ({
@@ -204,7 +212,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <SaveConflictModal />
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {

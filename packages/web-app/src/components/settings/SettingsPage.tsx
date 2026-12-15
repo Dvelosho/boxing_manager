@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
+import { useManagerStore } from "../../stores/managerStore";
+import { downloadManagerBackup } from "../../lib/saveBackup";
+import { cloudSavesEnabled } from "../../lib/cloudSave";
 import {
   isMusicEnabled,
   isSoundsEnabled,
@@ -59,22 +62,54 @@ function PrefToggle({
   );
 }
 
-/** Preferencias de audio (stubs) y cierre de sesión. */
+/** Preferencias de audio, copia de seguridad y cierre de sesión. */
 export function SettingsPage() {
   const { logout } = useAuth();
+  const exportSnapshot = useManagerStore((s) => s.exportSnapshot);
+  const importSnapshot = useManagerStore((s) => s.importSnapshot);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [music, setMusic] = useState(isMusicEnabled);
   const [sounds, setSounds] = useState(isSoundsEnabled);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
 
   const handleLogout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
     try {
-      // Game state is already persisted via managerStore.commit on each change;
-      // logout clears the session and ProtectedRoute sends the user to /login.
       await logout();
     } finally {
       setLoggingOut(false);
+    }
+  };
+
+  const handleExport = () => {
+    setBackupError(null);
+    const snap = exportSnapshot();
+    if (!snap) {
+      setBackupError("No hay partida para exportar.");
+      return;
+    }
+    downloadManagerBackup(snap);
+    setBackupMsg("Copia descargada.");
+  };
+
+  const handleImportFile = async (file: File | null) => {
+    setBackupMsg(null);
+    setBackupError(null);
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const raw: unknown = JSON.parse(text);
+      const result = importSnapshot(raw);
+      if (!result.ok) {
+        setBackupError(result.reason);
+        return;
+      }
+      setBackupMsg("Partida importada. Se sincronizará con la nube.");
+    } catch {
+      setBackupError("No se pudo leer el archivo JSON.");
     }
   };
 
@@ -83,7 +118,7 @@ export function SettingsPage() {
       <header>
         <h1 className="font-display text-2xl">Configuración</h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          Preferencias de la app. El audio se conectará más adelante.
+          Preferencias de la app y copia de seguridad de tu partida.
         </p>
       </header>
 
@@ -110,6 +145,58 @@ export function SettingsPage() {
             setSounds(next);
           }}
         />
+      </div>
+
+      <div
+        className="mt-2 flex flex-col gap-3 border-t border-white/10 pt-4"
+        data-testid="settings-backup"
+      >
+        <h2 className="font-display text-lg text-white">Copia de seguridad</h2>
+        <p className="text-sm text-[var(--color-muted)]">
+          {cloudSavesEnabled()
+            ? "Tu partida se guarda en este dispositivo y en la nube. Exporta un JSON por si cambias de teléfono o quieres un respaldo."
+            : "Exporta o importa un JSON de tu partida. Con Firebase configurado también se sincroniza en la nube."}
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            variant="secondary"
+            className="w-full !min-h-touch sm:flex-1"
+            onClick={handleExport}
+            data-testid="settings-export"
+          >
+            Exportar partida
+          </Button>
+          <Button
+            variant="secondary"
+            className="w-full !min-h-touch sm:flex-1"
+            onClick={() => fileRef.current?.click()}
+            data-testid="settings-import"
+          >
+            Importar partida
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            data-testid="settings-import-input"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              void handleImportFile(file);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        {backupMsg && (
+          <p className="text-sm text-emerald-300" data-testid="settings-backup-msg">
+            {backupMsg}
+          </p>
+        )}
+        {backupError && (
+          <p className="text-sm text-red-300" data-testid="settings-backup-error">
+            {backupError}
+          </p>
+        )}
       </div>
 
       <div className="mt-4 border-t border-white/10 pt-4">

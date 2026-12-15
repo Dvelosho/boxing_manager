@@ -1,7 +1,20 @@
 /**
- * Manager domain state keyed by Firebase uid, persisted in localStorage.
+ * Manager domain state keyed by Firebase uid.
+ * localStorage is the offline cache; Firestore `saves/{uid}` is the cloud copy.
  */
 import { create } from "zustand";
+import {
+  flushCloudPersist,
+  scheduleCloudPersist,
+  fetchCloudSave,
+  writeCloudSave,
+  cloudSavesEnabled,
+} from "../lib/cloudSave";
+import {
+  resolveSaveSources,
+  type SaveConflict,
+} from "../lib/saveResolve";
+import { parseManagerBackup } from "../lib/saveBackup";
 import {
   roundsForEventType,
   type FighterProfile,
@@ -1150,7 +1163,22 @@ type ManagerState = {
   /** Apply today's NPC likes if the calendar moved (also on hydrate). */
   syncSocialDay: () => void;
   hydrated: boolean;
+  /** When local and cloud both have progress and clocks diverge. */
+  saveConflict: SaveConflict | null;
+  /** Sync local-only (tests / demo). Prefer `hydrateForUid` after Auth. */
   loadForUid: (uid: string) => void;
+  /** Resolve local + Firestore save, then hydrate. */
+  hydrateForUid: (uid: string) => Promise<void>;
+  /** Player choice after `saveConflict`. */
+  resolveSaveConflict: (choice: "local" | "cloud") => Promise<void>;
+  /** Current snapshot for export backup. */
+  exportSnapshot: () => ManagerSnapshot | null;
+  /** Replace the current save from a JSON backup (same uid). */
+  importSnapshot: (
+    raw: unknown,
+  ) => { ok: true } | { ok: false; reason: string };
+  /** Flush pending cloud write (logout / tests). */
+  flushCloudSave: () => Promise<void>;
   clear: () => void;
   setGym: (input: {
     name: string;
@@ -1573,6 +1601,7 @@ function commit(
   // Always update memory when uid is present. Persist is best-effort so a
   // blocked localStorage cannot throw out of setGym / AuthProvider hydrate.
   persist(next);
+  scheduleCloudPersist(uid, next);
   set({
     gym: next.gym,
     boxers: next.boxers,
@@ -1619,6 +1648,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   lastDailyTrainMailOn: null,
   pendingTrainMail: null,
   hydrated: false,
+  saveConflict: null,
 
   loadForUid: (uid) => {
     const snap = loadSnapshot(uid);
@@ -1660,6 +1690,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       lastDailyTrainMailOn,
       pendingTrainMail,
       hydrated: true,
+      saveConflict: null,
     });
     const { pendingTraining: _legacyPending, ...rest } = snap;
     void _legacyPending;
@@ -1679,7 +1710,95 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     get().flushDailyTrainMail();
   },
 
+  hydrateForUid: async (uid) => {
+    set({ uid, hydrated: false, saveConflict: null });
+    const local = loadSnapshot(uid);
+    let cloudSnapshot: ManagerSnapshot | null = null;
+    if (cloudSavesEnabled()) {
+      try {
+        const cloud = await fetchCloudSave(uid);
+        cloudSnapshot = cloud?.snapshot ?? null;
+      } catch {
+        // Offline / permission — keep local cache.
+        cloudSnapshot = null;
+      }
+    }
+
+    const resolved = resolveSaveSources(local, cloudSnapshot);
+    if (resolved.kind === "conflict") {
+      set({ uid, saveConflict: resolved.conflict, hydrated: false });
+      return;
+    }
+
+    persist(resolved.snapshot);
+    get().loadForUid(uid);
+
+    if (resolved.upload && cloudSavesEnabled()) {
+      const normalized = loadSnapshot(uid);
+      try {
+        await writeCloudSave(uid, normalized, {
+          ...(resolved.migratedFromLocal
+            ? { migratedFromLocal: true }
+            : {}),
+        });
+      } catch {
+        scheduleCloudPersist(uid, normalized, {
+          ...(resolved.migratedFromLocal
+            ? { migratedFromLocal: true }
+            : {}),
+          debounceMs: 0,
+        });
+      }
+    }
+  },
+
+  resolveSaveConflict: async (choice) => {
+    const conflict = get().saveConflict;
+    const uid = get().uid;
+    if (!conflict || !uid) return;
+    const chosen = choice === "local" ? conflict.local : conflict.cloud;
+    persist({ ...chosen, uid, version: 1 });
+    set({ saveConflict: null });
+    get().loadForUid(uid);
+    if (cloudSavesEnabled()) {
+      const normalized = loadSnapshot(uid);
+      try {
+        await writeCloudSave(uid, normalized);
+      } catch {
+        scheduleCloudPersist(uid, normalized, { debounceMs: 0 });
+      }
+    }
+  },
+
+  exportSnapshot: () => {
+    const uid = get().uid;
+    if (!uid) return null;
+    return loadSnapshot(uid);
+  },
+
+  importSnapshot: (raw) => {
+    const uid = get().uid;
+    if (!uid) return { ok: false, reason: "Sin sesión activa" };
+    const parsed = parseManagerBackup(raw, uid);
+    if (!parsed.ok) return parsed;
+    const next: ManagerSnapshot = {
+      ...parsed.snapshot,
+      uid,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    };
+    persist(next);
+    get().loadForUid(uid);
+    if (cloudSavesEnabled()) {
+      scheduleCloudPersist(uid, loadSnapshot(uid), { debounceMs: 0 });
+    }
+    return { ok: true };
+  },
+
+  flushCloudSave: () => flushCloudPersist(),
+
   clear: () => {
+    void flushCloudPersist();
     set({
       uid: null,
       gym: null,
@@ -1703,6 +1822,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       lastDailyTrainMailOn: null,
       pendingTrainMail: null,
       hydrated: false,
+      saveConflict: null,
     });
   },
 
