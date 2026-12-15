@@ -11,6 +11,7 @@ export function ProtectedRoute({ requireGym = true }: Props) {
   const { user, loading, configured } = useAuth();
   const gym = useManagerStore((s) => s.gym);
   const hydrated = useManagerStore((s) => s.hydrated);
+  const saveConflict = useManagerStore((s) => s.saveConflict);
   const freeBoxerUsed = useManagerStore((s) => s.freeBoxerUsed());
   const location = useLocation();
 
@@ -39,11 +40,17 @@ export function ProtectedRoute({ requireGym = true }: Props) {
         <p className="font-display text-lg tracking-wide text-brand">
           Mochero Boxing Manager
         </p>
-        <div
-          className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-brand"
-          aria-hidden
-        />
-        <p className="text-sm font-semibold text-white">Cargando sesión…</p>
+        {!saveConflict && (
+          <div
+            className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-brand"
+            aria-hidden
+          />
+        )}
+        <p className="text-sm font-semibold text-white">
+          {saveConflict
+            ? "Hay dos partidas distintas…"
+            : "Cargando sesión…"}
+        </p>
       </div>
     );
   }

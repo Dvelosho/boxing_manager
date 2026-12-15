@@ -7,6 +7,7 @@ import {
   GoogleAuthProvider,
   type Auth,
 } from "firebase/auth";
+import { getFirestore, type Firestore } from "firebase/firestore";
 
 export type FirebaseWebConfig = {
   apiKey: string;
@@ -108,6 +109,7 @@ function readConfig(): FirebaseWebConfig | null {
 
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
+let db: Firestore | null = null;
 
 export function isFirebaseConfigured(): boolean {
   return readConfig() !== null;
@@ -129,6 +131,13 @@ export function getFirebaseAuth(): Auth {
   if (auth) return auth;
   auth = getAuth(getFirebaseApp());
   return auth;
+}
+
+/** Firestore client (same app as Auth). Used for private `saves/{uid}`. */
+export function getFirebaseFirestore(): Firestore {
+  if (db) return db;
+  db = getFirestore(getFirebaseApp());
+  return db;
 }
 
 export const googleProvider = new GoogleAuthProvider();
