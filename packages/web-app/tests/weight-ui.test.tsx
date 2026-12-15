@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { PLAYABLE_WEIGHT_CLASS } from "@boxing-manager/sim-core/playableWeight";
 import { EVENTS_PATH } from "../src/data/navigation";
 import { AppShell } from "../src/components/layout/AppShell";
 import { BoxerFormPage } from "../src/components/boxers/BoxerFormPage";
@@ -10,6 +11,8 @@ import { EventFightPage } from "../src/components/event/EventFightPage";
 import { EventWeighInPage } from "../src/components/event/EventWeighInPage";
 import { MailDetailPage } from "../src/components/mail/MailDetailPage";
 import { MailPage } from "../src/components/mail/MailPage";
+import { SocialCategoryPage } from "../src/components/social/SocialCategoryPage";
+import { SocialHubPage } from "../src/components/social/SocialHubPage";
 import { useManagerStore } from "../src/stores/managerStore";
 import { mailOffer } from "./helpers/sponsors";
 
@@ -32,7 +35,10 @@ function seed() {
   useManagerStore.setState({ gameDate: START, gameTime: "08:00" });
 }
 
-function addBoxer(weightClass = "ligero", extra: Record<string, unknown> = {}) {
+function addBoxer(
+  weightClass = PLAYABLE_WEIGHT_CLASS,
+  extra: Record<string, unknown> = {},
+) {
   const boxer = store().addBoxer({
     name: "Sofía Vega",
     nickname: "La Flecha",
@@ -69,6 +75,15 @@ function renderAt(path: string) {
           <Route path="/boxeadores" element={<BoxersPage />} />
           <Route path="/boxeadores/nuevo" element={<BoxerFormPage />} />
           <Route path="/boxeadores/:id" element={<BoxerFormPage />} />
+          <Route path="/social" element={<SocialHubPage />} />
+          <Route
+            path="/social/categoria/:weightClass"
+            element={<SocialCategoryPage />}
+          />
+          <Route
+            path="/social/categoria/:weightClass/eventos"
+            element={<SocialCategoryPage events />}
+          />
           <Route path="/evento/nuevo" element={<Navigate to={EVENTS_PATH} replace />} />
           <Route path="/evento/:id/prep" element={<div data-testid="prep-page" />} />
           <Route path="/evento/:id/pesaje" element={<EventWeighInPage />} />
@@ -145,7 +160,7 @@ describe("formulario: altura, alcance y peso", () => {
 describe("pelear solo vía Eventos", () => {
   beforeEach(seed);
 
-  it("/evento/nuevo (pelea libre) redirige a Boxeadores → Eventos", () => {
+  it("/evento/nuevo (pelea libre) redirige a Social → Eventos", () => {
     addBoxer();
     renderAt("/evento/nuevo");
     expect(screen.getByTestId("location")).toHaveTextContent(EVENTS_PATH);
@@ -172,15 +187,14 @@ describe("pelear solo vía Eventos", () => {
     expect(screen.getByTestId("location")).toHaveTextContent(`/evento/${ev!.id}/prep`);
   });
 
-  it("cambiar de pestaña actualiza la URL", async () => {
+  it("desde Boxeadores, Eventos lleva a Social por categoría", async () => {
     const user = userEvent.setup();
     addBoxer();
     renderAt("/boxeadores");
     expect(screen.queryByTestId("events-tab")).not.toBeInTheDocument();
     await user.click(screen.getByTestId("tab-eventos"));
     expect(screen.getByTestId("location")).toHaveTextContent(EVENTS_PATH);
-    await user.click(screen.getByTestId("tab-plantilla"));
-    expect(screen.getByTestId("location")).toHaveTextContent(/^\/boxeadores$/);
+    expect(screen.getByTestId("events-tab")).toBeInTheDocument();
   });
 });
 

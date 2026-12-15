@@ -1,9 +1,10 @@
 # Arte del combate: dónde dejar los archivos
 
 Los archivos de esta carpeta son **placeholders generados por script** (formas
-simples, no arte final). Para reemplazarlos, deja tus archivos aquí con los
-**mismos nombres**. Si falta un archivo, una capa o un estado, el juego dibuja
-las figuras de siempre en su lugar, así que puedes entregar por partes.
+simples, no arte final). Mientras `fighters.json` tenga `"placeholder": true`,
+el ring usa el **rig vectorial cómic** (figuras planas procedurales) y solo
+aprovecha las texturas del ring. Con `"placeholder": false` se usan los atlas
+del boxeador. Si falta una capa o un estado, el juego cae al rig procedural.
 
 Contrato completo: `docs/necesidades-de-arte.md` (secciones 3.3 y 3.6).
 
@@ -40,10 +41,11 @@ Obligatorios (etapa 1, al menos 1 pose cada uno): `idle` (guardia), `jab`,
 `kd` (caído: termina acostado), `getup` (levantarse), `ko`, `victory`.
 
 Opcionales: `down_loop` (en la lona durante la cuenta), `hit_body`, `walk`,
-`guard_up`, `clinch`, `breathe`, `defeat`. Si faltan, se usa otro estado
-(`down_loop` → último fotograma de `kd`, `wobble` → `stagger`, `guard_up` →
-`block`, el resto → `idle`). Los placeholders omiten `guard_up` y `breathe` a
-propósito para probar ese respaldo.
+`guard_up`, `clinch`, `breathe`, `defeat`, y variantes de esquiva del rig cómic
+`dodge_slip_l`, `dodge_slip_r`, `dodge_pull` (si faltan → `dodge`). Si faltan
+otros, se usa el fallback del contrato (`down_loop` → último fotograma de `kd`,
+`wobble` → `stagger`, `guard_up` → `block`, el resto → `idle`). Los placeholders
+omiten `guard_up` y `breathe` a propósito para probar ese respaldo.
 
 ## Ring (`ring/`)
 

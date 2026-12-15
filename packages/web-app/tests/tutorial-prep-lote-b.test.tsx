@@ -130,9 +130,8 @@ describe("tutorial prep lote B", () => {
     });
 
     render(<RoundPreparation />);
-    expect(screen.getByTestId("tutorial-tactic-hint")).toHaveTextContent(
-      /ofensiva/i,
-    );
+    expect(screen.queryByTestId("tutorial-tactic-hint")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("tutorial-prep-hint")).not.toBeInTheDocument();
     expect(screen.queryByTestId("tutorial-prep-popup")).not.toBeInTheDocument();
 
     expect(screen.queryByTestId("player-style-picker")).not.toBeInTheDocument();

@@ -508,6 +508,12 @@ export function tutorialNavItems(): {
     },
     // Sidebar/drawer only — not in BOTTOM_NAV_PATHS.
     {
+      to: "/social",
+      label: "Social",
+      mark: "S",
+      unlockWhen: "never",
+    },
+    {
       to: "/configuracion",
       label: "Configuración",
       mark: "A",

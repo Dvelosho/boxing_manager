@@ -15,6 +15,7 @@
 
 import { z } from "zod";
 import scoutingJson from "../data/scouting.json" with { type: "json" };
+import findBonusJson from "../data/scoutingFindBonus.json" with { type: "json" };
 import { getWeightClass } from "./body.js";
 import { starterCombos } from "./combos.js";
 import { chargeCash, type GymState } from "./gym.js";
@@ -161,6 +162,42 @@ export type ProspectQuality = string;
 export type ProspectSkill = string;
 
 export const scoutingConfig: ScoutingConfig = ScoutingConfigSchema.parse(scoutingJson);
+
+const FindBonusSchema = z.object({
+  version: z.string().min(1),
+  description: z.string().min(1),
+  formula: z.record(z.string(), z.string()),
+  maxLevel: z.number().positive(),
+  maxStatBonus: z.number().nonnegative(),
+  maxSkillBonus: z.number().nonnegative(),
+  potentialBumpChanceMax: z.number().min(0).max(1),
+  scouts: z.record(
+    z.string(),
+    z.object({
+      level: z.number().positive(),
+      talent: z.number().min(0).max(100),
+    }),
+  ),
+});
+
+export const scoutingFindBonus = FindBonusSchema.parse(findBonusJson);
+
+/** Score 0..1 from scout level + talent (see data/scoutingFindBonus.json). */
+export function scoutFindScore(scoutId: string): number {
+  const row = scoutingFindBonus.scouts[scoutId];
+  if (!row) return 0;
+  const levelPart = row.level / scoutingFindBonus.maxLevel;
+  const talentPart = row.talent / 100;
+  return Math.max(0, Math.min(1, 0.55 * levelPart + 0.45 * talentPart));
+}
+
+{
+  for (const s of scoutingConfig.scouts) {
+    if (!scoutingFindBonus.scouts[s.id]) {
+      throw new Error(`scoutingFindBonus.json: falta el ojeador ${s.id}`);
+    }
+  }
+}
 
 {
   const qualityIds = scoutingConfig.qualities.map((q) => q.id);
@@ -530,6 +567,49 @@ function averageSkill(skills: Record<string, number>): number {
   return values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length;
 }
 
+const POTENTIAL_ORDER: Potential[] = ["bajo", "medio", "alto"];
+
+function bumpPotential(current: Potential): Potential {
+  const i = POTENTIAL_ORDER.indexOf(current);
+  if (i < 0 || i >= POTENTIAL_ORDER.length - 1) return current;
+  return POTENTIAL_ORDER[i + 1]!;
+}
+
+/**
+ * Apply hired-scout find bonus to initial stats / skills / potential.
+ * Call before building report ranges so they stay consistent with the sheet.
+ * Deterministic given the same rng stream position (one roll for potential).
+ */
+export function applyScoutFindBonus(
+  scoutId: string,
+  prospect: Prospect,
+  rng: RNG,
+): { prospect: Prospect; score: number; statBonus: number; skillBonus: number } {
+  const score = scoutFindScore(scoutId);
+  const statBonus = Math.floor(score * scoutingFindBonus.maxStatBonus);
+  const skillBonus = Math.floor(score * scoutingFindBonus.maxSkillBonus);
+  let next: Prospect = {
+    ...prospect,
+    fuerza: Math.max(1, Math.min(100, prospect.fuerza + statBonus)),
+    agilidad: Math.max(1, Math.min(100, prospect.agilidad + statBonus)),
+    vitalidad: Math.max(1, Math.min(100, prospect.vitalidad + statBonus)),
+    skills: Object.fromEntries(
+      Object.entries(prospect.skills).map(([k, v]) => [
+        k,
+        Math.max(0, Math.min(100, v + skillBonus)),
+      ]),
+    ),
+  };
+  const basePotential = potentialOf(next);
+  const bumpChance = score * scoutingFindBonus.potentialBumpChanceMax;
+  if (rng.next() < bumpChance) {
+    next = { ...next, potential: bumpPotential(basePotential) };
+  } else if (next.potential == null) {
+    next = { ...next, potential: basePotential };
+  }
+  return { prospect: next, score, statBonus, skillBonus };
+}
+
 export function missionSeed(seedKey: string, missionId: string): number {
   return fightSeed("ojeador", seedKey, missionId);
 }
@@ -591,11 +671,14 @@ export function generateReport(input: {
   };
 
   const description = `${pick(rng, scoutingConfig.intros)} que ${pick(rng, quality.phrases)} y ${pick(rng, skillDef.phrases)}.`;
+  const findBonus = applyScoutFindBonus(scout.id, prospect, rng);
+  // Keep the gym popularity quality cap after the scout find bonus.
+  const cappedProspect = fitStatTotal(findBonus.prospect, cap.maxStatTotal);
   const ranges: ProspectRanges = {
-    fuerza: approximate(rng, prospect.fuerza, scout.statRange),
-    agilidad: approximate(rng, prospect.agilidad, scout.statRange),
-    vitalidad: approximate(rng, prospect.vitalidad, scout.statRange),
-    habilidad: approximate(rng, averageSkill(skills), scout.skillRange),
+    fuerza: approximate(rng, cappedProspect.fuerza, scout.statRange),
+    agilidad: approximate(rng, cappedProspect.agilidad, scout.statRange),
+    vitalidad: approximate(rng, cappedProspect.vitalidad, scout.statRange),
+    habilidad: approximate(rng, averageSkill(cappedProspect.skills), scout.skillRange),
   };
   return {
     scoutId: scout.id,
@@ -603,7 +686,7 @@ export function generateReport(input: {
     ranges,
     weightClass: classId,
     expiresOn: addDays(input.date, scoutingConfig.validDays),
-    prospect,
+    prospect: cappedProspect,
   };
 }
 
@@ -742,6 +825,20 @@ export function markSigned(box: Mailbox, mailId: string, boxerId: string): Mailb
     items: box.items.map((m) =>
       m.id === mailId && m.kind === "ojeador" && m.status === "abierto"
         ? { ...m, status: "fichado" as const, boxerId, read: true }
+        : m,
+    ),
+  };
+}
+
+/**
+ * Manager declines the prospect: leaves the open list, does not sign, and
+ * never refunds a search fee already paid.
+ */
+export function markDismissed(box: Mailbox, mailId: string): Mailbox {
+  return {
+    items: box.items.map((m) =>
+      m.id === mailId && m.kind === "ojeador" && m.status === "abierto"
+        ? { ...m, status: "descartado" as const, read: true }
         : m,
     ),
   };

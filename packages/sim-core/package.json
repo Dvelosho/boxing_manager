@@ -62,6 +62,10 @@
       "types": "./dist/marketing.d.ts",
       "import": "./dist/marketing.js"
     },
+    "./social": {
+      "types": "./dist/social.d.ts",
+      "import": "./dist/social.js"
+    },
     "./combos": {
       "types": "./dist/combos.d.ts",
       "import": "./dist/combos.js"
@@ -109,6 +113,10 @@
     "./events": {
       "types": "./dist/events.d.ts",
       "import": "./dist/events.js"
+    },
+    "./serverTime": {
+      "types": "./dist/serverTime.d.ts",
+      "import": "./dist/serverTime.js"
     },
     "./eventWeight": {
       "types": "./dist/eventWeight.d.ts",

@@ -73,8 +73,8 @@ export type BoxerDeparture = {
 
 export type DepartureMail = MailBase & { kind: "baja"; departure: BoxerDeparture };
 
-/** `abierto`: still can be signed; `perdido`: signed elsewhere after the deadline. */
-export type ScoutStatus = "abierto" | "fichado" | "perdido";
+/** `abierto`: still can be signed; `perdido`: signed elsewhere after the deadline; `descartado`: manager chose not to hire. */
+export type ScoutStatus = "abierto" | "fichado" | "perdido" | "descartado";
 
 /** A scout's find: described in words, the real sheet is hidden until signed. */
 export type ScoutMail = MailBase & {
@@ -254,6 +254,18 @@ export type TrainMail = MailBase & {
   payload: TrainMailPayload;
 };
 
+/** Invitation to a recurring calendar event (e.g. daily velada). */
+export type EventInviteMail = MailBase & {
+  kind: "evento";
+  sender: string;
+  subject: string;
+  payload: {
+    body: string;
+    eventConfigId: string;
+    eventLabel: string;
+  };
+};
+
 export type MailItem =
   | OfferMail
   | ReportMail
@@ -266,7 +278,37 @@ export type MailItem =
   | TutorialMail
   | MarketingMail
   | FightMail
-  | TrainMail;
+  | TrainMail
+  | EventInviteMail;
+
+/** One-shot invite after the tutorial: daily Valor bracket. */
+export function buildDailyEventInviteMail(input: {
+  gymId: string;
+  date: string;
+  eventConfigId: string;
+  eventLabel: string;
+  registrationCloseTime: string;
+  eventStartTime: string;
+}): EventInviteMail {
+  return {
+    id: `evento-invite:${input.eventConfigId}:${input.gymId}`,
+    gymId: input.gymId,
+    date: input.date,
+    read: false,
+    kind: "evento",
+    sender: "Comisión de boxeo",
+    subject: `Te invitamos a la ${input.eventLabel}`,
+    payload: {
+      eventConfigId: input.eventConfigId,
+      eventLabel: input.eventLabel,
+      body:
+        `Ya puedes inscribir a tus boxeadores en la ${input.eventLabel}: ` +
+        `eliminación directa de 8, brackets por rango de Valor, sin cuota en dinero. ` +
+        `Inscripción abierta hasta las ${input.registrationCloseTime}; las peleas empiezan a las ${input.eventStartTime} (hora del servidor). ` +
+        `Solo se gana fama y dinero según la ronda alcanzada. Encuéntrala en Eventos de cada boxeador.`,
+    },
+  };
+}
 
 export function marketingMail(
   offer: MarketingOffer,

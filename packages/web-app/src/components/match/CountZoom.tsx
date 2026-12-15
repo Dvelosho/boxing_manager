@@ -10,6 +10,8 @@ type Props = {
   /** Number the referee is at: one more step of push-in per second counted. */
   count: number;
   speed: number;
+  /** Off with reduced motion or in-app fight FX off (default: follow OS). */
+  enabled?: boolean;
   children: ReactNode;
 };
 
@@ -23,9 +25,10 @@ export function countZoomScale(count: number): number {
  * second of the count; it eases back to normal when he stands. The children
  * are never remounted. Skipped with prefers-reduced-motion.
  */
-export function CountZoom({ side, count, speed, children }: Props) {
+export function CountZoom({ side, count, speed, enabled, children }: Props) {
   const reduced = usePrefersReducedMotion();
-  const active = side !== null && count > 0 && !reduced;
+  const allow = enabled ?? !reduced;
+  const active = side !== null && count > 0 && allow && !reduced;
   const scale = active ? countZoomScale(count) : 1;
   const durationMs = Math.round(COUNT_ZOOM_MS / speed);
   return (

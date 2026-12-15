@@ -26,10 +26,16 @@ function StatusChip({ mail, gameDate }: { mail: MailItem; gameDate: string }) {
     return (
       <span
         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-          mail.status === "fichado" ? "bg-green-500/15 text-green-300" : "bg-white/10 text-white/70"
+          mail.status === "fichado"
+            ? "bg-green-500/15 text-green-300"
+            : "bg-white/10 text-white/70"
         }`}
       >
-        {mail.status === "fichado" ? "Fichado" : "Perdido"}
+        {mail.status === "fichado"
+          ? "Fichado"
+          : mail.status === "descartado"
+            ? "Descartado"
+            : "Perdido"}
       </span>
     );
   }

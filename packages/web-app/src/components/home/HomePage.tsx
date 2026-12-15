@@ -17,7 +17,7 @@ import { eventTime } from "../../data/fightClock";
 import { useRoster } from "../../hooks/useRoster";
 import { Button } from "../common/Button";
 import { WeekCalendar } from "./WeekCalendar";
-import { EVENTS_PATH } from "../../data/navigation";
+import { eventsPathForRoster } from "../../data/navigation";
 
 /** Link that renders disabled while the tutorial keeps its target locked. */
 function LockableLink({
@@ -452,8 +452,8 @@ export function HomePage() {
 
       <div className="flex flex-col gap-2">
         <LockableLink
-          to={EVENTS_PATH}
-          locked={locked(EVENTS_PATH)}
+          to={eventsPathForRoster(roster)}
+          locked={locked(eventsPathForRoster(roster))}
           className="touch-target inline-flex w-full items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
           testId="home-events"
         >

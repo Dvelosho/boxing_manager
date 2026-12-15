@@ -5,6 +5,7 @@
 import { starterCombos } from "@boxing-manager/sim-core/combos";
 import {
   advanceEconomy,
+  computeValor,
   initialPopularity,
   type EconomyState,
 } from "@boxing-manager/sim-core/career";
@@ -127,17 +128,59 @@ export function withTrainingDefaults(
     ...(gymLogo ? { gymLogo } : {}),
   };
   const profile = ensureTrainingFields(toProfile(base));
-  return { ...base, aptitudes: profile.aptitudes };
+  const withApt = { ...base, aptitudes: profile.aptitudes };
+  return { ...withApt, valor: boxerValor(withApt) };
+}
+
+/** Valor from current stats, moves and guard aptitudes. */
+export function boxerValor(
+  b: Pick<
+    ManagerBoxer,
+    "fuerza" | "agilidad" | "vitalidad" | "skills" | "learnedGuards" | "aptitudes"
+  >,
+): number {
+  return computeValor({
+    baseStats: {
+      fuerza: b.fuerza,
+      agilidad: b.agilidad,
+      vitalidad: b.vitalidad,
+    },
+    skills: b.skills,
+    learnedGuards: b.learnedGuards,
+    aptitudes: b.aptitudes ?? {},
+  });
 }
 
 function normalizeMovePresets(
   presets: MovePreset[] | undefined,
 ): MovePreset[] | undefined {
   if (!presets?.length) return presets;
-  return presets.map((p) => ({
-    ...p,
-    plan: normalizeRoundPlan(p.plan as RoundPlan),
-  }));
+  return presets.map((p) => {
+    const plan = normalizeRoundPlan(p.plan as RoundPlan);
+    const plansByRound = p.plansByRound
+      ? Object.fromEntries(
+          Object.entries(p.plansByRound).map(([k, rp]) => [
+            k,
+            normalizeRoundPlan(rp as RoundPlan),
+          ]),
+        )
+      : undefined;
+    const customRounds = p.customRounds
+      ? Object.fromEntries(
+          Object.entries(p.customRounds).filter(([, v]) => v === true),
+        )
+      : undefined;
+    return {
+      ...p,
+      plan,
+      ...(plansByRound && Object.keys(plansByRound).length > 0
+        ? { plansByRound }
+        : {}),
+      ...(customRounds && Object.keys(customRounds).length > 0
+        ? { customRounds }
+        : {}),
+    };
+  });
 }
 
 function hasSavedWeight(b: Pick<LegacyBoxer, "weightKg">): b is { weightKg: number } {
@@ -205,7 +248,7 @@ export function toProfile(b: ManagerBoxer): FighterProfile {
 }
 
 export function fromProfile(b: ManagerBoxer, p: FighterProfile): ManagerBoxer {
-  return {
+  const next: ManagerBoxer = {
     ...b,
     fuerza: p.baseStats.fuerza,
     agilidad: p.baseStats.agilidad,
@@ -221,6 +264,7 @@ export function fromProfile(b: ManagerBoxer, p: FighterProfile): ManagerBoxer {
     learningProgress: p.learningProgress,
     ...(p.fatigue !== undefined ? { fatigue: p.fatigue } : {}),
   };
+  return { ...next, valor: boxerValor(next) };
 }
 
 export function economyOf(b: ManagerBoxer): EconomyState {

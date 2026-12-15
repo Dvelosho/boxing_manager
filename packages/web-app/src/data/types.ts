@@ -20,6 +20,7 @@ import type {
 } from "@boxing-manager/sim-core/training";
 import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
 import type { TournamentInstance } from "@boxing-manager/sim-core/events";
+import type { SocialState } from "@boxing-manager/sim-core/social";
 import type { BoxerFaceSpec } from "./boxerFaces";
 
 /** 3-layer gym logo (silhouette / upload + size/color; layers 2–3 also transform). */
@@ -126,7 +127,15 @@ export type BoxerNutritionFields = {
 export type MovePreset = {
   id: string;
   name: string;
+  /** Base / round-1 plan (always present; legacy presets only have this). */
   plan: RoundPlan;
+  /**
+   * Per-round moves/guards from fight prep (incl. "Igualar al round 1" /
+   * "Copiar a todos"). Missing on older saves → treat as `plan` on every round.
+   */
+  plansByRound?: Record<string, RoundPlan>;
+  /** Rounds edited on their own (same meaning as prep `customRounds`). */
+  customRounds?: Record<string, boolean>;
 };
 
 export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyFields & BoxerNutritionFields & {
@@ -147,6 +156,11 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
   learnedGuards: string[];
   /** Move skill map; keys present = unlocked for prep slots. */
   skills: Record<string, number>;
+  /**
+   * Cached Valor (numeric rating from stats + moves + guards).
+   * Recalculated on train/learn; backfilled on load for older saves.
+   */
+  valor?: number;
   /** Combos skill 0–100 (sim-core pivot-20 curve); backfilled on load. */
   combosSkill?: number;
   /** Learned combo ids (sim-core data/ritmoCombos.json); backfilled on load. */
@@ -415,6 +429,10 @@ export type ManagerSnapshot = {
     gameDate?: string;
     boxers: import("@boxing-manager/sim-core/mail").TrainBoxerReport[];
   } | null;
+  /**
+   * Social likes and NPC counters. Missing in older saves → empty social.
+   */
+  social?: SocialState;
   updatedAt: string;
 };
 

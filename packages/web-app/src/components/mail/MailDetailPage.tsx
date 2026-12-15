@@ -850,6 +850,17 @@ export function MailDetailPage() {
 
           {mail.kind === "entreno" && <TrainReportBody mail={mail} />}
 
+          {mail.kind === "evento" && (
+            <>
+              <p className="text-sm leading-relaxed" data-testid="mail-body">
+                {mail.payload.body}
+              </p>
+              <Link to="/boxeadores" className={LINK}>
+                Ir a boxeadores / eventos
+              </Link>
+            </>
+          )}
+
           {mail.kind === "informe" && (
             <>
               <WeeklyReportCard report={mail.report} showWarnings={false} />

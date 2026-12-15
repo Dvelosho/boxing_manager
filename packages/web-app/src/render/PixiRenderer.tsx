@@ -6,6 +6,7 @@ import {
   applyCue,
   createAnimState,
   eventCues,
+  PUNCH_ANIMS,
   tickAnim,
   type AnimState,
 } from "./animations";
@@ -21,8 +22,21 @@ import {
   GROUND_Y,
   PROCEDURAL_REF_HEIGHT,
 } from "./ringLayout";
+import {
+  actionLines,
+  hitStopMsFor,
+  impactIntensity,
+  KO_WHITEOUT_MS,
+  SHAKE_DECAY_MS,
+  shakeFromImpact,
+  smearForPunch,
+  spawnImpactParticles,
+  type ComicActionBurst,
+  type ComicFxParticle,
+  type ComicSmear,
+} from "./comicFx";
 import { CORNER_PALETTE, FIGHTER_CORNER } from "../config/corners";
-import type { Side } from "../utils/corners";
+import { DEFAULT_FIGHTER_IDS, opponentOf, sideOfFighter, type Side } from "../utils/corners";
 
 type FighterVisual = {
   name: string;
@@ -31,9 +45,9 @@ type FighterVisual = {
   bleed: boolean;
   /** Feet x as a fraction of the width. */
   x: number;
+  /** Extra off-screen slide on KO (fraction of width, away from centre). */
+  exitX: number;
 };
-
-type Particle = { x: number; y: number; vx: number; vy: number; life: number; size: number };
 
 type Props = {
   event: GameEvent | null;
@@ -56,9 +70,9 @@ const FACING: Record<Side, 1 | -1> = { a: 1, b: -1 };
 const MOVE_MS = 160;
 
 /**
- * PixiJS ring renderer (ÉPICA 8 B.8). Draws the art from
- * /sprites/fighters/fighters.json when present (layered, tinted, mirrored for
- * the red corner) and the procedural figures for whatever is missing.
+ * PixiJS ring renderer (ÉPICA 8 B.8). Final layered art from
+ * /sprites/fighters/fighters.json when `placeholder` is false; otherwise the
+ * flat comic procedural rig (and procedural for any missing state).
  */
 export function PixiRenderer({
   event,
@@ -80,17 +94,45 @@ export function PixiRenderer({
     distance: CombatDistance;
     shake: number;
     crowd: number;
-    impacts: { side: Side; counter: boolean }[];
-    particles: Particle[];
+    /** Pending impacts to spawn FX on the next ticker frame. */
+    impacts: { side: Side; counter: boolean; intensity: number }[];
+    particles: ComicFxParticle[];
+    smears: ComicSmear[];
+    actionBursts: ComicActionBurst[];
+    /** Real ms of frozen fighter animation left (hit-stop). */
+    hitStopMs: number;
+    /** KO white flash 0–1. */
+    koWhiteout: number;
+    /** Side sliding off-canvas after KO, if any. */
+    koExitSide: Side | null;
     lastKey: number | null;
   }>({
-    a: { name: fighterAName, anim: createAnimState("idle"), flash: 0, bleed: false, x: FIGHTER_X.mid.a },
-    b: { name: fighterBName, anim: createAnimState("idle"), flash: 0, bleed: false, x: FIGHTER_X.mid.b },
+    a: {
+      name: fighterAName,
+      anim: createAnimState("idle"),
+      flash: 0,
+      bleed: false,
+      x: FIGHTER_X.mid.a,
+      exitX: 0,
+    },
+    b: {
+      name: fighterBName,
+      anim: createAnimState("idle"),
+      flash: 0,
+      bleed: false,
+      x: FIGHTER_X.mid.b,
+      exitX: 0,
+    },
     distance: "mid",
     shake: 0,
     crowd: 0,
     impacts: [],
     particles: [],
+    smears: [],
+    actionBursts: [],
+    hitStopMs: 0,
+    koWhiteout: 0,
+    koExitSide: null,
     lastKey: null,
   });
 
@@ -112,12 +154,23 @@ export function PixiRenderer({
       for (const side of SIDES) {
         s[side].anim = createAnimState("idle", framesOf("idle"));
         s[side].bleed = false;
+        s[side].exitX = 0;
       }
+      s.koWhiteout = 0;
+      s.koExitSide = null;
+      s.hitStopMs = 0;
+      s.particles = [];
+      s.smears = [];
+      s.actionBursts = [];
     }
     const cues = eventCues(event);
     if (cues.reset) {
       s.a.bleed = false;
       s.b.bleed = false;
+      s.a.exitX = 0;
+      s.b.exitX = 0;
+      s.koExitSide = null;
+      s.koWhiteout = 0;
     }
     for (const side of SIDES) {
       const cue = cues[side];
@@ -134,9 +187,46 @@ export function PixiRenderer({
       if (cue.bleed) fighter.bleed = true;
     }
     s.distance = cues.distance;
-    if (cues.impact) s.impacts.push({ side: cues.impact, counter: cues.counter });
-    s.shake = Math.max(s.shake, cues.shake);
+
+    const intensity = impactIntensity({
+      damage: event.data?.damage,
+      counter: cues.counter,
+      cueShake: cues.shake,
+      highlight: event.highlight,
+    });
+    if (cues.impact) {
+      s.impacts.push({ side: cues.impact, counter: cues.counter, intensity });
+      const reduced = optsRef.current.reducedMotion;
+      s.hitStopMs = Math.max(s.hitStopMs, hitStopMsFor(intensity, reduced));
+      s.shake = Math.max(s.shake, shakeFromImpact(intensity, cues.shake));
+      const attacker = opponentOf(cues.impact);
+      const punch = cues[attacker].anim;
+      if (punch && PUNCH_ANIMS.has(punch) && !reduced) {
+        const smear = smearForPunch(punch, intensity);
+        if (smear) {
+          s.smears.push({
+            side: attacker,
+            facing: FACING[attacker],
+            length: smear.length,
+            gloveY: smear.gloveY,
+            life: smear.life,
+          });
+        }
+      }
+    } else {
+      s.shake = Math.max(s.shake, cues.shake);
+    }
     if (cues.shake >= 1) s.crowd = 1;
+
+    if (event.type === "KO" || event.type === "TKO") {
+      const downed = sideOfFighter(event.target, DEFAULT_FIGHTER_IDS);
+      if (downed) {
+        s.koExitSide = downed;
+        if (!optsRef.current.reducedMotion) s.koWhiteout = 1;
+        s.shake = Math.max(s.shake, 1);
+        s.crowd = 1;
+      }
+    }
     // framesOf reads a ref; only a new event should re-run this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event, eventKey]);
@@ -192,8 +282,12 @@ export function PixiRenderer({
     for (const side of SIDES) fighterNodes[side].root.addChild(fighterNodes[side].procedural);
     const cuerdas = new Sprite();
     const fx = new Graphics();
+    const whiteout = new Graphics();
+    whiteout.alpha = 0;
     const labels = new Container();
     root.addChild(ringBack, shadows, fighterNodes.a.root, fighterNodes.b.root, cuerdas, fx, labels);
+    // Whiteout sits above the shaken root so the KO flash covers the whole view.
+    app.stage.addChild(whiteout);
     for (const sprite of [fondo, publico, lona, cuerdas]) sprite.visible = false;
 
     const nameA = new Text(stateRef.current.a.name, {
@@ -261,10 +355,16 @@ export function PixiRenderer({
     }
 
     const attachArt = (art: CombatArt) => {
-      artRef.current = art;
+      // Placeholder atlases stay available for future final art, but the comic
+      // stick-fight rig is the live look while `placeholder: true`.
+      const useSprites = Boolean(art.fighter && art.fighter.manifest.placeholder !== true);
+      artRef.current = {
+        fighter: useSprites ? art.fighter : null,
+        ring: art.ring,
+      };
       artReady = true;
       laidOut = { w: 0, h: 0 };
-      const fighter = art.fighter;
+      const fighter = artRef.current.fighter;
       for (const side of SIDES) {
         const node = fighterNodes[side];
         node.root.visible = true;
@@ -276,6 +376,8 @@ export function PixiRenderer({
           node.root.addChild(sprite);
           return sprite;
         });
+        // Show procedural immediately when we skip placeholder sprites.
+        if (!fighter) node.procedural.visible = true;
       }
     };
     void loadCombatArt().then((art) => {
@@ -309,7 +411,8 @@ export function PixiRenderer({
       const v = stateRef.current[side];
       const node = fighterNodes[side];
       const facing = FACING[side];
-      node.root.position.set(v.x * w, h * GROUND_Y);
+      const exit = v.exitX * w * facing;
+      node.root.position.set(v.x * w + exit, h * GROUND_Y);
       if (!artReady) {
         node.procedural.visible = false;
         for (const sprite of node.layers) sprite.visible = false;
@@ -358,27 +461,41 @@ export function PixiRenderer({
       if (destroyed) return;
       const realMs = app.ticker.deltaMS;
       const { speed: rate, shake: shakeOn, reducedMotion: reduced } = optsRef.current;
-      const dt = realMs * rate;
       const s = stateRef.current;
       const w = app.screen.width;
       const h = app.screen.height;
       if (w !== laidOut.w || h !== laidOut.h) layoutRing(w, h);
 
+      // Hit-stop freezes fighter animation clocks only; FX / shake keep ticking.
+      const frozen = s.hitStopMs > 0 && !reduced;
+      if (frozen) s.hitStopMs = Math.max(0, s.hitStopMs - realMs);
+      const dt = frozen ? 0 : realMs * rate;
+
       const clinch = s.a.anim.anim === "clinch" || s.b.anim.anim === "clinch";
       for (const side of SIDES) {
         const v = s[side];
-        v.anim = tickAnim(v.anim, dt);
-        const advanced = advanceAnim(v.anim, framesOf);
-        if (advanced) v.anim = advanced;
+        if (dt > 0) {
+          v.anim = tickAnim(v.anim, dt);
+          const advanced = advanceAnim(v.anim, framesOf);
+          if (advanced) v.anim = advanced;
+        }
         v.flash = Math.max(0, v.flash - realMs / 250);
-        v.x = approach(
-          v.x,
-          fighterTargetX(side, s.distance, clinch),
-          reduced ? 1 : Math.min(1, dt / MOVE_MS),
-        );
+        if (!frozen) {
+          v.x = approach(
+            v.x,
+            fighterTargetX(side, s.distance, clinch),
+            reduced ? 1 : Math.min(1, dt / MOVE_MS),
+          );
+        }
+        if (s.koExitSide === side && !reduced) {
+          v.exitX = Math.min(1.2, v.exitX + realMs / 450);
+        }
       }
-      s.shake = Math.max(0, s.shake - realMs / 400);
+      s.shake = Math.max(0, s.shake - realMs / SHAKE_DECAY_MS);
       s.crowd = Math.max(0, s.crowd - realMs / 900);
+      if (s.koWhiteout > 0) {
+        s.koWhiteout = Math.max(0, s.koWhiteout - realMs / KO_WHITEOUT_MS);
+      }
 
       const shakeX = shakeOn && s.shake > 0 ? (Math.random() - 0.5) * 12 * s.shake : 0;
       const shakeY = shakeOn && s.shake > 0 ? (Math.random() - 0.5) * 8 * s.shake : 0;
@@ -392,60 +509,126 @@ export function PixiRenderer({
       shadows.clear();
       for (const side of SIDES) {
         shadows.beginFill(0x000000, 0.28);
-        shadows.drawEllipse(s[side].x * w, h * GROUND_Y, h * 0.09, h * 0.022);
+        const exit = s[side].exitX * w * FACING[side];
+        shadows.drawEllipse(s[side].x * w + exit, h * GROUND_Y, h * 0.09, h * 0.022);
         shadows.endFill();
       }
       drawFighter("a", w, h);
       drawFighter("b", w, h);
 
+      const unit = h / PROCEDURAL_REF_HEIGHT;
       for (const impact of s.impacts) {
         if (reduced) continue;
         const head = headAt(impact.side, w, h);
-        const count = impact.counter ? 6 : 3;
-        for (let i = 0; i < count; i++) {
-          const angle = -Math.PI / 2 + (i - (count - 1) / 2) * 0.5;
-          const speedPx = (impact.counter ? 0.28 : 0.2) * (h / PROCEDURAL_REF_HEIGHT);
-          s.particles.push({
-            x: head.x,
-            y: head.y + 10,
-            vx: Math.cos(angle) * speedPx,
-            vy: Math.sin(angle) * speedPx,
-            life: 1,
-            size: impact.counter ? 5 : 4,
-          });
-        }
+        const cx = head.x;
+        const cy = head.y + 8 * unit;
+        const seed = (s.lastKey ?? 0) + impact.intensity * 10;
+        s.particles.push(
+          ...spawnImpactParticles(cx, cy, impact.intensity, impact.counter, unit, seed),
+        );
+        const facing = FACING[opponentOf(impact.side)];
+        s.actionBursts.push({
+          x: cx,
+          y: cy,
+          facing,
+          lines: actionLines(impact.intensity, facing, seed),
+          life: 1,
+          unit,
+        });
       }
       s.impacts = [];
+
       s.particles = s.particles
         .map((p) => ({
           ...p,
           x: p.x + p.vx * realMs,
           y: p.y + p.vy * realMs,
-          life: p.life - realMs / 400,
+          life: p.life - realMs / (p.kind === "poly" ? 180 : 320),
+          rotation: p.rotation + realMs * 0.004,
         }))
-        .filter((p) => p.life > 0);
+        .filter((p) => p.life > 0)
+        .slice(0, 24);
+
+      s.smears = s.smears
+        .map((sm) => ({ ...sm, life: sm.life - realMs / 140 }))
+        .filter((sm) => sm.life > 0);
+      s.actionBursts = s.actionBursts
+        .map((b) => ({ ...b, life: b.life - realMs / 160 }))
+        .filter((b) => b.life > 0);
 
       fx.clear();
       for (const side of SIDES) {
         const v = s[side];
         if (!v.bleed || DOWN_ANIMS.has(v.anim.anim)) continue;
         const head = headAt(side, w, h);
-        const unit = h / PROCEDURAL_REF_HEIGHT;
         fx.beginFill(0xb00020);
         fx.drawCircle(head.x + FACING[side] * 6 * unit, head.y - 2 * unit, 4 * unit);
         fx.drawRect(head.x + FACING[side] * 4 * unit, head.y - 2 * unit, 3 * unit, 12 * unit);
         fx.endFill();
       }
-      for (const p of s.particles) {
-        fx.beginFill(0xffeb3b, p.life);
-        fx.drawCircle(p.x, p.y, p.size * p.life);
+
+      for (const sm of s.smears) {
+        if (reduced) continue;
+        const feetX = s[sm.side].x * w + s[sm.side].exitX * w * sm.facing;
+        const feetY = h * GROUND_Y;
+        const gloveX = feetX + sm.facing * (18 + sm.length * (1 - sm.life * 0.3)) * unit;
+        const gloveY = feetY - sm.gloveY * unit;
+        const trail = sm.length * sm.life * unit;
+        fx.beginFill(0xffeb3b, 0.35 * sm.life);
+        fx.drawEllipse(gloveX - sm.facing * trail * 0.35, gloveY, trail * 0.55, 5 * unit * sm.life);
         fx.endFill();
+        fx.beginFill(0xffffff, 0.55 * sm.life);
+        fx.drawCircle(gloveX, gloveY, 5 * unit);
+        fx.endFill();
+      }
+
+      for (const burst of s.actionBursts) {
+        if (reduced) continue;
+        for (const line of burst.lines) {
+          fx.lineStyle(line.width * burst.life, 0xfff59d, 0.75 * burst.life);
+          fx.moveTo(burst.x + line.x1 * burst.unit, burst.y + line.y1 * burst.unit);
+          fx.lineTo(burst.x + line.x2 * burst.unit, burst.y + line.y2 * burst.unit);
+        }
+        fx.lineStyle(0);
+      }
+
+      for (const p of s.particles) {
+        if (p.kind === "poly" && p.points && p.points.length > 2) {
+          const cos = Math.cos(p.rotation);
+          const sin = Math.sin(p.rotation);
+          const scale = 0.65 + 0.55 * p.life;
+          const verts = p.points.map((pt) => ({
+            x: p.x + (pt.x * cos - pt.y * sin) * scale,
+            y: p.y + (pt.x * sin + pt.y * cos) * scale,
+          }));
+          fx.beginFill(0xffeb3b, 0.85 * p.life);
+          fx.drawPolygon(verts);
+          fx.endFill();
+        } else {
+          fx.beginFill(0xffeb3b, p.life);
+          fx.drawCircle(p.x, p.y, p.size * p.life);
+          fx.endFill();
+        }
+      }
+
+      whiteout.clear();
+      if (s.koWhiteout > 0) {
+        whiteout.beginFill(0xffffff, Math.min(1, s.koWhiteout * 1.1));
+        whiteout.drawRect(0, 0, w, h);
+        whiteout.endFill();
+        whiteout.alpha = 1;
+      } else {
+        whiteout.alpha = 0;
       }
 
       nameA.text = s.a.name;
       nameB.text = s.b.name;
-      nameA.position.set(s.a.x * w - nameA.width / 2, h * GROUND_Y + 8);
-      nameB.position.set(s.b.x * w - nameB.width / 2, h * GROUND_Y + 8);
+      const exitA = s.a.exitX * w * FACING.a;
+      const exitB = s.b.exitX * w * FACING.b;
+      nameA.position.set(s.a.x * w + exitA - nameA.width / 2, h * GROUND_Y + 8);
+      nameB.position.set(s.b.x * w + exitB - nameB.width / 2, h * GROUND_Y + 8);
+      nameA.alpha = s.koExitSide === "a" ? Math.max(0, 1 - s.a.exitX) : 1;
+      nameB.alpha = s.koExitSide === "b" ? Math.max(0, 1 - s.b.exitX) : 1;
     });
 
     return () => {

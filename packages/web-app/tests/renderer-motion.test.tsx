@@ -29,11 +29,17 @@ function mockReducedMotion(matches: boolean) {
   );
 }
 
+function clearFxPrefs() {
+  window.localStorage.removeItem("bm.reduceVibration");
+  window.localStorage.removeItem("bm.fightShake");
+  window.localStorage.removeItem("bm.fightFx");
+}
+
 describe("temblor del lienzo y velocidad de las animaciones", () => {
   beforeEach(() => {
     seen.length = 0;
     useMatchStore.getState().reset();
-    window.localStorage.removeItem("bm.reduceVibration");
+    clearFxPrefs();
     Object.defineProperty(navigator, "vibrate", { configurable: true, value: vi.fn() });
   });
 
@@ -41,26 +47,45 @@ describe("temblor del lienzo y velocidad de las animaciones", () => {
     vi.unstubAllGlobals();
   });
 
-  it("con movimiento normal y vibración activa el lienzo puede temblar", async () => {
+  it("con movimiento normal el lienzo puede temblar (independiente de la vibración)", async () => {
     mockReducedMotion(false);
     render(<MatchPlayer eventLog={decisionLog(1)} totalRounds={1} />);
     await screen.findByTestId("pixi-stub");
     expect(last()).toMatchObject({ shake: true, reducedMotion: false, speed: 1 });
   });
 
-  it("prefers-reduced-motion apaga el temblor", async () => {
+  it("prefers-reduced-motion apaga el temblor y marca reducedMotion", async () => {
     mockReducedMotion(true);
     render(<MatchPlayer eventLog={decisionLog(1)} totalRounds={1} />);
     await screen.findByTestId("pixi-stub");
     expect(last()).toMatchObject({ shake: false, reducedMotion: true });
   });
 
-  it("el toggle de vibración también apaga el temblor", async () => {
+  it("apagar efectos de pelea reduce el motion del ring", async () => {
+    mockReducedMotion(false);
+    render(<MatchPlayer eventLog={decisionLog(1)} totalRounds={1} />);
+    await screen.findByTestId("pixi-stub");
+    await userEvent.click(screen.getByTestId("toggle-fight-fx"));
+    expect(last()).toMatchObject({ shake: false, reducedMotion: true });
+    expect(screen.getByTestId("toggle-fight-fx")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("el toggle de temblor apaga solo el shake (no la vibración)", async () => {
+    mockReducedMotion(false);
+    render(<MatchPlayer eventLog={decisionLog(1)} totalRounds={1} />);
+    await screen.findByTestId("pixi-stub");
+    await userEvent.click(screen.getByTestId("toggle-fight-shake"));
+    expect(last().shake).toBe(false);
+    expect(last().reducedMotion).toBe(false);
+    expect(screen.getByRole("button", { name: /Vibración: sí/ })).toBeInTheDocument();
+  });
+
+  it("el toggle de vibración ya no apaga el temblor de pantalla", async () => {
     mockReducedMotion(false);
     render(<MatchPlayer eventLog={decisionLog(1)} totalRounds={1} />);
     await screen.findByTestId("pixi-stub");
     await userEvent.click(screen.getByRole("button", { name: /Vibración: sí/ }));
-    expect(last().shake).toBe(false);
+    expect(last().shake).toBe(true);
   });
 
   it("la velocidad elegida llega al renderer (las animaciones van a ×2)", async () => {

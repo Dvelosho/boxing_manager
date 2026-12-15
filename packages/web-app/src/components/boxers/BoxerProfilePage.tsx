@@ -13,7 +13,7 @@ import {
   type FightHistoryEntry,
 } from "../../data/fightHistory";
 import { potentialLabel } from "../../data/scoutLabels";
-import { toProfile } from "../../data/boxerTraining";
+import { boxerValor, toProfile } from "../../data/boxerTraining";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
@@ -253,12 +253,20 @@ export function BoxerProfilePage() {
           <dd className="font-display text-lg tabular-nums">{formatPopularity(boxer.popularity)}</dd>
         </div>
         <div className="rounded-md bg-white/5 p-2">
-          <dt className="text-xs text-[var(--color-muted)]">FUE · AGI · VIT</dt>
-          <dd className="font-display text-lg tabular-nums">
-            {Math.floor(boxer.fuerza)}·{Math.floor(boxer.agilidad)}·{Math.floor(boxer.vitalidad)}
+          <dt className="text-xs text-[var(--color-muted)]">Valor</dt>
+          <dd
+            className="font-display text-lg tabular-nums"
+            data-testid="profile-valor"
+            title="Sube con stats, movimientos y guardias"
+          >
+            {Math.round(boxer.valor ?? boxerValor(boxer))}
           </dd>
         </div>
       </dl>
+      <p className="text-center text-[11px] text-[var(--color-muted)]">
+        FUE {Math.floor(boxer.fuerza)} · AGI {Math.floor(boxer.agilidad)} · VIT{" "}
+        {Math.floor(boxer.vitalidad)}
+      </p>
 
       <section aria-labelledby="radar-title" className="rounded-md border border-white/10 p-3">
         <h2 id="radar-title" className="font-display text-lg">

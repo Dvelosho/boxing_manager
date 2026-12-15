@@ -90,6 +90,26 @@ const SettingsPage = lazyWithRetry(() =>
     default: m.SettingsPage,
   })),
 );
+const SocialHubPage = lazyWithRetry(() =>
+  import("./components/social/SocialHubPage").then((m) => ({
+    default: m.SocialHubPage,
+  })),
+);
+const SocialCategoryPage = lazyWithRetry(() =>
+  import("./components/social/SocialCategoryPage").then((m) => ({
+    default: m.SocialCategoryPage,
+  })),
+);
+const SocialCategoryEventsPage = lazyWithRetry(() =>
+  import("./components/social/SocialCategoryEventsPage").then((m) => ({
+    default: m.SocialCategoryEventsPage,
+  })),
+);
+const SocialGymProfilePage = lazyWithRetry(() =>
+  import("./components/social/SocialGymProfilePage").then((m) => ({
+    default: m.SocialGymProfilePage,
+  })),
+);
 const PrepUiDemoPage =
   import.meta.env.VITE_DEMO_AUTH === "1"
     ? lazyWithRetry(() =>
@@ -274,6 +294,38 @@ export function App() {
                   element={
                     <LazyPage>
                       <EventReplayPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="social"
+                  element={
+                    <LazyPage>
+                      <SocialHubPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="social/gym/:gymId"
+                  element={
+                    <LazyPage>
+                      <SocialGymProfilePage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="social/categoria/:weightClass"
+                  element={
+                    <LazyPage>
+                      <SocialCategoryPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="social/categoria/:weightClass/eventos"
+                  element={
+                    <LazyPage>
+                      <SocialCategoryEventsPage />
                     </LazyPage>
                   }
                 />

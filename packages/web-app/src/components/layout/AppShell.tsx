@@ -8,16 +8,21 @@ import {
   tutorialNavTarget,
   tutorialRouteAllowed,
 } from "@boxing-manager/sim-core/tutorial";
+import {
+  SERVER_TIMEZONE,
+  serverClockHm,
+} from "@boxing-manager/sim-core/serverTime";
 import { useAuth } from "../../auth/AuthContext";
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
 import { scoutNavStatus } from "../../data/scoutLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { AppLogo } from "../common/AppLogo";
 import { Button } from "../common/Button";
+import { GymLogoMark } from "../gym/GymLogoMark";
 
 /**
  * Primary tabs on mobile. Full catalog stays in the drawer. No fight tab:
- * fights are only entered through Boxeadores → Eventos.
+ * fights are only entered through Social → categoría → Eventos.
  */
 const BOTTOM_NAV_PATHS = [
   "/",
@@ -177,6 +182,7 @@ export function AppShell() {
   const { logout } = useAuth();
   const cash = useManagerStore((s) => s.gymState.cash);
   const fame = useManagerStore((s) => s.gymState.popularity);
+  const gym = useManagerStore((s) => s.gym);
   const tutorial = useManagerStore((s) => s.tutorial);
   const unread = useManagerStore((s) => s.unreadMail());
   const scoutMissions = useManagerStore((s) => s.scouting.missions.length);
@@ -188,6 +194,7 @@ export function AppShell() {
     tutorial.status === "offered" || tutorial.phase === "offered";
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const [serverHm, setServerHm] = useState(() => serverClockHm());
   const menuTitleId = useId();
   const allNavItems = tutorialNavItems();
   const bottomItems = BOTTOM_NAV_PATHS.map(
@@ -213,6 +220,13 @@ export function AppShell() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
+
+  useEffect(() => {
+    const tick = () => setServerHm(serverClockHm());
+    tick();
+    const id = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const toggleSidebarCollapsed = () => {
     setSidebarCollapsed((prev) => {
@@ -274,6 +288,17 @@ export function AppShell() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {gym && (
+            <GymLogoMark
+              logo={gym.logo}
+              logoUrl={gym.logoUrl}
+              fallbackId={gym.id}
+              size="sm"
+              className="!h-8 !w-8"
+              testId="header-gym-logo"
+              label={gym.name}
+            />
+          )}
           <div className="flex flex-col items-end leading-tight">
             <p
               className={`font-display text-sm tabular-nums ${cash < 0 ? "text-red-300" : "text-emerald-400"}`}
@@ -292,6 +317,14 @@ export function AppShell() {
                 F
               </span>
               <span className="font-display">{formatPopularity(fame)}</span>
+            </p>
+            <p
+              className="text-[10px] tabular-nums text-[var(--color-muted)]"
+              data-testid="header-server-clock"
+              title={`Hora del servidor (${SERVER_TIMEZONE})`}
+              aria-label={`Hora del servidor ${serverHm}`}
+            >
+              {serverHm}
             </p>
           </div>
           <Button

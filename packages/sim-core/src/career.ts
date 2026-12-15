@@ -39,8 +39,14 @@ const EconomyConfigSchema = z.object({
     }),
   }),
   rating: z.object({
+    /** Spanish UI label for the numeric strength score. */
+    label: z.string().min(1).default("Valor"),
     statsWeight: z.number().nonnegative(),
     skillsWeight: z.number().nonnegative(),
+    /** Weight of learned guard aptitude levels (guard_*). */
+    guardsWeight: z.number().nonnegative().default(0),
+    /** Band size for daily-event brackets by nearby valor. */
+    bandWidth: z.number().positive().default(10),
   }),
   rivalLevels: z
     .array(
@@ -125,11 +131,16 @@ export function specialEventBlock(
   return null;
 }
 
-/* --------------------------------- rating ----------------------------- */
+/* --------------------------------- rating / valor --------------------- */
 
-/** Rival strength 0–100: weighted mean of base stats and known skills. */
+/**
+ * Numeric fighter strength shown in Spanish UI as «Valor».
+ * Weighted mean of base stats, move skills and learned guard aptitudes.
+ * Formula weights live in data/economy.json → rating.
+ */
 export function fighterRating(
-  fighter: Pick<FighterProfile, "baseStats" | "skills">,
+  fighter: Pick<FighterProfile, "baseStats" | "skills"> &
+    Partial<Pick<FighterProfile, "learnedGuards" | "aptitudes">>,
 ): number {
   const stats = [
     fighter.baseStats.fuerza,
@@ -140,9 +151,49 @@ export function fighterRating(
   const skills = Object.values(fighter.skills);
   const skillsAvg =
     skills.length > 0 ? skills.reduce((a, b) => a + b, 0) / skills.length : 0;
-  const { statsWeight, skillsWeight } = economyConfig.rating;
-  const total = statsWeight + skillsWeight;
-  return round2((statsAvg * statsWeight + skillsAvg * skillsWeight) / total);
+
+  const guards = fighter.learnedGuards ?? [];
+  const aptitudes = fighter.aptitudes ?? {};
+  const guardLevels = guards.map((id) => aptitudes[`guard_${id}`] ?? 0);
+  const hasGuards = guardLevels.length > 0;
+  const guardsAvg = hasGuards
+    ? guardLevels.reduce((a, b) => a + b, 0) / guardLevels.length
+    : 0;
+
+  const { statsWeight, skillsWeight, guardsWeight } = economyConfig.rating;
+  // Without learned guards, renormalize stats+skills so legacy ratings stay
+  // comparable (rival levels / prizes). Guards raise Valor when present.
+  const gWeight = hasGuards ? guardsWeight : 0;
+  const total = statsWeight + skillsWeight + gWeight;
+  if (total <= 0) return 0;
+  return round2(
+    (statsAvg * statsWeight + skillsAvg * skillsWeight + guardsAvg * gWeight) /
+      total,
+  );
+}
+
+/** Alias: Valor is the player-facing name for fighterRating. */
+export const computeValor = fighterRating;
+
+/** Spanish label from economy.json (default «Valor»). */
+export function valorLabel(): string {
+  return economyConfig.rating.label;
+}
+
+/** Band floor for a valor (e.g. 47 → 40 when bandWidth is 10). */
+export function valorBandMin(
+  valor: number,
+  bandWidth: number = economyConfig.rating.bandWidth,
+): number {
+  const w = Math.max(1, bandWidth);
+  return Math.floor(Math.max(0, valor) / w) * w;
+}
+
+export function valorBandMax(
+  valor: number,
+  bandWidth: number = economyConfig.rating.bandWidth,
+): number {
+  return valorBandMin(valor, bandWidth) + Math.max(1, bandWidth);
 }
 
 export function rivalLevel(rating: number): RivalLevel {

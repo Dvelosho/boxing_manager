@@ -59,7 +59,10 @@ describe("Home", () => {
     expect(screen.queryByTestId("home-economy")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Nuevo boxeador/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /pelea libre/i })).not.toBeInTheDocument();
-    expect(screen.getByTestId("home-events")).toHaveAttribute("href", "/boxeadores?tab=eventos");
+    expect(screen.getByTestId("home-events")).toHaveAttribute(
+      "href",
+      "/social/categoria/welter/eventos",
+    );
   });
 
   it("avisa del préstamo mafioso al primer saldo negativo", () => {

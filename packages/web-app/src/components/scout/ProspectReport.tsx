@@ -65,12 +65,14 @@ function FullSheet({ mail }: { mail: ScoutMail }) {
 export function ProspectReport({ mail, compact = false }: { mail: ScoutMail; compact?: boolean }) {
   const gameDate = useManagerStore((s) => s.gameDate);
   const signProspect = useManagerStore((s) => s.signProspect);
+  const dismissProspect = useManagerStore((s) => s.dismissProspect);
   const full = useManagerStore((s) => s.rosterFull());
   const slots = useManagerStore((s) => boxerSlots(s.gymState));
   const rosterSize = useRosterSize();
   const [error, setError] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState(mail.status === "descartado");
   const { report } = mail;
-  const open = mail.status === "abierto";
+  const open = mail.status === "abierto" && !dismissed;
   const fromGym = report.source === "gym";
   const older = potentialOf(report.prospect) === "bajo";
   const left = daysBetween(gameDate, report.expiresOn) + 1;
@@ -78,6 +80,16 @@ export function ProspectReport({ mail, compact = false }: { mail: ScoutMail; com
   function sign() {
     const res = signProspect(mail.id);
     setError(res.ok ? null : res.reason);
+  }
+
+  function dismiss() {
+    const res = dismissProspect(mail.id);
+    if (res.ok) {
+      setDismissed(true);
+      setError(null);
+    } else {
+      setError(res.reason);
+    }
   }
 
   return (
@@ -105,6 +117,14 @@ export function ProspectReport({ mail, compact = false }: { mail: ScoutMail; com
             </Link>
           )}
         </>
+      ) : dismissed || mail.status === "descartado" ? (
+        <p
+          className="rounded-md border border-white/10 bg-white/5 p-3 text-sm"
+          data-testid="prospect-dismissed"
+        >
+          No contrataste a este prospecto. No cuenta como fichado
+          {fromGym ? "." : " y la tarifa del ojeador no se reembolsa."}
+        </p>
       ) : (
         <>
           <div className="rounded-md border border-white/10 bg-white/5 p-3" data-testid="prospect-ranges">
@@ -162,14 +182,23 @@ export function ProspectReport({ mail, compact = false }: { mail: ScoutMail; com
                   {error}
                 </p>
               )}
-              <Button
-                onClick={sign}
-                disabled={full}
-                title={full ? "Necesitas un cupo libre para fichar" : undefined}
-                data-testid="prospect-sign"
-              >
-                {full ? "Fichar · sin cupo libre" : "Fichar"}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  onClick={sign}
+                  disabled={full}
+                  title={full ? "Necesitas un cupo libre para fichar" : undefined}
+                  data-testid="prospect-sign"
+                >
+                  {full ? "Fichar · sin cupo libre" : "Fichar"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={dismiss}
+                  data-testid="prospect-dismiss"
+                >
+                  No contratar
+                </Button>
+              </div>
             </>
           ) : (
             <p
