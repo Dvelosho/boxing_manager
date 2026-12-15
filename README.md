@@ -55,6 +55,7 @@ For GitHub Actions deploy secrets, paste **only the value** (e.g. `AIza…`), ne
 - Rules: [`firestore.rules`](firestore.rules) · indexes: [`firestore.indexes.json`](firestore.indexes.json)
 - Functions package: [`packages/functions`](packages/functions) (Node 22, bundled with esbuild)
 - Cloud saves: client writes private `saves/{uid}` (debounce ~3s + localStorage cache); Configuración → exportar/importar JSON
+- Server clock: callable `getServerNow` → offset in the client; header + velada gates use America/Santiago (no OS clock). Deploy Functions or enrollment stays blocked.
 - Deploy (Blaze required): `firebase deploy --only firestore:rules,firestore:indexes,functions --project boxingmanager-9334e`
 - CI secret for future Functions/Firestore deploy: the existing `FIREBASE_SERVICE_ACCOUNT` (JSON). No extra Functions runtime secrets in the foundation PR.
 - Rules emulator tests (optional, needs Java): `pnpm test:rules`

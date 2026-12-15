@@ -12,10 +12,17 @@ import {
   isDailyEventConfig,
 } from "@boxing-manager/sim-core/events";
 import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
+import {
+  DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+  dailyRegistrationOpen,
+  dailyVeladaPhase,
+} from "@boxing-manager/sim-core/serverTime";
 import { formatMoney } from "../../data/economyLabels";
 import { weightClassLabel } from "../../data/bodyLabels";
 import { pickCircuitRivalId } from "../../data/rivals";
 import { useRoster, useRivals } from "../../hooks/useRoster";
+import { useServerClock } from "../../hooks/useServerClock";
+import { serverClockEnforced } from "../../lib/serverClock";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { TournamentBracketView } from "../event/TournamentBracketView";
@@ -36,6 +43,7 @@ export function EventsTab({ boxerId }: Props) {
   const gym = useManagerStore((s) => s.gym);
   const events = useManagerStore((s) => s.events);
   const tournaments = useManagerStore((s) => s.tournaments);
+  const serverClock = useServerClock();
   const [notice, setNotice] = useState<string | null>(null);
 
   const boxer = roster.find((b) => b.id === boxerId);
@@ -79,9 +87,50 @@ export function EventsTab({ boxerId }: Props) {
     const rest = fightRestBlock(boxer, gameDate);
     return raw.map((l) => {
       const gated = applyWeightGateToListing(l, body, gameDate);
-      return rest && !gated.locked ? { ...gated, locked: true, lockReason: rest } : gated;
+      const withRest =
+        rest && !gated.locked
+          ? { ...gated, locked: true, lockReason: rest }
+          : gated;
+      const config = getEventConfig(
+        withRest.tournament?.configId ?? withRest.specialEventId ?? "",
+      );
+      if (
+        !config ||
+        !isDailyEventConfig(config) ||
+        withRest.locked ||
+        !serverClockEnforced()
+      ) {
+        return withRest;
+      }
+      if (!serverClock.gatesReady) {
+        return {
+          ...withRest,
+          locked: true,
+          lockReason:
+            "Esperando hora del servidor para abrir la inscripción…",
+        };
+      }
+      const closeHm =
+        config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
+      if (!dailyRegistrationOpen(serverClock.hm, closeHm)) {
+        const phase = dailyVeladaPhase(serverClock.hm, {
+          registrationCloseTime: closeHm,
+          ...(config.eventStartTime
+            ? { eventStartTime: config.eventStartTime }
+            : {}),
+        });
+        return {
+          ...withRest,
+          locked: true,
+          lockReason:
+            phase === "live"
+              ? "La velada de hoy ya empezó (hora de Chile)."
+              : `Inscripción cerrada a las ${closeHm} (hora de Chile).`,
+        };
+      }
+      return withRest;
     });
-  }, [boxer, field, gameDate, tournaments]);
+  }, [boxer, field, gameDate, tournaments, serverClock.gatesReady, serverClock.hm]);
 
   if (!boxer) {
     return (
@@ -108,7 +157,7 @@ export function EventsTab({ boxerId }: Props) {
     );
   }
 
-  function enroll(listing: EventListing) {
+  async function enroll(listing: EventListing) {
     setNotice(null);
     if (listing.locked || !listing.eligible) {
       setNotice(listing.lockReason ?? "No cumples los requisitos");
@@ -135,7 +184,7 @@ export function EventsTab({ boxerId }: Props) {
       return;
     }
 
-    const res = enrollInListing({
+    const res = await enrollInListing({
       listing,
       boxerId,
       rivalId,
@@ -312,7 +361,7 @@ export function EventsTab({ boxerId }: Props) {
                       variant={l.locked ? "secondary" : "primary"}
                       className="text-xs"
                       disabled={l.locked}
-                      onClick={() => enroll(l)}
+                      onClick={() => void enroll(l)}
                       data-testid={`event-enroll-${l.id}`}
                     >
                       {l.locked ? "Bloqueado" : "Inscribir"}

@@ -37,6 +37,8 @@ pnpm --filter @boxing-manager/functions build
 firebase deploy --only firestore:rules,firestore:indexes,functions --project boxingmanager-9334e
 ```
 
+**PR3 — hora de servidor:** el cliente llama `getServerNow` (region `us-central1`). Sin Functions desplegadas, el reloj del header muestra `—:—` y la inscripción a la velada diaria queda bloqueada con mensaje claro. Tras el deploy, la app cachea el offset ~5 min.
+
 Si CI aún no despliega Functions/Firestore, el secret necesario es el mismo JSON de service account (`FIREBASE_SERVICE_ACCOUNT`). No hace falta un secret nuevo de Functions salvo que separes staging/prod más adelante.
 
 ### Secretos / config (no van al repo)

@@ -79,7 +79,16 @@ import {
 import {
   DAILY_EVENT_REGISTRATION_CLOSE_TIME,
   DAILY_EVENT_START_TIME,
+  dailyFightsStarted,
+  dailyRegistrationOpen,
+  dailyVeladaPhase,
 } from "@boxing-manager/sim-core/serverTime";
+import {
+  authoritativeServerHm,
+  canUseServerClockForGates,
+  serverClockEnforced,
+  syncServerClock,
+} from "../lib/serverClock";
 import {
   circuitNpcPool,
   playerLevelScore,
@@ -1069,23 +1078,28 @@ function closeDueTournaments(input: {
   forceCloseDailies?: boolean;
 }): { tournaments: TournamentInstance[]; events: ManagerEvent[] } {
   const events: ManagerEvent[] = [];
+  const serverHm =
+    serverClockEnforced() && canUseServerClockForGates()
+      ? authoritativeServerHm()
+      : null;
   const tournaments = input.tournaments.map((t) => {
     if (t.status !== "open") return t;
     const config = getEventConfig(t.configId);
     if (!config) return t;
+    const daily = isDailyEventConfig(config);
     const dailyForce =
       Boolean(input.forceCloseDailies) &&
-      isDailyEventConfig(config) &&
+      daily &&
       (t.dayKey ?? t.openedOn) < input.gameDate;
+    // Daily + Firebase: wall-clock close uses Chile server HH:MM.
+    const gateTime = daily && serverHm ? serverHm : input.gameTime;
     if (
       !dailyForce &&
-      !shouldCloseRegistration(t, config, input.gameDate, input.gameTime)
+      !shouldCloseRegistration(t, config, input.gameDate, gateTime)
     ) {
       return t;
     }
-    const closedOn = isDailyEventConfig(config)
-      ? (t.dayKey ?? t.openedOn)
-      : input.gameDate;
+    const closedOn = daily ? (t.dayKey ?? t.openedOn) : input.gameDate;
     const closed = materializeTournamentClose({
       tournament: t,
       config,
@@ -1286,7 +1300,7 @@ type ManagerState = {
     listing: EventListing;
     boxerId: string;
     rivalId: string;
-  }) =>
+  }) => Promise<
     | {
         ok: true;
         event?: ManagerEvent;
@@ -1294,7 +1308,8 @@ type ManagerState = {
         planApplied: boolean;
         tournamentId?: string;
       }
-    | { ok: false; reason: string };
+    | { ok: false; reason: string }
+  >;
   /** Desert an open/in-progress tournament inscription (lose fee + fame). */
   desertTournament: (
     tournamentId: string,
@@ -2352,7 +2367,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return { ok: true };
   },
 
-  enrollInListing: (input) => {
+  enrollInListing: async (input) => {
     const boxer = get().boxers.find((b) => b.id === input.boxerId);
     if (!boxer || boxer.isRival) return { ok: false, reason: "Boxeador no encontrado" };
     const { listing } = input;
@@ -2456,6 +2471,36 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       let tournaments = [...get().tournaments];
       let instance: TournamentInstance;
       if (isDailyEventConfig(config)) {
+        // Con Firebase: gates 20:00/22:00 usan getServerNow (no el reloj del SO).
+        // Demo/tests sin Functions siguen el gameTime de la partida.
+        if (serverClockEnforced()) {
+          await syncServerClock();
+          if (!canUseServerClockForGates()) {
+            return {
+              ok: false,
+              reason:
+                "No hay hora de servidor. Reintenta en unos segundos o revisa la conexión (Functions desplegadas).",
+            };
+          }
+          const serverHm = authoritativeServerHm();
+          const closeHm =
+            config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
+          if (!dailyRegistrationOpen(serverHm, closeHm)) {
+            const phase = dailyVeladaPhase(serverHm, {
+              registrationCloseTime: closeHm,
+              eventStartTime:
+                config.eventStartTime ?? DAILY_EVENT_START_TIME,
+            });
+            return {
+              ok: false,
+              reason:
+                phase === "live"
+                  ? `La velada ya empezó (${config.eventStartTime ?? DAILY_EVENT_START_TIME}, hora de Chile).`
+                  : `La inscripción cerró a las ${closeHm} (hora de Chile).`,
+            };
+          }
+        }
+        // dayKey sigue el calendario de partida (dualidad hasta PR5 MP).
         const ensured = ensureDailyBandInstance(
           tournaments,
           config,
@@ -2489,13 +2534,24 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           : "";
       let notice = `Inscrito en ${config.label}.${bandNote} Cupo ${instance.entrants.filter((e) => e.status === "registered" || e.status === "active").length}/${config.maxEntrants}. ${
         isDailyEventConfig(config)
-          ? `Cierra a las ${config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME}.`
+          ? `Cierra a las ${config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME} (hora de Chile).`
           : `Fecha límite ${instance.registrationDeadline}.`
       }${planNote}`;
 
+      const closeGateTime =
+        isDailyEventConfig(config) &&
+        serverClockEnforced() &&
+        canUseServerClockForGates()
+          ? authoritativeServerHm()
+          : get().gameTime;
       if (
         registered.closed ||
-        shouldCloseRegistration(instance, config, gameDate, get().gameTime)
+        shouldCloseRegistration(
+          instance,
+          config,
+          gameDate,
+          closeGateTime,
+        )
       ) {
         const closed = materializeTournamentClose({
           tournament: instance,
@@ -3018,6 +3074,15 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   isEventReady: (eventId) => {
     const event = get().events.find((e) => e.id === eventId);
     if (!event) return false;
+    const config = event.specialEventId
+      ? getEventConfig(event.specialEventId)
+      : undefined;
+    if (config && isDailyEventConfig(config) && serverClockEnforced()) {
+      if (!isFightReady(event, get().gameDate, get().gameTime)) return false;
+      if (!canUseServerClockForGates()) return false;
+      const startHm = config.eventStartTime ?? DAILY_EVENT_START_TIME;
+      return dailyFightsStarted(authoritativeServerHm(), startHm);
+    }
     return isFightReady(event, get().gameDate, get().gameTime);
   },
 
