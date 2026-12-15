@@ -290,7 +290,7 @@ describe("pesaje del evento", () => {
     expect(store().getBoxer(b.id)!.wins).toBe(0);
   });
 
-  it("inscripción de torneo aplica plan sensible y bloquea si el plazo no alcanza", () => {
+  it("inscripción de torneo aplica plan sensible y bloquea si el plazo no alcanza", async () => {
     const welter = addBoxer("welter", { heightCm: 175, complexion: "media" });
     useManagerStore.setState({
       boxers: store().boxers.map((x) =>
@@ -309,7 +309,7 @@ describe("pesaje del evento", () => {
       lockReason: null,
       specialEventId: "torneo_novatos",
     };
-    const ok = store().enrollInListing({
+    const ok = await store().enrollInListing({
       listing,
       boxerId: welter.id,
       rivalId: store().rivals()[0]!.id,
@@ -338,7 +338,7 @@ describe("pesaje del evento", () => {
         x.id === mediano.id ? { ...x, popularity: 10 } : x,
       ),
     });
-    const blocked = store().enrollInListing({
+    const blocked = await store().enrollInListing({
       listing,
       boxerId: mediano.id,
       rivalId: store().rivals()[0]!.id,

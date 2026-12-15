@@ -70,7 +70,7 @@ describe("Valor y velada diaria", () => {
     expect(store().getBoxer(b.id)!.valor!).toBeGreaterThan(before);
   });
 
-  it("inscribe en velada diaria sin cuota y por banda de Valor", () => {
+  it("inscribe en velada diaria sin cuota y por banda de Valor", async () => {
     const config = getDailyEventConfig()!;
     expect(isDailyEventConfig(config)).toBe(true);
     expect(SERVER_TIMEZONE).toBe("America/Santiago");
@@ -102,7 +102,7 @@ describe("Valor y velada diaria", () => {
         instanceStatus: null,
       },
     };
-    const res = store().enrollInListing({
+    const res = await store().enrollInListing({
       listing,
       boxerId: b.id,
       rivalId: store().rivals()[0]!.id,

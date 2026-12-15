@@ -87,7 +87,7 @@ describe("descanso entre peleas", () => {
     expect(() => schedule(b.id, START)).not.toThrow();
   });
 
-  it("registra la fecha de la pelea y bloquea 3 días de juego", () => {
+  it("registra la fecha de la pelea y bloquea 3 días de juego", async () => {
     const b = store().boxers.find((x) => !x.isRival)!;
     fightNow(b.id);
     expect(store().getBoxer(b.id)!.lastBoutDate).toBe(START);
@@ -95,7 +95,7 @@ describe("descanso entre peleas", () => {
       "Descansa 3 días más (disponible el 2026-03-05).",
     );
     passDays(2);
-    const blocked = store().enrollInListing({
+    const blocked = await store().enrollInListing({
       listing,
       boxerId: b.id,
       rivalId: store().rivals()[0]!.id,

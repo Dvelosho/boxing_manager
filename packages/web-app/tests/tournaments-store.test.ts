@@ -34,7 +34,7 @@ function addBoxer() {
 describe("torneos con inscripción", () => {
   beforeEach(() => seed());
 
-  it("inscribe, cobra cuota y cierra al llenar cupo generando peleas", () => {
+  it("inscribe, cobra cuota y cierra al llenar cupo generando peleas", async () => {
     const config = getEventConfig("liga_local")!;
     const b = addBoxer();
     const cash = store().gymState.cash;
@@ -68,7 +68,7 @@ describe("torneos con inscripción", () => {
     // Fill cupo with one player; close fills NPCs.
     // Force tiny cupo by registering until close via config maxEntrants=4 —
     // close manually by advancing past deadline after one enroll.
-    const res = store().enrollInListing({
+    const res = await store().enrollInListing({
       listing,
       boxerId: b.id,
       rivalId: store().rivals()[0]!.id,
@@ -93,7 +93,7 @@ describe("torneos con inscripción", () => {
     ).toBe(true);
   });
 
-  it("desertar pierde cuota y fama configurable", () => {
+  it("desertar pierde cuota y fama configurable", async () => {
     const config = getEventConfig("torneo_novatos")!;
     const b = addBoxer();
     const fame = store().getBoxer(b.id)!.popularity;
@@ -123,7 +123,7 @@ describe("torneos con inscripción", () => {
         instanceStatus: null,
       },
     };
-    const res = store().enrollInListing({
+    const res = await store().enrollInListing({
       listing,
       boxerId: b.id,
       rivalId: store().rivals()[0]!.id,
