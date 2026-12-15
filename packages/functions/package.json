@@ -1,0 +1,36 @@
+{
+  "name": "@boxing-manager/functions",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "build:deps": "pnpm --filter @boxing-manager/sim-core build",
+    "prebuild": "pnpm run build:deps",
+    "build": "node scripts/clean.mjs && node scripts/bundle.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "pnpm run build:deps",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:rules": "firebase emulators:exec --only firestore --project boxingmanager-9334e \"vitest run --config vitest.rules.config.ts\"",
+    "serve": "pnpm run build && firebase emulators:start --only functions,firestore --project boxingmanager-9334e"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.6.0",
+    "firebase-functions": "^6.6.0"
+  },
+  "devDependencies": {
+    "@boxing-manager/sim-core": "workspace:*",
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "@types/node": "^22.13.10",
+    "esbuild": "^0.25.9",
+    "firebase": "^11.10.0",
+    "firebase-tools": "^14.16.0",
+    "typescript": "~5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

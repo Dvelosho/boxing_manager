@@ -1,0 +1,132 @@
+rules_version = '2';
+
+/**
+ * Multijugador foundation (PR1).
+ *
+ * Competitive surfaces (likes, velada, premios, meta) are Admin SDK only.
+ * Saves are private to the owner. Gym public profile: authenticated read;
+ * owner may only edit cosmetic fields (not fame/likes/moderation).
+ */
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isStringMax(value, maxLen) {
+      return value is string && value.size() <= maxLen;
+    }
+
+    // --- users/{uid}: perfil privado del dueño; roles solo servidor ---
+    match /users/{uid} {
+      allow read: if isUser(uid);
+
+      allow create: if isUser(uid)
+        && request.resource.data.keys().hasOnly([
+          'email', 'displayName', 'createdAt', 'lastLoginAt'
+        ])
+        && (!('email' in request.resource.data)
+          || isStringMax(request.resource.data.email, 320))
+        && (!('displayName' in request.resource.data)
+          || isStringMax(request.resource.data.displayName, 80));
+
+      allow update: if isUser(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['roles'])
+        && request.resource.data.keys()
+          .hasOnly(['email', 'displayName', 'createdAt', 'lastLoginAt', 'roles'])
+        && (!('email' in request.resource.data)
+          || isStringMax(request.resource.data.email, 320))
+        && (!('displayName' in request.resource.data)
+          || isStringMax(request.resource.data.displayName, 80));
+
+      allow delete: if false;
+    }
+
+    // --- gyms/{gymId}: perfil público; cosmético dueño; fame/likes servidor ---
+    match /gyms/{gymId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && isStringMax(request.resource.data.name, 48)
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'name', 'mark', 'palette', 'fame', 'likesTotal',
+          'featuredBoxerIds', 'weightClassesPresent', 'updatedAt',
+          'nameNormalized', 'moderated'
+        ])
+        && request.resource.data.fame == 0
+        && request.resource.data.likesTotal == 0
+        && (!('moderated' in request.resource.data)
+          || request.resource.data.moderated == null
+          || request.resource.data.moderated == '');
+
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'name', 'mark', 'palette', 'updatedAt', 'nameNormalized',
+            'featuredBoxerIds', 'weightClassesPresent'
+          ])
+        && isStringMax(request.resource.data.name, 48);
+
+      allow delete: if false;
+    }
+
+    // --- saves/{uid}: partida privada; solo dueño ---
+    match /saves/{uid} {
+      allow read: if isUser(uid);
+
+      allow create, update: if isUser(uid)
+        && request.resource.data.keys().hasOnly([
+          'version', 'engineVersion', 'blob', 'chunks', 'updatedAt',
+          'migratedFromLocal'
+        ]);
+
+      allow delete: if isUser(uid);
+    }
+
+    // --- likes/**: solo Functions (Admin SDK) ---
+    match /likes/{dayKey} {
+      allow read: if signedIn();
+      allow write: if false;
+
+      match /{document=**} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+    }
+
+    // --- dailyEvents/**: brackets/resultados/premios solo servidor ---
+    match /dailyEvents/{dayKey} {
+      allow read: if signedIn();
+      allow write: if false;
+
+      match /{document=**} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+    }
+
+    // --- reports/**: cola vía Functions en PRs posteriores ---
+    match /reports/{id} {
+      allow read, write: if false;
+    }
+
+    // --- meta/server: engineVersionMin / maintenance; solo Admin escribe ---
+    match /meta/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // Deny everything else by default (explicit catch-all).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

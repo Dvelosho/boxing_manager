@@ -29,6 +29,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Firestore rules (emulator)
+        run: pnpm test:rules
 
   test-node-26:
     name: Tests (Node 26)
