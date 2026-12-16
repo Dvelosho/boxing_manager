@@ -63,6 +63,14 @@ export function LoginPage() {
           <Link className="text-brand-light underline" to="/register">
             Regístrate
           </Link>
+          <br />
+          <Link
+            className="text-brand-light underline"
+            to="/aviso-privacidad"
+            data-testid="privacy-link"
+          >
+            Aviso de privacidad
+          </Link>
         </>
       }
     >

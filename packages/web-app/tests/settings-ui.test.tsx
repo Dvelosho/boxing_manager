@@ -109,6 +109,14 @@ describe("Configuración", () => {
     expect(isMusicEnabled()).toBe(true);
   });
 
+  it("enlaza al aviso de privacidad", () => {
+    renderSettings();
+    expect(screen.getByTestId("settings-privacy-link")).toHaveAttribute(
+      "href",
+      "/aviso-privacidad",
+    );
+  });
+
   it("Cerrar sesión llama logout", async () => {
     const user = userEvent.setup();
     renderSettings();

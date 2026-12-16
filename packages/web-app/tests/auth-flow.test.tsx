@@ -48,6 +48,10 @@ describe("Auth screens", () => {
     expect(screen.getByLabelText(/Correo/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Continuar con Google/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Regístrate/i })).toBeInTheDocument();
+    expect(screen.getByTestId("privacy-link")).toHaveAttribute(
+      "href",
+      "/aviso-privacidad",
+    );
   });
 
   it("register muestra campos de cuenta, confirmar contraseña y Google", async () => {
