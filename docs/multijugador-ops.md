@@ -21,7 +21,9 @@ Desde la raíz del monorepo (Node 22, `pnpm install`):
 
 ```bash
 pnpm --filter @boxing-manager/functions build
-# Tras el build, packages/functions/lib/package.json no debe tener workspace:*
+pnpm --filter @boxing-manager/functions assert:deploy
+# Verificar (Git Bash): cat packages/functions/lib/package.json  → sin workspace:
+# Verificar: grep source firebase.json → packages/functions/lib
 firebase deploy --only "firestore:rules,firestore:indexes,functions" --project boxingmanager-9334e
 ```
 

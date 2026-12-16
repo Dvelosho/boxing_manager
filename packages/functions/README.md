@@ -18,7 +18,7 @@ Checklist de deploy / secretos / privacidad: [`docs/multijugador-ops.md`](../../
 | `closeDailyRegistration` | Schedule 20:00 CL | Cierra cupos, NPC fill, bracket |
 | `resolveDailyEvents` | Schedule 22:00 CL | `simulateBout` autoritativo + rewards |
 
-El build (esbuild) empaqueta `@boxing-manager/sim-core` dentro de `lib/index.js` y genera `lib/package.json` solo con deps npm reales (`firebase-admin`, `firebase-functions`). `firebase.json` apunta el source de Functions a `packages/functions/lib`, así Cloud Build nunca ve el `workspace:*` del monorepo.
+El build (esbuild) empaqueta `@boxing-manager/sim-core` dentro de `lib/index.js` y genera `lib/package.json` solo con deps npm reales (`firebase-admin`, `firebase-functions`). `sim-core` **no** va en `package.json` (ni `workspace:*`): se resuelve por alias/plugin en build y tests. `firebase.json` apunta el source a `packages/functions/lib`, y el predeploy corre `assert:deploy` para abortar si queda `workspace:` o el source es incorrecto.
 
 ## Scripts
 
@@ -41,7 +41,11 @@ Requisitos previos (ya cumplidos o a cargo de ops):
 
 ```bash
 pnpm --filter @boxing-manager/functions build
-firebase deploy --only firestore:rules,firestore:indexes,functions --project boxingmanager-9334e
+pnpm --filter @boxing-manager/functions assert:deploy
+# Verificación manual (Git Bash):
+#   cat packages/functions/lib/package.json   # sin workspace:
+#   grep -n '"source"' firebase.json          # packages/functions/lib
+firebase deploy --only "firestore:rules,firestore:indexes,functions" --project boxingmanager-9334e
 ```
 
 **PR3 — hora de servidor:** el cliente llama `getServerNow` (region `us-central1`). Sin Functions desplegadas, el reloj del header muestra `—:—` y la inscripción a la velada diaria queda bloqueada con mensaje claro. Tras el deploy, la app cachea el offset ~5 min.

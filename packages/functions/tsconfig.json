@@ -5,6 +5,11 @@
     "moduleResolution": "bundler",
     "lib": ["ES2022"],
     "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@boxing-manager/sim-core": ["../sim-core/dist/index.d.ts"],
+      "@boxing-manager/sim-core/*": ["../sim-core/dist/*"]
+    },
     "outDir": "lib",
     "rootDir": "src",
     "strict": true,

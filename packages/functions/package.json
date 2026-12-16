@@ -12,6 +12,7 @@
     "build:deps": "pnpm --filter @boxing-manager/sim-core build",
     "prebuild": "pnpm run build:deps",
     "build": "node scripts/clean.mjs && node scripts/bundle.mjs",
+    "assert:deploy": "node scripts/assert-deploy-package.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "pnpm run build:deps",
     "test": "vitest run",
@@ -24,7 +25,6 @@
     "firebase-functions": "^6.6.0"
   },
   "devDependencies": {
-    "@boxing-manager/sim-core": "workspace:*",
     "@firebase/rules-unit-testing": "^4.0.1",
     "@types/node": "^22.13.10",
     "esbuild": "^0.25.9",
