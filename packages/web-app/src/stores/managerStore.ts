@@ -97,13 +97,13 @@ import {
 import {
   DAILY_EVENT_REGISTRATION_CLOSE_TIME,
   DAILY_EVENT_START_TIME,
+  dailyEnrollmentDayKey,
   dailyFightsStarted,
-  dailyRegistrationOpen,
-  dailyVeladaPhase,
 } from "@boxing-manager/sim-core/serverTime";
 import {
   authoritativeServerHm,
   canUseServerClockForGates,
+  getServerInstant,
   serverClockEnforced,
   syncServerClock,
 } from "../lib/serverClock";
@@ -2598,23 +2598,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
                 "No hay hora de servidor. Reintenta en unos segundos o revisa la conexión (Functions desplegadas).",
             };
           }
-          const serverHm = authoritativeServerHm();
-          const closeHm =
-            config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
-          if (!dailyRegistrationOpen(serverHm, closeHm)) {
-            const phase = dailyVeladaPhase(serverHm, {
-              registrationCloseTime: closeHm,
-              eventStartTime:
-                config.eventStartTime ?? DAILY_EVENT_START_TIME,
-            });
-            return {
-              ok: false,
-              reason:
-                phase === "live"
-                  ? `La velada ya empezó (${config.eventStartTime ?? DAILY_EVENT_START_TIME}, hora de Chile).`
-                  : `La inscripción cerró a las ${closeHm} (hora de Chile).`,
-            };
-          }
+          // After 20:00 Chile, enrollment rolls to tomorrow (no hard lock).
         }
 
         // Multijugador: inscripción autoritativa en Firestore.
@@ -2655,11 +2639,18 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           }
         }
 
-        // Demo / local: dayKey = calendario de partida.
+        // Demo / local: dayKey = enrollment target (hoy o mañana post-20:00).
+        const enrollDay = serverClockEnforced()
+          ? dailyEnrollmentDayKey(
+              getServerInstant(),
+              config.registrationCloseTime ??
+                DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+            )
+          : gameDate;
         const ensured = ensureDailyBandInstance(
           tournaments,
           config,
-          gameDate,
+          enrollDay,
           boxer.valor ?? boxerValor(boxer),
           newId("tournament"),
         );

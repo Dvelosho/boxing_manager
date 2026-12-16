@@ -68,7 +68,7 @@ describe("dailyEventLogic", () => {
         nowHm: "20:00",
         config,
       }),
-    ).toMatch(/cerrada/);
+    ).toBeNull();
     expect(
       validateEnrollRequest({
         gymId: "g1",

@@ -1,15 +1,19 @@
 /**
- * enrollDailyEvent — join today's Valor band before 20:00 America/Santiago.
+ * enrollDailyEvent — join Valor band for today's velada until 20:00 Chile;
+ * after that, enroll into tomorrow's dayKey.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { serverClockHm } from "@boxing-manager/sim-core/serverTime";
+import {
+  DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+  serverClockHm,
+} from "@boxing-manager/sim-core/serverTime";
 import { getDb } from "../lib/admin.js";
 import {
   bandKeyFor,
   bandPath,
   bandValorBounds,
   dailyEventConfigOrThrow,
-  dayKeyForDaily,
+  enrollmentDayKeyForDaily,
   entrantPath,
   PLAYABLE_WEIGHT_CLASS,
   validateEnrollRequest,
@@ -74,7 +78,9 @@ export const enrollDailyEvent = onCall(
       throw new HttpsError("permission-denied", "Ese gym no te pertenece.");
     }
 
-    const dayKey = dayKeyForDaily(now);
+    const closeHm =
+      config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
+    const dayKey = enrollmentDayKeyForDaily(now, closeHm);
     const valor = fighter!.valor;
     const { bandMin, bandMax } = bandValorBounds(
       valor,

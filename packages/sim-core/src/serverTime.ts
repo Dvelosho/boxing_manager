@@ -3,6 +3,8 @@
  * All wall-clock times for the daily velada use this IANA zone.
  */
 
+import { addDays } from "./training.js";
+
 /** Canonical server timezone (Chile). */
 export const SERVER_TIMEZONE = "America/Santiago";
 
@@ -77,12 +79,30 @@ export function dailyVeladaPhase(
   return "live";
 }
 
-/** True while players may still enroll (before registrationCloseTime). */
+/**
+ * True while players may still enroll in **today's** velada
+ * (before registrationCloseTime). After close, enrollment targets tomorrow
+ * via {@link dailyEnrollmentDayKey} — do not treat that as a hard lock.
+ */
 export function dailyRegistrationOpen(
   nowHm: string,
   registrationCloseTime: string = DAILY_EVENT_REGISTRATION_CLOSE_TIME,
 ): boolean {
   return !timeReached(nowHm, registrationCloseTime);
+}
+
+/**
+ * Calendar day (YYYY-MM-DD, Santiago) that a new enrollment targets.
+ * Before close → today; from close onward → tomorrow (next day's velada).
+ */
+export function dailyEnrollmentDayKey(
+  now: Date = new Date(),
+  registrationCloseTime: string = DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+): string {
+  const today = serverDateIso(now);
+  const hm = serverClockHm(now);
+  if (!timeReached(hm, registrationCloseTime)) return today;
+  return addDays(today, 1);
 }
 
 /** True when daily fights may start (at/after eventStartTime). */
