@@ -103,7 +103,7 @@ describe("tutorial v2 post-onboarding", () => {
     expect(store().tutorial.status).toBe("skipped");
   });
 
-  it("flujo: charla → pelea 1 → train (sin gameDate) → pelea 2 → premio → calendario", () => {
+  it("flujo: charla → pelea 1 → train → pelea 2 → sponsor → train2 → pelea 3 → fin", () => {
     const boxer = firstBoxer();
     const mail = store().mailbox.items.find((m) => m.kind === "tutorial")!;
     store().acceptTutorial(mail.id);
@@ -132,7 +132,7 @@ describe("tutorial v2 post-onboarding", () => {
 
     const needed = remainingBasicMoves(["jab", "cross"]);
     expect(needed).toEqual(["hook", "uppercut"]);
-    expect(tutorialConfig.copy.trainingExplain).toMatch(/agenda normal|calendario/i);
+    expect(tutorialConfig.copy.trainingExplain).toMatch(/Esquivar/i);
     expect(tutorialConfig.fight1ActiveOffenseSlots).toBe(2);
     expect(tutorialConfig.fight2ActiveSlots).toBe(4);
     const before = store().getBoxer(boxer.id)!;
@@ -176,14 +176,10 @@ describe("tutorial v2 post-onboarding", () => {
       knockdowns: { player: 0, rival: 1 },
       finishedAt: new Date().toISOString(),
     });
-    expect(store().tutorial.phase).toBe("calendar_discover");
-    expect(store().tutorial.tournamentBonusPaid).toBe(true);
+    expect(store().tutorial.phase).toBe("sponsor_mail");
+    expect(store().tutorial.tournamentBonusPaid).toBe(false);
     expect(store().gameDate).toBe("2026-04-01");
-    expect(
-      store().mailbox.items.some(
-        (m) => m.kind === "tutorial" && m.payload.variant === "prize",
-      ),
-    ).toBe(true);
+    expect(store().tutorial.calendarDiscovered).toBe(true);
     expect(
       store().mailbox.items.filter((m) => m.kind === "pelea"),
     ).toHaveLength(0);
@@ -193,11 +189,6 @@ describe("tutorial v2 post-onboarding", () => {
       ),
     ).toBe(false);
 
-    expect(store().discoverTutorialCalendar().ok).toBe(true);
-    expect(store().tutorial.status).toBe("active");
-    expect(store().tutorial.phase).toBe("sponsor_mail");
-    expect(store().tutorial.nutritionLocked).toBe(false);
-    expect(store().tutorial.calendarDiscovered).toBe(true);
     const sponsorMail = store().mailbox.items.find(
       (m) => m.kind === "oferta" && m.status === "pendiente",
     );
@@ -205,12 +196,37 @@ describe("tutorial v2 post-onboarding", () => {
     if (!sponsorMail) return;
 
     expect(store().answerOffer(sponsorMail.id, true).ok).toBe(true);
+    expect(store().tutorial.status).toBe("active");
+    expect(store().tutorial.phase).toBe("train2");
+
+    const train2 = store().runTutorialTraining();
+    expect(train2.ok).toBe(true);
+    if (!train2.ok) return;
+    expect(store().tutorial.phase).toBe("fight3");
+    expect(store().gameDate).toBe("2026-04-02");
+    expect(train2.dayChange).toBe(true);
+    expect(train2.fight3).toBe(true);
+
+    const event3 = store().getEvent(train2.nextEventId)!;
+    expect(event3.tutorialRivalPlans?.["1"]?.guardia).toBe("alta");
+    store().finishEvent(event3.id, {
+      outcome: "win",
+      method: "decision",
+      summary: "Victoria tutorial 3",
+      finishedAt: new Date().toISOString(),
+    });
     expect(store().tutorial.status).toBe("completed");
     expect(store().tutorial.phase).toBe("done");
     expect(store().tutorial.completeMessagePending).toBe(true);
+    expect(store().tutorial.tournamentBonusPaid).toBe(true);
+    expect(
+      store().mailbox.items.some(
+        (m) => m.kind === "tutorial" && m.payload.variant === "prize",
+      ),
+    ).toBe(true);
   });
 
-  it("las peleas 1–2 del tutorial no envían ofertas de patrocinio", () => {
+  it("la pelea 1 no envía ofertas; tras pelea 2 sí (paso sponsor)", () => {
     const boxer = firstBoxer();
     const mail = store().mailbox.items.find((m) => m.kind === "tutorial")!;
     store().acceptTutorial(mail.id);
@@ -239,9 +255,10 @@ describe("tutorial v2 post-onboarding", () => {
       summary: "Victoria tutorial 2",
       finishedAt: new Date().toISOString(),
     });
+    expect(store().tutorial.phase).toBe("sponsor_mail");
     expect(
-      store().mailbox.items.filter((m) => m.kind === "oferta"),
-    ).toHaveLength(0);
+      store().mailbox.items.filter((m) => m.kind === "oferta").length,
+    ).toBeGreaterThan(0);
     expect(boxer.id).toBeTruthy();
   });
 });

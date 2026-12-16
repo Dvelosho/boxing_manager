@@ -148,6 +148,21 @@ export function startEnergyOf(
   return combinedStartEnergy(penalty > 0 ? 1 - penalty : undefined, fatigue);
 }
 
+function rivalPlansFor(
+  event: ManagerEvent,
+  rival: ManagerBoxer,
+): RoundPlan[] {
+  const forced = event.tutorialRivalPlans;
+  if (forced && Object.keys(forced).length > 0) {
+    const fallback = defaultPlans(rival, event.rounds);
+    return fallback.map((plan, i) => {
+      const fromForced = forced[String(i + 1)];
+      return fromForced ? normalizeRoundPlan(fromForced) : plan;
+    });
+  }
+  return defaultPlans(rival, event.rounds);
+}
+
 /** Player is fighter1 (blue corner, A); the rival is fighter2 (red, B). */
 export function boutInputFor(
   event: ManagerEvent,
@@ -164,6 +179,6 @@ export function boutInputFor(
       prep?.playerStyle,
       startEnergyOf(event, player.fatigue ?? 0),
     ),
-    fighter2: boutFighter(rival, defaultPlans(rival, event.rounds)),
+    fighter2: boutFighter(rival, rivalPlansFor(event, rival)),
   };
 }

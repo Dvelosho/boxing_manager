@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   availableCombos,
   getCombo,
@@ -515,6 +515,13 @@ export function RoundPreparation({ onConfirm }: Props) {
   const [tacticOpen, setTacticOpen] = useState(true);
   const [guardOpen, setGuardOpen] = useState(true);
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
+  const collapsedGuardFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!tutorial?.collapseGuard) return;
+    if (collapsedGuardFor.current === tutorial.fightIndex) return;
+    collapsedGuardFor.current = tutorial.fightIndex;
+    setGuardOpen(false);
+  }, [tutorial?.collapseGuard, tutorial?.fightIndex]);
 
   const MAX_PRESETS = 3;
 
@@ -681,6 +688,15 @@ export function RoundPreparation({ onConfirm }: Props) {
           data-testid="tutorial-percents-hint"
         >
           {tutorial.percentsHint}
+        </aside>
+      )}
+
+      {tutorial?.rivalPlanHint && (
+        <aside
+          className="rounded-md border border-sky-400/30 bg-sky-500/10 p-3 text-sm"
+          data-testid="tutorial-rival-plan-hint"
+        >
+          {tutorial.rivalPlanHint}
         </aside>
       )}
 

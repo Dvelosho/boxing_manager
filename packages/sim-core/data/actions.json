@@ -129,7 +129,7 @@
         "long"
       ],
       "unlockRequirements": {
-        "jab": 100
+        "jab": 50
       },
       "variantOf": "jab"
     },
@@ -151,7 +151,7 @@
         "mid"
       ],
       "unlockRequirements": {
-        "hook": 100
+        "hook": 50
       },
       "variantOf": "hook"
     },
@@ -172,7 +172,7 @@
         "mid"
       ],
       "unlockRequirements": {
-        "cross": 100,
+        "cross": 40,
         "stat_fuerza": 60
       }
     },
@@ -194,7 +194,7 @@
         "long"
       ],
       "unlockRequirements": {
-        "jab": 100
+        "jab": 40
       }
     },
     "peek_pressure": {
@@ -215,7 +215,7 @@
         "mid"
       ],
       "unlockRequirements": {
-        "hook": 100
+        "hook": 40
       }
     },
     "clinch_work": {
@@ -235,7 +235,7 @@
         "close"
       ],
       "unlockRequirements": {
-        "clinch": 100
+        "clinch": 40
       }
     },
     "check_hook": {
@@ -256,7 +256,7 @@
         "mid"
       ],
       "unlockRequirements": {
-        "hook": 100
+        "hook": 40
       }
     },
     "liver_shot": {
@@ -276,7 +276,7 @@
         "close"
       ],
       "unlockRequirements": {
-        "hook_body": 100,
+        "hook_body": 50,
         "stat_fuerza": 65
       }
     },
@@ -300,7 +300,7 @@
       ],
       "ritmoBonus": 2,
       "unlockRequirements": {
-        "jab": 100
+        "jab": 40
       }
     },
     "cross_fuerte": {
@@ -323,7 +323,7 @@
       ],
       "ritmoBonus": 2,
       "unlockRequirements": {
-        "cross": 100
+        "cross": 40
       }
     },
     "hook_fuerte": {
@@ -346,7 +346,7 @@
       ],
       "ritmoBonus": 2,
       "unlockRequirements": {
-        "hook": 100
+        "hook": 40
       }
     },
     "uppercut_fuerte": {
@@ -369,7 +369,7 @@
       ],
       "ritmoBonus": 2,
       "unlockRequirements": {
-        "uppercut": 100
+        "uppercut": 40
       }
     },
     "esquiva": {
@@ -403,7 +403,7 @@
       ],
       "distanceDelta": -1,
       "unlockRequirements": {
-        "esquiva": 100
+        "esquiva": 40
       },
       "description": "Evasión con movimiento hacia adelante (acercarse).",
       "variantOf": "esquiva"
@@ -442,7 +442,7 @@
       ],
       "distanceDelta": 1,
       "unlockRequirements": {
-        "juegoPies": 100
+        "juegoPies": 40
       }
     },
     "footwork_in": {
@@ -459,7 +459,7 @@
       ],
       "distanceDelta": -1,
       "unlockRequirements": {
-        "juegoPies": 100
+        "juegoPies": 40
       }
     },
     "footwork_out": {
@@ -548,7 +548,7 @@
       ],
       "variantOf": "jab",
       "unlockRequirements": {
-        "jab": 100
+        "jab": 40
       },
       "description": "Doble jab rápido; menos daño unitario."
     },
@@ -571,7 +571,7 @@
       ],
       "variantOf": "jab_body",
       "unlockRequirements": {
-        "jab_body": 100
+        "jab_body": 50
       },
       "description": "Jab al hígado; fatiga al rival."
     },
@@ -595,7 +595,7 @@
       "variantOf": "jab_body",
       "ritmoBonus": 1,
       "unlockRequirements": {
-        "jab_body": 100
+        "jab_body": 50
       },
       "description": "Jab al cuerpo de setup para el cross."
     },
@@ -619,7 +619,7 @@
       "variantOf": "jab_fuerte",
       "ritmoBonus": 2,
       "unlockRequirements": {
-        "jab_fuerte": 100
+        "jab_fuerte": 40
       },
       "description": "Snap de potencia; alto gasto de energía."
     },
@@ -642,7 +642,7 @@
       ],
       "variantOf": "cross",
       "unlockRequirements": {
-        "cross": 100
+        "cross": 50
       },
       "description": "Cross al cuerpo."
     },
@@ -665,7 +665,7 @@
       ],
       "variantOf": "cross_body",
       "unlockRequirements": {
-        "cross_body": 100
+        "cross_body": 50
       },
       "description": "Cross a la costilla."
     },
@@ -689,7 +689,7 @@
       "variantOf": "cross_fuerte",
       "ritmoBonus": 2,
       "unlockRequirements": {
-        "cross_fuerte": 100
+        "cross_fuerte": 40
       },
       "description": "Cross de contra."
     },
@@ -711,7 +711,7 @@
       ],
       "variantOf": "overhand",
       "unlockRequirements": {
-        "overhand": 100
+        "overhand": 40
       },
       "description": "Paso de potencia tras overhand."
     },
@@ -735,7 +735,7 @@
       "variantOf": "hook_fuerte",
       "ritmoBonus": 1,
       "unlockRequirements": {
-        "hook_fuerte": 100
+        "hook_fuerte": 40
       },
       "description": "Lead hook de setup."
     },
@@ -758,7 +758,7 @@
       ],
       "variantOf": "check_hook",
       "unlockRequirements": {
-        "check_hook": 100
+        "check_hook": 40
       },
       "description": "Gancho amplio."
     },
@@ -781,7 +781,7 @@
       ],
       "variantOf": "uppercut",
       "unlockRequirements": {
-        "uppercut": 100
+        "uppercut": 50
       },
       "description": "Uppercut al cuerpo."
     },
@@ -803,7 +803,7 @@
       ],
       "variantOf": "uppercut",
       "unlockRequirements": {
-        "uppercut": 100
+        "uppercut": 40
       },
       "description": "Uppercut corto a distancia de clinch."
     },
@@ -826,7 +826,7 @@
       ],
       "variantOf": "uppercut_body",
       "unlockRequirements": {
-        "uppercut_body": 100
+        "uppercut_body": 50
       },
       "description": "Uppercut al cuerpo con elevación."
     },
@@ -850,7 +850,7 @@
       "variantOf": "uppercut_fuerte",
       "ritmoBonus": 2,
       "unlockRequirements": {
-        "uppercut_fuerte": 100
+        "uppercut_fuerte": 40
       },
       "description": "Uppercut de potencia."
     },
@@ -872,7 +872,7 @@
       ],
       "variantOf": "uppercut_short",
       "unlockRequirements": {
-        "uppercut_short": 100
+        "uppercut_short": 40
       },
       "description": "Uppercut desde clinch."
     },
@@ -893,7 +893,7 @@
       ],
       "variantOf": "juegoPies",
       "unlockRequirements": {
-        "juegoPies": 100
+        "juegoPies": 40
       },
       "description": "Evasión con desplazamiento lateral."
     },
@@ -914,7 +914,7 @@
       "distanceDelta": 1,
       "variantOf": "juegoPies_atras",
       "unlockRequirements": {
-        "juegoPies_atras": 100
+        "juegoPies_atras": 40
       },
       "description": "Ángulo atrás con juego de pies."
     },
@@ -933,7 +933,7 @@
       "distanceDelta": -1,
       "variantOf": "footwork_in",
       "unlockRequirements": {
-        "footwork_in": 100
+        "footwork_in": 40
       },
       "description": "Entrada con presión."
     },
@@ -954,7 +954,7 @@
       ],
       "variantOf": "juegoPies_lateral",
       "unlockRequirements": {
-        "juegoPies_lateral": 100
+        "juegoPies_lateral": 40
       },
       "description": "Círculo de evasión."
     },
@@ -973,7 +973,7 @@
       "distanceDelta": 1,
       "variantOf": "footwork_out",
       "unlockRequirements": {
-        "footwork_out": 100
+        "footwork_out": 40
       },
       "description": "Pivot para salir de línea."
     },
@@ -992,7 +992,7 @@
       "distanceDelta": 1,
       "variantOf": "footwork_out",
       "unlockRequirements": {
-        "footwork_out": 100
+        "footwork_out": 40
       },
       "description": "Círculo hacia afuera."
     },
@@ -1011,7 +1011,7 @@
       "distanceDelta": 1,
       "variantOf": "footwork_out",
       "unlockRequirements": {
-        "footwork_out": 100
+        "footwork_out": 40
       },
       "description": "Reset de distancia."
     },
@@ -1030,7 +1030,7 @@
       "distanceDelta": 1,
       "variantOf": "footwork_pivot",
       "unlockRequirements": {
-        "footwork_pivot": 100
+        "footwork_pivot": 40
       },
       "description": "Salida en pivot."
     },
@@ -1049,7 +1049,7 @@
       "distanceDelta": 1,
       "variantOf": "footwork_circle",
       "unlockRequirements": {
-        "footwork_circle": 100
+        "footwork_circle": 40
       },
       "description": "Círculo amplio."
     },
@@ -1069,7 +1069,7 @@
       "variantOf": "footwork_reset",
       "energyRegenBonus": 0.4,
       "unlockRequirements": {
-        "footwork_reset": 100
+        "footwork_reset": 40
       },
       "description": "Reset con respiro."
     },
@@ -1089,7 +1089,7 @@
       ],
       "variantOf": "esquiva",
       "unlockRequirements": {
-        "esquiva": 100
+        "esquiva": 40
       },
       "description": "Slip a la izquierda."
     },
@@ -1109,7 +1109,7 @@
       ],
       "variantOf": "esquiva",
       "unlockRequirements": {
-        "esquiva": 100
+        "esquiva": 40
       },
       "description": "Slip a la derecha."
     },
@@ -1129,7 +1129,7 @@
       "distanceDelta": -1,
       "variantOf": "esquiva_adelante",
       "unlockRequirements": {
-        "esquiva_adelante": 100
+        "esquiva_adelante": 40
       },
       "description": "Contra tras esquiva adelante."
     },
@@ -1149,7 +1149,7 @@
       ],
       "variantOf": "esquiva_slip_izq",
       "unlockRequirements": {
-        "esquiva_slip_izq": 100
+        "esquiva_slip_izq": 40
       },
       "description": "Contra desde slip izquierdo."
     },
@@ -1169,7 +1169,7 @@
       ],
       "variantOf": "esquiva_slip_der",
       "unlockRequirements": {
-        "esquiva_slip_der": 100
+        "esquiva_slip_der": 40
       },
       "description": "Contra desde slip derecho."
     },
@@ -1188,7 +1188,7 @@
       ],
       "variantOf": "clinch",
       "unlockRequirements": {
-        "clinch": 100
+        "clinch": 40
       },
       "description": "Romper el clinch."
     },
@@ -1207,7 +1207,7 @@
       ],
       "variantOf": "clinch",
       "unlockRequirements": {
-        "clinch": 100
+        "clinch": 40
       },
       "description": "Clinch sucio / dirty boxing."
     },
@@ -1229,7 +1229,7 @@
       ],
       "variantOf": "clinch_work",
       "unlockRequirements": {
-        "clinch_work": 100
+        "clinch_work": 40
       },
       "description": "Control prolongado en clinch."
     },
@@ -1251,7 +1251,7 @@
       ],
       "variantOf": "clinch_break",
       "unlockRequirements": {
-        "clinch_break": 100
+        "clinch_break": 40
       },
       "description": "Golpe al salir del clinch."
     },
@@ -1273,7 +1273,7 @@
       ],
       "variantOf": "clinch_dirty",
       "unlockRequirements": {
-        "clinch_dirty": 100
+        "clinch_dirty": 40
       },
       "description": "Mauling en clinch."
     }
