@@ -4246,7 +4246,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return { ok: true };
   },
 
-  runTutorialTraining: (trainedMoves) => {
+  runTutorialTraining: (_trainedMoves) => {
     const current = get().tutorial;
     if (current.status !== "active") {
       return { ok: false, reason: "El tutorial no está activo" };
@@ -4254,6 +4254,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (!tutorialTrainingPending(current)) {
       return { ok: false, reason: "No toca entrenar en el tutorial ahora" };
     }
+    void _trainedMoves;
 
     // train2 → fight3 (free train; advance real gameDate one day).
     if (tutorialFreeTraining(current) || current.phase === "train2") {
