@@ -184,9 +184,6 @@ importers:
         specifier: ^6.6.0
         version: 6.6.0(firebase-admin@13.10.0(@firebase/app-compat@0.4.2)(@firebase/app@0.13.2)(supports-color@7.2.0))(supports-color@7.2.0)
     devDependencies:
-      '@boxing-manager/sim-core':
-        specifier: workspace:*
-        version: link:../sim-core
       '@firebase/rules-unit-testing':
         specifier: ^4.0.1
         version: 4.0.1(firebase@11.10.0)

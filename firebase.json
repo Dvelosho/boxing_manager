@@ -14,7 +14,8 @@
         "firebase-debug.*.log"
       ],
       "predeploy": [
-        "pnpm --filter @boxing-manager/functions build"
+        "pnpm --filter @boxing-manager/functions build",
+        "pnpm --filter @boxing-manager/functions assert:deploy"
       ]
     }
   ],
