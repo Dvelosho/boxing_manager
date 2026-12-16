@@ -27,7 +27,7 @@ import { generateRival } from "@boxing-manager/sim-core/rivals";
 import {
   DAILY_EVENT_REGISTRATION_CLOSE_TIME,
   DAILY_EVENT_START_TIME,
-  dailyRegistrationOpen,
+  dailyEnrollmentDayKey,
   serverDateIso,
   SERVER_TIMEZONE,
 } from "@boxing-manager/sim-core/serverTime";
@@ -107,8 +107,17 @@ export function dailyEventConfigOrThrow(): EventConfig {
   return config;
 }
 
+/** Calendar day of "today" in Chile (scheduler close uses this). */
 export function dayKeyForDaily(now: Date = new Date()): string {
   return serverDateIso(now);
+}
+
+/** Day key a new enrollment should join (today before 20:00, else tomorrow). */
+export function enrollmentDayKeyForDaily(
+  now: Date = new Date(),
+  registrationCloseTime: string = DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+): string {
+  return dailyEnrollmentDayKey(now, registrationCloseTime);
 }
 
 export function bandKeyFor(
@@ -184,11 +193,8 @@ export function validateEnrollRequest(input: {
   if (config.weightClass && input.fighter.weightClass !== config.weightClass) {
     return `Solo categoría ${config.weightClass}`;
   }
-  const closeHm =
-    config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
-  if (!dailyRegistrationOpen(input.nowHm, closeHm)) {
-    return `Inscripción cerrada a las ${closeHm} (hora de Chile)`;
-  }
+  // Time-of-day no longer blocks enroll: after close, dayKey rolls to tomorrow.
+  void input.nowHm;
   return null;
 }
 

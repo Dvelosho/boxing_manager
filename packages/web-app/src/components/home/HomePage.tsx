@@ -290,7 +290,7 @@ export function HomePage() {
           className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
           data-testid="home-tutorial-train"
         >
-          <p className="font-semibold">Tutorial: entrena los 2 básicos que faltan</p>
+          <p className="font-semibold">Tutorial: entrena Esquivar</p>
           <p className="mt-0.5 text-xs text-white/80">
             Tiempo del tutorial (el calendario del save no avanza)
           </p>

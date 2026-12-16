@@ -581,12 +581,23 @@ export function RoundPreparation({ onConfirm }: Props) {
       ? { ...p, postura: "orthodox" as const }
       : emptyRoundPlan();
   });
-  const rivalPlans = assignAiTactics(
-    Array.from({ length: totalRounds }, () =>
-      emptyRoundPlan("orthodox", rival.learnedGuards[0] ?? "alta"),
-    ),
-    rival.style,
-  );
+  const rivalPlans = (() => {
+    const forced = tutorial?.rivalPlans;
+    if (forced && Object.keys(forced).length > 0) {
+      return Array.from({ length: totalRounds }, (_, i) => {
+        const fromForced = forced[String(i + 1)];
+        return fromForced
+          ? { ...fromForced, postura: fromForced.postura ?? "orthodox" }
+          : emptyRoundPlan("orthodox", rival.learnedGuards[0] ?? "alta");
+      });
+    }
+    return assignAiTactics(
+      Array.from({ length: totalRounds }, () =>
+        emptyRoundPlan("orthodox", rival.learnedGuards[0] ?? "alta"),
+      ),
+      rival.style,
+    );
+  })();
   const winPreview = estimateWinProbability(
     {
       fuerza: player.fuerza,

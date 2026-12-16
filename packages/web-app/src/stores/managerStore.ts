@@ -97,13 +97,13 @@ import {
 import {
   DAILY_EVENT_REGISTRATION_CLOSE_TIME,
   DAILY_EVENT_START_TIME,
+  dailyEnrollmentDayKey,
   dailyFightsStarted,
-  dailyRegistrationOpen,
-  dailyVeladaPhase,
 } from "@boxing-manager/sim-core/serverTime";
 import {
   authoritativeServerHm,
   canUseServerClockForGates,
+  getServerInstant,
   serverClockEnforced,
   syncServerClock,
 } from "../lib/serverClock";
@@ -228,7 +228,6 @@ import {
   isTutorialEvent,
   markRestCadenceTipShown,
   normalizeTutorialState,
-  remainingBasicMoves,
   tournamentBonusAmount,
   tutorialConfig,
   tutorialFreeTraining,
@@ -2598,23 +2597,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
                 "No hay hora de servidor. Reintenta en unos segundos o revisa la conexión (Functions desplegadas).",
             };
           }
-          const serverHm = authoritativeServerHm();
-          const closeHm =
-            config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
-          if (!dailyRegistrationOpen(serverHm, closeHm)) {
-            const phase = dailyVeladaPhase(serverHm, {
-              registrationCloseTime: closeHm,
-              eventStartTime:
-                config.eventStartTime ?? DAILY_EVENT_START_TIME,
-            });
-            return {
-              ok: false,
-              reason:
-                phase === "live"
-                  ? `La velada ya empezó (${config.eventStartTime ?? DAILY_EVENT_START_TIME}, hora de Chile).`
-                  : `La inscripción cerró a las ${closeHm} (hora de Chile).`,
-            };
-          }
+          // After 20:00 Chile, enrollment rolls to tomorrow (no hard lock).
         }
 
         // Multijugador: inscripción autoritativa en Firestore.
@@ -2655,11 +2638,18 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           }
         }
 
-        // Demo / local: dayKey = calendario de partida.
+        // Demo / local: dayKey = enrollment target (hoy o mañana post-20:00).
+        const enrollDay = serverClockEnforced()
+          ? dailyEnrollmentDayKey(
+              getServerInstant(),
+              config.registrationCloseTime ??
+                DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+            )
+          : gameDate;
         const ensured = ensureDailyBandInstance(
           tournaments,
           config,
-          gameDate,
+          enrollDay,
           boxer.valor ?? boxerValor(boxer),
           newId("tournament"),
         );
@@ -4247,7 +4237,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return { ok: true };
   },
 
-  runTutorialTraining: (trainedMoves) => {
+  runTutorialTraining: (_trainedMoves) => {
     const current = get().tutorial;
     if (current.status !== "active") {
       return { ok: false, reason: "El tutorial no está activo" };
@@ -4255,6 +4245,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (!tutorialTrainingPending(current)) {
       return { ok: false, reason: "No toca entrenar en el tutorial ahora" };
     }
+    void _trainedMoves;
 
     // train2 → fight3 (free train; advance real gameDate one day).
     if (tutorialFreeTraining(current) || current.phase === "train2") {
@@ -4274,15 +4265,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const boxerId = tutorial.boxerId;
     if (!boxerId) return { ok: false, reason: "Sin boxeador de tutorial" };
     const forceMove = tutorialConfig.forceTrainMove;
-    const needed = remainingBasicMoves(tutorial.chosenMoves);
-    // Force Esquivar (skill-unlock teaching); keep any other trained moves too.
-    const picked =
-      trainedMoves && trainedMoves.length > 0
-        ? trainedMoves
-        : [forceMove, ...needed];
-    const ensureMoves = [
-      ...new Set([forceMove, ...needed, ...picked]),
-    ];
+    // Train1 lesson: only Esquivar (UI locks the picker). Basics stay novice
+    // via applyTutorialSkillGains; do not auto-train other moves here.
+    const ensureMoves = [forceMove];
     const fromDate = get().gameDate;
     const gymId = gymIdOf(get().gym);
     const now = new Date().toISOString();

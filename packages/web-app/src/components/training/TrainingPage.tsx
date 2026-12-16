@@ -100,6 +100,10 @@ function sessionLabel(s: TrainingSession): string {
   return s.target ? `${base} · ${targetLabel(s.target)}` : base;
 }
 
+function sessionTrainsMove(s: TrainingSession, moveId: string): boolean {
+  return s.target?.kind === "move" && s.target.id === moveId;
+}
+
 function boxerLogOn(
   dayLog: readonly DayLogEntry[],
   date: string,
@@ -465,6 +469,16 @@ export function TrainingPage() {
   function confirm() {
     setConfirming(false);
     if (!boxer || !editable || draft.length === 0) return;
+    const forceMove = tutorialConfig.forceTrainMove;
+    if (
+      forceEsquiva &&
+      !draft.some((s) => sessionTrainsMove(s, forceMove))
+    ) {
+      setError(
+        `En este paso solo puedes entrenar ${targetLabel({ kind: "move", id: forceMove })}.`,
+      );
+      return;
+    }
     if (offset > 0) {
       const res = scheduleTraining(boxer.id, selectedDate, draft);
       if (!res.ok) {
@@ -476,7 +490,12 @@ export function TrainingPage() {
       setSaved({ date: selectedDate, cost: res.entry.paid });
       return;
     }
-    const res = trainBoxer(boxer.id, [{ sessions: draft }]);
+    const sessions =
+      forceEsquiva
+        ? draft.filter((s) => sessionTrainsMove(s, forceMove))
+        : draft;
+    if (sessions.length === 0) return;
+    const res = trainBoxer(boxer.id, [{ sessions }]);
     if (!res.ok) {
       setError(res.reason);
       return;
@@ -833,7 +852,7 @@ export function TrainingPage() {
               </p>
             ) : (
               <div className="mt-2 grid grid-cols-1 gap-2">
-                {slots.map((slot, j) => (
+                {(forceEsquiva ? slots.slice(0, 1) : slots).map((slot, j) => (
                   <button
                     key={j}
                     type="button"
@@ -850,7 +869,11 @@ export function TrainingPage() {
                         Sesión {j + 1}
                       </span>
                       <span className="block truncate font-semibold">
-                        {slot ? sessionLabel(slot) : "Agregar entrenamiento"}
+                        {slot
+                          ? sessionLabel(slot)
+                          : forceEsquiva
+                            ? `Agregar ${targetLabel({ kind: "move", id: tutorialConfig.forceTrainMove })}`
+                            : "Agregar entrenamiento"}
                       </span>
                     </span>
                     <span aria-hidden className="text-lg">
@@ -957,28 +980,32 @@ export function TrainingPage() {
             </div>
           )}
 
-          <TrainingSectionNav
-            section={trainSection}
-            onSectionChange={setTrainSection}
-          />
+          {!forceEsquiva && (
+            <>
+              <TrainingSectionNav
+                section={trainSection}
+                onSectionChange={setTrainSection}
+              />
 
-          <TrainingSectionBody section={trainSection} profile={profile} />
+              <TrainingSectionBody section={trainSection} profile={profile} />
 
-          <section
-            aria-labelledby="train-radar-title"
-            className="rounded-md border border-white/10 p-3"
-            data-testid="train-stat-radar"
-          >
-            <h2 id="train-radar-title" className="font-display text-lg">
-              Stats de combate
-            </h2>
-            <p className="text-xs text-[var(--color-muted)]">
-              Mismo gráfico del perfil del boxeador.
-            </p>
-            <StatRadar stats={stats} max={RADAR_MAX} />
-          </section>
+              <section
+                aria-labelledby="train-radar-title"
+                className="rounded-md border border-white/10 p-3"
+                data-testid="train-stat-radar"
+              >
+                <h2 id="train-radar-title" className="font-display text-lg">
+                  Stats de combate
+                </h2>
+                <p className="text-xs text-[var(--color-muted)]">
+                  Mismo gráfico del perfil del boxeador.
+                </p>
+                <StatRadar stats={stats} max={RADAR_MAX} />
+              </section>
 
-          <BonusCard sources={bonusSources} />
+              <BonusCard sources={bonusSources} />
+            </>
+          )}
 
           <SessionPicker
             open={picker !== null && editable}
@@ -991,9 +1018,28 @@ export function TrainingPage() {
             available={availableForPicker}
             discount={discount}
             freeSessions={freeSessions}
+            onlyMoveId={
+              forceEsquiva ? tutorialConfig.forceTrainMove : null
+            }
             onClose={() => setPicker(null)}
             onPick={(session) => {
-              if (picker !== null) setSlot(picker, session);
+              if (picker !== null) {
+                if (
+                  forceEsquiva &&
+                  session &&
+                  !sessionTrainsMove(session, tutorialConfig.forceTrainMove)
+                ) {
+                  setError(
+                    `En este paso solo puedes entrenar ${targetLabel({
+                      kind: "move",
+                      id: tutorialConfig.forceTrainMove,
+                    })}.`,
+                  );
+                  setPicker(null);
+                  return;
+                }
+                setSlot(picker, session);
+              }
               setPicker(null);
             }}
           />
