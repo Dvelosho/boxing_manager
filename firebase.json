@@ -5,21 +5,13 @@
   },
   "functions": [
     {
-      "source": "packages/functions",
+      "source": "packages/functions/lib",
       "codebase": "default",
       "ignore": [
         "node_modules",
-        ".git",
+        "*.map",
         "firebase-debug.log",
-        "firebase-debug.*.log",
-        "src",
-        "tests",
-        "scripts",
-        "*.ts",
-        "tsconfig.json",
-        "vitest.config.ts",
-        "vitest.rules.config.ts",
-        "README.md"
+        "firebase-debug.*.log"
       ],
       "predeploy": [
         "pnpm --filter @boxing-manager/functions build"
