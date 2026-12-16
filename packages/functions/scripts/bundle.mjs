@@ -1,15 +1,24 @@
 /**
  * Bundle Cloud Functions into a single ESM file so Firebase deploy does not
  * need pnpm workspace resolution for `@boxing-manager/sim-core`.
+ *
+ * Use fileURLToPath so Windows gets `C:\...` paths, not `/C:/...` from URL.pathname.
  */
 import * as esbuild from "esbuild";
 import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-mkdirSync(new URL("../lib", import.meta.url), { recursive: true });
+const scriptsDir = dirname(fileURLToPath(import.meta.url));
+const libDir = join(scriptsDir, "..", "lib");
+const entryPoint = join(scriptsDir, "..", "src", "index.ts");
+const outfile = join(libDir, "index.js");
+
+mkdirSync(libDir, { recursive: true });
 
 await esbuild.build({
-  entryPoints: [new URL("../src/index.ts", import.meta.url).pathname],
-  outfile: new URL("../lib/index.js", import.meta.url).pathname,
+  entryPoints: [entryPoint],
+  outfile,
   bundle: true,
   platform: "node",
   target: "node22",

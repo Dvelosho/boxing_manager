@@ -1,3 +1,6 @@
 import { rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-rmSync(new URL("../lib", import.meta.url), { recursive: true, force: true });
+const libDir = join(dirname(fileURLToPath(import.meta.url)), "..", "lib");
+rmSync(libDir, { recursive: true, force: true });
