@@ -21,6 +21,9 @@ import {
   DAILY_EVENT_REGISTRATION_CLOSE_TIME,
   DAILY_EVENT_START_TIME,
   SERVER_TIMEZONE,
+  dailyFightsStarted,
+  dailyRegistrationOpen,
+  dailyVeladaPhase,
   serverClockHm,
   timeReached,
 } from "../src/serverTime.js";
@@ -49,6 +52,11 @@ describe("serverTime", () => {
     expect(serverClockHm(new Date("2026-06-15T23:00:00Z"))).toMatch(
       /^\d{2}:\d{2}$/,
     );
+    expect(dailyVeladaPhase("19:59")).toBe("registration");
+    expect(dailyVeladaPhase("20:00")).toBe("closed");
+    expect(dailyVeladaPhase("22:00")).toBe("live");
+    expect(dailyRegistrationOpen("19:59")).toBe(true);
+    expect(dailyFightsStarted("22:00")).toBe(true);
   });
 });
 

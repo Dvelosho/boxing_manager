@@ -1,5 +1,6 @@
 import { FormEvent, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { validateGymName } from "@boxing-manager/sim-core/moderation";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { useAuth } from "../../auth/AuthContext";
 import {
@@ -86,6 +87,11 @@ export function CreateGymPage() {
 
     if (!name.trim()) {
       setError("El nombre del gimnasio es obligatorio.");
+      return;
+    }
+    const nameCheck = validateGymName(name);
+    if (!nameCheck.ok) {
+      setError(nameCheck.reason);
       return;
     }
     if (!countryId || !cityId || (official && !regionId)) {

@@ -9,6 +9,15 @@ import {
 } from "../src/utils/audioPrefs";
 
 const logout = vi.fn(async () => undefined);
+const exportSnapshot = vi.fn(() => ({
+  version: 1 as const,
+  uid: "u1",
+  gym: null,
+  boxers: [],
+  events: [],
+  updatedAt: "2026-01-01T00:00:00.000Z",
+}));
+const importSnapshot = vi.fn(() => ({ ok: true as const }));
 
 vi.mock("../src/auth/AuthContext", () => ({
   useAuth: () => ({
@@ -23,6 +32,29 @@ vi.mock("../src/auth/AuthContext", () => ({
     logout,
   }),
 }));
+
+vi.mock("../src/stores/managerStore", () => ({
+  useManagerStore: (
+    selector: (s: {
+      exportSnapshot: typeof exportSnapshot;
+      importSnapshot: typeof importSnapshot;
+    }) => unknown,
+  ) =>
+    selector({
+      exportSnapshot,
+      importSnapshot,
+    }),
+}));
+
+vi.mock("../src/lib/saveBackup", async () => {
+  const actual = await vi.importActual<typeof import("../src/lib/saveBackup")>(
+    "../src/lib/saveBackup",
+  );
+  return {
+    ...actual,
+    downloadManagerBackup: vi.fn(),
+  };
+});
 
 function renderSettings() {
   return render(
@@ -82,5 +114,24 @@ describe("Configuración", () => {
     renderSettings();
     await user.click(screen.getByTestId("settings-logout"));
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it("muestra exportar/importar y exporta la partida", async () => {
+    const user = userEvent.setup();
+    const { downloadManagerBackup } = await import("../src/lib/saveBackup");
+    renderSettings();
+    expect(screen.getByTestId("settings-backup")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-export")).toHaveTextContent(
+      "Exportar partida",
+    );
+    expect(screen.getByTestId("settings-import")).toHaveTextContent(
+      "Importar partida",
+    );
+    await user.click(screen.getByTestId("settings-export"));
+    expect(exportSnapshot).toHaveBeenCalled();
+    expect(downloadManagerBackup).toHaveBeenCalled();
+    expect(screen.getByTestId("settings-backup-msg")).toHaveTextContent(
+      /descargada/i,
+    );
   });
 });

@@ -1,12 +1,14 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "likes": {
     "famePerLike": 1,
     "dailyFameCap": 10
   },
   "openWeightClasses": [],
+  "npcSocialFill": true,
+  "npcSocialFillTarget": 12,
   "npcGyms": {
-    "count": 8,
+    "count": 12,
     "boxersPerGym": [2, 4],
     "fame": [8, 45],
     "names": [
@@ -63,6 +65,6 @@
   },
   "npcDailyLikes": {
     "likesPerNpc": [0, 2],
-    "chanceToLikePlayer": 0.35
+    "chanceToLikePlayer": 0
   }
 }

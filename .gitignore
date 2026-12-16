@@ -1,10 +1,17 @@
 node_modules/
 dist/
 packages/*/dist/
+packages/functions/lib/
 tools/*/output/
 *.tsbuildinfo
 *.log
 .env
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+pubsub-debug.log
 
 # IDE / OS
 .idea/

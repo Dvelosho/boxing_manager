@@ -1,17 +1,28 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import {
   featuredBoxers,
   getNpcGym,
+  isNpcSocialGymId,
   playerSocialProfile,
   socialWeightClassLabel,
   type SocialGymBoxer,
   type SocialGymProfile,
 } from "@boxing-manager/sim-core/social";
+import { serverDateIso } from "@boxing-manager/sim-core/serverTime";
 import { formatPopularity } from "../../data/economyLabels";
 import { useRoster } from "../../hooks/useRoster";
+import {
+  fetchPublicGym,
+  publicGymsEnabled,
+} from "../../lib/publicGym";
+import {
+  getLastServerNowPayload,
+  serverClockEnforced,
+} from "../../lib/serverClock";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { ReportGymPanel } from "./ReportGymPanel";
 import { SocialGymMark } from "./SocialGymMark";
 
 export function SocialGymProfilePage() {
@@ -25,6 +36,11 @@ export function SocialGymProfilePage() {
   const gameDate = useManagerStore((s) => s.gameDate);
   const likeSocialGym = useManagerStore((s) => s.likeSocialGym);
   const [notice, setNotice] = useState<string | null>(null);
+  const [likeBusy, setLikeBusy] = useState(false);
+  const [remoteProfile, setRemoteProfile] = useState<SocialGymProfile | null>(
+    null,
+  );
+  const [remoteTried, setRemoteTried] = useState(false);
 
   const seedKey = `${uid ?? ""}:${playerGymId}`;
 
@@ -43,6 +59,29 @@ export function SocialGymProfilePage() {
     [roster],
   );
 
+  useEffect(() => {
+    if (!profileId || !publicGymsEnabled() || isNpcSocialGymId(profileId)) {
+      setRemoteProfile(null);
+      setRemoteTried(true);
+      return;
+    }
+    if (gym && profileId === gym.id) {
+      setRemoteProfile(null);
+      setRemoteTried(true);
+      return;
+    }
+    let cancelled = false;
+    setRemoteTried(false);
+    void fetchPublicGym(profileId).then((p) => {
+      if (cancelled) return;
+      setRemoteProfile(p);
+      setRemoteTried(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileId, gym]);
+
   const profile: SocialGymProfile | null = useMemo(() => {
     if (gym && profileId === gym.id) {
       return playerSocialProfile(
@@ -57,6 +96,7 @@ export function SocialGymProfilePage() {
         social,
       );
     }
+    if (remoteProfile) return remoteProfile;
     const npc = getNpcGym(seedKey, profileId);
     if (!npc) return null;
     return {
@@ -68,23 +108,54 @@ export function SocialGymProfilePage() {
     gymState.popularity,
     playerBoxers,
     profileId,
+    remoteProfile,
     seedKey,
     social,
     uid,
   ]);
 
   if (!profile) {
+    if (publicGymsEnabled() && !remoteTried) {
+      return (
+        <section className="p-4 text-sm text-[var(--color-muted)]">
+          Cargando perfil…
+        </section>
+      );
+    }
     return <Navigate to="/social" replace />;
   }
 
   const isSelf = profile.id === playerGymId;
-  const likedToday = social.likesGivenByDate[profile.id] === gameDate;
+  const likeDayKey = serverClockEnforced()
+    ? (getLastServerNowPayload()?.dateIso ?? serverDateIso())
+    : gameDate;
+  const likedToday =
+    profile.kind === "npc"
+      ? social.likesGivenByDate[profile.id] === gameDate
+      : social.likesGivenByDate[profile.id] === likeDayKey ||
+        social.likesGivenByDate[profile.id] === gameDate;
   const featured = featuredBoxers(profile.boxers, 6);
 
-  function onLike() {
-    const res = likeSocialGym(profile!.id);
-    setNotice(res.ok ? "Like enviado." : res.reason);
+  async function onLike() {
+    setLikeBusy(true);
+    try {
+      const res = await likeSocialGym(profile!.id);
+      setNotice(res.ok ? "Like enviado." : res.reason);
+      if (res.ok && publicGymsEnabled() && profile!.kind === "player") {
+        const fresh = await fetchPublicGym(profile!.id);
+        if (fresh) setRemoteProfile(fresh);
+      }
+    } finally {
+      setLikeBusy(false);
+    }
   }
+
+  const subtitle =
+    isSelf
+      ? "Tu gym"
+      : profile.kind === "player"
+        ? "Gym rival"
+        : "Relleno NPC";
 
   return (
     <section className="flex flex-col gap-6" data-testid="social-gym-profile">
@@ -102,10 +173,11 @@ export function SocialGymProfilePage() {
         />
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-2xl">{profile.name}</h1>
-          <p className="mt-1 text-sm text-[var(--color-muted)]">
-            {profile.kind === "player" ? "Tu gym" : "Gym del circuito"}
-          </p>
-          <p className="mt-2 text-sm tabular-nums" data-testid="social-profile-stats">
+          <p className="mt-1 text-sm text-[var(--color-muted)]">{subtitle}</p>
+          <p
+            className="mt-2 text-sm tabular-nums"
+            data-testid="social-profile-stats"
+          >
             Fama {formatPopularity(profile.fame)} · Likes recibidos{" "}
             {profile.likesReceived}
           </p>
@@ -114,11 +186,11 @@ export function SocialGymProfilePage() {
           <Button
             variant={likedToday ? "secondary" : "primary"}
             className="shrink-0 text-xs"
-            disabled={likedToday}
-            onClick={onLike}
+            disabled={likedToday || likeBusy}
+            onClick={() => void onLike()}
             data-testid="social-profile-like"
           >
-            {likedToday ? "Like dado" : "Like"}
+            {likedToday ? "Like dado" : likeBusy ? "…" : "Like"}
           </Button>
         )}
       </header>
@@ -139,7 +211,10 @@ export function SocialGymProfilePage() {
             Sin boxeadores todavía.
           </p>
         ) : (
-          <ul className="mt-2 flex flex-col gap-2" data-testid="social-featured-boxers">
+          <ul
+            className="mt-2 flex flex-col gap-2"
+            data-testid="social-featured-boxers"
+          >
             {featured.map((b) => (
               <li
                 key={b.id}
@@ -150,15 +225,16 @@ export function SocialGymProfilePage() {
                   {b.nickname ? ` «${b.nickname}»` : ""}
                 </p>
                 <p className="text-xs text-[var(--color-muted)]">
-                  {socialWeightClassLabel(b.weightClass)} ·{" "}
-                  {b.wins}-{b.losses}-{b.draws} · fama{" "}
-                  {formatPopularity(b.popularity)}
+                  {socialWeightClassLabel(b.weightClass)} · {b.wins}-{b.losses}-
+                  {b.draws} · fama {formatPopularity(b.popularity)}
                 </p>
               </li>
             ))}
           </ul>
         )}
       </div>
+
+      <ReportGymPanel targetGymId={profile.id} isSelf={isSelf} />
     </section>
   );
 }

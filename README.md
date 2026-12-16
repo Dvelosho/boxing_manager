@@ -10,6 +10,7 @@ Boxing-manager game: a mobile-first PWA in a `pnpm` TypeScript monorepo. Spanish
 |------|---------|------|
 | `packages/sim-core` | `@boxing-manager/sim-core` | Pure, deterministic game logic: fight simulation, training, economy, gym, sponsors, mail, body/weigh-in, nutrition, rivals, scouting. Tunable numbers live in `packages/sim-core/data/*.json`. |
 | `packages/web-app` | `@boxing-manager/web-app` | React + Vite PWA (Firebase Auth, local persistence per user, PixiJS fight screen). See [`packages/web-app/README.md`](packages/web-app/README.md). |
+| `packages/functions` | `@boxing-manager/functions` | Firebase Cloud Functions (reloj servidor, stubs de velada, `engineVersion` en `meta/server`). See [`packages/functions/README.md`](packages/functions/README.md). |
 | `tools/balance-harness` | `@boxing-manager/balance-harness` | CLI + tests that run thousands of seeded fights to check style balance and determinism. |
 
 ## Requirements
@@ -49,6 +50,17 @@ Email/Password and Google providers must be enabled in the Firebase console, wit
 
 For GitHub Actions deploy secrets, paste **only the value** (e.g. `AIza…`), never a whole `.env` line like `VITE_FIREBASE_API_KEY=AIza…`. Do not set `VITE_DEMO_AUTH` in production.
 
+### Firestore / Cloud Functions (multijugador)
+
+- Rules: [`firestore.rules`](firestore.rules) · indexes: [`firestore.indexes.json`](firestore.indexes.json)
+- Functions package: [`packages/functions`](packages/functions) (Node 22, bundled with esbuild)
+- Cloud saves: client writes private `saves/{uid}` (debounce ~3s + localStorage cache); Configuración → exportar/importar JSON
+- Server clock: callable `getServerNow` → offset in the client; header + velada gates use America/Santiago (no OS clock). Deploy Functions or enrollment stays blocked.
+- Deploy (Blaze required): `firebase deploy --only firestore:rules,firestore:indexes,functions --project boxingmanager-9334e`
+- CI secret for future Functions/Firestore deploy: the existing `FIREBASE_SERVICE_ACCOUNT` (JSON). No extra Functions runtime secrets in the foundation PR.
+- Ops checklist (schedulers, reportes, privacidad pendiente): [`docs/multijugador-ops.md`](docs/multijugador-ops.md)
+- Rules emulator tests (optional, needs Java): `pnpm test:rules`
+
 ## Run
 
 ```bash
@@ -61,13 +73,13 @@ pnpm --filter web-app dev     # or: pnpm dev:web
 ## Test, typecheck, build, balance
 
 ```bash
-pnpm test       # sim-core + web-app + balance-harness tests
-pnpm typecheck  # tsc --noEmit on the three packages
-pnpm build      # sim-core (tsc) and web-app (tsc --noEmit + vite build)
+pnpm test       # sim-core + web-app + balance-harness + functions tests
+pnpm typecheck  # tsc --noEmit on packages (builds sim-core first)
+pnpm build      # sim-core, web-app, functions (esbuild bundle)
 pnpm balance    # 10 000 seeded fights → tools/balance-harness/output/balance-report.csv
 ```
 
-Per package: `pnpm test:sim-core`, `pnpm test:web`, `pnpm test:balance`.
+Per package: `pnpm test:sim-core`, `pnpm test:web`, `pnpm test:balance`, `pnpm test:functions`.
 
 ## Branches
 
@@ -79,11 +91,13 @@ Per package: `pnpm test:sim-core`, `pnpm test:web`, `pnpm test:balance`.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests and pushes targeting `developer` or `main` (old runs of the same PR are cancelled):
 
-- `check` (Node 22): `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+- `check` (Node 22): `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm build` (includes `@boxing-manager/functions`).
 - `test-node-26`: `pnpm test` on Node 26 (catches Node 25+ differences such as the `localStorage` global).
 - `balance` (Node 22): the balance gate (`pnpm test:balance`: no style above 60% winrate, deterministic hash) plus `pnpm balance`, which uploads the CSV report as an artifact.
 
 Run the same checks locally before opening a PR: `pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build`.
+
+Pushing to `main` still deploys **Hosting only**. Deploy of Firestore rules/indexes + Functions is manual (or a follow-up workflow) until ops wires it; see [`packages/functions/README.md`](packages/functions/README.md).
 
 ## License
 

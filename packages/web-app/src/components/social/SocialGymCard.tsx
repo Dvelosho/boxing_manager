@@ -13,9 +13,24 @@ type Props = {
   likedToday: boolean;
   isSelf: boolean;
   onLike: () => void;
+  likeBusy?: boolean;
 };
 
-export function SocialGymCard({ profile, likedToday, isSelf, onLike }: Props) {
+function kindLabel(profile: SocialGymProfile, isSelf: boolean): string {
+  if (isSelf || (profile.kind === "player" && !profile.ownerPlayerId)) {
+    return isSelf ? "Tu gym" : "Gym";
+  }
+  if (profile.kind === "player") return "Gym rival";
+  return "Relleno NPC";
+}
+
+export function SocialGymCard({
+  profile,
+  likedToday,
+  isSelf,
+  onLike,
+  likeBusy = false,
+}: Props) {
   const featured = featuredBoxers(profile.boxers, 3);
   return (
     <article
@@ -38,8 +53,7 @@ export function SocialGymCard({ profile, likedToday, isSelf, onLike }: Props) {
             {profile.name}
           </Link>
           <p className="mt-0.5 text-xs text-[var(--color-muted)]">
-            {profile.kind === "player" ? "Tu gym" : "Gym del circuito"}
-            {profile.ownerPlayerId ? " · jugador" : ""}
+            {kindLabel(profile, isSelf)}
           </p>
           <p className="mt-1 text-sm tabular-nums">
             Fama {formatPopularity(profile.fame)} · Likes {profile.likesReceived}
@@ -49,11 +63,11 @@ export function SocialGymCard({ profile, likedToday, isSelf, onLike }: Props) {
           <Button
             variant={likedToday ? "secondary" : "primary"}
             className="shrink-0 text-xs"
-            disabled={likedToday}
+            disabled={likedToday || likeBusy}
             onClick={onLike}
             data-testid={`social-like-${profile.id}`}
           >
-            {likedToday ? "Like dado" : "Like"}
+            {likedToday ? "Like dado" : likeBusy ? "…" : "Like"}
           </Button>
         )}
       </div>

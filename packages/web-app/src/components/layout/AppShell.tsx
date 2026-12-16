@@ -8,13 +8,10 @@ import {
   tutorialNavTarget,
   tutorialRouteAllowed,
 } from "@boxing-manager/sim-core/tutorial";
-import {
-  SERVER_TIMEZONE,
-  serverClockHm,
-} from "@boxing-manager/sim-core/serverTime";
 import { useAuth } from "../../auth/AuthContext";
 import { formatMoney, formatPopularity } from "../../data/economyLabels";
 import { scoutNavStatus } from "../../data/scoutLabels";
+import { useServerClock } from "../../hooks/useServerClock";
 import { useManagerStore } from "../../stores/managerStore";
 import { AppLogo } from "../common/AppLogo";
 import { Button } from "../common/Button";
@@ -194,7 +191,7 @@ export function AppShell() {
     tutorial.status === "offered" || tutorial.phase === "offered";
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
-  const [serverHm, setServerHm] = useState(() => serverClockHm());
+  const serverClock = useServerClock();
   const menuTitleId = useId();
   const allNavItems = tutorialNavItems();
   const bottomItems = BOTTOM_NAV_PATHS.map(
@@ -220,13 +217,6 @@ export function AppShell() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
-
-  useEffect(() => {
-    const tick = () => setServerHm(serverClockHm());
-    tick();
-    const id = window.setInterval(tick, 30_000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const toggleSidebarCollapsed = () => {
     setSidebarCollapsed((prev) => {
@@ -321,10 +311,22 @@ export function AppShell() {
             <p
               className="text-[10px] tabular-nums text-[var(--color-muted)]"
               data-testid="header-server-clock"
-              title={`Hora del servidor (${SERVER_TIMEZONE})`}
-              aria-label={`Hora del servidor ${serverHm}`}
+              title={
+                serverClock.status === "ready" || serverClock.status === "local"
+                  ? `Hoy en el servidor (${serverClock.tz}) · ${serverClock.dateIso}`
+                  : serverClock.status === "syncing"
+                    ? "Sincronizando hora del servidor…"
+                    : serverClock.error ??
+                      "Sin hora de servidor (velada bloqueada hasta sincronizar)"
+              }
+              aria-label={
+                serverClock.gatesReady
+                  ? `Hora del servidor ${serverClock.hm}`
+                  : "Hora del servidor no disponible"
+              }
+              data-clock-status={serverClock.status}
             >
-              {serverHm}
+              {serverClock.gatesReady ? serverClock.hm : "—:—"}
             </p>
           </div>
           <Button

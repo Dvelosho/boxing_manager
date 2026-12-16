@@ -1,7 +1,38 @@
 /**
- * Manager domain state keyed by Firebase uid, persisted in localStorage.
+ * Manager domain state keyed by Firebase uid.
+ * localStorage is the offline cache; Firestore `saves/{uid}` is the cloud copy.
  */
 import { create } from "zustand";
+import {
+  flushCloudPersist,
+  scheduleCloudPersist,
+  fetchCloudSave,
+  writeCloudSave,
+  cloudSavesEnabled,
+} from "../lib/cloudSave";
+import {
+  flushPublicGymPublish,
+  schedulePublicGymPublish,
+} from "../lib/publicGym";
+import {
+  likeGymCallable,
+  likeGymCloudErrorMessage,
+  socialCloudEnabled,
+} from "../lib/socialCloud";
+import {
+  boxerToDailySnapshot,
+  claimDailyRewardCallable,
+  dailyCloudEnabled,
+  dailyCloudErrorMessage,
+  enrollDailyEventCallable,
+  listPendingDailyRewards,
+  type DailyRewardItem,
+} from "../lib/dailyCloud";
+import {
+  resolveSaveSources,
+  type SaveConflict,
+} from "../lib/saveResolve";
+import { parseManagerBackup } from "../lib/saveBackup";
 import {
   roundsForEventType,
   type FighterProfile,
@@ -66,7 +97,16 @@ import {
 import {
   DAILY_EVENT_REGISTRATION_CLOSE_TIME,
   DAILY_EVENT_START_TIME,
+  dailyFightsStarted,
+  dailyRegistrationOpen,
+  dailyVeladaPhase,
 } from "@boxing-manager/sim-core/serverTime";
+import {
+  authoritativeServerHm,
+  canUseServerClockForGates,
+  serverClockEnforced,
+  syncServerClock,
+} from "../lib/serverClock";
 import {
   circuitNpcPool,
   playerLevelScore,
@@ -132,8 +172,10 @@ import {
   updateMarketingContracts,
   type MarketingTarget,
 } from "@boxing-manager/sim-core/marketing";
+import { validateGymName } from "@boxing-manager/sim-core/moderation";
 import {
   emptySocialState,
+  isNpcSocialGymId,
   likeGym as likeGymIn,
   normalizeSocialState,
   socialKnownGymIds,
@@ -1056,23 +1098,28 @@ function closeDueTournaments(input: {
   forceCloseDailies?: boolean;
 }): { tournaments: TournamentInstance[]; events: ManagerEvent[] } {
   const events: ManagerEvent[] = [];
+  const serverHm =
+    serverClockEnforced() && canUseServerClockForGates()
+      ? authoritativeServerHm()
+      : null;
   const tournaments = input.tournaments.map((t) => {
     if (t.status !== "open") return t;
     const config = getEventConfig(t.configId);
     if (!config) return t;
+    const daily = isDailyEventConfig(config);
     const dailyForce =
       Boolean(input.forceCloseDailies) &&
-      isDailyEventConfig(config) &&
+      daily &&
       (t.dayKey ?? t.openedOn) < input.gameDate;
+    // Daily + Firebase: wall-clock close uses Chile server HH:MM.
+    const gateTime = daily && serverHm ? serverHm : input.gameTime;
     if (
       !dailyForce &&
-      !shouldCloseRegistration(t, config, input.gameDate, input.gameTime)
+      !shouldCloseRegistration(t, config, input.gameDate, gateTime)
     ) {
       return t;
     }
-    const closedOn = isDailyEventConfig(config)
-      ? (t.dayKey ?? t.openedOn)
-      : input.gameDate;
+    const closedOn = daily ? (t.dayKey ?? t.openedOn) : input.gameDate;
     const closed = materializeTournamentClose({
       tournament: t,
       config,
@@ -1141,16 +1188,36 @@ type ManagerState = {
   tournaments: TournamentInstance[];
   /** Social likes and NPC gym counters. */
   social: SocialState;
-  /** Give a like to another gym (one per gym per game day). */
+  /**
+   * Give a like to another gym.
+   * Real gyms: Cloud Function (1/from→to per America/Santiago day).
+   * NPC fill / demo: local sim-core (no fame to the player from NPCs).
+   */
   likeSocialGym: (
     targetGymId: string,
-  ) =>
+  ) => Promise<
     | { ok: true; fameGranted: number; targetKind: "player" | "npc" }
-    | { ok: false; reason: string };
+    | { ok: false; reason: string }
+  >;
   /** Apply today's NPC likes if the calendar moved (also on hydrate). */
   syncSocialDay: () => void;
   hydrated: boolean;
+  /** When local and cloud both have progress and clocks diverge. */
+  saveConflict: SaveConflict | null;
+  /** Sync local-only (tests / demo). Prefer `hydrateForUid` after Auth. */
   loadForUid: (uid: string) => void;
+  /** Resolve local + Firestore save, then hydrate. */
+  hydrateForUid: (uid: string) => Promise<void>;
+  /** Player choice after `saveConflict`. */
+  resolveSaveConflict: (choice: "local" | "cloud") => Promise<void>;
+  /** Current snapshot for export backup. */
+  exportSnapshot: () => ManagerSnapshot | null;
+  /** Replace the current save from a JSON backup (same uid). */
+  importSnapshot: (
+    raw: unknown,
+  ) => { ok: true } | { ok: false; reason: string };
+  /** Flush pending cloud write + public gym denorm (logout / tests). */
+  flushCloudSave: () => Promise<void>;
   clear: () => void;
   setGym: (input: {
     name: string;
@@ -1258,7 +1325,7 @@ type ManagerState = {
     listing: EventListing;
     boxerId: string;
     rivalId: string;
-  }) =>
+  }) => Promise<
     | {
         ok: true;
         event?: ManagerEvent;
@@ -1266,12 +1333,31 @@ type ManagerState = {
         planApplied: boolean;
         tournamentId?: string;
       }
-    | { ok: false; reason: string };
+    | { ok: false; reason: string }
+  >;
   /** Desert an open/in-progress tournament inscription (lose fee + fame). */
   desertTournament: (
     tournamentId: string,
     boxerId: string,
   ) => { ok: true; notice: string } | { ok: false; reason: string };
+  /** Pending velada rewards from Firestore (cloud only). */
+  pendingDailyRewards: DailyRewardItem[];
+  /** Refresh pending velada prize mails from the server. */
+  syncDailyRewards: () => Promise<void>;
+  /** Claim a velada prize (idempotent); applies cash/fame locally. */
+  claimDailyReward: (
+    rewardId: string,
+  ) => Promise<
+    | { ok: true; cash: number; fame: number; alreadyClaimed: boolean }
+    | { ok: false; reason: string }
+  >;
+  /** Last cloud daily enrollment (UI bracket). */
+  cloudDailyEnrollment: {
+    dayKey: string;
+    bandKey: string;
+    boxerId: string;
+    gymId: string;
+  } | null;
   /** Head for another feasible class: sets the plan and the goal weight. */
   startClassChange: (
     id: string,
@@ -1573,6 +1659,10 @@ function commit(
   // Always update memory when uid is present. Persist is best-effort so a
   // blocked localStorage cannot throw out of setGym / AuthProvider hydrate.
   persist(next);
+  scheduleCloudPersist(uid, next);
+  if (next.gym) {
+    schedulePublicGymPublish(uid, next.gym, next.boxers);
+  }
   set({
     gym: next.gym,
     boxers: next.boxers,
@@ -1619,6 +1709,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   lastDailyTrainMailOn: null,
   pendingTrainMail: null,
   hydrated: false,
+  saveConflict: null,
+  pendingDailyRewards: [],
+  cloudDailyEnrollment: null,
 
   loadForUid: (uid) => {
     const snap = loadSnapshot(uid);
@@ -1660,6 +1753,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       lastDailyTrainMailOn,
       pendingTrainMail,
       hydrated: true,
+      saveConflict: null,
     });
     const { pendingTraining: _legacyPending, ...rest } = snap;
     void _legacyPending;
@@ -1679,7 +1773,98 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     get().flushDailyTrainMail();
   },
 
+  hydrateForUid: async (uid) => {
+    set({ uid, hydrated: false, saveConflict: null });
+    const local = loadSnapshot(uid);
+    let cloudSnapshot: ManagerSnapshot | null = null;
+    if (cloudSavesEnabled()) {
+      try {
+        const cloud = await fetchCloudSave(uid);
+        cloudSnapshot = cloud?.snapshot ?? null;
+      } catch {
+        // Offline / permission — keep local cache.
+        cloudSnapshot = null;
+      }
+    }
+
+    const resolved = resolveSaveSources(local, cloudSnapshot);
+    if (resolved.kind === "conflict") {
+      set({ uid, saveConflict: resolved.conflict, hydrated: false });
+      return;
+    }
+
+    persist(resolved.snapshot);
+    get().loadForUid(uid);
+
+    if (resolved.upload && cloudSavesEnabled()) {
+      const normalized = loadSnapshot(uid);
+      try {
+        await writeCloudSave(uid, normalized, {
+          ...(resolved.migratedFromLocal
+            ? { migratedFromLocal: true }
+            : {}),
+        });
+      } catch {
+        scheduleCloudPersist(uid, normalized, {
+          ...(resolved.migratedFromLocal
+            ? { migratedFromLocal: true }
+            : {}),
+          debounceMs: 0,
+        });
+      }
+    }
+  },
+
+  resolveSaveConflict: async (choice) => {
+    const conflict = get().saveConflict;
+    const uid = get().uid;
+    if (!conflict || !uid) return;
+    const chosen = choice === "local" ? conflict.local : conflict.cloud;
+    persist({ ...chosen, uid, version: 1 });
+    set({ saveConflict: null });
+    get().loadForUid(uid);
+    if (cloudSavesEnabled()) {
+      const normalized = loadSnapshot(uid);
+      try {
+        await writeCloudSave(uid, normalized);
+      } catch {
+        scheduleCloudPersist(uid, normalized, { debounceMs: 0 });
+      }
+    }
+  },
+
+  exportSnapshot: () => {
+    const uid = get().uid;
+    if (!uid) return null;
+    return loadSnapshot(uid);
+  },
+
+  importSnapshot: (raw) => {
+    const uid = get().uid;
+    if (!uid) return { ok: false, reason: "Sin sesión activa" };
+    const parsed = parseManagerBackup(raw, uid);
+    if (!parsed.ok) return parsed;
+    const next: ManagerSnapshot = {
+      ...parsed.snapshot,
+      uid,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    };
+    persist(next);
+    get().loadForUid(uid);
+    if (cloudSavesEnabled()) {
+      scheduleCloudPersist(uid, loadSnapshot(uid), { debounceMs: 0 });
+    }
+    return { ok: true };
+  },
+
+  flushCloudSave: async () => {
+    await flushCloudPersist();
+    await flushPublicGymPublish();
+  },
+
   clear: () => {
+    void flushCloudPersist();
     set({
       uid: null,
       gym: null,
@@ -1703,6 +1888,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       lastDailyTrainMailOn: null,
       pendingTrainMail: null,
       hydrated: false,
+      saveConflict: null,
+      pendingDailyRewards: [],
+      cloudDailyEnrollment: null,
     });
   },
 
@@ -1731,17 +1919,60 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     commit(set, get, { social: synced.social, gymState });
   },
 
-  likeSocialGym: (targetGymId) => {
+  likeSocialGym: async (targetGymId) => {
     if (!get().uid) return { ok: false, reason: "Sin sesión activa" };
+    if (!get().gym) {
+      return { ok: false, reason: "Crea tu gym primero" };
+    }
     const gymId = gymIdOf(get().gym);
+    if (targetGymId === gymId) {
+      return { ok: false, reason: "No puedes darte like a tu propio gym" };
+    }
+
+    // Real gyms go through the callable when cloud social is on.
+    if (socialCloudEnabled() && !isNpcSocialGymId(targetGymId)) {
+      try {
+        const remote = await likeGymCallable({
+          toGymId: targetGymId,
+          fromGymId: gymId,
+        });
+        const social: SocialState = {
+          ...get().social,
+          likesGivenByDate: {
+            ...get().social.likesGivenByDate,
+            [targetGymId]: remote.dayKey,
+          },
+        };
+        if (!commit(set, get, { social })) {
+          return { ok: false, reason: "Sin sesión activa" };
+        }
+        return {
+          ok: true,
+          fameGranted: 0,
+          targetKind: "player",
+        };
+      } catch (e) {
+        return { ok: false, reason: likeGymCloudErrorMessage(e) };
+      }
+    }
+
     const seedKey = `${get().uid ?? ""}:${gymId}`;
+    const known = socialKnownGymIds(seedKey, gymId);
+    // Allow local likes to real ids already recorded in likesGivenByDate
+    // (offline cache) plus NPC fill ids.
+    if (!known.has(targetGymId) && !get().social.likesGivenByDate[targetGymId]) {
+      // Still permit liking NPC-only ids; unknown non-NPC fails.
+      if (!isNpcSocialGymId(targetGymId)) {
+        return { ok: false, reason: "Gym no encontrado" };
+      }
+    }
     const res = likeGymIn({
       social: get().social,
       fromGymId: gymId,
       targetGymId,
       playerGymId: gymId,
       gameDate: get().gameDate,
-      knownGymIds: socialKnownGymIds(seedKey, gymId),
+      knownGymIds: new Set([...known, targetGymId]),
     });
     if (!res.ok) return res;
     const gymState =
@@ -1798,10 +2029,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   },
 
   setGym: (input) => {
+    const nameCheck = validateGymName(input.name);
+    if (!nameCheck.ok) return null;
     const previousId = gymIdOf(get().gym);
     const gym: ManagerGym = {
       id: get().gym?.id ?? newId("gym"),
-      name: input.name.trim(),
+      name: nameCheck.name,
       city: input.city.trim(),
       country: input.country.trim(),
       countryId: input.countryId ?? null,
@@ -2232,7 +2465,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return { ok: true };
   },
 
-  enrollInListing: (input) => {
+  enrollInListing: async (input) => {
     const boxer = get().boxers.find((b) => b.id === input.boxerId);
     if (!boxer || boxer.isRival) return { ok: false, reason: "Boxeador no encontrado" };
     const { listing } = input;
@@ -2336,6 +2569,75 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       let tournaments = [...get().tournaments];
       let instance: TournamentInstance;
       if (isDailyEventConfig(config)) {
+        // Con Firebase: gates 20:00/22:00 usan getServerNow (no el reloj del SO).
+        // Demo/tests sin Functions siguen el gameTime de la partida.
+        if (serverClockEnforced()) {
+          await syncServerClock();
+          if (!canUseServerClockForGates()) {
+            return {
+              ok: false,
+              reason:
+                "No hay hora de servidor. Reintenta en unos segundos o revisa la conexión (Functions desplegadas).",
+            };
+          }
+          const serverHm = authoritativeServerHm();
+          const closeHm =
+            config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
+          if (!dailyRegistrationOpen(serverHm, closeHm)) {
+            const phase = dailyVeladaPhase(serverHm, {
+              registrationCloseTime: closeHm,
+              eventStartTime:
+                config.eventStartTime ?? DAILY_EVENT_START_TIME,
+            });
+            return {
+              ok: false,
+              reason:
+                phase === "live"
+                  ? `La velada ya empezó (${config.eventStartTime ?? DAILY_EVENT_START_TIME}, hora de Chile).`
+                  : `La inscripción cerró a las ${closeHm} (hora de Chile).`,
+            };
+          }
+        }
+
+        // Multijugador: inscripción autoritativa en Firestore.
+        if (dailyCloudEnabled()) {
+          const gymId = gymIdOf(get().gym);
+          if (!get().gym) {
+            return { ok: false, reason: "Crea tu gym primero" };
+          }
+          try {
+            const valor = boxer.valor ?? boxerValor(boxer);
+            const fighter = boxerToDailySnapshot(boxer, valor);
+            const remote = await enrollDailyEventCallable({
+              gymId,
+              boxerId: boxer.id,
+              fighter,
+            });
+            set({
+              cloudDailyEnrollment: {
+                dayKey: remote.dayKey,
+                bandKey: remote.bandKey,
+                boxerId: boxer.id,
+                gymId,
+              },
+            });
+            const bandNote = ` Bracket Valor ${remote.valorBandMin}–${remote.valorBandMax - 1}.`;
+            return {
+              ok: true,
+              notice: `Inscrito en ${config.label} (multijugador).${bandNote} Cupo ${remote.entrantCount}/${remote.maxEntrants}. Cierra a las ${config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME} (hora de Chile).${planNote}${
+                remote.closedEarly
+                  ? " Cupo lleno: bracket cerrado con relleno NPC."
+                  : ""
+              }`,
+              planApplied,
+              tournamentId: `daily-${remote.dayKey}-${remote.bandKey}`,
+            };
+          } catch (e) {
+            return { ok: false, reason: dailyCloudErrorMessage(e) };
+          }
+        }
+
+        // Demo / local: dayKey = calendario de partida.
         const ensured = ensureDailyBandInstance(
           tournaments,
           config,
@@ -2369,13 +2671,24 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           : "";
       let notice = `Inscrito en ${config.label}.${bandNote} Cupo ${instance.entrants.filter((e) => e.status === "registered" || e.status === "active").length}/${config.maxEntrants}. ${
         isDailyEventConfig(config)
-          ? `Cierra a las ${config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME}.`
+          ? `Cierra a las ${config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME} (hora de Chile).`
           : `Fecha límite ${instance.registrationDeadline}.`
       }${planNote}`;
 
+      const closeGateTime =
+        isDailyEventConfig(config) &&
+        serverClockEnforced() &&
+        canUseServerClockForGates()
+          ? authoritativeServerHm()
+          : get().gameTime;
       if (
         registered.closed ||
-        shouldCloseRegistration(instance, config, gameDate, get().gameTime)
+        shouldCloseRegistration(
+          instance,
+          config,
+          gameDate,
+          closeGateTime,
+        )
       ) {
         const closed = materializeTournamentClose({
           tournament: instance,
@@ -2443,6 +2756,68 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         ok: false,
         reason: err instanceof Error ? err.message : "No se pudo inscribir",
       };
+    }
+  },
+
+  syncDailyRewards: async () => {
+    const uid = get().uid;
+    if (!uid || !dailyCloudEnabled()) {
+      set({ pendingDailyRewards: [] });
+      return;
+    }
+    try {
+      const pending = await listPendingDailyRewards(uid);
+      set({ pendingDailyRewards: pending });
+    } catch {
+      /* keep previous */
+    }
+  },
+
+  claimDailyReward: async (rewardId) => {
+    if (!get().uid) return { ok: false, reason: "Sin sesión activa" };
+    if (!dailyCloudEnabled()) {
+      return { ok: false, reason: "Premios de velada solo en modo nube" };
+    }
+    try {
+      const res = await claimDailyRewardCallable(rewardId);
+      if (!res.alreadyClaimed) {
+        let gymState = get().gymState;
+        if (res.cash > 0) {
+          gymState = addIncome(gymState, {
+            kind: "premio",
+            label: `Premio velada ${res.dayKey}`,
+            amount: res.cash,
+            date: get().gameDate,
+            boxerId: res.boxerId,
+          });
+        }
+        if (res.fame > 0) {
+          gymState = {
+            ...gymState,
+            popularity: clampGymPopularity(gymState.popularity + res.fame),
+          };
+        }
+        const boxers = get().boxers.map((b) =>
+          b.id === res.boxerId && res.fame > 0
+            ? {
+                ...b,
+                popularity: clampPopularity(b.popularity + res.fame),
+              }
+            : b,
+        );
+        if (!commit(set, get, { gymState, boxers })) {
+          return { ok: false, reason: "Sin sesión activa" };
+        }
+      }
+      await get().syncDailyRewards();
+      return {
+        ok: true,
+        cash: res.cash,
+        fame: res.fame,
+        alreadyClaimed: res.alreadyClaimed,
+      };
+    } catch (e) {
+      return { ok: false, reason: dailyCloudErrorMessage(e) };
     }
   },
 
@@ -2898,6 +3273,15 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   isEventReady: (eventId) => {
     const event = get().events.find((e) => e.id === eventId);
     if (!event) return false;
+    const config = event.specialEventId
+      ? getEventConfig(event.specialEventId)
+      : undefined;
+    if (config && isDailyEventConfig(config) && serverClockEnforced()) {
+      if (!isFightReady(event, get().gameDate, get().gameTime)) return false;
+      if (!canUseServerClockForGates()) return false;
+      const startHm = config.eventStartTime ?? DAILY_EVENT_START_TIME;
+      return dailyFightsStarted(authoritativeServerHm(), startHm);
+    }
     return isFightReady(event, get().gameDate, get().gameTime);
   },
 

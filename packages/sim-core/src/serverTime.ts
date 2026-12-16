@@ -52,3 +52,43 @@ export function serverDateIso(now: Date = new Date()): string {
 export function timeReached(nowHm: string, targetHm: string): boolean {
   return nowHm >= targetHm;
 }
+
+/** Wall-clock phase of the daily velada in SERVER_TIMEZONE. */
+export type DailyVeladaPhase = "registration" | "closed" | "live";
+
+/**
+ * Phase of today's velada from a server HH:MM.
+ * - registration: before close (default 20:00)
+ * - closed: after close, before fights (default 22:00)
+ * - live: at/after fight start
+ */
+export function dailyVeladaPhase(
+  nowHm: string,
+  times?: {
+    registrationCloseTime?: string;
+    eventStartTime?: string;
+  },
+): DailyVeladaPhase {
+  const close =
+    times?.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
+  const start = times?.eventStartTime ?? DAILY_EVENT_START_TIME;
+  if (!timeReached(nowHm, close)) return "registration";
+  if (!timeReached(nowHm, start)) return "closed";
+  return "live";
+}
+
+/** True while players may still enroll (before registrationCloseTime). */
+export function dailyRegistrationOpen(
+  nowHm: string,
+  registrationCloseTime: string = DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+): boolean {
+  return !timeReached(nowHm, registrationCloseTime);
+}
+
+/** True when daily fights may start (at/after eventStartTime). */
+export function dailyFightsStarted(
+  nowHm: string,
+  eventStartTime: string = DAILY_EVENT_START_TIME,
+): boolean {
+  return timeReached(nowHm, eventStartTime);
+}

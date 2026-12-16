@@ -933,13 +933,17 @@ export {
   npcGymProfiles,
   playerSocialProfile,
   socialNpcId,
+  isNpcSocialGymId,
   canLikeGym,
   likeBlockReason,
   likeGym,
   receivePlayerLike,
   syncNpcDailyLikes,
+  fillSocialHubProfiles,
   socialKnownGymIds,
   featuredBoxers,
+  creditPublicGymLikeFame,
+  normalizeGymName,
   type SocialConfig,
   type SocialState,
   type LegacySocialState,
@@ -952,3 +956,14 @@ export {
   type NpcDailyLikeSync,
   type RosterWeightBoxer,
 } from "./social.js";
+
+export {
+  moderationConfig,
+  normalizeGymName as normalizeModerationGymName,
+  validateGymName,
+  isAllowedReportReason,
+  reportReasonLabel,
+  type ModerationConfig,
+  type GymNameValidation,
+  type ReportReason,
+} from "./moderation.js";

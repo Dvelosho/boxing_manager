@@ -3,6 +3,7 @@ import {
   getDailyEventConfig,
   isDailyEventConfig,
 } from "@boxing-manager/sim-core/events";
+import { PLAYABLE_WEIGHT_CLASS } from "@boxing-manager/sim-core/playableWeight";
 import { SERVER_TIMEZONE } from "@boxing-manager/sim-core/serverTime";
 import { boxerValor } from "../src/data/boxerTraining";
 import { useManagerStore } from "../src/stores/managerStore";
@@ -33,7 +34,7 @@ function addBoxer(over: { fuerza?: number; agilidad?: number; skills?: Record<st
   return store().addBoxer({
     name: "Luis Valor",
     nickname: "El Número",
-    weightClass: "ligero",
+    weightClass: PLAYABLE_WEIGHT_CLASS,
     fuerza: over.fuerza ?? 50,
     agilidad: over.agilidad ?? 50,
     vitalidad: 50,
@@ -70,7 +71,7 @@ describe("Valor y velada diaria", () => {
     expect(store().getBoxer(b.id)!.valor!).toBeGreaterThan(before);
   });
 
-  it("inscribe en velada diaria sin cuota y por banda de Valor", () => {
+  it("inscribe en velada diaria sin cuota y por banda de Valor", async () => {
     const config = getDailyEventConfig()!;
     expect(isDailyEventConfig(config)).toBe(true);
     expect(SERVER_TIMEZONE).toBe("America/Santiago");
@@ -102,7 +103,7 @@ describe("Valor y velada diaria", () => {
         instanceStatus: null,
       },
     };
-    const res = store().enrollInListing({
+    const res = await store().enrollInListing({
       listing,
       boxerId: b.id,
       rivalId: store().rivals()[0]!.id,

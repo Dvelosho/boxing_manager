@@ -4,12 +4,14 @@
   "version": "0.0.0",
   "packageManager": "pnpm@12.21.0",
   "scripts": {
-    "test": "pnpm --filter @boxing-manager/sim-core test && pnpm --filter @boxing-manager/web-app test && pnpm --filter @boxing-manager/balance-harness test",
+    "test": "pnpm --filter @boxing-manager/sim-core test && pnpm --filter @boxing-manager/web-app test && pnpm --filter @boxing-manager/balance-harness test && pnpm --filter @boxing-manager/functions test",
     "test:sim-core": "pnpm --filter @boxing-manager/sim-core test",
     "test:web": "pnpm --filter @boxing-manager/web-app test",
     "test:balance": "pnpm --filter @boxing-manager/balance-harness test",
+    "test:functions": "pnpm --filter @boxing-manager/functions test",
+    "test:rules": "pnpm --filter @boxing-manager/functions test:rules",
     "balance": "pnpm --filter @boxing-manager/balance-harness start",
-    "build": "pnpm -r --filter @boxing-manager/* build",
+    "build": "pnpm --filter @boxing-manager/sim-core build && pnpm -r --filter @boxing-manager/* --filter '!@boxing-manager/sim-core' build",
     "typecheck": "pnpm --filter @boxing-manager/sim-core build && pnpm -r typecheck",
     "dev:web": "pnpm --filter @boxing-manager/web-app dev"
   }

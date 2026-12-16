@@ -1,17 +1,20 @@
 /**
  * Social hub: weight-class rooms, gym profiles and likes.
  *
- * Phase without a real multiplayer server: NPC gyms are simulated from the
- * game seed. The data model keeps owner/player ids ready for real players.
+ * Real players publish denormalized `gyms/{id}` docs; NPCs are visual fill
+ * only (no NPC→player likes). Numbers live in data/social.json.
  *
- * Pure and deterministic (mulberry32). Numbers live in data/social.json.
+ * Pure and deterministic (mulberry32) for NPC generation.
  */
 
 import { z } from "zod";
 import socialJson from "../data/social.json" with { type: "json" };
 import { weightClassLabel, getWeightClass } from "./body.js";
+import { normalizeGymName } from "./moderation.js";
 import { PLAYABLE_WEIGHT_CLASS } from "./playableWeight.js";
 import { createRng, fightSeed } from "./rng.js";
+
+export { normalizeGymName } from "./moderation.js";
 
 const PaletteSchema = z.object({
   id: z.string().min(1),
@@ -31,6 +34,10 @@ const SocialConfigSchema = z
      * (supports several when filled later).
      */
     openWeightClasses: z.array(z.string().min(1)),
+    /** When true, pad the hub list with NPC gyms until npcSocialFillTarget. */
+    npcSocialFill: z.boolean().default(true),
+    /** Minimum hub profiles before NPC fill stops (real + NPC). */
+    npcSocialFillTarget: z.number().int().positive().default(12),
     npcGyms: z.object({
       count: z.number().int().positive(),
       boxersPerGym: z.tuple([z.number().int().positive(), z.number().int().positive()]),
@@ -252,6 +259,11 @@ export type SocialGymProfile = {
 
 export function socialNpcId(index: number): string {
   return `npc-social-${String(index).padStart(2, "0")}`;
+}
+
+/** True for visual-fill NPC gym ids (`npc-social-00`, …). */
+export function isNpcSocialGymId(gymId: string): boolean {
+  return /^npc-social-\d+$/.test(gymId);
 }
 
 function npcBoxerCount(rng: { next(): number }): number {
@@ -498,7 +510,8 @@ export type NpcDailyLikeSync = {
 
 /**
  * Once per game date: each NPC gives a seeded number of likes to other NPCs
- * and maybe to the player. Idempotent via `npcLikesSyncedOn`.
+ * (visual fill only). Never likes the player gym — fame from likes is
+ * server-side for real gyms only. Idempotent via `npcLikesSyncedOn`.
  */
 export function syncNpcDailyLikes(input: {
   social: SocialState;
@@ -516,15 +529,18 @@ export function syncNpcDailyLikes(input: {
 
   const npcs = listNpcGyms(input.seedKey);
   const npcIds = npcs.map((g) => g.id);
-  let social = { ...input.social, npcLikesReceived: { ...input.social.npcLikesReceived } };
-  let playerFameGained = 0;
-  let playerLikesGained = 0;
+  const social = {
+    ...input.social,
+    npcLikesReceived: { ...input.social.npcLikesReceived },
+  };
   const [likeLo, likeHi] = socialConfig.npcDailyLikes.likesPerNpc;
 
   for (const from of npcs) {
     const rng = createRng(
       fightSeed("social-like-day", input.seedKey, input.gameDate, from.id),
     );
+    // Draw once so seeds stay stable even though we never like the player.
+    void (rng.next() < socialConfig.npcDailyLikes.chanceToLikePlayer);
     const n = int(rng, likeLo, likeHi);
     const targets = new Set<string>();
     for (let i = 0; i < n; i++) {
@@ -535,19 +551,36 @@ export function syncNpcDailyLikes(input: {
       social.npcLikesReceived[target] =
         (social.npcLikesReceived[target] ?? 0) + 1;
     }
-    if (rng.next() < socialConfig.npcDailyLikes.chanceToLikePlayer) {
-      const credited = receivePlayerLike(social, input.gameDate);
-      social = credited.social;
-      playerFameGained += credited.fameGranted;
-      playerLikesGained += 1;
-    }
   }
 
   return {
     social: { ...social, npcLikesSyncedOn: input.gameDate },
-    playerFameGained,
-    playerLikesGained,
+    playerFameGained: 0,
+    playerLikesGained: 0,
   };
+}
+
+/**
+ * Hub list = real public gyms first, then NPC fill until `npcSocialFillTarget`
+ * (when `npcSocialFill` is on). Excludes the viewer's own gym from "others".
+ */
+export function fillSocialHubProfiles(input: {
+  realGyms: readonly SocialGymProfile[];
+  npcGyms: readonly SocialGymProfile[];
+  excludeGymId?: string | null;
+  fill?: boolean;
+  target?: number;
+}): SocialGymProfile[] {
+  const fill = input.fill ?? socialConfig.npcSocialFill;
+  const target = input.target ?? socialConfig.npcSocialFillTarget;
+  const exclude = input.excludeGymId ?? null;
+  const real = input.realGyms.filter(
+    (g) => g.kind === "player" && g.id !== exclude,
+  );
+  if (!fill) return [...real];
+  const need = Math.max(0, target - real.length);
+  if (need <= 0) return [...real];
+  return [...real, ...input.npcGyms.slice(0, need)];
 }
 
 /** Known gym ids for like validation (player + NPCs). */
@@ -565,4 +598,35 @@ export function featuredBoxers(
   return [...boxers]
     .sort((a, b) => b.popularity - a.popularity || a.name.localeCompare(b.name))
     .slice(0, limit);
+}
+
+/**
+ * Server-side fame credit for a real gym receiving a like.
+ * Uses the same famePerLike / dailyFameCap as local SocialState.
+ */
+export function creditPublicGymLikeFame(input: {
+  dayKey: string;
+  fame: number;
+  likesTotal: number;
+  likeFameDate?: string | null;
+  likeFameToday?: number;
+}): {
+  fame: number;
+  likesTotal: number;
+  likeFameDate: string;
+  likeFameToday: number;
+  fameGranted: number;
+} {
+  const { famePerLike, dailyFameCap } = socialConfig.likes;
+  const sameDay = input.likeFameDate === input.dayKey;
+  const used = sameDay ? (input.likeFameToday ?? 0) : 0;
+  const room = Math.max(0, dailyFameCap - used);
+  const fameGranted = Math.min(famePerLike, room);
+  return {
+    fame: input.fame + fameGranted,
+    likesTotal: input.likesTotal + 1,
+    likeFameDate: input.dayKey,
+    likeFameToday: used + fameGranted,
+    fameGranted,
+  };
 }

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   applyWeightGateToListing,
   listEventsForBoxer,
@@ -12,10 +12,22 @@ import {
   isDailyEventConfig,
 } from "@boxing-manager/sim-core/events";
 import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
+import {
+  DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+  dailyRegistrationOpen,
+  dailyVeladaPhase,
+} from "@boxing-manager/sim-core/serverTime";
 import { formatMoney } from "../../data/economyLabels";
 import { weightClassLabel } from "../../data/bodyLabels";
 import { pickCircuitRivalId } from "../../data/rivals";
 import { useRoster, useRivals } from "../../hooks/useRoster";
+import { useServerClock } from "../../hooks/useServerClock";
+import {
+  dailyCloudEnabled,
+  fetchDailyBand,
+  type CloudDailyBand,
+} from "../../lib/dailyCloud";
+import { serverClockEnforced } from "../../lib/serverClock";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { TournamentBracketView } from "../event/TournamentBracketView";
@@ -36,7 +48,27 @@ export function EventsTab({ boxerId }: Props) {
   const gym = useManagerStore((s) => s.gym);
   const events = useManagerStore((s) => s.events);
   const tournaments = useManagerStore((s) => s.tournaments);
+  const serverClock = useServerClock();
+  const cloudEnrollment = useManagerStore((s) => s.cloudDailyEnrollment);
   const [notice, setNotice] = useState<string | null>(null);
+  const [cloudBand, setCloudBand] = useState<CloudDailyBand | null>(null);
+
+  useEffect(() => {
+    if (!dailyCloudEnabled() || !cloudEnrollment) {
+      setCloudBand(null);
+      return;
+    }
+    if (cloudEnrollment.boxerId !== boxerId) return;
+    let cancelled = false;
+    void fetchDailyBand(cloudEnrollment.dayKey, cloudEnrollment.bandKey).then(
+      (band) => {
+        if (!cancelled) setCloudBand(band);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [cloudEnrollment, boxerId, notice]);
 
   const boxer = roster.find((b) => b.id === boxerId);
   const field = useMemo(
@@ -79,9 +111,50 @@ export function EventsTab({ boxerId }: Props) {
     const rest = fightRestBlock(boxer, gameDate);
     return raw.map((l) => {
       const gated = applyWeightGateToListing(l, body, gameDate);
-      return rest && !gated.locked ? { ...gated, locked: true, lockReason: rest } : gated;
+      const withRest =
+        rest && !gated.locked
+          ? { ...gated, locked: true, lockReason: rest }
+          : gated;
+      const config = getEventConfig(
+        withRest.tournament?.configId ?? withRest.specialEventId ?? "",
+      );
+      if (
+        !config ||
+        !isDailyEventConfig(config) ||
+        withRest.locked ||
+        !serverClockEnforced()
+      ) {
+        return withRest;
+      }
+      if (!serverClock.gatesReady) {
+        return {
+          ...withRest,
+          locked: true,
+          lockReason:
+            "Esperando hora del servidor para abrir la inscripción…",
+        };
+      }
+      const closeHm =
+        config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
+      if (!dailyRegistrationOpen(serverClock.hm, closeHm)) {
+        const phase = dailyVeladaPhase(serverClock.hm, {
+          registrationCloseTime: closeHm,
+          ...(config.eventStartTime
+            ? { eventStartTime: config.eventStartTime }
+            : {}),
+        });
+        return {
+          ...withRest,
+          locked: true,
+          lockReason:
+            phase === "live"
+              ? "La velada de hoy ya empezó (hora de Chile)."
+              : `Inscripción cerrada a las ${closeHm} (hora de Chile).`,
+        };
+      }
+      return withRest;
     });
-  }, [boxer, field, gameDate, tournaments]);
+  }, [boxer, field, gameDate, tournaments, serverClock.gatesReady, serverClock.hm]);
 
   if (!boxer) {
     return (
@@ -108,7 +181,7 @@ export function EventsTab({ boxerId }: Props) {
     );
   }
 
-  function enroll(listing: EventListing) {
+  async function enroll(listing: EventListing) {
     setNotice(null);
     if (listing.locked || !listing.eligible) {
       setNotice(listing.lockReason ?? "No cumples los requisitos");
@@ -135,7 +208,7 @@ export function EventsTab({ boxerId }: Props) {
       return;
     }
 
-    const res = enrollInListing({
+    const res = await enrollInListing({
       listing,
       boxerId,
       rivalId,
@@ -296,9 +369,71 @@ export function EventsTab({ boxerId }: Props) {
                         />
                       </div>
                     )}
+                  {isDailyEventConfig(config) &&
+                    cloudBand?.tournament &&
+                    cloudEnrollment?.boxerId === boxerId &&
+                    (cloudBand.status === "closed" ||
+                      cloudBand.status === "settled") &&
+                    cloudBand.tournament.matches.length > 0 && (
+                      <div className="mt-3" data-testid="cloud-daily-bracket">
+                        <p className="mb-1 text-xs text-[var(--color-muted)]">
+                          Bracket multijugador · {cloudBand.dayKey} · Valor{" "}
+                          {cloudBand.valorBandMin}–{cloudBand.valorBandMax - 1} ·
+                          estado {cloudBand.status}
+                        </p>
+                        <TournamentBracketView
+                          tournament={cloudBand.tournament}
+                          title={l.label}
+                          fighters={
+                            new Map([
+                              ...roster.map((b) => [
+                                b.id,
+                                {
+                                  id: b.id,
+                                  name: b.name,
+                                  face: b.face,
+                                  faceId: b.faceId,
+                                  isNpc: false as boolean,
+                                },
+                              ]),
+                              ...cloudBand.npcFill.map((n) => [
+                                n.boxerId,
+                                {
+                                  id: n.boxerId,
+                                  name: n.name,
+                                  isNpc: true as boolean,
+                                },
+                              ]),
+                            ] as [string, { id: string; name: string; isNpc?: boolean; face?: (typeof roster)[0]["face"]; faceId?: string | null }][])
+                          }
+                          testId={`cloud-bracket-${l.id}`}
+                        />
+                        {cloudBand.status === "settled" &&
+                          cloudBand.matches
+                            .filter(
+                              (m) =>
+                                m.status === "done" &&
+                                (m.boxerAId === boxerId ||
+                                  m.boxerBId === boxerId),
+                            )
+                            .map((m) => (
+                              <Link
+                                key={m.id}
+                                to={`/velada/${cloudBand.dayKey}/${cloudBand.bandKey}/pelea/${m.id}`}
+                                className="mt-2 inline-block text-xs text-brand-light underline"
+                                data-testid={`cloud-replay-${m.id}`}
+                              >
+                                Ver pelea (replay)
+                              </Link>
+                            ))}
+                      </div>
+                    )}
                 </div>
                 <div className="flex shrink-0 flex-col gap-2">
-                  {enrolled ? (
+                  {enrolled ||
+                  (isDailyEventConfig(config) &&
+                    cloudEnrollment?.boxerId === boxerId) ? (
+                    enrolled ? (
                     <Button
                       variant="secondary"
                       className="text-xs"
@@ -307,12 +442,20 @@ export function EventsTab({ boxerId }: Props) {
                     >
                       Desertar
                     </Button>
+                    ) : (
+                      <span
+                        className="rounded-md border border-white/10 px-2 py-1 text-xs text-[var(--color-muted)]"
+                        data-testid={`event-cloud-enrolled-${l.id}`}
+                      >
+                        Inscrito (nube)
+                      </span>
+                    )
                   ) : (
                     <Button
                       variant={l.locked ? "secondary" : "primary"}
                       className="text-xs"
                       disabled={l.locked}
-                      onClick={() => enroll(l)}
+                      onClick={() => void enroll(l)}
                       data-testid={`event-enroll-${l.id}`}
                     >
                       {l.locked ? "Bloqueado" : "Inscribir"}
