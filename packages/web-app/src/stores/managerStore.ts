@@ -3920,7 +3920,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       synced = {
         ...synced,
         gymState: gymAfter,
-        mailbox: addMail(synced.mailbox, [prizeMail]),
+        mailbox: maybeSendDailyInvite(
+          addMail(synced.mailbox, [prizeMail]),
+          gymId,
+          get().gameDate,
+        ),
       };
       tutorial = completeTutorialState({
         ...tutorial,

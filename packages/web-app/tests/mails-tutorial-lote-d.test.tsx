@@ -120,11 +120,13 @@ describe("Lote D — mails tutorial pelea", () => {
         (m) => m.kind === "tutorial" && m.payload.variant === "fight_report",
       ),
     ).toBe(false);
+    // Prize mail se envía al cerrar pelea 3 (tras sponsor + train2).
     expect(
       store().mailbox.items.some(
         (m) => m.kind === "tutorial" && m.payload.variant === "prize",
       ),
-    ).toBe(true);
+    ).toBe(false);
+    expect(store().tutorial.phase).toBe("sponsor_mail");
     expect(boxer.id).toBeTruthy();
   });
 });
