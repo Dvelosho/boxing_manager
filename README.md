@@ -58,7 +58,7 @@ For GitHub Actions deploy secrets, paste **only the value** (e.g. `AIza…`), ne
 - Server clock: callable `getServerNow` → offset in the client; header + velada gates use America/Santiago (no OS clock). Deploy Functions or enrollment stays blocked.
 - Deploy (Blaze required): `firebase deploy --only firestore:rules,firestore:indexes,functions --project boxingmanager-9334e`
 - CI secret for future Functions/Firestore deploy: the existing `FIREBASE_SERVICE_ACCOUNT` (JSON). No extra Functions runtime secrets in the foundation PR.
-- Ops checklist (schedulers, reportes, privacidad pendiente): [`docs/multijugador-ops.md`](docs/multijugador-ops.md)
+- Ops checklist (schedulers, reportes, aviso de privacidad `/aviso-privacidad`): [`docs/multijugador-ops.md`](docs/multijugador-ops.md)
 - Rules emulator tests (optional, needs Java): `pnpm test:rules`
 
 ## Run

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { useManagerStore } from "../../stores/managerStore";
 import { downloadManagerBackup } from "../../lib/saveBackup";
@@ -197,6 +198,24 @@ export function SettingsPage() {
             {backupError}
           </p>
         )}
+      </div>
+
+      <div
+        className="mt-4 border-t border-white/10 pt-4"
+        data-testid="settings-privacy"
+      >
+        <h2 className="font-display text-lg text-white">Privacidad</h2>
+        <p className="mt-1 text-sm text-[var(--color-muted)]">
+          Cómo tratamos tu cuenta, la partida en la nube y el multijugador en la
+          beta.
+        </p>
+        <Link
+          to="/aviso-privacidad"
+          className="mt-2 inline-flex min-h-touch items-center text-sm text-brand-light underline"
+          data-testid="settings-privacy-link"
+        >
+          Ver aviso de privacidad
+        </Link>
       </div>
 
       <div className="mt-4 border-t border-white/10 pt-4">

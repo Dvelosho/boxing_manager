@@ -8,12 +8,12 @@ Proyecto Firebase: `boxingmanager-9334e`.
 | # | Ítem | Dueño | Estado |
 |---|------|-------|--------|
 | 1 | **Blaze** + alerta de presupuesto | Daniel | Hecho (plan) |
-| 2 | **Aviso de privacidad** mínimo (Auth/email + partida en Firestore/Google Cloud) publicado y enlazado | Daniel | **Pendiente** (`mp-daniel-privacidad`) |
+| 2 | **Aviso de privacidad** mínimo (Auth/email + partida en Firestore/Google Cloud) publicado y enlazado | App + Daniel | **Hecho en app** (`/aviso-privacidad`; login, registro, Configuración). Live tras deploy Hosting desde `main`. |
 | 3 | Deploy rules + Functions + indexes | Ops / agente | Tras cada PR MP relevante |
 | 4 | Verificar Cloud Scheduler 20:00 / 22:00 `America/Santiago` | Ops | Tras deploy Functions |
 | 5 | App Check | Opcional | Solo fuera del círculo íntimo |
 
-> El código puede mostrar un enlace/modal de privacidad; el **texto legal y su publicación** son acción de Daniel. No ampliar la beta fuera del círculo íntimo hasta que exista ese aviso.
+> Aviso en app: ruta pública `/aviso-privacidad`. Revisar el texto si se amplía la beta o se añade analítica.
 
 ## Deploy (orden)
 
