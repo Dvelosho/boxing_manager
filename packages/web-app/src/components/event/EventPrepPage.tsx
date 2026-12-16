@@ -171,6 +171,9 @@ export function EventPrepPage() {
       }
       playerCard.skills = skills;
     }
+    const tutorialOpts = fightIndex
+      ? tutorialOptsFor(fightIndex, tutorial.chosenMoves)
+      : null;
     configureMatch({
       matchId: event.id,
       eventType: event.eventType,
@@ -178,8 +181,11 @@ export function EventPrepPage() {
       player: playerCard,
       rival: toPrepCard(rival),
       primaryPreset: primary,
-      tutorial: fightIndex
-        ? tutorialOptsFor(fightIndex, tutorial.chosenMoves)
+      tutorial: tutorialOpts
+        ? {
+            ...tutorialOpts,
+            rivalPlans: event.tutorialRivalPlans ?? null,
+          }
         : null,
     });
     setAvailablePresets(presets);

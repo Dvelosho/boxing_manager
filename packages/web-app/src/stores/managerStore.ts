@@ -228,7 +228,6 @@ import {
   isTutorialEvent,
   markRestCadenceTipShown,
   normalizeTutorialState,
-  remainingBasicMoves,
   tournamentBonusAmount,
   tutorialConfig,
   tutorialFreeTraining,
@@ -4238,7 +4237,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return { ok: true };
   },
 
-  runTutorialTraining: (trainedMoves) => {
+  runTutorialTraining: (_trainedMoves) => {
     const current = get().tutorial;
     if (current.status !== "active") {
       return { ok: false, reason: "El tutorial no está activo" };
@@ -4246,6 +4245,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (!tutorialTrainingPending(current)) {
       return { ok: false, reason: "No toca entrenar en el tutorial ahora" };
     }
+    void _trainedMoves;
 
     // train2 → fight3 (free train; advance real gameDate one day).
     if (tutorialFreeTraining(current) || current.phase === "train2") {
@@ -4265,15 +4265,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const boxerId = tutorial.boxerId;
     if (!boxerId) return { ok: false, reason: "Sin boxeador de tutorial" };
     const forceMove = tutorialConfig.forceTrainMove;
-    const needed = remainingBasicMoves(tutorial.chosenMoves);
-    // Force Esquivar (skill-unlock teaching); keep any other trained moves too.
-    const picked =
-      trainedMoves && trainedMoves.length > 0
-        ? trainedMoves
-        : [forceMove, ...needed];
-    const ensureMoves = [
-      ...new Set([forceMove, ...needed, ...picked]),
-    ];
+    // Train1 lesson: only Esquivar (UI locks the picker). Basics stay novice
+    // via applyTutorialSkillGains; do not auto-train other moves here.
+    const ensureMoves = [forceMove];
     const fromDate = get().gameDate;
     const gymId = gymIdOf(get().gym);
     const now = new Date().toISOString();
