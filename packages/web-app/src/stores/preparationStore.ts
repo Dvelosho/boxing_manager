@@ -179,6 +179,11 @@ export type PrepTutorialOpts = {
   collapseGuard?: boolean;
   /** Visible rival plan tip (fight 2/3 matchup teaching). */
   rivalPlanHint?: string | null;
+  /**
+   * Forced rival round plans for prep win-% preview (tutorial fight 2/3).
+   * Must match `event.tutorialRivalPlans` used in the real bout.
+   */
+  rivalPlans?: Record<string, RoundPlan> | null;
 };
 
 export type PrepSlotKind = "offense" | "defense" | "combo";

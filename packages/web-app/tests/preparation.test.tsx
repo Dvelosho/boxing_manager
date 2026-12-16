@@ -395,4 +395,100 @@ describe("RoundPreparation", () => {
     await user.click(screen.getByTestId("tactic-toggle"));
     expect(screen.getByTestId("tactic-panel")).toBeInTheDocument();
   });
+
+  it("pelea 2 tutorial: tip defensiva — % gana con rival ofensiva fijo", async () => {
+    const user = userEvent.setup();
+    const equal = {
+      fuerza: 50,
+      agilidad: 50,
+      vitalidad: 50,
+      skills: {
+        jab: 40,
+        cross: 40,
+        hook: 40,
+        uppercut: 40,
+        esquiva: 40,
+        bloqueo: 40,
+      },
+    };
+    const ofensivaPlan = {
+      postura: "orthodox" as const,
+      guardia: "alta",
+      slot1: "jab",
+      slot2: "cross",
+      slot3: "hook",
+      slot4: null,
+      slot5: "esquiva",
+      slot6: null,
+      slot7: null,
+      combo: null,
+      tactica: "ofensiva" as const,
+    };
+    usePreparationStore.getState().configureMatch({
+      matchId: "tut-fight2",
+      eventType: "friendly",
+      rounds: 3,
+      player: {
+        id: "p1",
+        name: "Tutorial",
+        imageUrl: null,
+        ...equal,
+        style: "estilista",
+        availableStyles: ["estilista"],
+        learnedStances: ["orthodox"],
+        learnedGuards: ["alta", "baja"],
+        combosSkill: 20,
+        learnedCombos: [],
+      },
+      rival: {
+        id: "r1",
+        name: "Rival",
+        imageUrl: null,
+        ...equal,
+        style: "contragolpeador",
+        availableStyles: ["contragolpeador"],
+        learnedStances: ["orthodox"],
+        learnedGuards: ["alta"],
+        combosSkill: 20,
+        learnedCombos: [],
+      },
+      tutorial: {
+        fightIndex: 2,
+        activeOffenseSlots: 4,
+        activeDefenseSlots: 2,
+        comboSlotEnabled: true,
+        visibleMoveIds: null,
+        introHint: null,
+        popupBody: null,
+        guidedRoundEdit: false,
+        guardStanceHint: null,
+        comboHint: null,
+        tacticHint: "tip",
+        percentsHint: "tip",
+        percentsEnabled: true,
+        lockStanceGuard: false,
+        lockTactic: false,
+        fixedTactic: "defensiva",
+        defaultStance: "orthodox",
+        defaultGuard: "alta",
+        rivalPlanHint: "rival ofensiva → defensiva",
+        rivalPlans: {
+          "1": ofensivaPlan,
+          "2": ofensivaPlan,
+          "3": ofensivaPlan,
+        },
+      },
+    });
+    render(<RoundPreparation />);
+
+    await user.click(screen.getByTestId("tactic-picker-ofensiva"));
+    const offensivePct = Number(
+      screen.getByTestId("win-percent-preview").textContent?.replace(/\D/g, ""),
+    );
+    await user.click(screen.getByTestId("tactic-picker-defensiva"));
+    const defensivePct = Number(
+      screen.getByTestId("win-percent-preview").textContent?.replace(/\D/g, ""),
+    );
+    expect(defensivePct).toBeGreaterThan(offensivePct);
+  });
 });

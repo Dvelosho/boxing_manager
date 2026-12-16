@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { useManagerStore } from "../src/stores/managerStore";
-import { confirmTraining, openSlot, pickSession } from "./helpers/training";
+import { confirmTraining } from "./helpers/training";
 
 const store = () => useManagerStore.getState();
 const DATE = "2026-04-01";
@@ -75,12 +75,15 @@ function renderTraining(path: string) {
   );
 }
 
-async function planAndApply() {
+async function planEsquivaAndApply() {
   const user = userEvent.setup();
-  await openSlot(user, 1, "stats");
-  await user.click(screen.getByTestId("session-cuerda"));
-  await user.click(screen.getByTestId("confirm-training"));
-  await user.click(screen.getByTestId("confirm-training-accept"));
+  const unlock = screen.queryByTestId("tutorial-skill-unlock-ok");
+  if (unlock) await user.click(unlock);
+  await user.click(screen.getByTestId("train-slot-1"));
+  expect(screen.queryByTestId("train-category-stats")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("session-descanso")).not.toBeInTheDocument();
+  await user.click(screen.getByTestId("target-move-esquiva"));
+  await confirmTraining(user);
 }
 
 describe("tutorial: entrenar después de la pelea 1", () => {
@@ -107,13 +110,26 @@ describe("tutorial: entrenar después de la pelea 1", () => {
       tutorialConfig.copy.restCadenceTip,
     );
     expect(store().tutorial.restCadenceTipShown).toBe(true);
-    await planAndApply();
+    await planEsquivaAndApply();
     expect(await screen.findByTestId("tutorial-day-change")).toBeInTheDocument();
     await userEvent.setup().click(screen.getByTestId("tutorial-day-change-continue"));
     expect(await screen.findByTestId("prep-route")).toBeInTheDocument();
     expect(store().tutorial.phase).toBe("fight2");
     expect(store().tutorial.fightIds).toHaveLength(2);
     expect(store().gameDate).toBe(DATE);
+  });
+
+  it("train1 solo permite Esquivar (bloqueo total)", async () => {
+    const user = userEvent.setup();
+    const boxer = store().tutorial.boxerId!;
+    renderTraining(`/entrenamiento?boxeador=${boxer}&tutorial=1`);
+    await user.click(screen.getByTestId("tutorial-skill-unlock-ok"));
+    expect(screen.queryByTestId("train-stat-radar")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId(/train-slot-/)).toHaveLength(1);
+    await user.click(screen.getByTestId("train-slot-1"));
+    expect(screen.queryByTestId("session-categories")).not.toBeInTheDocument();
+    expect(screen.getByTestId("target-move-esquiva")).toBeInTheDocument();
+    expect(screen.queryByTestId("target-move-jab")).not.toBeInTheDocument();
   });
 
   it("el tip de descanso solo aparece una vez", () => {
@@ -166,9 +182,8 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     renderTraining(`/entrenamiento?boxeador=${boxerId}&tutorial=1`);
     expect(screen.getByTestId("tutorial-skill-unlock-ok")).toBeInTheDocument();
     await user.click(screen.getByTestId("tutorial-skill-unlock-ok"));
-    await openSlot(user, 1, "stats");
-    await user.click(screen.getByTestId("session-cuerda"));
-    await pickSession(user, 2, "movimientos", "saco", "target-move-jab");
+    await user.click(screen.getByTestId("train-slot-1"));
+    await user.click(screen.getByTestId("target-move-esquiva"));
     await confirmTraining(user);
     expect(await screen.findByTestId("tutorial-day-change")).toBeInTheDocument();
     await user.click(await screen.findByTestId("tutorial-day-change-continue"));

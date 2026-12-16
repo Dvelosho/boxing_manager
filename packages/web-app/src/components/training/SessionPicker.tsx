@@ -46,6 +46,11 @@ type Props = {
   discount?: CostDiscount | null;
   /** Session types made free by owned implementos. */
   freeSessions?: ReadonlySet<string> | readonly string[];
+  /**
+   * Tutorial train1: only this move (defensivo) is choosable — no stats,
+   * guardia, descanso, or other moves.
+   */
+  onlyMoveId?: string | null;
   onClose: () => void;
   onPick: (session: TrainingSession | null) => void;
 };
@@ -138,6 +143,7 @@ export function SessionPicker({
   available,
   discount = null,
   freeSessions,
+  onlyMoveId = null,
   onClose,
   onPick,
 }: Props) {
@@ -148,10 +154,15 @@ export function SessionPicker({
 
   useEffect(() => {
     if (open) {
-      setCategoryId(null);
-      setType(null);
+      if (onlyMoveId) {
+        setCategoryId("movimientos");
+        setType("defensivo");
+      } else {
+        setCategoryId(null);
+        setType(null);
+      }
     }
-  }, [open]);
+  }, [open, onlyMoveId]);
 
   const category = categoryId ? trainingCategory(categoryId) : null;
   const allTypes = useMemo(() => listSessionTypes(), []);
@@ -162,13 +173,12 @@ export function SessionPicker({
         : [],
     [allTypes, category],
   );
-  const options = useMemo(
-    () =>
-      type && category
-        ? categoryTargets(category, sessionTargetOptions(profile, type))
-        : [],
-    [profile, type, category],
-  );
+  const options = useMemo(() => {
+    if (!type || !category) return [];
+    const raw = categoryTargets(category, sessionTargetOptions(profile, type));
+    if (!onlyMoveId) return raw;
+    return raw.filter((o) => o.kind === "move" && o.id === onlyMoveId);
+  }, [profile, type, category, onlyMoveId]);
   const typeBonus = useMemo(
     () => (type ? resolveSessionBonus(bonuses, type) : null),
     [bonuses, type],
@@ -196,7 +206,7 @@ export function SessionPicker({
       title={type && def ? def.label : category ? category.label : title}
       onClose={onClose}
     >
-      {!category && (
+      {!category && !onlyMoveId && (
         <div className="flex flex-col gap-2" data-testid="session-categories">
           <p className="text-xs text-[var(--color-muted)]">
             ¿Qué quieres mejorar?
@@ -237,7 +247,7 @@ export function SessionPicker({
         </div>
       )}
 
-      {category && !type && (
+      {category && !type && !onlyMoveId && (
         <div className="flex flex-col gap-2" data-testid="session-types">
           <button
             type="button"
@@ -321,15 +331,21 @@ export function SessionPicker({
 
       {type && def && (
         <div className="flex flex-col gap-3" data-testid="session-targets">
-          <button
-            type="button"
-            className="self-start text-sm text-brand-light underline"
-            onClick={() => setType(null)}
-          >
-            ← Ejercicios
-          </button>
-          <p className="text-xs text-[var(--color-muted)]">{def.description}</p>
-          {def.target === "optional" && (
+          {!onlyMoveId && (
+            <button
+              type="button"
+              className="self-start text-sm text-brand-light underline"
+              onClick={() => setType(null)}
+            >
+              ← Ejercicios
+            </button>
+          )}
+          <p className="text-xs text-[var(--color-muted)]">
+            {onlyMoveId
+              ? "Solo este movimiento desbloquea la lección del tutorial."
+              : def.description}
+          </p>
+          {def.target === "optional" && !onlyMoveId && (
             <Button
               variant="secondary"
               className="w-full"
