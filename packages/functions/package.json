@@ -13,6 +13,7 @@
     "prebuild": "pnpm run build:deps",
     "build": "node scripts/clean.mjs && node scripts/bundle.mjs",
     "assert:deploy": "node scripts/assert-deploy-package.mjs",
+    "predeploy": "node scripts/predeploy.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "pnpm run build:deps",
     "test": "vitest run",

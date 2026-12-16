@@ -40,13 +40,15 @@ Requisitos previos (ya cumplidos o a cargo de ops):
 3. Desde la raíz del monorepo (con `pnpm install` y Node 22):
 
 ```bash
-pnpm --filter @boxing-manager/functions build
-pnpm --filter @boxing-manager/functions assert:deploy
+# Preferido (también lo corre el predeploy de firebase.json; solo usa node, no pnpm):
+node packages/functions/scripts/predeploy.mjs
 # Verificación manual (Git Bash):
 #   cat packages/functions/lib/package.json   # sin workspace:
 #   grep -n '"source"' firebase.json          # packages/functions/lib
 firebase deploy --only "firestore:rules,firestore:indexes,functions" --project boxingmanager-9334e
 ```
+
+Si en Windows el predeploy antiguo fallaba con `spawn pnpm ENOENT`, actualiza `developer` (este script) o, con el artefacto ya validado (`assert:deploy` OK), puedes desplegar una vez con `"predeploy": []` temporal en `firebase.json`.
 
 **PR3 — hora de servidor:** el cliente llama `getServerNow` (region `us-central1`). Sin Functions desplegadas, el reloj del header muestra `—:—` y la inscripción a la velada diaria queda bloqueada con mensaje claro. Tras el deploy, la app cachea el offset ~5 min.
 
