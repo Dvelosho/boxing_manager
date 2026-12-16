@@ -2,17 +2,24 @@
  * Bundle Cloud Functions into a single ESM file so Firebase deploy does not
  * need pnpm workspace resolution for `@boxing-manager/sim-core`.
  *
+ * Also writes `lib/package.json` with only real npm runtime deps (no
+ * `workspace:*`). firebase.json points `functions.source` at `lib/` so Cloud
+ * Build never sees the monorepo package.json.
+ *
  * Use fileURLToPath so Windows gets `C:\...` paths, not `/C:/...` from URL.pathname.
  */
 import * as esbuild from "esbuild";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const libDir = join(scriptsDir, "..", "lib");
-const entryPoint = join(scriptsDir, "..", "src", "index.ts");
+const pkgDir = join(scriptsDir, "..");
+const libDir = join(pkgDir, "lib");
+const entryPoint = join(pkgDir, "src", "index.ts");
 const outfile = join(libDir, "index.js");
+const sourcePkgPath = join(pkgDir, "package.json");
+const deployPkgPath = join(libDir, "package.json");
 
 mkdirSync(libDir, { recursive: true });
 
@@ -33,3 +40,27 @@ await esbuild.build({
   ],
   logLevel: "info",
 });
+
+const sourcePkg = JSON.parse(readFileSync(sourcePkgPath, "utf8"));
+const runtimeDeps = sourcePkg.dependencies ?? {};
+for (const [name, version] of Object.entries(runtimeDeps)) {
+  if (typeof version === "string" && version.startsWith("workspace:")) {
+    throw new Error(
+      `Runtime dependency "${name}" uses unsupported protocol "${version}". ` +
+        "Bundle it with esbuild or replace it with a real npm version before deploy.",
+    );
+  }
+}
+
+const deployPkg = {
+  name: sourcePkg.name,
+  version: sourcePkg.version,
+  private: true,
+  type: "module",
+  main: "./index.js",
+  engines: sourcePkg.engines,
+  dependencies: runtimeDeps,
+};
+
+writeFileSync(deployPkgPath, `${JSON.stringify(deployPkg, null, 2)}\n`, "utf8");
+console.log(`Wrote deploy package.json → ${deployPkgPath}`);

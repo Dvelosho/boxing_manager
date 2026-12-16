@@ -21,7 +21,8 @@ Desde la raíz del monorepo (Node 22, `pnpm install`):
 
 ```bash
 pnpm --filter @boxing-manager/functions build
-firebase deploy --only firestore:rules,firestore:indexes,functions --project boxingmanager-9334e
+# Tras el build, packages/functions/lib/package.json no debe tener workspace:*
+firebase deploy --only "firestore:rules,firestore:indexes,functions" --project boxingmanager-9334e
 ```
 
 Hosting (SPA) sigue el workflow existente hacia `main` / preview.

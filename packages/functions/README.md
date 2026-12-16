@@ -18,7 +18,7 @@ Checklist de deploy / secretos / privacidad: [`docs/multijugador-ops.md`](../../
 | `closeDailyRegistration` | Schedule 20:00 CL | Cierra cupos, NPC fill, bracket |
 | `resolveDailyEvents` | Schedule 22:00 CL | `simulateBout` autoritativo + rewards |
 
-El build (esbuild) empaqueta `@boxing-manager/sim-core` dentro de `lib/index.js` para que el deploy de Firebase no dependa de `workspace:*`.
+El build (esbuild) empaqueta `@boxing-manager/sim-core` dentro de `lib/index.js` y genera `lib/package.json` solo con deps npm reales (`firebase-admin`, `firebase-functions`). `firebase.json` apunta el source de Functions a `packages/functions/lib`, así Cloud Build nunca ve el `workspace:*` del monorepo.
 
 ## Scripts
 
