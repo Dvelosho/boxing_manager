@@ -126,18 +126,45 @@ describe("Valor y velada diaria", () => {
     expect(closed.matches.length).toBeGreaterThan(0);
   });
 
-  it("envía correo de invitación al completar el tutorial", () => {
-    addBoxer();
+  it("envía correo de invitación al completar el tutorial (tras pelea 3)", () => {
+    const boxer = addBoxer();
+    const rival = store().boxers.find((b) => b.isRival);
+    expect(rival).toBeTruthy();
+    if (!rival) return;
+    const eventId = "tutorial-fight3-test";
     useManagerStore.setState({
       tutorial: {
         ...store().tutorial,
         status: "active",
-        phase: "sponsor_mail",
+        phase: "fight3",
+        boxerId: boxer.id,
+        fightIds: ["f1", "f2", eventId],
+        rivalIds: [rival.id, rival.id, rival.id],
         nutritionLocked: false,
       },
+      events: [
+        {
+          id: eventId,
+          date: store().gameDate,
+          time: "12:00",
+          eventType: "friendly",
+          rounds: 3,
+          boxerId: boxer.id,
+          rivalId: rival.id,
+          specialEventId: "tutorial_pelea_3",
+          status: "fight",
+          createdAt: new Date().toISOString(),
+        },
+        ...store().events,
+      ],
     });
-    const res = store().acknowledgeTutorialSponsor();
-    expect(res.ok).toBe(true);
+    store().finishEvent(eventId, {
+      outcome: "win",
+      method: "decision",
+      summary: "Victoria tutorial 3",
+      finishedAt: new Date().toISOString(),
+    });
+    expect(store().tutorial.status).toBe("completed");
     expect(
       store().mailbox.items.some(
         (m) => m.kind === "evento" && m.payload.eventConfigId === "evento_diario",

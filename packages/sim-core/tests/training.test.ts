@@ -177,7 +177,7 @@ describe("tipos de sesión", () => {
     expect(validateSession(p, { type: "sparring" })).toBeNull();
     expect(validateSession(p, { type: "saco", target: { kind: "move", id: "hook" } })).toBeNull();
     expect(validateSession(p, { type: "saco", target: { kind: "move", id: "overhand" } })).toMatch(
-      /cross a 100/,
+      /cross a 40/,
     );
   });
 });

@@ -52,11 +52,15 @@ describe("tutorial config v2", () => {
     expect(tutorialConfig.defaultTactic).toBe("defensiva");
   });
 
-  it("define slots pelea 1 (2+1) y pelea 2 (4+2) + copy de táctica", () => {
+  it("define slots pelea 1 (2+1), pelea 2 (4+2), pelea 3 + copy de táctica", () => {
     expect(tutorialConfig.fight1ActiveOffenseSlots).toBe(2);
     expect(tutorialConfig.fight1ActiveDefenseSlots).toBe(1);
     expect(tutorialConfig.fight2ActiveSlots).toBe(4);
     expect(tutorialConfig.fight2ActiveDefenseSlots).toBe(2);
+    expect(tutorialConfig.fight3ActiveSlots).toBe(4);
+    expect(tutorialConfig.fight3ActiveDefenseSlots).toBe(2);
+    expect(tutorialConfig.forceTrainMove).toBe("esquiva");
+    expect(tutorialConfig.specialEventIds.fight3).toBe("tutorial_pelea_3");
     expect(tutorialConfig.copy.unlockLaterHint).toMatch(/desbloquea/i);
     expect(tutorialConfig.copy.tacticRpsExplain).toMatch(/ofensiva/i);
     expect(tutorialConfig.copy.tacticLockedHint).toMatch(/defensiva/i);
@@ -68,10 +72,10 @@ describe("tutorial config v2", () => {
     expect(tutorialConfig.copy.fight1PrepIntro).toBe(
       "Excelente, ahora tendrás la preparación para tu primera pelea, elige los movimientos que quieres utilizar en cada round.",
     );
-    expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/combo/);
-    expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/táctica/);
-    expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/guardia/);
-    expect(tutorialConfig.copy.fight2PrepIntro.length).toBeLessThan(140);
+    expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/defensiva/i);
+    expect(tutorialConfig.copy.fight2RivalPlanHint).toMatch(/ofensiva/i);
+    expect(tutorialConfig.copy.fight3PrepIntro).toMatch(/uppercut/i);
+    expect(tutorialConfig.copy.dayChangeBody).toMatch(/pelea/i);
     expect(tutorialConfig.copy.completeTitle.length).toBeGreaterThan(5);
     expect(tutorialConfig.copy.completeBody.length).toBeGreaterThan(20);
   });
@@ -304,13 +308,13 @@ describe("tutorialRouteAllowed", () => {
     expect(tutorialRouteAllowed(fight1, "/configuracion")).toBe(false);
   });
 
-  it("entrenamiento solo tras la pelea 1", () => {
-    for (const phase of ["post_fight1", "train1"] as const) {
+  it("entrenamiento tras pelea 1 y tras sponsor (train2)", () => {
+    for (const phase of ["post_fight1", "train1", "train2"] as const) {
       expect(
         tutorialRouteAllowed({ ...base, phase }, "/entrenamiento?tutorial=1"),
       ).toBe(true);
     }
-    for (const phase of ["manager_talk", "fight2", "calendar_discover", "sponsor_mail"] as const) {
+    for (const phase of ["manager_talk", "fight2", "fight3", "calendar_discover", "sponsor_mail"] as const) {
       expect(tutorialRouteAllowed({ ...base, phase }, "/entrenamiento")).toBe(false);
     }
   });
@@ -335,14 +339,25 @@ describe("tutorialRouteAllowed", () => {
 });
 
 describe("tutorialTrainingPending", () => {
-  it("entrenar toca desde post_fight1 y train1 (con o sin charla)", () => {
+  it("entrenar toca desde post_fight1, train1 y train2", () => {
     const base = { ...emptyTutorialState(), status: "active" as const };
     expect(tutorialTrainingPending({ ...base, phase: "post_fight1" })).toBe(true);
     expect(tutorialTrainingPending({ ...base, phase: "train1" })).toBe(true);
+    expect(tutorialTrainingPending({ ...base, phase: "train2" })).toBe(true);
     expect(tutorialTrainingPending({ ...base, phase: "fight1" })).toBe(false);
     expect(tutorialTrainingPending({ ...base, phase: "fight2" })).toBe(false);
+    expect(tutorialTrainingPending({ ...base, phase: "fight3" })).toBe(false);
     expect(
       tutorialTrainingPending({ ...base, status: "skipped", phase: "train1" }),
     ).toBe(false);
+  });
+});
+
+describe("specialEventIdForFight", () => {
+  it("mapea pelea 1–3 a special ids", () => {
+    expect(specialEventIdForFight(1)).toBe("tutorial_pelea_1");
+    expect(specialEventIdForFight(2)).toBe("tutorial_pelea_2");
+    expect(specialEventIdForFight(3)).toBe("tutorial_pelea_3");
+    expect(getSpecialEvent("tutorial_pelea_3")).toBeTruthy();
   });
 });

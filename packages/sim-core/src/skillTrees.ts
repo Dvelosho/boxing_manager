@@ -1,9 +1,13 @@
 /**
  * Skill trees for training (Lote 2): 4 offensive + 4 defensive roots.
- * Children unlock when the parent skill reaches TREE_UNLOCK_THRESHOLD.
+ * Children unlock when the parent skill reaches unlockAt (40 fuerte-line / 50 body-line).
  */
 
-export const TREE_UNLOCK_THRESHOLD = 100;
+/** Default when a child omits unlockAt (legacy). Prefer explicit per-node values. */
+export const TREE_UNLOCK_THRESHOLD = 40;
+
+/** Body-line children need parent at this level. */
+export const TREE_UNLOCK_BODY = 50;
 
 export type SkillTreeNodeDef = {
   id: string;
@@ -25,6 +29,8 @@ export type SkillTreeDef = {
 /**
  * Canonical trees. Reuses catalog ids when they exist; new ids must also live
  * in actions.json with matching unlockRequirements.
+ *
+ * Unlock pattern (JUE-193): fuerte / other variants → 40; body / liver / rib → 50.
  */
 export const SKILL_TREES: readonly SkillTreeDef[] = [
   {
@@ -34,12 +40,12 @@ export const SKILL_TREES: readonly SkillTreeDef[] = [
     kind: "offense",
     nodes: [
       { id: "jab" },
-      { id: "jab_body", parent: "jab" },
-      { id: "jab_fuerte", parent: "jab" },
-      { id: "jab_doble", parent: "jab" },
-      { id: "jab_body_liver", parent: "jab_body" },
-      { id: "jab_body_setup", parent: "jab_body" },
-      { id: "jab_power_snap", parent: "jab_fuerte" },
+      { id: "jab_body", parent: "jab", unlockAt: 50 },
+      { id: "jab_fuerte", parent: "jab", unlockAt: 40 },
+      { id: "jab_doble", parent: "jab", unlockAt: 40 },
+      { id: "jab_body_liver", parent: "jab_body", unlockAt: 50 },
+      { id: "jab_body_setup", parent: "jab_body", unlockAt: 50 },
+      { id: "jab_power_snap", parent: "jab_fuerte", unlockAt: 40 },
     ],
   },
   {
@@ -49,12 +55,12 @@ export const SKILL_TREES: readonly SkillTreeDef[] = [
     kind: "offense",
     nodes: [
       { id: "cross" },
-      { id: "cross_body", parent: "cross" },
-      { id: "cross_fuerte", parent: "cross" },
-      { id: "overhand", parent: "cross" },
-      { id: "cross_body_rib", parent: "cross_body" },
-      { id: "cross_counter", parent: "cross_fuerte" },
-      { id: "cross_power_step", parent: "overhand" },
+      { id: "cross_body", parent: "cross", unlockAt: 50 },
+      { id: "cross_fuerte", parent: "cross", unlockAt: 40 },
+      { id: "overhand", parent: "cross", unlockAt: 40 },
+      { id: "cross_body_rib", parent: "cross_body", unlockAt: 50 },
+      { id: "cross_counter", parent: "cross_fuerte", unlockAt: 40 },
+      { id: "cross_power_step", parent: "overhand", unlockAt: 40 },
     ],
   },
   {
@@ -64,12 +70,12 @@ export const SKILL_TREES: readonly SkillTreeDef[] = [
     kind: "offense",
     nodes: [
       { id: "hook" },
-      { id: "hook_body", parent: "hook" },
-      { id: "hook_fuerte", parent: "hook" },
-      { id: "check_hook", parent: "hook" },
-      { id: "liver_shot", parent: "hook_body" },
-      { id: "hook_lead_setup", parent: "hook_fuerte" },
-      { id: "hook_wide", parent: "check_hook" },
+      { id: "hook_body", parent: "hook", unlockAt: 50 },
+      { id: "hook_fuerte", parent: "hook", unlockAt: 40 },
+      { id: "check_hook", parent: "hook", unlockAt: 40 },
+      { id: "liver_shot", parent: "hook_body", unlockAt: 50 },
+      { id: "hook_lead_setup", parent: "hook_fuerte", unlockAt: 40 },
+      { id: "hook_wide", parent: "check_hook", unlockAt: 40 },
     ],
   },
   {
@@ -79,12 +85,12 @@ export const SKILL_TREES: readonly SkillTreeDef[] = [
     kind: "offense",
     nodes: [
       { id: "uppercut" },
-      { id: "uppercut_body", parent: "uppercut" },
-      { id: "uppercut_fuerte", parent: "uppercut" },
-      { id: "uppercut_short", parent: "uppercut" },
-      { id: "uppercut_body_lift", parent: "uppercut_body" },
-      { id: "uppercut_power", parent: "uppercut_fuerte" },
-      { id: "uppercut_clinch", parent: "uppercut_short" },
+      { id: "uppercut_body", parent: "uppercut", unlockAt: 50 },
+      { id: "uppercut_fuerte", parent: "uppercut", unlockAt: 40 },
+      { id: "uppercut_short", parent: "uppercut", unlockAt: 40 },
+      { id: "uppercut_body_lift", parent: "uppercut_body", unlockAt: 50 },
+      { id: "uppercut_power", parent: "uppercut_fuerte", unlockAt: 40 },
+      { id: "uppercut_clinch", parent: "uppercut_short", unlockAt: 40 },
     ],
   },
   {
@@ -94,12 +100,12 @@ export const SKILL_TREES: readonly SkillTreeDef[] = [
     kind: "defense",
     nodes: [
       { id: "juegoPies" },
-      { id: "juegoPies_atras", parent: "juegoPies" },
-      { id: "footwork_in", parent: "juegoPies" },
-      { id: "juegoPies_lateral", parent: "juegoPies" },
-      { id: "juegoPies_angle", parent: "juegoPies_atras" },
-      { id: "footwork_in_pressure", parent: "footwork_in" },
-      { id: "juegoPies_circle", parent: "juegoPies_lateral" },
+      { id: "juegoPies_atras", parent: "juegoPies", unlockAt: 40 },
+      { id: "footwork_in", parent: "juegoPies", unlockAt: 40 },
+      { id: "juegoPies_lateral", parent: "juegoPies", unlockAt: 40 },
+      { id: "juegoPies_angle", parent: "juegoPies_atras", unlockAt: 40 },
+      { id: "footwork_in_pressure", parent: "footwork_in", unlockAt: 40 },
+      { id: "juegoPies_circle", parent: "juegoPies_lateral", unlockAt: 40 },
     ],
   },
   {
@@ -109,12 +115,12 @@ export const SKILL_TREES: readonly SkillTreeDef[] = [
     kind: "defense",
     nodes: [
       { id: "footwork_out" },
-      { id: "footwork_pivot", parent: "footwork_out" },
-      { id: "footwork_circle", parent: "footwork_out" },
-      { id: "footwork_reset", parent: "footwork_out" },
-      { id: "footwork_pivot_exit", parent: "footwork_pivot" },
-      { id: "footwork_circle_wide", parent: "footwork_circle" },
-      { id: "footwork_reset_breathe", parent: "footwork_reset" },
+      { id: "footwork_pivot", parent: "footwork_out", unlockAt: 40 },
+      { id: "footwork_circle", parent: "footwork_out", unlockAt: 40 },
+      { id: "footwork_reset", parent: "footwork_out", unlockAt: 40 },
+      { id: "footwork_pivot_exit", parent: "footwork_pivot", unlockAt: 40 },
+      { id: "footwork_circle_wide", parent: "footwork_circle", unlockAt: 40 },
+      { id: "footwork_reset_breathe", parent: "footwork_reset", unlockAt: 40 },
     ],
   },
   {
@@ -124,12 +130,12 @@ export const SKILL_TREES: readonly SkillTreeDef[] = [
     kind: "defense",
     nodes: [
       { id: "esquiva" },
-      { id: "esquiva_adelante", parent: "esquiva" },
-      { id: "esquiva_slip_izq", parent: "esquiva" },
-      { id: "esquiva_slip_der", parent: "esquiva" },
-      { id: "esquiva_counter_slip", parent: "esquiva_adelante" },
-      { id: "esquiva_slip_counter_izq", parent: "esquiva_slip_izq" },
-      { id: "esquiva_slip_counter_der", parent: "esquiva_slip_der" },
+      { id: "esquiva_adelante", parent: "esquiva", unlockAt: 40 },
+      { id: "esquiva_slip_izq", parent: "esquiva", unlockAt: 40 },
+      { id: "esquiva_slip_der", parent: "esquiva", unlockAt: 40 },
+      { id: "esquiva_counter_slip", parent: "esquiva_adelante", unlockAt: 40 },
+      { id: "esquiva_slip_counter_izq", parent: "esquiva_slip_izq", unlockAt: 40 },
+      { id: "esquiva_slip_counter_der", parent: "esquiva_slip_der", unlockAt: 40 },
     ],
   },
   {
@@ -139,12 +145,12 @@ export const SKILL_TREES: readonly SkillTreeDef[] = [
     kind: "defense",
     nodes: [
       { id: "clinch" },
-      { id: "clinch_work", parent: "clinch" },
-      { id: "clinch_break", parent: "clinch" },
-      { id: "clinch_dirty", parent: "clinch" },
-      { id: "clinch_control", parent: "clinch_work" },
-      { id: "clinch_exit_punch", parent: "clinch_break" },
-      { id: "clinch_maul", parent: "clinch_dirty" },
+      { id: "clinch_work", parent: "clinch", unlockAt: 40 },
+      { id: "clinch_break", parent: "clinch", unlockAt: 40 },
+      { id: "clinch_dirty", parent: "clinch", unlockAt: 40 },
+      { id: "clinch_control", parent: "clinch_work", unlockAt: 40 },
+      { id: "clinch_exit_punch", parent: "clinch_break", unlockAt: 40 },
+      { id: "clinch_maul", parent: "clinch_dirty", unlockAt: 40 },
     ],
   },
 ] as const;
@@ -290,7 +296,9 @@ export function skillTreeParentTable(): Array<{
     tree.nodes.map((node) => ({
       id: node.id,
       parent: node.parent ?? null,
-      unlockAt: node.parent ? (node.unlockAt ?? TREE_UNLOCK_THRESHOLD) : null,
+      unlockAt: node.parent
+        ? (node.unlockAt ?? TREE_UNLOCK_THRESHOLD)
+        : null,
       tree: tree.id,
     })),
   );

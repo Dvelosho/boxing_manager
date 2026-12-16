@@ -79,41 +79,41 @@ export const DEFAULT_SKILL_ACTIONS: Record<string, SkillActionDef> = {
     id: "overhand",
     tier: "intermediate",
     unlockRequirements: {
-      cross: 100,
+      cross: 40,
       stat_fuerza: 60,
     },
   },
   long_guard_play: {
     id: "long_guard_play",
     tier: "intermediate",
-    unlockRequirements: { jab: 100 },
+    unlockRequirements: { jab: 40 },
   },
   peek_pressure: {
     id: "peek_pressure",
     tier: "intermediate",
-    unlockRequirements: { hook: 100 },
+    unlockRequirements: { hook: 40 },
   },
   clinch_work: {
     id: "clinch_work",
     tier: "intermediate",
-    unlockRequirements: { clinch: 100 },
+    unlockRequirements: { clinch: 40 },
   },
-  /** Learnable; unlocks from esquiva tree at parent 100. */
+  /** Learnable; unlocks from esquiva tree at parent 40. */
   esquiva_adelante: {
     id: "esquiva_adelante",
     tier: "intermediate",
-    unlockRequirements: { esquiva: 100 },
+    unlockRequirements: { esquiva: 40 },
   },
   check_hook: {
     id: "check_hook",
     tier: "advanced",
-    unlockRequirements: { hook: 100 },
+    unlockRequirements: { hook: 40 },
   },
   liver_shot: {
     id: "liver_shot",
     tier: "advanced",
     unlockRequirements: {
-      hook_body: 100,
+      hook_body: 50,
       stat_fuerza: 65,
     },
   },

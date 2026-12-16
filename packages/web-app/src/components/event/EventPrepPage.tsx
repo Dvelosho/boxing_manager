@@ -87,6 +87,28 @@ function tutorialOptsFor(
       percentsEnabled: false,
       lockStanceGuard: true,
       lockTactic: true,
+      collapseGuard: true,
+      rivalPlanHint: null,
+      ...defaults,
+    };
+  }
+  if (index === 3) {
+    return {
+      fightIndex: 3,
+      activeOffenseSlots: tutorialConfig.fight3ActiveSlots,
+      activeDefenseSlots: tutorialConfig.fight3ActiveDefenseSlots,
+      comboSlotEnabled: true,
+      visibleMoveIds: null,
+      introHint: tutorialConfig.copy.fight3SlotsHint,
+      popupBody: tutorialConfig.copy.fight3PrepIntro,
+      comboHint: tutorialConfig.copy.comboUnlockedHint,
+      tacticHint: tutorialConfig.copy.tacticRpsExplain,
+      percentsHint: tutorialConfig.copy.slotPercentsExplain,
+      percentsEnabled: true,
+      lockStanceGuard: false,
+      lockTactic: false,
+      collapseGuard: false,
+      rivalPlanHint: tutorialConfig.copy.fight3RivalPlanHint,
       ...defaults,
     };
   }
@@ -95,7 +117,7 @@ function tutorialOptsFor(
     activeOffenseSlots: tutorialConfig.fight2ActiveSlots,
     activeDefenseSlots: tutorialConfig.fight2ActiveDefenseSlots,
     comboSlotEnabled: true,
-    visibleMoveIds: [...tutorialConfig.basicMoves],
+    visibleMoveIds: null,
     introHint: tutorialConfig.copy.fight2PrepIntro,
     popupBody: tutorialConfig.copy.fight2PrepIntro,
     comboHint: tutorialConfig.copy.comboUnlockedHint,
@@ -104,6 +126,8 @@ function tutorialOptsFor(
     percentsEnabled: true,
     lockStanceGuard: false,
     lockTactic: false,
+    collapseGuard: false,
+    rivalPlanHint: tutorialConfig.copy.fight2RivalPlanHint,
     ...defaults,
   };
 }
@@ -137,10 +161,13 @@ export function EventPrepPage() {
     const primary =
       presets.find((p) => p.id === player.primaryMovePresetId) ?? null;
     const playerCard = toPrepCard(player);
-    if (fightIndex === 2) {
+    if (fightIndex === 2 || fightIndex === 3) {
       const skills = { ...playerCard.skills };
       for (const move of tutorialConfig.basicMoves) {
         if (!(move in skills)) skills[move] = NOVICE_MOVE_SKILL;
+      }
+      if (!(tutorialConfig.forceTrainMove in skills)) {
+        skills[tutorialConfig.forceTrainMove] = NOVICE_MOVE_SKILL;
       }
       playerCard.skills = skills;
     }
