@@ -12,11 +12,6 @@ import {
   isDailyEventConfig,
 } from "@boxing-manager/sim-core/events";
 import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
-import {
-  DAILY_EVENT_REGISTRATION_CLOSE_TIME,
-  dailyRegistrationOpen,
-  dailyVeladaPhase,
-} from "@boxing-manager/sim-core/serverTime";
 import { formatMoney } from "../../data/economyLabels";
 import { weightClassLabel } from "../../data/bodyLabels";
 import { pickCircuitRivalId } from "../../data/rivals";
@@ -134,27 +129,11 @@ export function EventsTab({ boxerId }: Props) {
             "Esperando hora del servidor para abrir la inscripción…",
         };
       }
-      const closeHm =
-        config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME;
-      if (!dailyRegistrationOpen(serverClock.hm, closeHm)) {
-        const phase = dailyVeladaPhase(serverClock.hm, {
-          registrationCloseTime: closeHm,
-          ...(config.eventStartTime
-            ? { eventStartTime: config.eventStartTime }
-            : {}),
-        });
-        return {
-          ...withRest,
-          locked: true,
-          lockReason:
-            phase === "live"
-              ? "La velada de hoy ya empezó (hora de Chile)."
-              : `Inscripción cerrada a las ${closeHm} (hora de Chile).`,
-        };
-      }
+      // After 20:00 Chile the listing stays open for tomorrow's velada.
+      // UI copy (closeHint) explains the rollover; do not hard-lock.
       return withRest;
     });
-  }, [boxer, field, gameDate, tournaments, serverClock.gatesReady, serverClock.hm]);
+  }, [boxer, field, gameDate, tournaments, serverClock.gatesReady]);
 
   if (!boxer) {
     return (

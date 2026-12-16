@@ -110,9 +110,24 @@ describe("gates de velada con hora de servidor", () => {
     if (!res.ok) expect(res.reason).toMatch(/hora de servidor/i);
   });
 
-  it("tras 20:00 Chile bloquea inscripción aunque el gameTime sea mañana", async () => {
+  it("tras 20:00 Chile inscribe la velada del día siguiente", async () => {
     authoritativeServerHm.mockReturnValue("20:00");
     useManagerStore.setState({ gameTime: "10:00" });
+    const { setServerClockOffsetForTests } = await import(
+      "../src/lib/serverClock"
+    );
+    const { dailyEnrollmentDayKey, serverClockHm } = await import(
+      "@boxing-manager/sim-core/serverTime"
+    );
+    const candidates = [
+      new Date("2026-04-11T00:00:00.000Z"),
+      new Date("2026-04-11T01:00:00.000Z"),
+      new Date("2026-04-11T02:00:00.000Z"),
+      new Date("2026-04-11T03:00:00.000Z"),
+    ];
+    const evening = candidates.find((d) => serverClockHm(d) >= "20:00")!;
+    setServerClockOffsetForTests(evening.getTime() - Date.now());
+    const expectedDay = dailyEnrollmentDayKey(evening);
 
     const boxer = store().roster()[0]!;
     const res = await store().enrollInListing({
@@ -120,9 +135,10 @@ describe("gates de velada con hora de servidor", () => {
       boxerId: boxer.id,
       rivalId: store().rivals()[0]!.id,
     });
-    expect(res.ok).toBe(false);
-    if (!res.ok) {
-      expect(res.reason).toMatch(/cerró a las 20:00|hora de Chile/i);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      const t = store().tournaments.find((x) => x.id === res.tournamentId);
+      expect(t?.dayKey).toBe(expectedDay);
     }
   });
 

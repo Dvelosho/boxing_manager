@@ -1116,7 +1116,7 @@ export function eventCardCopy(config: EventConfig): {
     formatLine: `${formatLabel(config.format)} — ${formatExplain(config.format)}`,
     cupoLine: `Cupo máximo: ${config.maxEntrants} boxeadores`,
     closeHint: isDailyEventConfig(config)
-      ? `Inscripción hasta las ${config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME} (hora del servidor).`
+      ? `Hasta las ${config.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME} (Chile) inscribes la velada de hoy (pelea ${config.eventStartTime ?? DAILY_EVENT_START_TIME}); después, la del día siguiente.`
       : registrationCloseHint,
     roundsLine: `${config.rounds} rounds por pelea`,
     fightDaysLine,
