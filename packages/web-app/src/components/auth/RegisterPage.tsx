@@ -74,6 +74,16 @@ export function RegisterPage() {
           <Link className="text-brand-light underline" to="/login">
             Inicia sesión
           </Link>
+          <br />
+          Al registrarte aceptas el{" "}
+          <Link
+            className="text-brand-light underline"
+            to="/aviso-privacidad"
+            data-testid="privacy-link"
+          >
+            aviso de privacidad
+          </Link>
+          .
         </>
       }
     >

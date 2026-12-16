@@ -4,6 +4,7 @@ import { AuthProvider } from "./auth/AuthContext";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { LoginPage } from "./components/auth/LoginPage";
 import { RegisterPage } from "./components/auth/RegisterPage";
+import { PrivacyNoticePage } from "./components/legal/PrivacyNoticePage";
 import { AppShell } from "./components/layout/AppShell";
 import { HomePage } from "./components/home/HomePage";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
@@ -140,6 +141,7 @@ export function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/aviso-privacidad" element={<PrivacyNoticePage />} />
 
             <Route element={<ProtectedRoute requireGym={false} />}>
               <Route
