@@ -337,6 +337,11 @@ export type ManagerEvent = {
   /** Weigh-in made before the fight (only when the event has a limit). */
   weighIn?: StoredWeighIn;
   preparation?: EventPreparation;
+  /**
+   * Tutorial-only: forced rival round plans (táctica/guardia) so matchup tips
+   * actually apply in the sim even before/without rival prep UI.
+   */
+  tutorialRivalPlans?: Record<string, RoundPlan>;
   result?: {
     outcome: "win" | "loss" | "draw";
     /** Defaults to a decision when missing; economy pays a TKO as a KO. */

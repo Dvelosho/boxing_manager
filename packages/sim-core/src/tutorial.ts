@@ -1,5 +1,5 @@
 /**
- * Tutorial v2: isolated time bubble, 2 forced-win fights, mail-guided flow.
+ * Tutorial v2.2: isolated time bubble, 3 fights, train → sponsor → train → fight3.
  * Numbers and copy live in data/tutorial.json.
  */
 
@@ -20,12 +20,14 @@ const TutorialConfigSchema = z.object({
   prizes: z.object({
     fight1: z.number().int().nonnegative(),
     fight2: z.number().int().nonnegative(),
+    fight3: z.number().int().nonnegative(),
     tournamentBonus: z.number().int().nonnegative(),
     notes: z.string(),
   }),
   specialEventIds: z.object({
     fight1: z.string(),
     fight2: z.string(),
+    fight3: z.string(),
   }),
   rounds: z.number().int().positive(),
   eventType: z.enum(["friendly", "ranking"]),
@@ -42,6 +44,14 @@ const TutorialConfigSchema = z.object({
   fight1ActiveDefenseSlots: z.number().int().nonnegative(),
   fight2ActiveSlots: z.number().int().positive(),
   fight2ActiveDefenseSlots: z.number().int().nonnegative(),
+  fight3ActiveSlots: z.number().int().positive(),
+  fight3ActiveDefenseSlots: z.number().int().nonnegative(),
+  /** Move id forced in train1 (skill-unlock teaching). */
+  forceTrainMove: z.string(),
+  /** Guard the fight-3 rival prefers (hint + forced in N rounds). */
+  fight3FavoriteGuard: z.string(),
+  /** How many of 3 rounds use fight3FavoriteGuard. */
+  fight3GuardRounds: z.number().int().positive(),
   firstBoxer: z.object({
     age: z.number().int().positive(),
     heightCm: z.number().int().positive(),
@@ -61,8 +71,13 @@ const TutorialConfigSchema = z.object({
     mailStepTip: z.string(),
     afterFight1: z.string(),
     trainingExplain: z.string(),
+    trainingSkillUnlockPopup: z.string(),
     trainingCalendar: z.string(),
     trainingDoneContinue: z.string(),
+    trainingFreeExplain: z.string(),
+    dayChangeTitle: z.string(),
+    dayChangeBody: z.string(),
+    dayChangeFight3Body: z.string(),
     trainingReportSubject: z.string(),
     trainingReportBody: z.string(),
     fightReportSubject: z.string(),
@@ -82,8 +97,12 @@ const TutorialConfigSchema = z.object({
     slotPercentsExplain: z.string(),
     fight1SlotsHint: z.string(),
     fight2SlotsHint: z.string(),
+    fight3SlotsHint: z.string(),
     fight1PrepIntro: z.string(),
     fight2PrepIntro: z.string(),
+    fight3PrepIntro: z.string(),
+    fight2RivalPlanHint: z.string(),
+    fight3RivalPlanHint: z.string(),
     roundEditStepPick: z.string(),
     roundEditStepReview: z.string(),
     roundEditStepDone: z.string(),
@@ -117,13 +136,16 @@ export type TutorialStatus =
 /**
  * offered → mail tip / inbox
  * manager_talk → pep talk before fight 1
- * fight1 → prep / pelea 1
+ * fight1 → prep / pelea 1 (guardia colapsada)
  * post_fight1 → charla post pelea
- * train1 → entrenar 2 básicos restantes
- * fight2 → prep / pelea 2 (+ estilo)
- * calendar_discover → forzar tap en calendario T
- * sponsor_mail → primer correo de patrocinio forzado
+ * train1 → forzar Esquivar + popup habilidades
+ * fight2 → prep completa + tip táctico
+ * sponsor_mail → primer correo de patrocinio
+ * train2 → entrenamiento libre (sin franja Ayer/Hoy/Mañ.)
+ * fight3 → última pelea + pista guardia/golpe
  * done → terminado
+ *
+ * calendar_discover: legacy; v2.2 salta a sponsor_mail tras pelea 2.
  */
 export type TutorialPhase =
   | "offered"
@@ -134,11 +156,11 @@ export type TutorialPhase =
   | "fight2"
   | "calendar_discover"
   | "sponsor_mail"
+  | "train2"
+  | "fight3"
   | "done"
   // Legacy v1 phases kept for normalize / old saves
-  | "intro"
-  | "train2"
-  | "fight3";
+  | "intro";
 
 export type TutorialMailVariant =
   | "intro"
@@ -198,7 +220,7 @@ export function emptyTutorialState(): TutorialState {
 
 function migratePhase(phase: TutorialPhase | null): TutorialPhase | null {
   if (phase === "intro") return "manager_talk";
-  if (phase === "train2" || phase === "fight3") return "fight2";
+  // Legacy: old saves used train2/fight3 as aliases of fight2; keep real phases.
   return phase;
 }
 
@@ -329,7 +351,8 @@ export function rivalStyleWeakTo(playerStyle: string): string {
 
 export function specialEventIdForFight(index: 1 | 2 | 3): string {
   if (index === 1) return tutorialConfig.specialEventIds.fight1;
-  return tutorialConfig.specialEventIds.fight2;
+  if (index === 2) return tutorialConfig.specialEventIds.fight2;
+  return tutorialConfig.specialEventIds.fight3;
 }
 
 /**
@@ -366,15 +389,31 @@ export function tutorialActive(tutorial: TutorialState): boolean {
 }
 
 /**
- * Training is the next tutorial step: after fight 1, whether or not the
- * post-fight talk was acknowledged (the player may reach training from any
- * "Entrenar" entry point).
+ * Training is the next tutorial step: after fight 1 (train1 / Esquivar) or
+ * after accepting the sponsor (train2 / libre).
  */
 export function tutorialTrainingPending(tutorial: TutorialState): boolean {
   return (
     tutorial.status === "active" &&
+    (tutorial.phase === "post_fight1" ||
+      tutorial.phase === "train1" ||
+      tutorial.phase === "train2")
+  );
+}
+
+/** First tutorial training: force Esquivar + skill-unlock teaching. */
+export function tutorialForceEsquivaTraining(
+  tutorial: TutorialState,
+): boolean {
+  return (
+    tutorial.status === "active" &&
     (tutorial.phase === "post_fight1" || tutorial.phase === "train1")
   );
+}
+
+/** Free training after sponsor (hide Ayer/Hoy/Mañ. strip). */
+export function tutorialFreeTraining(tutorial: TutorialState): boolean {
+  return tutorial.status === "active" && tutorial.phase === "train2";
 }
 
 /**

@@ -56,10 +56,10 @@ describe("isActionUnlocked", () => {
     expect(result.currentSkill).toBe(25);
   });
 
-  it("cross 99 no alcanza umbral del árbol (≥100)", () => {
+  it("cross 39 no alcanza umbral del árbol (≥40)", () => {
     const fighter = createFighterProfile({
       baseStats: { fuerza: 60, agilidad: 50, vitalidad: 50 },
-      skills: { cross: 99 },
+      skills: { cross: 39 },
     });
     const result = isActionUnlocked("overhand", fighter, DEFAULT_SKILL_CONFIG);
     expect(result.status).toBe("locked");

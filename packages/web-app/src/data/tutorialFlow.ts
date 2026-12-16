@@ -12,6 +12,8 @@ import {
   tutorialConfig,
   type TutorialState,
 } from "@boxing-manager/sim-core/tutorial";
+import type { RoundPlan } from "@boxing-manager/sim-core/types";
+import { emptyRoundPlan } from "../stores/preparationStore";
 import { pickCircuitRivalId } from "./rivals";
 import type { ManagerBoxer, ManagerEvent } from "./types";
 
@@ -35,7 +37,7 @@ export function tutorialWeightClass(boxer: ManagerBoxer): string {
  */
 export function pickTutorialRivalId(input: {
   key: string;
-  index: 1 | 2;
+  index: 1 | 2 | 3;
   excludeIds?: readonly string[];
 }): string {
   return pickCircuitRivalId({
@@ -51,7 +53,7 @@ export function pickTutorialRivalId(input: {
  */
 export function makeTutorialRival(input: {
   key: string;
-  index: 1 | 2;
+  index: 1 | 2 | 3;
   weightClass: string;
   player: ManagerBoxer;
   style?: string;
@@ -151,18 +153,22 @@ export function defaultRivalStyleForTutorial(): string {
   return rivalStyleWeakTo(TUTORIAL_STYLES[0] ?? "estilista");
 }
 
-/** Both fights share the frozen gameDate (isolated bubble). */
-export function buildTutorialFightDates(startDate: string): [string, string] {
+/** Tutorial fights share the frozen gameDate (isolated bubble) until fight 3. */
+export function buildTutorialFightDates(
+  startDate: string,
+): [string, string, string] {
   return [
     fightDateForIndex(startDate, 1),
     fightDateForIndex(startDate, 2),
+    fightDateForIndex(startDate, 3),
   ];
 }
 
-export function specialIds(): [string, string] {
+export function specialIds(): [string, string, string] {
   return [
     specialEventIdForFight(1),
     specialEventIdForFight(2),
+    specialEventIdForFight(3),
   ];
 }
 
@@ -175,4 +181,56 @@ export function tutorialEventDates(
     .filter((d): d is string => Boolean(d));
 }
 
-export { rivalStyleWeakTo, tutorialConfig, TUTORIAL_STYLES, remainingBasicMoves };
+/** Fight 2: rival always ofensiva so defensiva + esquivar counters with equal stats. */
+export function tutorialFight2RivalPlans(rounds = 3): Record<string, RoundPlan> {
+  const out: Record<string, RoundPlan> = {};
+  for (let i = 1; i <= rounds; i++) {
+    out[String(i)] = emptyRoundPlan(
+      tutorialConfig.defaultStance,
+      tutorialConfig.defaultGuard,
+      "ofensiva",
+    );
+  }
+  return out;
+}
+
+/**
+ * Fight 3: favorite guard (alta) in N rounds; other rounds use a different guard.
+ * Tip: uppercut % + ofensiva vs alta.
+ */
+export function tutorialFight3RivalPlans(rounds = 3): Record<string, RoundPlan> {
+  const fav = tutorialConfig.fight3FavoriteGuard;
+  const n = Math.min(rounds, tutorialConfig.fight3GuardRounds);
+  const other =
+    tutorialConfig.uiGuards.find((g) => g !== fav) ?? "philly_shell";
+  const out: Record<string, RoundPlan> = {};
+  for (let i = 1; i <= rounds; i++) {
+    out[String(i)] = emptyRoundPlan(
+      tutorialConfig.defaultStance,
+      i <= n ? fav : other,
+      i <= n ? "defensiva" : "normal",
+    );
+  }
+  return out;
+}
+
+/** Mirror player primaries onto the tutorial rival so matchup tips are visible. */
+export function equalizeTutorialRivalStats(
+  rival: ManagerBoxer,
+  player: ManagerBoxer,
+): ManagerBoxer {
+  return {
+    ...rival,
+    fuerza: player.fuerza,
+    agilidad: player.agilidad,
+    vitalidad: player.vitalidad,
+    skills: { ...player.skills },
+  };
+}
+
+export {
+  rivalStyleWeakTo,
+  tutorialConfig,
+  TUTORIAL_STYLES,
+  remainingBasicMoves,
+};

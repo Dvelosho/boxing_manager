@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   remainingBasicMoves,
   tutorialConfig,
+  tutorialForceEsquivaTraining,
+  tutorialFreeTraining,
   tutorialRestCadenceTipPending,
   tutorialTrainingPending,
 } from "@boxing-manager/sim-core/tutorial";
@@ -76,6 +78,7 @@ import {
   TrainingSectionNav,
   type TrainingSectionId,
 } from "./TrainingSections";
+import { DayChangePopup } from "../tutorial/DayChangePopup";
 
 type Slot = TrainingSession | null;
 
@@ -145,7 +148,16 @@ export function TrainingPage() {
   const cash = useManagerStore((s) => s.gymState.cash);
   const tutorialTraining = tutorialTrainingPending(tutorial);
   const tutorialCalendar = tutorial.status === "active";
-  const tutorialRemaining = remainingBasicMoves(tutorial.chosenMoves);
+  const forceEsquiva = tutorialForceEsquivaTraining(tutorial);
+  const freeTutorialTrain = tutorialFreeTraining(tutorial);
+  const tutorialRemaining = forceEsquiva
+    ? [tutorialConfig.forceTrainMove]
+    : remainingBasicMoves(tutorial.chosenMoves);
+  const [dayChange, setDayChange] = useState<{
+    eventId: string;
+    body: string;
+  } | null>(null);
+  const [skillUnlockOpen, setSkillUnlockOpen] = useState(forceEsquiva);
   const sponsorship = useManagerStore((s) => s.sponsorship);
   const mailbox = useManagerStore((s) => s.mailbox);
   const gymId = useManagerStore((s) => s.gymId());
@@ -438,6 +450,15 @@ export function TrainingPage() {
       setError(next.reason);
       return;
     }
+    if (next.dayChange) {
+      setDayChange({
+        eventId: next.nextEventId,
+        body: next.fight3
+          ? tutorialConfig.copy.dayChangeFight3Body
+          : tutorialConfig.copy.dayChangeBody,
+      });
+      return;
+    }
     navigate(`/evento/${next.nextEventId}/prep`);
   }
 
@@ -509,11 +530,12 @@ export function TrainingPage() {
               </Button>
             </div>
           ) : (
-            <p>{tutorialConfig.copy.trainingExplain}</p>
+            <p>
+              {freeTutorialTrain
+                ? tutorialConfig.copy.trainingFreeExplain
+                : tutorialConfig.copy.trainingExplain}
+            </p>
           )}
-          <p className="mt-2 text-xs" data-testid="tutorial-calendar-hint">
-            {tutorialConfig.copy.trainingCalendar}
-          </p>
           <p className="mt-2 text-xs text-[var(--color-muted)]">
             {tutorialConfig.copy.nutritionLocked}
           </p>
@@ -530,6 +552,35 @@ export function TrainingPage() {
           </Button>
         </aside>
       )}
+
+      {skillUnlockOpen && forceEsquiva && (
+        <aside
+          className="rounded-md border border-sky-400/30 bg-sky-500/10 p-3 text-sm"
+          data-testid="tutorial-skill-unlock-popup"
+          role="dialog"
+        >
+          <p>{tutorialConfig.copy.trainingSkillUnlockPopup}</p>
+          <Button
+            className="mt-3 w-full"
+            onClick={() => setSkillUnlockOpen(false)}
+            data-testid="tutorial-skill-unlock-ok"
+          >
+            Entendido
+          </Button>
+        </aside>
+      )}
+
+      <DayChangePopup
+        open={Boolean(dayChange)}
+        title={tutorialConfig.copy.dayChangeTitle}
+        body={dayChange?.body ?? ""}
+        onContinue={() => {
+          if (!dayChange) return;
+          const id = dayChange.eventId;
+          setDayChange(null);
+          navigate(`/evento/${id}/prep`);
+        }}
+      />
 
       {tutorialMode && restCadenceTipOpen && (
         <aside
@@ -659,18 +710,20 @@ export function TrainingPage() {
                 )}
               </div>
             </div>
-            <div className="mt-3">
-              <TrainingCalendar
-                days={calendarDays}
-                selected={selectedDate}
-                marks={marks}
-                tutorial={tutorialCalendar}
-                fatigue={fatigueBands}
-                gapsByDate={gapsByDate}
-                onSelect={selectDay}
-                onGapSelect={selectGapBoxer}
-              />
-            </div>
+            {!tutorialMode && (
+              <div className="mt-3">
+                <TrainingCalendar
+                  days={calendarDays}
+                  selected={selectedDate}
+                  marks={marks}
+                  tutorial={tutorialCalendar}
+                  fatigue={fatigueBands}
+                  gapsByDate={gapsByDate}
+                  onSelect={selectDay}
+                  onGapSelect={selectGapBoxer}
+                />
+              </div>
+            )}
           </div>
 
           <EconomyStrip

@@ -175,6 +175,10 @@ export type PrepTutorialOpts = {
   fixedTactic: RoundPlan["tactica"];
   defaultStance: string;
   defaultGuard: string;
+  /** Start with guard accordion collapsed (fight 1). */
+  collapseGuard?: boolean;
+  /** Visible rival plan tip (fight 2/3 matchup teaching). */
+  rivalPlanHint?: string | null;
 };
 
 export type PrepSlotKind = "offense" | "defense" | "combo";

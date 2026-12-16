@@ -263,6 +263,7 @@ export {
 
 export {
   TREE_UNLOCK_THRESHOLD,
+  TREE_UNLOCK_BODY,
   SKILL_TREES,
   SKILL_TREE_ROOT_IDS,
   skillTreeMoveIds,
@@ -764,6 +765,8 @@ export {
   isTutorialEvent,
   tutorialActive,
   tutorialTrainingPending,
+  tutorialForceEsquivaTraining,
+  tutorialFreeTraining,
   tutorialRestCadenceTipPending,
   markRestCadenceTipShown,
   tournamentBonusAmount,

@@ -231,16 +231,20 @@ import {
   remainingBasicMoves,
   tournamentBonusAmount,
   tutorialConfig,
+  tutorialFreeTraining,
   tutorialTrainingPending,
   type TutorialState,
 } from "@boxing-manager/sim-core/tutorial";
 import {
   applyTutorialSkillGains,
   clearTutorialCombos,
+  equalizeTutorialRivalStats,
   grantTutorialCombos,
   pickTutorialRivalId,
   rivalStyleWeakTo,
   specialIds,
+  tutorialFight2RivalPlans,
+  tutorialFight3RivalPlans,
 } from "../data/tutorialFlow";
 import {
   cancelContract as cancelSponsorContract,
@@ -1496,13 +1500,27 @@ type ManagerState = {
         toDate: string;
         nextEventId: string;
         grantedCombos?: string[];
+        dayChange?: boolean;
+        fight3?: boolean;
       }
     | { ok: false; reason: string };
-  /** Player tapped the calendar T marker — completes the tutorial bubble. */
+  /** After sponsor: free train → +1 day → schedule fight 3. */
+  runTutorialTrain2ToFight3: () =>
+    | {
+        ok: true;
+        fromDate: string;
+        toDate: string;
+        nextEventId: string;
+        grantedCombos?: string[];
+        dayChange?: boolean;
+        fight3?: boolean;
+      }
+    | { ok: false; reason: string };
+  /** Player tapped the calendar T marker — opens sponsor mail (legacy path). */
   discoverTutorialCalendar: () => { ok: true } | { ok: false; reason: string };
   /** One-shot rest-cadence tip while programming tutorial training. */
   markTutorialRestCadenceTipShown: () => void;
-  /** Finish the forced first-sponsor tutorial step. */
+  /** After forced sponsor step: continue to train2 (not end). */
   acknowledgeTutorialSponsor: () => { ok: true } | { ok: false; reason: string };
   /** Sync rival style on fight 2 when the player picks a style. */
   syncTutorialRivalStyle: (
@@ -3784,9 +3802,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     let tutorial = get().tutorial;
     const fightIndex =
       tutorial.status === "active" ? fightIndexOfEvent(tutorial, id) : null;
-    const isTutorialFight = fightIndex === 1 || fightIndex === 2;
-    // Tutorial bubble: never advance the normal gameDate for these fights.
-    const freezeDate = isTutorialFight;
+    const isTutorialFight =
+      fightIndex === 1 || fightIndex === 2 || fightIndex === 3;
+    // Tutorial bubble: freeze gameDate for fights 1–2; fight 3 may already
+    // have advanced a day after train2.
+    const freezeDate = fightIndex === 1 || fightIndex === 2;
 
     // Passive sponsor offer after a relevant fight (never during tutorial fights).
     if (!isTutorialFight) {
@@ -3833,6 +3853,38 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           ),
         };
       }
+      // v2.2: skip calendar_discover — go straight to sponsor mail.
+      const gymIdLocal = gymIdOf(get().gym);
+      const date = get().gameDate;
+      const postOffers = offerAfterEvent({
+        seedKey: gymIdLocal,
+        gymId: gymIdLocal,
+        date,
+        roster: sponsorRoster(synced.boxers),
+        gymPopularity: synced.gymState.popularity,
+        contracts: office.sponsorship.contracts,
+        pending: openOffers(synced.mailbox, gymIdLocal).map((m) => m.offer),
+      });
+      let mailbox = synced.mailbox;
+      if (postOffers.length > 0) {
+        mailbox = addMail(mailbox, postOffers.map(offerMail));
+      } else {
+        const forced = seedOffers(
+          { sponsorship: office.sponsorship, mailbox },
+          date,
+          officeContext(gymIdLocal, synced.boxers, synced.gymState),
+        );
+        mailbox = forced.mailbox;
+      }
+      synced = { ...synced, mailbox };
+      tutorial = {
+        ...tutorial,
+        phase: "sponsor_mail",
+        lastFinishedFight: 2,
+        nutritionLocked: false,
+        calendarDiscovered: true,
+      };
+    } else if (fightIndex === 3) {
       let gymAfter = synced.gymState;
       let bonusPaid = tutorial.tournamentBonusPaid;
       const bonus = tournamentBonusAmount();
@@ -3847,8 +3899,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         bonusPaid = true;
       }
       const fightPrizes =
-        tutorialConfig.prizes.fight1 + tutorialConfig.prizes.fight2;
-      // Prize mail still ships; technical pelea digests were removed.
+        tutorialConfig.prizes.fight1 +
+        tutorialConfig.prizes.fight2 +
+        tutorialConfig.prizes.fight3;
       const prizeMail = buildTutorialInfoMail({
         gymId,
         boxerId: event.boxerId,
@@ -3861,7 +3914,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           fightPrizes,
           bonus: bonusPaid ? bonus : 0,
           skillsNote:
-            "4 básicos + combos desbloqueados en la pelea final + gains de entrenamiento",
+            "Esquivar + combos + matchups de táctica/guardia del tutorial",
         },
       });
       synced = {
@@ -3869,13 +3922,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         gymState: gymAfter,
         mailbox: addMail(synced.mailbox, [prizeMail]),
       };
-      tutorial = {
+      tutorial = completeTutorialState({
         ...tutorial,
-        phase: "calendar_discover",
-        lastFinishedFight: 2,
-        nutritionLocked: true,
+        lastFinishedFight: 3,
         tournamentBonusPaid: bonusPaid,
-      };
+        nutritionLocked: false,
+      });
     }
     commit(set, get, {
       events,
@@ -3945,23 +3997,22 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     );
     if (!res.ok) return res;
     const tutorial = get().tutorial;
-    const finishTutorial =
+    const continueAfterSponsor =
       accept &&
       tutorial.status === "active" &&
       tutorial.phase === "sponsor_mail";
-    const mailbox = finishTutorial
-      ? maybeSendDailyInvite(
-          res.office.mailbox,
-          gymIdOf(get().gym),
-          get().gameDate,
-        )
-      : res.office.mailbox;
     if (
       !commit(set, get, {
         sponsorship: res.office.sponsorship,
-        mailbox,
-        ...(finishTutorial
-          ? { tutorial: completeTutorialState(tutorial) }
+        mailbox: res.office.mailbox,
+        ...(continueAfterSponsor
+          ? {
+              tutorial: {
+                ...tutorial,
+                phase: "train2",
+                nutritionLocked: true,
+              },
+            }
           : {}),
       })
     ) {
@@ -3970,7 +4021,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     return {
       ok: true,
       ...(res.contract ? { contract: res.contract } : {}),
-      ...(finishTutorial ? { tutorialCompleted: true } : {}),
+      ...(continueAfterSponsor ? { tutorialTrain2: true } : {}),
     };
   },
 
@@ -4200,6 +4251,12 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (!tutorialTrainingPending(current)) {
       return { ok: false, reason: "No toca entrenar en el tutorial ahora" };
     }
+
+    // train2 → fight3 (free train; advance real gameDate one day).
+    if (tutorialFreeTraining(current) || current.phase === "train2") {
+      return get().runTutorialTrain2ToFight3();
+    }
+
     // Training reached without the post-fight talk: apply its day step too.
     const tutorial: TutorialState =
       current.phase === "post_fight1"
@@ -4212,19 +4269,23 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         : current;
     const boxerId = tutorial.boxerId;
     if (!boxerId) return { ok: false, reason: "Sin boxeador de tutorial" };
+    const forceMove = tutorialConfig.forceTrainMove;
     const needed = remainingBasicMoves(tutorial.chosenMoves);
-    // Normal training UI may already have applied session gains; still ensure
-    // remaining basics exist, then grant combos and schedule fight 2.
+    // Force Esquivar (skill-unlock teaching); keep any other trained moves too.
     const picked =
-      trainedMoves && trainedMoves.length > 0 ? trainedMoves : needed;
-    const ensureMoves = [...new Set([...needed, ...picked])];
+      trainedMoves && trainedMoves.length > 0
+        ? trainedMoves
+        : [forceMove, ...needed];
+    const ensureMoves = [
+      ...new Set([forceMove, ...needed, ...picked]),
+    ];
     const fromDate = get().gameDate;
     const gymId = gymIdOf(get().gym);
     const now = new Date().toISOString();
     const boxer = get().boxers.find((b) => b.id === boxerId && !b.isRival);
     if (!boxer) return { ok: false, reason: "Sin boxeador de tutorial" };
 
-    // Isolated bubble: skill gains + last-fight combo grant — do not advance gameDate.
+    // Isolated bubble: skill gains + combo grant — do not advance gameDate.
     const trained = applyTutorialSkillGains(
       {
         ...boxer,
@@ -4233,14 +4294,19 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           ...Object.fromEntries(
             ensureMoves.map((m) => [m, boxer.skills[m] ?? NOVICE_MOVE_SKILL]),
           ),
+          // Guarantee esquiva got a meaningful bump for the unlock lesson.
+          [forceMove]: Math.min(
+            100,
+            Math.max(
+              boxer.skills[forceMove] ?? NOVICE_MOVE_SKILL,
+              NOVICE_MOVE_SKILL,
+            ) + (tutorialConfig.trainingSkillGain[forceMove] ?? 8),
+          ),
         },
       },
       ensureMoves,
     );
     const { boxer: withCombos, granted } = grantTutorialCombos(trained);
-    const boxers = get().boxers.map((b) =>
-      b.id === boxerId && !b.isRival ? withCombos : b,
-    );
 
     const key = `${get().uid ?? ""}:${gymId}`;
     const rivalId = pickTutorialRivalId({
@@ -4248,10 +4314,17 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       index: 2,
       excludeIds: tutorial.rivalIds,
     });
-    const rival = boxers.find((b) => b.id === rivalId && b.isRival);
+    let rival = get().boxers.find((b) => b.id === rivalId && b.isRival);
     if (!rival) {
       return { ok: false, reason: "No hay rival de circuito disponible" };
     }
+    const equalRival = equalizeTutorialRivalStats(rival, withCombos);
+    const boxers = get().boxers.map((b) => {
+      if (b.id === boxerId && !b.isRival) return withCombos;
+      if (b.id === equalRival.id) return equalRival;
+      return b;
+    });
+
     const ids = specialIds();
     const special = getSpecialEvent(ids[1]!);
     const event2: ManagerEvent = {
@@ -4261,10 +4334,13 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       eventType: special?.eventType ?? tutorialConfig.eventType,
       rounds: special?.rounds ?? tutorialConfig.rounds,
       boxerId,
-      rivalId: rival.id,
+      rivalId: equalRival.id,
       specialEventId: ids[1],
       status: "scheduled",
       createdAt: now,
+      tutorialRivalPlans: tutorialFight2RivalPlans(
+        special?.rounds ?? tutorialConfig.rounds,
+      ),
     };
     const comboNote =
       granted.length > 0
@@ -4273,6 +4349,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const skillIds = [
       ...new Set([
         ...ensureMoves,
+        forceMove,
         ...Object.keys(tutorialConfig.trainingSkillGain),
         ...tutorialConfig.basicMoves,
       ]),
@@ -4316,7 +4393,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           ...tutorial,
           phase: "fight2",
           fightIds: [...tutorial.fightIds, event2.id],
-          rivalIds: [...tutorial.rivalIds, rival.id],
+          rivalIds: [...tutorial.rivalIds, equalRival.id],
           nutritionLocked: true,
           tutorialDay:
             tutorial.tutorialDay + tutorialConfig.daysBetweenFights,
@@ -4331,6 +4408,72 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       toDate: fromDate,
       nextEventId: event2.id,
       grantedCombos: granted,
+      dayChange: true as const,
+    };
+  },
+
+  runTutorialTrain2ToFight3: () => {
+    const tutorial = get().tutorial;
+    if (tutorial.status !== "active" || tutorial.phase !== "train2") {
+      return { ok: false, reason: "No toca el entrenamiento libre del tutorial" };
+    }
+    const boxerId = tutorial.boxerId;
+    if (!boxerId) return { ok: false, reason: "Sin boxeador de tutorial" };
+    const fromDate = get().gameDate;
+    const toDate = addDays(fromDate, 1);
+    const gymId = gymIdOf(get().gym);
+    const now = new Date().toISOString();
+    const key = `${get().uid ?? ""}:${gymId}`;
+    const rivalId = pickTutorialRivalId({
+      key,
+      index: 3,
+      excludeIds: tutorial.rivalIds,
+    });
+    const rival = get().boxers.find((b) => b.id === rivalId && b.isRival);
+    if (!rival) {
+      return { ok: false, reason: "No hay rival de circuito disponible" };
+    }
+    const ids = specialIds();
+    const special = getSpecialEvent(ids[2]!);
+    const event3: ManagerEvent = {
+      id: newId("event"),
+      date: toDate,
+      time: DAY_START_TIME,
+      eventType: special?.eventType ?? tutorialConfig.eventType,
+      rounds: special?.rounds ?? tutorialConfig.rounds,
+      boxerId,
+      rivalId: rival.id,
+      specialEventId: ids[2],
+      status: "scheduled",
+      createdAt: now,
+      tutorialRivalPlans: tutorialFight3RivalPlans(
+        special?.rounds ?? tutorialConfig.rounds,
+      ),
+    };
+    if (
+      !commit(set, get, {
+        gameDate: toDate,
+        events: [event3, ...get().events],
+        tutorial: {
+          ...tutorial,
+          phase: "fight3",
+          fightIds: [...tutorial.fightIds, event3.id],
+          rivalIds: [...tutorial.rivalIds, rival.id],
+          nutritionLocked: true,
+          tutorialDay: tutorial.tutorialDay + 1,
+        },
+      })
+    ) {
+      return { ok: false, reason: "Sin sesión activa" };
+    }
+    return {
+      ok: true,
+      fromDate,
+      toDate,
+      nextEventId: event3.id,
+      grantedCombos: [] as string[],
+      dayChange: true as const,
+      fight3: true as const,
     };
   },
 
@@ -4388,15 +4531,14 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (tutorial.status !== "active" || tutorial.phase !== "sponsor_mail") {
       return { ok: false, reason: "No hay paso de patrocinio pendiente" };
     }
-    const mailbox = maybeSendDailyInvite(
-      get().mailbox,
-      gymIdOf(get().gym),
-      get().gameDate,
-    );
+    // v2.2: accepting sponsor continues to free training (train2), not done.
     if (
       !commit(set, get, {
-        tutorial: completeTutorialState(tutorial),
-        mailbox,
+        tutorial: {
+          ...tutorial,
+          phase: "train2",
+          nutritionLocked: true,
+        },
       })
     ) {
       return { ok: false, reason: "Sin sesión activa" };
@@ -4406,8 +4548,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
 
   syncTutorialRivalStyle: (playerStyle) => {
     const tutorial = get().tutorial;
-    if (tutorial.status !== "active" || tutorial.phase !== "fight2") {
-      return { ok: false, reason: "No aplica fuera de la pelea 2" };
+    if (
+      tutorial.status !== "active" ||
+      (tutorial.phase !== "fight2" && tutorial.phase !== "fight3")
+    ) {
+      return { ok: false, reason: "No aplica fuera de la pelea 2/3" };
     }
     const rivalId = tutorial.rivalIds[1];
     if (!rivalId) return { ok: false, reason: "Rival de la pelea 2 no encontrado" };

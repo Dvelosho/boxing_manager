@@ -118,6 +118,16 @@
       "popularityBonus": 3
     },
     {
+      "id": "tutorial_pelea_3",
+      "label": "Tutorial · pelea 3",
+      "description": "Última pelea del tutorial. Premio fijo idéntico ganes o pierdas ($200). Enseña matchup guardia/golpe.",
+      "eventType": "friendly",
+      "rounds": 3,
+      "fixedPrize": 200,
+      "loserPrize": 200,
+      "popularityBonus": 3
+    },
+    {
       "id": "verano",
       "label": "Campeonato de verano",
       "description": "Evento especial de verano. Siempre listado; requiere estar en el top del ranking de peso.",

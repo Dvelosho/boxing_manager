@@ -100,8 +100,8 @@ function TreeBranch({
                 {locked
                   ? "—"
                   : view.learned
-                    ? `${progress} / ${TREE_UNLOCK_THRESHOLD}`
-                    : `0 / ${TREE_UNLOCK_THRESHOLD}`}
+                    ? `${progress} / 100`
+                    : `0 / 100`}
               </p>
             )}
             <span className="text-xs text-[var(--color-muted)]" aria-hidden>
@@ -150,7 +150,7 @@ export function SkillTreesPanel({ skills }: Props) {
   return (
     <div className="flex flex-col gap-4" data-testid="skill-trees-panel">
       <p className="text-xs text-[var(--color-muted)]">
-        Completa el padre a {TREE_UNLOCK_THRESHOLD} para desbloquear variantes.
+        Variantes fuertes a {TREE_UNLOCK_THRESHOLD} del padre; al cuerpo a 50.
         Los nodos bloqueados no se pueden entrenar.
       </p>
       <div className="flex flex-wrap gap-2" data-testid="skill-collapse-controls">

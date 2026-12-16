@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getCatalogAction } from "../src/catalog.js";
 import {
   SKILL_TREES,
+  TREE_UNLOCK_BODY,
   TREE_UNLOCK_THRESHOLD,
   skillTreeKind,
   skillTreeMoveIds,
@@ -9,6 +10,7 @@ import {
   skillTreeNodeView,
   skillTreeParent,
   skillTreeParentTable,
+  skillTreeUnlockAt,
 } from "../src/skillTrees.js";
 import {
   createFighterProfile,
@@ -56,37 +58,53 @@ describe("skill trees", () => {
     }
   });
 
-  it("parent table uses unlock threshold 100 for children", () => {
+  it("parent table uses 40/50 unlock pattern (fuerte vs body)", () => {
     const rows = skillTreeParentTable().filter((r) => r.parent);
     expect(rows.length).toBeGreaterThan(20);
+    expect(skillTreeUnlockAt("jab_fuerte")).toBe(TREE_UNLOCK_THRESHOLD);
+    expect(skillTreeUnlockAt("jab_body")).toBe(TREE_UNLOCK_BODY);
+    expect(skillTreeUnlockAt("hook_fuerte")).toBe(40);
+    expect(skillTreeUnlockAt("hook_body")).toBe(50);
+    expect(skillTreeUnlockAt("esquiva_adelante")).toBe(40);
     for (const row of rows) {
-      expect(row.unlockAt).toBe(TREE_UNLOCK_THRESHOLD);
+      expect([40, 50]).toContain(row.unlockAt);
       expect(skillTreeParent(row.id)).toBe(row.parent);
     }
   });
 
-  it("locks children until parent skill hits 100; then learnable", () => {
-    const low = createFighterProfile({ skills: { jab: 99 } });
+  it("locks children until parent skill hits unlockAt; then learnable", () => {
+    const low = createFighterProfile({ skills: { jab: 39 } });
     expect(isActionUnlocked("jab_body", low, DEFAULT_SKILL_CONFIG).status).toBe(
       "locked",
     );
     expect(isActionUnlocked("jab_doble", low, DEFAULT_SKILL_CONFIG).status).toBe(
       "locked",
     );
+    expect(
+      isActionUnlocked("jab_fuerte", low, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("locked");
 
-    const high = createFighterProfile({ skills: { jab: 100 } });
+    const mid = createFighterProfile({ skills: { jab: 40 } });
+    expect(
+      isActionUnlocked("jab_fuerte", mid, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("notLearned");
+    expect(isActionUnlocked("jab_doble", mid, DEFAULT_SKILL_CONFIG).status).toBe(
+      "notLearned",
+    );
+    expect(isActionUnlocked("jab_body", mid, DEFAULT_SKILL_CONFIG).status).toBe(
+      "locked",
+    );
+
+    const high = createFighterProfile({ skills: { jab: 50 } });
     expect(isActionUnlocked("jab_body", high, DEFAULT_SKILL_CONFIG).status).toBe(
       "notLearned",
     );
     expect(
       isActionUnlocked("jab_fuerte", high, DEFAULT_SKILL_CONFIG).status,
     ).toBe("notLearned");
-    expect(isActionUnlocked("jab_doble", high, DEFAULT_SKILL_CONFIG).status).toBe(
-      "notLearned",
-    );
 
     const learned = createFighterProfile({
-      skills: { jab: 100, jab_fuerte: 10 },
+      skills: { jab: 50, jab_fuerte: 10 },
     });
     expect(
       isActionUnlocked("jab_fuerte", learned, DEFAULT_SKILL_CONFIG).status,
@@ -111,10 +129,14 @@ describe("skill trees", () => {
     expect(
       isActionUnlocked("esquiva_adelante", known, DEFAULT_SKILL_CONFIG).status,
     ).toBe("locked");
+    const ready = createFighterProfile({ skills: { esquiva: 40 } });
+    expect(
+      isActionUnlocked("esquiva_adelante", ready, DEFAULT_SKILL_CONFIG).status,
+    ).toBe("notLearned");
   });
 
   it("locked children are not trainable in sessions", () => {
-    const p = createFighterProfile({ skills: { jab: 50 } });
+    const p = createFighterProfile({ skills: { jab: 30 } });
     const locked = sessionTargetOptions(p, "saco").find((o) => o.id === "jab_body");
     expect(locked?.status).toBe("locked");
     expect(
@@ -125,7 +147,7 @@ describe("skill trees", () => {
     ).toMatch(/jab/i);
 
     const unlocked = createFighterProfile({
-      skills: { jab: 100, jab_body: 10 },
+      skills: { jab: 50, jab_body: 10 },
     });
     expect(
       validateSession(unlocked, {
@@ -144,10 +166,10 @@ describe("skill trees", () => {
   });
 
   it("node view reports progress and unlock state", () => {
-    const skills = { jab: 100, jab_body: 40 };
+    const skills = { jab: 50, jab_body: 40 };
     const root = skillTreeNodeView("jab", skills)!;
     expect(root.unlocked).toBe(true);
-    expect(root.progress).toBe(100);
+    expect(root.progress).toBe(50);
     expect(root.trainable).toBe(true);
 
     const body = skillTreeNodeView("jab_body", skills)!;
