@@ -26,9 +26,11 @@ export type { FighterAnim } from "./animStates";
 /** Documented leftover: audio cues use silent placeholders until assets land. */
 export const AUDIO_PATHS = {
   punch: "/audio/punch.mp3",
+  /** Stronger impact (cross / hook / uppercut, counters, heavy damage). */
+  punchf: "/audio/punchf.mp3",
   block: "/audio/block.mp3",
-  bell: "/audio/bell.mp3",
-  crowd: "/audio/crowd.mp3",
+  /** Round bell — `public/audio/bell.wav` (friendlyjoe / Freesound). */
+  bell: "/audio/bell.wav",
 } as const;
 
 export const AUDIO_POOL_SIZE = 8;

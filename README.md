@@ -89,11 +89,13 @@ Per package: `pnpm test:sim-core`, `pnpm test:web`, `pnpm test:balance`, `pnpm t
 
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests and pushes targeting `developer` or `main` (old runs of the same PR are cancelled):
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests targeting `developer` or `main` (in-progress runs for the same PR are cancelled). Push-triggered CI is off for now to stay inside the free Actions minutes quota; use **Actions → CI → Run workflow** with `full` if you need a manual Node 26 + 10k balance run.
 
 - `check` (Node 22): `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm build` (includes `@boxing-manager/functions`).
-- `test-node-26`: `pnpm test` on Node 26 (catches Node 25+ differences such as the `localStorage` global).
-- `balance` (Node 22): the balance gate (`pnpm test:balance`: no style above 60% winrate, deterministic hash) plus `pnpm balance`, which uploads the CSV report as an artifact.
+- `test-node-26`: `pnpm test` on Node 26 — only on PRs into `main` (or manual `full` dispatch). Catches Node 25+ differences such as the `localStorage` global.
+- `balance` (Node 22): always runs the balance gate (`pnpm test:balance`: no style above 60% winrate, deterministic hash). The 10k `pnpm balance` CSV artifact runs only on PRs into `main` (or manual `full` dispatch).
+
+**Branch protection:** if merges into `developer` wait forever on “Tests (Node 26)”, remove that check from required status checks until the monthly Actions quota resets (or until Node 26 runs again on every PR).
 
 Run the same checks locally before opening a PR: `pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build`.
 

@@ -1,6 +1,6 @@
 /**
- * Audio preference stubs (Configuración).
- * Persist enable/disable for music and SFX; no audio wiring yet.
+ * Audio preferences (Configuración).
+ * Persist enable/disable for music and SFX; SFX playback is in `sfx.ts`.
  */
 
 const MUSIC_KEY = "bm.musicEnabled";

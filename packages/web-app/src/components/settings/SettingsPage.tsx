@@ -218,6 +218,31 @@ export function SettingsPage() {
         </Link>
       </div>
 
+      <div
+        className="mt-4 border-t border-white/10 pt-4"
+        data-testid="settings-credits"
+      >
+        <h2 className="font-display text-lg text-white">Agradecimientos</h2>
+        <p className="mt-1 text-sm text-[var(--color-muted)]">
+          Sonidos y recursos de terceros usados en el juego.
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-white/90">
+          <li>
+            Campana de pelea:{" "}
+            <a
+              href="https://freesound.org/people/friendlyjoe/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-brand-light underline"
+              data-testid="settings-credits-friendlyjoe"
+            >
+              friendlyjoe
+            </a>{" "}
+            (Freesound)
+          </li>
+        </ul>
+      </div>
+
       <div className="mt-4 border-t border-white/10 pt-4">
         <Button
           variant="danger"

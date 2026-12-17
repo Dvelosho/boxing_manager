@@ -117,6 +117,17 @@ describe("Configuración", () => {
     );
   });
 
+  it("muestra agradecimientos con crédito a friendlyjoe", () => {
+    renderSettings();
+    expect(screen.getByRole("heading", { name: "Agradecimientos" })).toBeInTheDocument();
+    const link = screen.getByTestId("settings-credits-friendlyjoe");
+    expect(link).toHaveAttribute(
+      "href",
+      "https://freesound.org/people/friendlyjoe/",
+    );
+    expect(link).toHaveTextContent("friendlyjoe");
+  });
+
   it("Cerrar sesión llama logout", async () => {
     const user = userEvent.setup();
     renderSettings();
