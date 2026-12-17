@@ -1,17 +1,24 @@
 name: CI
 
+# Quota note (until Actions minutes reset): run only on PRs.
+# Push CI after merge used to double every green PR; restore push triggers
+# after the monthly quota resets if you want post-merge verification again.
 on:
   pull_request:
     branches: [developer, main]
-  push:
-    branches: [developer, main]
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Also run Node 26 + full 10k balance report"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -32,8 +39,13 @@ jobs:
       - name: Firestore rules (emulator)
         run: pnpm test:rules
 
+  # Node 26 catches Node 25+ quirks (e.g. localStorage global). Until Actions
+  # minutes reset, skip it on feature PRs → developer; keep it on releases to main.
   test-node-26:
     name: Tests (Node 26)
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.full == true
+      || github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -61,10 +73,19 @@ jobs:
       - name: Balance gate (60% winrate cap + determinism)
         run: pnpm test:balance
       - name: Build sim-core (the harness CLI imports its dist)
+        if: >-
+          github.event_name == 'workflow_dispatch' && inputs.full == true
+          || github.event_name == 'pull_request' && github.base_ref == 'main'
         run: pnpm --filter @boxing-manager/sim-core build
       - name: Balance report (10 000 seeded fights)
+        if: >-
+          github.event_name == 'workflow_dispatch' && inputs.full == true
+          || github.event_name == 'pull_request' && github.base_ref == 'main'
         run: pnpm balance
       - uses: actions/upload-artifact@v4
+        if: >-
+          github.event_name == 'workflow_dispatch' && inputs.full == true
+          || github.event_name == 'pull_request' && github.base_ref == 'main'
         with:
           name: balance-report
           path: tools/balance-harness/output/balance-report.csv
