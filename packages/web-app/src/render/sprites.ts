@@ -27,7 +27,8 @@ export type { FighterAnim } from "./animStates";
 export const AUDIO_PATHS = {
   punch: "/audio/punch.mp3",
   block: "/audio/block.mp3",
-  bell: "/audio/bell.mp3",
+  /** Round bell — drop `public/audio/bell.wav` (e.g. friendlyjoe / Freesound). */
+  bell: "/audio/bell.wav",
   crowd: "/audio/crowd.mp3",
 } as const;
 
