@@ -552,7 +552,7 @@
     "y": 0.92
    }
   },
-  "block_00.png": {
+  "dodge_slip_l_00.png": {
    "frame": {
     "x": 1792,
     "y": 512,
@@ -576,10 +576,226 @@
     "y": 0.92
    }
   },
-  "block_01.png": {
+  "dodge_slip_l_01.png": {
    "frame": {
     "x": 0,
     "y": 768,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.92
+   }
+  },
+  "dodge_slip_l_02.png": {
+   "frame": {
+    "x": 256,
+    "y": 768,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.92
+   }
+  },
+  "dodge_slip_r_00.png": {
+   "frame": {
+    "x": 512,
+    "y": 768,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.92
+   }
+  },
+  "dodge_slip_r_01.png": {
+   "frame": {
+    "x": 768,
+    "y": 768,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.92
+   }
+  },
+  "dodge_slip_r_02.png": {
+   "frame": {
+    "x": 1024,
+    "y": 768,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.92
+   }
+  },
+  "dodge_pull_00.png": {
+   "frame": {
+    "x": 1280,
+    "y": 768,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.92
+   }
+  },
+  "dodge_pull_01.png": {
+   "frame": {
+    "x": 1536,
+    "y": 768,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.92
+   }
+  },
+  "dodge_pull_02.png": {
+   "frame": {
+    "x": 1792,
+    "y": 768,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.92
+   }
+  },
+  "block_00.png": {
+   "frame": {
+    "x": 0,
+    "y": 1024,
+    "w": 256,
+    "h": 256
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 256
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 256
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.92
+   }
+  },
+  "block_01.png": {
+   "frame": {
+    "x": 256,
+    "y": 1024,
     "w": 256,
     "h": 256
    },
@@ -602,8 +818,8 @@
   },
   "stagger_00.png": {
    "frame": {
-    "x": 256,
-    "y": 768,
+    "x": 512,
+    "y": 1024,
     "w": 256,
     "h": 256
    },
@@ -626,8 +842,8 @@
   },
   "stagger_01.png": {
    "frame": {
-    "x": 512,
-    "y": 768,
+    "x": 768,
+    "y": 1024,
     "w": 256,
     "h": 256
    },
@@ -650,8 +866,8 @@
   },
   "stagger_02.png": {
    "frame": {
-    "x": 768,
-    "y": 768,
+    "x": 1024,
+    "y": 1024,
     "w": 256,
     "h": 256
    },
@@ -674,8 +890,8 @@
   },
   "wobble_00.png": {
    "frame": {
-    "x": 1024,
-    "y": 768,
+    "x": 1280,
+    "y": 1024,
     "w": 256,
     "h": 256
    },
@@ -698,8 +914,8 @@
   },
   "wobble_01.png": {
    "frame": {
-    "x": 1280,
-    "y": 768,
+    "x": 1536,
+    "y": 1024,
     "w": 256,
     "h": 256
    },
@@ -722,8 +938,8 @@
   },
   "wobble_02.png": {
    "frame": {
-    "x": 1536,
-    "y": 768,
+    "x": 1792,
+    "y": 1024,
     "w": 256,
     "h": 256
    },
@@ -746,8 +962,8 @@
   },
   "wobble_03.png": {
    "frame": {
-    "x": 1792,
-    "y": 768,
+    "x": 0,
+    "y": 1280,
     "w": 256,
     "h": 256
    },
@@ -770,8 +986,8 @@
   },
   "kd_00.png": {
    "frame": {
-    "x": 0,
-    "y": 1024,
+    "x": 256,
+    "y": 1280,
     "w": 256,
     "h": 256
    },
@@ -794,8 +1010,8 @@
   },
   "kd_01.png": {
    "frame": {
-    "x": 256,
-    "y": 1024,
+    "x": 512,
+    "y": 1280,
     "w": 256,
     "h": 256
    },
@@ -818,8 +1034,8 @@
   },
   "kd_02.png": {
    "frame": {
-    "x": 512,
-    "y": 1024,
+    "x": 768,
+    "y": 1280,
     "w": 256,
     "h": 256
    },
@@ -842,8 +1058,8 @@
   },
   "kd_03.png": {
    "frame": {
-    "x": 768,
-    "y": 1024,
+    "x": 1024,
+    "y": 1280,
     "w": 256,
     "h": 256
    },
@@ -866,8 +1082,8 @@
   },
   "getup_00.png": {
    "frame": {
-    "x": 1024,
-    "y": 1024,
+    "x": 1280,
+    "y": 1280,
     "w": 256,
     "h": 256
    },
@@ -890,8 +1106,8 @@
   },
   "getup_01.png": {
    "frame": {
-    "x": 1280,
-    "y": 1024,
+    "x": 1536,
+    "y": 1280,
     "w": 256,
     "h": 256
    },
@@ -914,8 +1130,8 @@
   },
   "getup_02.png": {
    "frame": {
-    "x": 1536,
-    "y": 1024,
+    "x": 1792,
+    "y": 1280,
     "w": 256,
     "h": 256
    },
@@ -938,8 +1154,8 @@
   },
   "getup_03.png": {
    "frame": {
-    "x": 1792,
-    "y": 1024,
+    "x": 0,
+    "y": 1536,
     "w": 256,
     "h": 256
    },
@@ -962,8 +1178,8 @@
   },
   "getup_04.png": {
    "frame": {
-    "x": 0,
-    "y": 1280,
+    "x": 256,
+    "y": 1536,
     "w": 256,
     "h": 256
    },
@@ -986,8 +1202,8 @@
   },
   "ko_00.png": {
    "frame": {
-    "x": 256,
-    "y": 1280,
+    "x": 512,
+    "y": 1536,
     "w": 256,
     "h": 256
    },
@@ -1010,8 +1226,8 @@
   },
   "ko_01.png": {
    "frame": {
-    "x": 512,
-    "y": 1280,
+    "x": 768,
+    "y": 1536,
     "w": 256,
     "h": 256
    },
@@ -1034,8 +1250,8 @@
   },
   "ko_02.png": {
    "frame": {
-    "x": 768,
-    "y": 1280,
+    "x": 1024,
+    "y": 1536,
     "w": 256,
     "h": 256
    },
@@ -1058,8 +1274,8 @@
   },
   "ko_03.png": {
    "frame": {
-    "x": 1024,
-    "y": 1280,
+    "x": 1280,
+    "y": 1536,
     "w": 256,
     "h": 256
    },
@@ -1082,8 +1298,8 @@
   },
   "ko_04.png": {
    "frame": {
-    "x": 1280,
-    "y": 1280,
+    "x": 1536,
+    "y": 1536,
     "w": 256,
     "h": 256
    },
@@ -1106,8 +1322,8 @@
   },
   "victory_00.png": {
    "frame": {
-    "x": 1536,
-    "y": 1280,
+    "x": 1792,
+    "y": 1536,
     "w": 256,
     "h": 256
    },
@@ -1130,8 +1346,8 @@
   },
   "victory_01.png": {
    "frame": {
-    "x": 1792,
-    "y": 1280,
+    "x": 0,
+    "y": 1792,
     "w": 256,
     "h": 256
    },
@@ -1154,8 +1370,8 @@
   },
   "victory_02.png": {
    "frame": {
-    "x": 0,
-    "y": 1536,
+    "x": 256,
+    "y": 1792,
     "w": 256,
     "h": 256
    },
@@ -1178,8 +1394,8 @@
   },
   "victory_03.png": {
    "frame": {
-    "x": 256,
-    "y": 1536,
+    "x": 512,
+    "y": 1792,
     "w": 256,
     "h": 256
    },
@@ -1202,8 +1418,8 @@
   },
   "down_loop_00.png": {
    "frame": {
-    "x": 512,
-    "y": 1536,
+    "x": 768,
+    "y": 1792,
     "w": 256,
     "h": 256
    },
@@ -1226,8 +1442,8 @@
   },
   "down_loop_01.png": {
    "frame": {
-    "x": 768,
-    "y": 1536,
+    "x": 1024,
+    "y": 1792,
     "w": 256,
     "h": 256
    },
@@ -1250,8 +1466,8 @@
   },
   "hit_body_00.png": {
    "frame": {
-    "x": 1024,
-    "y": 1536,
+    "x": 1280,
+    "y": 1792,
     "w": 256,
     "h": 256
    },
@@ -1274,32 +1490,8 @@
   },
   "hit_body_01.png": {
    "frame": {
-    "x": 1280,
-    "y": 1536,
-    "w": 256,
-    "h": 256
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 256,
-    "h": 256
-   },
-   "sourceSize": {
-    "w": 256,
-    "h": 256
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.92
-   }
-  },
-  "walk_00.png": {
-   "frame": {
     "x": 1536,
-    "y": 1536,
+    "y": 1792,
     "w": 256,
     "h": 256
    },
@@ -1320,105 +1512,9 @@
     "y": 0.92
    }
   },
-  "walk_01.png": {
+  "hit_body_02.png": {
    "frame": {
     "x": 1792,
-    "y": 1536,
-    "w": 256,
-    "h": 256
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 256,
-    "h": 256
-   },
-   "sourceSize": {
-    "w": 256,
-    "h": 256
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.92
-   }
-  },
-  "clinch_00.png": {
-   "frame": {
-    "x": 0,
-    "y": 1792,
-    "w": 256,
-    "h": 256
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 256,
-    "h": 256
-   },
-   "sourceSize": {
-    "w": 256,
-    "h": 256
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.92
-   }
-  },
-  "clinch_01.png": {
-   "frame": {
-    "x": 256,
-    "y": 1792,
-    "w": 256,
-    "h": 256
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 256,
-    "h": 256
-   },
-   "sourceSize": {
-    "w": 256,
-    "h": 256
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.92
-   }
-  },
-  "defeat_00.png": {
-   "frame": {
-    "x": 512,
-    "y": 1792,
-    "w": 256,
-    "h": 256
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 256,
-    "h": 256
-   },
-   "sourceSize": {
-    "w": 256,
-    "h": 256
-   },
-   "anchor": {
-    "x": 0.5,
-    "y": 0.92
-   }
-  },
-  "defeat_01.png": {
-   "frame": {
-    "x": 768,
     "y": 1792,
     "w": 256,
     "h": 256
@@ -1477,6 +1573,21 @@
    "dodge_01.png",
    "dodge_02.png"
   ],
+  "dodge_slip_l": [
+   "dodge_slip_l_00.png",
+   "dodge_slip_l_01.png",
+   "dodge_slip_l_02.png"
+  ],
+  "dodge_slip_r": [
+   "dodge_slip_r_00.png",
+   "dodge_slip_r_01.png",
+   "dodge_slip_r_02.png"
+  ],
+  "dodge_pull": [
+   "dodge_pull_00.png",
+   "dodge_pull_01.png",
+   "dodge_pull_02.png"
+  ],
   "block": [
    "block_00.png",
    "block_01.png"
@@ -1524,19 +1635,8 @@
   ],
   "hit_body": [
    "hit_body_00.png",
-   "hit_body_01.png"
-  ],
-  "walk": [
-   "walk_00.png",
-   "walk_01.png"
-  ],
-  "clinch": [
-   "clinch_00.png",
-   "clinch_01.png"
-  ],
-  "defeat": [
-   "defeat_00.png",
-   "defeat_01.png"
+   "hit_body_01.png",
+   "hit_body_02.png"
   ]
  },
  "meta": {

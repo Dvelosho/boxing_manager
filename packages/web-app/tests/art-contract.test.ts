@@ -43,9 +43,22 @@ describe("contrato del arte de combate", () => {
       for (const anim of FIGHTER_ANIMS.filter((a) => ANIM_STATES[a].required)) {
         expect(anims[anim]?.length, `${layer.name}:${anim}`).toBeGreaterThan(0);
       }
-      // Left out on purpose so the fallback path runs with the placeholders.
+      // Optional fight set that fits the 64-frame atlas budget (JUE-198).
+      for (const anim of [
+        "down_loop",
+        "hit_body",
+        "dodge_slip_l",
+        "dodge_slip_r",
+        "dodge_pull",
+      ] as const) {
+        expect(anims[anim]?.length, `${layer.name}:${anim}`).toBeGreaterThan(0);
+      }
+      // Left out on purpose (fallback + atlas budget): artist can add later.
       expect(anims.guard_up).toBeUndefined();
       expect(anims.breathe).toBeUndefined();
+      expect(anims.walk).toBeUndefined();
+      expect(anims.clinch).toBeUndefined();
+      expect(anims.defeat).toBeUndefined();
       for (const f of Object.values(atlas.frames)) expect([f.frame.w, f.frame.h]).toEqual([256, 256]);
     }
   });

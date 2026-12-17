@@ -8,6 +8,15 @@ del boxeador. Si falta una capa o un estado, el juego cae al rig procedural.
 
 Contrato completo: `docs/necesidades-de-arte.md` (secciones 3.3 y 3.6).
 
+## Decisiones de producto (JUE-198)
+
+| Tema | Decisión |
+|---|---|
+| Alcance | Solo **pelea** (entrenar/cuerda después). |
+| Personaje | **Uno solo** (misma silueta para A y B). |
+| Color | Solo cambia el **tinte** (guantes/pantalón = esquina azul/roja; piel igual). |
+| Entrega | Placeholders + cableado **ahora**; sheets pixel reales **después**. |
+
 ## Boxeador
 
 | Regla | Valor |
@@ -16,7 +25,7 @@ Contrato completo: `docs/necesidades-de-arte.md` (secciones 3.3 y 3.6).
 | Fotograma | **256×256 px**, todos iguales, fondo transparente, sin sombra ni texto. |
 | Pivote | **Centro de los pies**: x = 50 %, y = 92 % del fotograma. De pie, el boxeador mide ~200 px. |
 | Ritmo | 12 fps. Un estado puede tener **1 fotograma (pose fija)** o varios (spritesheet); el código lee la cantidad del atlas. |
-| Capas | Un atlas por capa, mismos fotogramas y posiciones. Las capas con tinte van en **grises claros** (el tinte multiplica). |
+| Capas | Un atlas por capa, mismos fotogramas y posiciones. Las capas con tinte van en **grises claros** (el tinte multiplica). Un personaje base; A/B solo cambian color. |
 
 Atlas: `boxer-media-<capa>.png` + `boxer-media-<capa>.json` (formato «JSON Hash»
 de TexturePacker, Free Texture Packer o Aseprite) con fotogramas
@@ -40,12 +49,18 @@ Obligatorios (etapa 1, al menos 1 pose cada uno): `idle` (guardia), `jab`,
 (golpeado), `wobble` (tambaleo, tras levantarse o al recibir un contragolpe),
 `kd` (caído: termina acostado), `getup` (levantarse), `ko`, `victory`.
 
-Opcionales: `down_loop` (en la lona durante la cuenta), `hit_body`, `walk`,
-`guard_up`, `clinch`, `breathe`, `defeat`, y variantes de esquiva del rig cómic
-`dodge_slip_l`, `dodge_slip_r`, `dodge_pull` (si faltan → `dodge`). Si faltan
-otros, se usa el fallback del contrato (`down_loop` → último fotograma de `kd`,
-`wobble` → `stagger`, `guard_up` → `block`, el resto → `idle`). Los placeholders
-omiten `guard_up` y `breathe` a propósito para probar ese respaldo.
+Opcionales en placeholders (JUE-198): `down_loop`, `hit_body`, `dodge_slip_l`,
+`dodge_slip_r`, `dodge_pull`. Fuera del atlas de 64 frames (usan fallback):
+`walk`, `guard_up`, `clinch`, `breathe`, `defeat`. Si faltan estados, se usa el
+fallback del contrato (`down_loop` → último fotograma de `kd`, `wobble` →
+`stagger`, `guard_up` → `block`, el resto → `idle`).
+
+### Cómo meter el arte pixel final
+
+1. Reemplazá los PNG/JSON de cada capa (mismos nombres de frame `<estado>_NN`).
+2. Capas tintables en **grises claros**; `contorno-detalles` a color final.
+3. En `fighters.json` poné `"placeholder": false`.
+4. Regenerá solo si querés volver a formas: `pnpm --filter @boxing-manager/web-app art:placeholders`.
 
 ## Ring (`ring/`)
 
