@@ -37,6 +37,7 @@ import {
 } from "./comicFx";
 import { CORNER_PALETTE, FIGHTER_CORNER } from "../config/corners";
 import { DEFAULT_FIGHTER_IDS, opponentOf, sideOfFighter, type Side } from "../utils/corners";
+import { playSfx } from "../utils/sfx";
 
 type FighterVisual = {
   name: string;
@@ -213,9 +214,18 @@ export function PixiRenderer({
           });
         }
       }
+      const heavy =
+        cues.counter ||
+        intensity >= 1 ||
+        punch === "cross" ||
+        punch === "hook" ||
+        punch === "uppercut";
+      playSfx(heavy ? "punchf" : "punch");
     } else {
       s.shake = Math.max(s.shake, cues.shake);
+      if (event.type === "punch_blocked") playSfx("block");
     }
+    if (event.type === "round_start") playSfx("bell", 0.75);
     if (cues.shake >= 1) s.crowd = 1;
 
     if (event.type === "KO" || event.type === "TKO") {
