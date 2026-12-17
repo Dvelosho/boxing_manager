@@ -186,7 +186,11 @@ const shiftAll = (pose, dx, dy) =>
   mapPose(pose, (p, j) => (j.startsWith("ft") ? p : j.startsWith("kn") ? add(p, dx / 2, dy / 2) : add(p, dx, dy)));
 const set = (pose, parts) => ({ ...pose, ...parts });
 
-/** Frame counts mirror ANIM_STATES; guard_up and breathe are left out on purpose (fallback demo). */
+/**
+ * Full fight set for JUE-198: all required ANIM_STATES + optional that fit
+ * one 2048² atlas (8×8 × 256). Omitted on purpose (fallback): walk, clinch,
+ * guard_up, breathe, defeat — artist can add later; atlas budget is 64 frames.
+ */
 const STATES = {
   idle: [4, (f, n) => shiftAll(STAND, 0, -3 * Math.sin((2 * Math.PI * f) / n))],
   jab: [3, (f) => {
@@ -214,6 +218,21 @@ const STATES = {
     const p = shiftAll(STAND, -16 * e, 14 * e);
     return set(p, { head: add(p.head, -4 * e, 0) });
   }],
+  dodge_slip_l: [3, (f) => {
+    const e = [0.5, 1, 0.5][f];
+    const p = shiftUpper(STAND, -18 * e, 4 * e);
+    return set(p, { head: add(p.head, -10 * e, 2 * e) });
+  }],
+  dodge_slip_r: [3, (f) => {
+    const e = [0.5, 1, 0.5][f];
+    const p = shiftUpper(STAND, 10 * e, 4 * e);
+    return set(p, { head: add(p.head, 8 * e, 2 * e) });
+  }],
+  dodge_pull: [3, (f) => {
+    const e = [0.4, 1, 0.5][f];
+    const p = shiftAll(STAND, -12 * e, -2 * e);
+    return set(p, { head: add(p.head, -6 * e, -4 * e), wrL: add(p.wrL, -8 * e, 0), wrR: add(p.wrR, -8 * e, 0) });
+  }],
   block: [2, (f) => shiftUpper(set(STAND, {
     wrL: [160, 66], wrR: [152, 74], elL: [158, 108], elR: [146, 112], head: [138, 66],
   }), f === 1 ? -3 : 0, 0)],
@@ -234,21 +253,10 @@ const STATES = {
     wrL: [158, 20], elL: [156, 60], wrR: [126, 24], elR: [122, 62],
   }), 0, -4 * Math.abs(Math.sin((2 * Math.PI * f) / n)))],
   down_loop: [2, (f) => (f === 0 ? LYING : set(LYING, { head: add(LYING.head, 2, -8), neck: add(LYING.neck, 0, -5), wrL: [104, 222] }))],
-  hit_body: [2, (f) => {
-    const e = [1, 0.5][f];
+  hit_body: [3, (f) => {
+    const e = [1, 0.7, 0.35][f];
     const p = shiftUpper(STAND, 8 * e, 10 * e);
     return set(p, { head: add(p.head, 4 * e, 6 * e), wrL: [150, 138], wrR: [140, 142], elL: [150, 128], elR: [134, 136] });
-  }],
-  walk: [2, (f) => set(shiftAll(STAND, 0, f === 0 ? -2 : 0), f === 0
-    ? { ftL: [170, 233], knL: [162, 198], ftR: [94, 233] }
-    : { ftL: [150, 233], knL: [146, 196], ftR: [112, 233], knR: [116, 198] })],
-  clinch: [2, (f) => shiftUpper(set(STAND, {
-    wrL: [214, 112], wrR: [206, 104], elL: [190, 112], elR: [178, 108],
-  }), 14 + f * 2, 6)],
-  defeat: [2, (f) => {
-    const e = [0.6, 1][f];
-    const p = shiftUpper(STAND, 0, 8 * e);
-    return set(p, { head: add(p.head, 8 * e, 10 * e), wrL: [146, 150], wrR: [134, 152], elL: [150, 128], elR: [130, 130] });
   }],
 };
 
