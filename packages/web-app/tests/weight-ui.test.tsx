@@ -85,6 +85,7 @@ function renderAt(path: string) {
             element={<SocialCategoryPage events />}
           />
           <Route path="/evento/nuevo" element={<Navigate to={EVENTS_PATH} replace />} />
+          <Route path="/evento/:id" element={<div data-testid="event-hub-page" />} />
           <Route path="/evento/:id/prep" element={<div data-testid="prep-page" />} />
           <Route path="/evento/:id/pesaje" element={<EventWeighInPage />} />
           <Route path="/evento/:id/pelea" element={<EventFightPage />} />
@@ -176,15 +177,15 @@ describe("pelear solo vía Eventos", () => {
     expect(screen.queryByTestId("match-player")).not.toBeInTheDocument();
   });
 
-  it("inscribirse en un evento crea la pelea y va a preparación", async () => {
+  it("inscribirse en un evento crea la pelea y abre la ficha", async () => {
     const user = userEvent.setup();
     const b = addBoxer();
     renderAt(EVENTS_PATH);
     await user.click(screen.getByTestId("event-enroll-ranking_peso"));
     const ev = store().events.find((e) => e.boxerId === b.id);
     expect(ev).toBeDefined();
-    expect(screen.getByTestId("prep-page")).toBeInTheDocument();
-    expect(screen.getByTestId("location")).toHaveTextContent(`/evento/${ev!.id}/prep`);
+    expect(screen.getByTestId("event-hub-page")).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent(`/evento/${ev!.id}`);
   });
 
   it("desde Boxeadores, Eventos lleva a Social por categoría", async () => {

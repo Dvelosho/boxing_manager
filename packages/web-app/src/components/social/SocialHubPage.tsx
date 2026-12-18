@@ -186,6 +186,15 @@ export function SocialHubPage() {
         </div>
       )}
 
+      <Link
+        to="/eventos/mios"
+        className="touch-target flex items-center justify-between rounded-md border border-brand/40 bg-brand/10 px-3 py-3 text-sm font-semibold"
+        data-testid="social-my-events"
+      >
+        <span>Mis eventos</span>
+        <span className="text-xs font-normal text-brand-light">Ver →</span>
+      </Link>
+
       <div data-testid="social-weight-classes">
         <h2 className="font-display text-lg">Categorías de peso</h2>
         <p className="mt-1 text-xs text-[var(--color-muted)]">

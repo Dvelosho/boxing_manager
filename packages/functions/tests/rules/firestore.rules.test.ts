@@ -13,8 +13,11 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import {
+  addDoc,
+  collection,
   doc,
   getDoc,
+  serverTimestamp,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -193,6 +196,41 @@ describe("firestore.rules foundation", () => {
         cash: 1,
         status: "pending",
       }),
+    );
+  });
+
+  it("eventLobbies: signed-in fighters can post short chat", async () => {
+    const user = testEnv.authenticatedContext("uid-a");
+    const other = testEnv.authenticatedContext("uid-b");
+    const anon = testEnv.unauthenticatedContext();
+    const db = user.firestore();
+
+    await assertSucceeds(
+      addDoc(collection(db, "eventLobbies/lobby-1/messages"), {
+        uid: "uid-a",
+        name: "Ana",
+        text: "Listo",
+        createdAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      addDoc(collection(other.firestore(), "eventLobbies/lobby-1/messages"), {
+        uid: "uid-a",
+        name: "Ana",
+        text: "spoof",
+        createdAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      addDoc(collection(db, "eventLobbies/lobby-1/messages"), {
+        uid: "uid-a",
+        name: "Ana",
+        text: "x".repeat(201),
+        createdAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(
+      getDoc(doc(anon.firestore(), "eventLobbies/lobby-1")),
     );
   });
 });

@@ -173,6 +173,8 @@ describe("páginas de prep y pelea con la simulación real", () => {
       <MemoryRouter initialEntries={[`/evento/${event.id}/prep`]}>
         <Routes>
           <Route path="/evento/:id/prep" element={<EventPrepPage />} />
+          <Route path="/evento/:id" element={<p>ficha</p>} />
+          <Route path="/evento/:id/lobby" element={<p>lobby</p>} />
           <Route path="/evento/:id/pelea" element={<p>pelea</p>} />
         </Routes>
       </MemoryRouter>,
@@ -180,9 +182,9 @@ describe("páginas de prep y pelea con la simulación real", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Confirmar pelea" }));
     const saved = state().getEvent(event.id)!;
     expect(saved.status).toBe("fight");
-    expect(Object.keys(saved.preparation!.plansByRound)).toEqual(["1", "2", "3"]);
     expect(saved.preparation!.playerStyle).toBe("estilista");
-    expect(screen.getByText("pelea")).toBeInTheDocument();
+    expect(Object.keys(saved.preparation!.plansByRound)).toEqual(["1", "2", "3"]);
+    expect(screen.getByText("lobby")).toBeInTheDocument();
   });
 
   it("prep de pelea futura agenda el plan y no entra al combate", async () => {
@@ -200,6 +202,7 @@ describe("páginas de prep y pelea con la simulación real", () => {
       <MemoryRouter initialEntries={[`/evento/${event.id}/prep`]}>
         <Routes>
           <Route path="/" element={<p>inicio</p>} />
+          <Route path="/evento/:id" element={<p>ficha</p>} />
           <Route path="/evento/:id/prep" element={<EventPrepPage />} />
           <Route path="/evento/:id/pelea" element={<p>pelea</p>} />
         </Routes>
@@ -210,7 +213,7 @@ describe("páginas de prep y pelea con la simulación real", () => {
     const saved = state().getEvent(event.id)!;
     expect(saved.status).toBe("prep");
     expect(saved.preparation?.playerStyle).toBe("estilista");
-    expect(screen.getByText("inicio")).toBeInTheDocument();
+    expect(screen.getByText("ficha")).toBeInTheDocument();
     expect(screen.queryByText("pelea")).not.toBeInTheDocument();
     expect(state().gameDate).toBe(START);
   });

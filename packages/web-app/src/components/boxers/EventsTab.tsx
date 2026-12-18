@@ -197,13 +197,16 @@ export function EventsTab({ boxerId }: Props) {
       return;
     }
     setNotice(res.notice);
-    // Ranking / pelea inmediata → prep. Torneos con inscripción → se queda en la lista.
-    if (res.event && listing.kind === "ranking") {
-      navigate(`/evento/${res.event.id}/prep`);
+    if (res.event) {
+      navigate(`/evento/${res.event.id}`);
       return;
     }
-    if (res.event && !listing.tournament) {
-      navigate(`/evento/${res.event.id}/prep`);
+    if (res.tournamentId) {
+      navigate(
+        res.tournamentId.startsWith("daily-")
+          ? "/eventos/mios"
+          : `/torneo/${res.tournamentId}`,
+      );
     }
   }
 
@@ -413,6 +416,14 @@ export function EventsTab({ boxerId }: Props) {
                   (isDailyEventConfig(config) &&
                     cloudEnrollment?.boxerId === boxerId) ? (
                     enrolled ? (
+                    <>
+                    <Link
+                      to="/eventos/mios"
+                      className="text-center text-xs text-brand-light underline"
+                      data-testid={`event-open-${l.id}`}
+                    >
+                      Ver evento
+                    </Link>
                     <Button
                       variant="secondary"
                       className="text-xs"
@@ -421,6 +432,7 @@ export function EventsTab({ boxerId }: Props) {
                     >
                       Desertar
                     </Button>
+                    </>
                     ) : (
                       <span
                         className="rounded-md border border-white/10 px-2 py-1 text-xs text-[var(--color-muted)]"

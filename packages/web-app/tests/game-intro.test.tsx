@@ -20,7 +20,7 @@ describe("GameIntro", () => {
     expect(screen.getByTestId("game-intro")).toBeInTheDocument();
     expect(screen.getByTestId("game-intro-video")).toHaveAttribute(
       "src",
-      "/video/introduccion.mp4",
+      "/video/Introduccion.mp4",
     );
     await user.click(screen.getByTestId("game-intro-skip"));
     expect(screen.queryByTestId("game-intro")).not.toBeInTheDocument();
