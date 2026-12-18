@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { isTutorialEvent } from "@boxing-manager/sim-core/tutorial";
+import {
+  TUTORIAL_TOURNAMENT_CONFIG_ID,
+  tutorialConfig,
+} from "@boxing-manager/sim-core/tutorial";
 import { getEventConfig } from "@boxing-manager/sim-core/events";
 import { eventTime, formatFightWhen } from "../../data/fightClock";
 import {
@@ -36,10 +39,7 @@ export function MyEventsPage() {
   }, [cloud, syncCloudDailyBand]);
 
   const openEvents = events.filter(
-    (e) =>
-      e.status !== "done" &&
-      e.status !== "withdrawn" &&
-      !isTutorialEvent(tutorial, e.id),
+    (e) => e.status !== "done" && e.status !== "withdrawn",
   );
   const openCups = tournaments.filter(
     (t) =>
@@ -98,7 +98,11 @@ export function MyEventsPage() {
                 className="block rounded-md border border-white/15 bg-white/5 p-3"
                 data-testid={`my-event-cup-${t.id}`}
               >
-                <p className="font-display text-base">{config?.label ?? t.configId}</p>
+                <p className="font-display text-base">
+                  {t.configId === TUTORIAL_TOURNAMENT_CONFIG_ID
+                    ? tutorialConfig.tournamentLabel
+                    : (config?.label ?? t.configId)}
+                </p>
                 <p className="mt-1 text-xs text-[var(--color-muted)]">
                   {t.status === "open" ? "Inscripción abierta" : "En curso"} ·{" "}
                   {t.entrants.length} inscritos

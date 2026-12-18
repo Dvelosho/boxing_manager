@@ -303,8 +303,12 @@ describe("tutorialRouteAllowed", () => {
     expect(tutorialRouteAllowed(fight1, "/patrocinadores")).toBe(false);
     expect(tutorialRouteAllowed(fight1, "/social")).toBe(false);
     expect(tutorialRouteAllowed(fight1, "/social/categoria/welter/eventos")).toBe(
-      false,
+      true,
     );
+    expect(tutorialRouteAllowed(fight1, "/social/categoria/welter")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/eventos/mios")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/torneo/tutorial-novatos")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/torneo/otro")).toBe(false);
     expect(tutorialRouteAllowed(fight1, "/configuracion")).toBe(true);
     expect(tutorialRouteAllowed(fight1, "/aviso-privacidad")).toBe(true);
   });
@@ -323,6 +327,9 @@ describe("tutorialRouteAllowed", () => {
   it("offered permite la pantalla post-creación y el perfil", () => {
     const offered = { ...base, status: "offered" as const, phase: "offered" as const, fightIds: [] };
     expect(tutorialRouteAllowed(offered, "/boxeadores/nuevo?primer=1")).toBe(true);
+    expect(
+      tutorialRouteAllowed(offered, "/social/categoria/welter/eventos"),
+    ).toBe(true);
     expect(tutorialRouteAllowed(offered, "/boxeadores/b1/perfil")).toBe(true);
     expect(tutorialRouteAllowed({ ...base, phase: "fight1" as const }, "/boxeadores/nuevo")).toBe(false);
   });

@@ -137,7 +137,7 @@ export function HomePage() {
           `/evento/${ev.id}/${ev.weightLimit && !ev.weighIn ? "pesaje" : "pelea"}`,
         );
       } else {
-        navigate(`/evento/${ev.id}/prep`);
+        navigate(`/evento/${ev.id}`);
       }
       return;
     }
@@ -247,11 +247,11 @@ export function HomePage() {
             <Button
               onClick={() => {
                 const res = acknowledgeTutorialIntro();
-                if (res.ok) navigate(`/evento/${res.eventId}/prep`);
+                if (res.ok) navigate(`/evento/${res.eventId}`);
               }}
               data-testid="tutorial-intro-continue"
             >
-              Preparar pelea 1
+              Ver evento
             </Button>
             <Button
               variant="secondary"
@@ -290,7 +290,7 @@ export function HomePage() {
         (tutorial.phase === "fight1" || tutorial.phase === "fight2") &&
         tutorial.fightIds[tutorial.phase === "fight1" ? 0 : 1] && (
           <Link
-            to={`/evento/${tutorial.fightIds[tutorial.phase === "fight1" ? 0 : 1]}/prep`}
+            to={`/evento/${tutorial.fightIds[tutorial.phase === "fight1" ? 0 : 1]}`}
             className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
             data-testid="home-tutorial-fight"
           >

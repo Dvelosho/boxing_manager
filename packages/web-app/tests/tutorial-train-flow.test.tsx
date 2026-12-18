@@ -67,8 +67,8 @@ function renderTraining(path: string) {
       <Routes>
         <Route path="/entrenamiento" element={<TrainingPage />} />
         <Route
-          path="/evento/:id/prep"
-          element={<p data-testid="prep-route">prep</p>}
+          path="/evento/:id"
+          element={<p data-testid="event-hub-route">evento</p>}
         />
       </Routes>
     </MemoryRouter>,
@@ -113,7 +113,7 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     await planEsquivaAndApply();
     expect(await screen.findByTestId("tutorial-day-change")).toBeInTheDocument();
     await userEvent.setup().click(screen.getByTestId("tutorial-day-change-continue"));
-    expect(await screen.findByTestId("prep-route")).toBeInTheDocument();
+    expect(await screen.findByTestId("event-hub-route")).toBeInTheDocument();
     expect(store().tutorial.phase).toBe("fight2");
     expect(store().tutorial.fightIds).toHaveLength(2);
     expect(store().gameDate).toBe(DATE);
@@ -161,7 +161,7 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     );
     expect(await screen.findByTestId("tutorial-day-change")).toBeInTheDocument();
     await userEvent.setup().click(screen.getByTestId("tutorial-day-change-continue"));
-    expect(await screen.findByTestId("prep-route")).toBeInTheDocument();
+    expect(await screen.findByTestId("event-hub-route")).toBeInTheDocument();
     expect(store().tutorial.phase).toBe("fight2");
     expect(store().tutorial.fightIds).toHaveLength(2);
   });
@@ -187,7 +187,7 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     await confirmTraining(user);
     expect(await screen.findByTestId("tutorial-day-change")).toBeInTheDocument();
     await user.click(await screen.findByTestId("tutorial-day-change-continue"));
-    expect(await screen.findByTestId("prep-route")).toBeInTheDocument();
+    expect(await screen.findByTestId("event-hub-route")).toBeInTheDocument();
     expect(store().tutorial.phase).toBe("fight2");
     expect(store().gameDate).toBe(DATE);
     cleanup();

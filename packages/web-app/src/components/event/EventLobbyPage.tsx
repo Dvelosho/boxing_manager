@@ -87,7 +87,7 @@ export function EventLobbyPage() {
 
   if (!event) return <Navigate to={EVENTS_PATH} replace />;
   if (isTutorialEvent(tutorial, event.id)) {
-    return <Navigate to={`/evento/${event.id}/prep`} replace />;
+    return <Navigate to={`/evento/${event.id}`} replace />;
   }
   if (event.status === "done") {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;

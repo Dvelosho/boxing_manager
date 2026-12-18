@@ -12,6 +12,12 @@ import {
   isDailyEventConfig,
 } from "@boxing-manager/sim-core/events";
 import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
+import {
+  TUTORIAL_TOURNAMENT_CONFIG_ID,
+  TUTORIAL_TOURNAMENT_ID,
+  tutorialActive,
+  tutorialConfig,
+} from "@boxing-manager/sim-core/tutorial";
 import { formatMoney } from "../../data/economyLabels";
 import { weightClassLabel } from "../../data/bodyLabels";
 import { pickCircuitRivalId } from "../../data/rivals";
@@ -44,6 +50,9 @@ export function EventsTab({ boxerId }: Props) {
   const gym = useManagerStore((s) => s.gym);
   const events = useManagerStore((s) => s.events);
   const tournaments = useManagerStore((s) => s.tournaments);
+  const tutorial = useManagerStore((s) => s.tutorial);
+  const acceptTutorial = useManagerStore((s) => s.acceptTutorial);
+  const mailbox = useManagerStore((s) => s.mailbox);
   const serverClock = useServerClock();
   const cloudEnrollment = useManagerStore((s) => s.cloudDailyEnrollment);
   const [notice, setNotice] = useState<string | null>(null);
@@ -81,8 +90,30 @@ export function EventsTab({ boxerId }: Props) {
     [roster, rivals],
   );
 
+  const inTutorial =
+    tutorialActive(tutorial) && tutorial.phase !== "done";
+
   const listings = useMemo(() => {
     if (!boxer) return [] as EventListing[];
+    if (inTutorial) {
+      return [
+        {
+          id: TUTORIAL_TOURNAMENT_CONFIG_ID,
+          kind: "tournament",
+          label: tutorialConfig.tournamentLabel,
+          description:
+            "Torneo aislado del tutorial. Una inscripción abre las 3 peleas; no usa el reloj ni el lobby de la carrera.",
+          eventType: "friendly",
+          rounds: tutorialConfig.rounds,
+          eligible: true,
+          locked: false,
+          lockReason: null,
+          specialEventId: TUTORIAL_TOURNAMENT_CONFIG_ID,
+          fixedPrize: tutorialConfig.prizes.fight1,
+          loserPrize: tutorialConfig.prizes.fight3,
+        } satisfies EventListing,
+      ];
+    }
     const raw = listEventsForBoxer(
       {
         id: boxer.id,
@@ -134,7 +165,7 @@ export function EventsTab({ boxerId }: Props) {
       // UI copy (closeHint) explains the rollover; do not hard-lock.
       return withRest;
     });
-  }, [boxer, field, gameDate, tournaments, serverClock.gatesReady]);
+  }, [boxer, field, gameDate, tournaments, serverClock.gatesReady, inTutorial]);
 
   if (!boxer) {
     return (
@@ -163,6 +194,23 @@ export function EventsTab({ boxerId }: Props) {
 
   async function enroll(listing: EventListing) {
     setNotice(null);
+    if (listing.id === TUTORIAL_TOURNAMENT_CONFIG_ID) {
+      const mail = mailbox.items.find(
+        (m) => m.kind === "tutorial" && m.status === "pendiente",
+      );
+      if (!mail) {
+        setNotice("No hay inscripción pendiente del tutorial");
+        return;
+      }
+      const res = acceptTutorial(mail.id);
+      if (!res.ok) {
+        setNotice(res.reason);
+        return;
+      }
+      const fightId = res.fightIds[0];
+      if (fightId) navigate(`/evento/${fightId}`);
+      return;
+    }
     if (listing.locked || !listing.eligible) {
       setNotice(listing.lockReason ?? "No cumples los requisitos");
       return;
@@ -422,12 +470,17 @@ export function EventsTab({ boxerId }: Props) {
                     enrolled ? (
                     <>
                     <Link
-                      to="/eventos/mios"
+                      to={
+                        l.id === TUTORIAL_TOURNAMENT_CONFIG_ID
+                          ? `/torneo/${TUTORIAL_TOURNAMENT_ID}`
+                          : "/eventos/mios"
+                      }
                       className="text-center text-xs text-brand-light underline"
                       data-testid={`event-open-${l.id}`}
                     >
                       Ver evento
                     </Link>
+                    {l.id !== TUTORIAL_TOURNAMENT_CONFIG_ID && (
                     <Button
                       variant="secondary"
                       className="text-xs"
@@ -436,6 +489,7 @@ export function EventsTab({ boxerId }: Props) {
                     >
                       Desertar
                     </Button>
+                    )}
                     </>
                     ) : (
                       <Link

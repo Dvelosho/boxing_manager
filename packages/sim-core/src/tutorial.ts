@@ -465,6 +465,16 @@ export function tutorialBoxerProfilePath(tutorial: TutorialState): string {
     : "/boxeadores";
 }
 
+/** Isolated tutorial cup. Not listed in the career event catalog. */
+export const TUTORIAL_TOURNAMENT_ID = "tutorial-novatos";
+export const TUTORIAL_TOURNAMENT_CONFIG_ID = "tutorial_novatos";
+
+/** Social category events only: `/social/categoria/<peso>/eventos`. */
+export function isTutorialEventsPath(pathname: string): boolean {
+  const path = (pathname.split("?")[0] ?? pathname).replace(/\/+$/, "") || "/";
+  return /^\/social\/categoria\/[^/]+\/eventos$/.test(path);
+}
+
 /**
  * Routes allowed while the tutorial bubble is active: Inicio, Correo, the
  * tutorial boxer's profile and whatever the current step needs (tutorial
@@ -481,6 +491,18 @@ export function tutorialRouteAllowed(
     return true;
   }
   if (path === "/configuracion" || path === "/aviso-privacidad") {
+    return true;
+  }
+  // Eventos de la categoría, Mis eventos y la ficha del torneo tutorial.
+  // El resto de Social sigue cerrado.
+  if (
+    isTutorialEventsPath(path) ||
+    /^\/social\/categoria\/[^/]+$/.test(path) ||
+    path === "/eventos/mios"
+  ) {
+    return true;
+  }
+  if (path === `/torneo/${TUTORIAL_TOURNAMENT_ID}`) {
     return true;
   }
 
