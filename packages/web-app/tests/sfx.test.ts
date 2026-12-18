@@ -69,7 +69,7 @@ describe("música e intro", () => {
     window.localStorage.clear();
   });
 
-  it("baja la música en rutas de pelea", () => {
+  it("detecta rutas de pelea para silenciar la música", () => {
     expect(isFightMusicRoute("/evento/abc/pelea")).toBe(true);
     expect(isFightMusicRoute("/evento/abc/repeticion")).toBe(true);
     expect(isFightMusicRoute("/entrenamiento")).toBe(false);

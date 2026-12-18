@@ -220,10 +220,10 @@ describe("App layout mobile-first", () => {
       "/boxeadores/b1/perfil",
     );
     expect(
-      within(sideNav).queryByRole("link", { name: /Configuración/i }),
-    ).toBeNull();
+      within(sideNav).getByRole("link", { name: /Configuración/i }),
+    ).toHaveAttribute("href", "/configuracion");
     expect(screen.queryByTestId("nav-locked-B")).not.toBeInTheDocument();
-    expect(screen.getByTestId("nav-locked-A")).toBeInTheDocument();
+    expect(screen.queryByTestId("nav-locked-A")).not.toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-S")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-F")).toBeInTheDocument();
@@ -285,7 +285,13 @@ describe("App layout mobile-first", () => {
     renderShell("/");
     expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-E")).toBeInTheDocument();
-    expect(screen.getByTestId("nav-locked-A")).toBeInTheDocument();
+    expect(screen.queryByTestId("nav-locked-A")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("navigation", { name: "Secciones" })).getByRole(
+        "link",
+        { name: /Configuración/i },
+      ),
+    ).toHaveAttribute("href", "/configuracion");
     expect(screen.getByTestId("home-train")).toHaveAttribute("data-locked", "true");
     expect(screen.getByTestId("home-scout")).toHaveAttribute("data-locked", "true");
     expect(screen.getByTestId("home-events")).toHaveAttribute("data-locked", "true");
