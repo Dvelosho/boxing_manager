@@ -63,5 +63,5 @@ pnpm --filter @boxing-manager/web-app build
 ## Leftovers / placeholders
 
 - **Sprites**: `/public/sprites/` placeholders. `PixiRenderer` draws procedural graphics until real sheets land.
-- **Audio**: stub files under `/public/audio/`.
+- **Audio**: clips under `/public/audio/` (punch, punchf, block, evasion, bell, base music). Intro video: `/public/video/introduccion.mp4`.
 - **Manual checks** (CI limited): Lighthouse PWA, 60fps on mid-range Android, offline after first load, touch targets on a 360px device.

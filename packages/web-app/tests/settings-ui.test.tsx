@@ -117,6 +117,16 @@ describe("Configuración", () => {
     );
   });
 
+  it("permite volver a ver la intro", async () => {
+    const user = userEvent.setup();
+    const spy = vi.fn();
+    window.addEventListener("bm-replay-intro", spy);
+    renderSettings();
+    await user.click(screen.getByTestId("settings-replay-intro"));
+    expect(spy).toHaveBeenCalledTimes(1);
+    window.removeEventListener("bm-replay-intro", spy);
+  });
+
   it("muestra agradecimientos con crédito a friendlyjoe", () => {
     renderSettings();
     expect(screen.getByRole("heading", { name: "Agradecimientos" })).toBeInTheDocument();

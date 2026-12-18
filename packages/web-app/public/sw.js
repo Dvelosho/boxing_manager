@@ -2,7 +2,7 @@
  * Cache-first for static assets; network-first for navigations.
  * Workbox-style strategy without requiring a build plugin in v1.
  *
- * The build replaces __BM_CACHE_VERSION__ with a hash of /sprites, /audio, /icons and
+ * The build replaces __BM_CACHE_VERSION__ with a hash of /sprites, /audio, /video, /icons and
  * the bundle (build/assetsVersion.ts). New art → new cache name → the old
  * caches are deleted on activate, so replaced files are fetched again.
  */
@@ -48,13 +48,22 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   const isNav = request.mode === "navigate";
+  // Media elements send Range requests; caching a 206 breaks later playback.
+  if (request.headers.has("range")) {
+    event.respondWith(fetch(request));
+    return;
+  }
   const isStatic =
     url.pathname.startsWith("/assets/") ||
     url.pathname.startsWith("/sprites/") ||
     url.pathname.startsWith("/audio/") ||
+    url.pathname.startsWith("/video/") ||
     url.pathname.endsWith(".js") ||
     url.pathname.endsWith(".css") ||
     url.pathname.endsWith(".png") ||
+    url.pathname.endsWith(".mp3") ||
+    url.pathname.endsWith(".wav") ||
+    url.pathname.endsWith(".mp4") ||
     url.pathname.endsWith(".woff2");
 
   if (isStatic) {

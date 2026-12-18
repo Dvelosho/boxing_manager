@@ -33,6 +33,9 @@ export function isMusicEnabled(): boolean {
 
 export function setMusicEnabled(enabled: boolean): void {
   writeFlag(MUSIC_KEY, enabled);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("bm-audio-prefs"));
+  }
 }
 
 /** Whether sound effects should play when tracks are wired. Default on. */
@@ -42,4 +45,7 @@ export function isSoundsEnabled(): boolean {
 
 export function setSoundsEnabled(enabled: boolean): void {
   writeFlag(SOUNDS_KEY, enabled);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("bm-audio-prefs"));
+  }
 }

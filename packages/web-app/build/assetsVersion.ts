@@ -1,7 +1,7 @@
 /**
  * Versions the static art for the service worker: public/sw.js serves
- * /sprites and /audio cache-first, so its cache name must change whenever a
- * file there (or the app bundle) changes, or players keep the old art.
+ * /sprites, /audio and /video cache-first, so its cache name must change
+ * whenever a file there (or the app bundle) changes, or players keep the old art.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";

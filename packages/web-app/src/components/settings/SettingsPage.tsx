@@ -11,6 +11,7 @@ import {
   setSoundsEnabled,
 } from "../../utils/audioPrefs";
 import { Button } from "../common/Button";
+import { requestIntroReplay } from "../../utils/introPrefs";
 
 type PrefToggleProps = {
   id: string;
@@ -198,6 +199,21 @@ export function SettingsPage() {
             {backupError}
           </p>
         )}
+      </div>
+
+      <div className="mt-4 border-t border-white/10 pt-4" data-testid="settings-intro">
+        <h2 className="font-display text-lg text-white">Introducción</h2>
+        <p className="mt-1 text-sm text-[var(--color-muted)]">
+          El video de inicio se muestra solo la primera vez.
+        </p>
+        <Button
+          variant="secondary"
+          className="mt-2 w-full !min-h-touch"
+          onClick={() => requestIntroReplay()}
+          data-testid="settings-replay-intro"
+        >
+          Ver intro de nuevo
+        </Button>
       </div>
 
       <div

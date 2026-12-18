@@ -180,6 +180,7 @@ export function MatchPlayer({
                     speed={speed * (slowMo && !rest ? GETUP_SLOWMO_FACTOR : 1)}
                     shake={shakeOn}
                     reducedMotion={reduced}
+                    audible={playing && !rest}
                   />
                 </Suspense>
               </ErrorBoundary>

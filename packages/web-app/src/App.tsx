@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { LoginPage } from "./components/auth/LoginPage";
+import { GameAudio } from "./components/common/GameAudio";
 import { RegisterPage } from "./components/auth/RegisterPage";
 import { PrivacyNoticePage } from "./components/legal/PrivacyNoticePage";
 import { AppShell } from "./components/layout/AppShell";
@@ -138,6 +139,7 @@ export function App() {
     <BrowserRouter>
       <ErrorBoundary scope="app">
         <AuthProvider>
+          <GameAudio />
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
