@@ -9,9 +9,8 @@ import {
   tutorialRouteAllowed,
 } from "@boxing-manager/sim-core/tutorial";
 import { useAuth } from "../../auth/AuthContext";
-import { formatMoney, formatPopularity } from "../../data/economyLabels";
+import { formatMoney } from "../../data/economyLabels";
 import { scoutNavStatus } from "../../data/scoutLabels";
-import { useServerClock } from "../../hooks/useServerClock";
 import { useManagerStore } from "../../stores/managerStore";
 import { AppLogo } from "../common/AppLogo";
 import { Button } from "../common/Button";
@@ -178,7 +177,6 @@ function readSidebarCollapsed(): boolean {
 export function AppShell() {
   const { logout } = useAuth();
   const cash = useManagerStore((s) => s.gymState.cash);
-  const fame = useManagerStore((s) => s.gymState.popularity);
   const gym = useManagerStore((s) => s.gym);
   const tutorial = useManagerStore((s) => s.tutorial);
   const unread = useManagerStore((s) => s.unreadMail());
@@ -191,7 +189,6 @@ export function AppShell() {
     tutorial.status === "offered" || tutorial.phase === "offered";
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
-  const serverClock = useServerClock();
   const cloudDailyEnrollment = useManagerStore((s) => s.cloudDailyEnrollment);
   const syncCloudDailyBand = useManagerStore((s) => s.syncCloudDailyBand);
   const menuTitleId = useId();
@@ -300,46 +297,13 @@ export function AppShell() {
               label={gym.name}
             />
           )}
-          <div className="flex flex-col items-end leading-tight">
-            <p
-              className={`font-display text-sm tabular-nums ${cash < 0 ? "text-red-300" : "text-emerald-400"}`}
-              data-testid="header-cash"
-              title="Caja del manager"
-            >
-              {formatMoney(cash)}
-            </p>
-            <p
-              className="flex items-baseline gap-1 text-xs tabular-nums text-fame"
-              data-testid="header-fame"
-              title="Fama"
-              aria-label={`Fama ${formatPopularity(fame)}`}
-            >
-              <span className="font-fame text-base italic leading-none" aria-hidden="true">
-                F
-              </span>
-              <span className="font-display">{formatPopularity(fame)}</span>
-            </p>
-            <p
-              className="text-[10px] tabular-nums text-[var(--color-muted)]"
-              data-testid="header-server-clock"
-              title={
-                serverClock.status === "ready" || serverClock.status === "local"
-                  ? `Hoy en el servidor (${serverClock.tz}) · ${serverClock.dateIso}`
-                  : serverClock.status === "syncing"
-                    ? "Sincronizando hora del servidor…"
-                    : serverClock.error ??
-                      "Sin hora de servidor (velada bloqueada hasta sincronizar)"
-              }
-              aria-label={
-                serverClock.gatesReady
-                  ? `Hora del servidor ${serverClock.hm}`
-                  : "Hora del servidor no disponible"
-              }
-              data-clock-status={serverClock.status}
-            >
-              {serverClock.gatesReady ? serverClock.hm : "—:—"}
-            </p>
-          </div>
+          <p
+            className={`font-display text-sm tabular-nums ${cash < 0 ? "text-red-300" : "text-emerald-400"}`}
+            data-testid="header-cash"
+            title="Caja del manager"
+          >
+            {formatMoney(cash)}
+          </p>
           <Button
             variant="ghost"
             className="min-h-touch px-2 text-xs"

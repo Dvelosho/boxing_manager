@@ -11,6 +11,7 @@ import {
   createStatRules,
   validateCreateStats,
   defaultCreateSkills,
+  tutorialCreateSkills,
   pickRandom,
   RANDOM_MALE_NAMES,
   RANDOM_NICKNAMES,
@@ -221,7 +222,9 @@ export function BoxerFormPage() {
         ? [...CREATE_DEFAULT_STANCES]
         : (existing?.learnedStances ?? [...CREATE_DEFAULT_STANCES]),
       skills: isNew
-        ? defaultCreateSkills()
+        ? isTutorialFirst
+          ? tutorialCreateSkills()
+          : defaultCreateSkills()
         : (existing?.skills ?? defaultCreateSkills()),
       ...(isTutorialFirst
         ? { tutorialChosenMoves: CREATE_MOVES.map((m) => m.id) }
