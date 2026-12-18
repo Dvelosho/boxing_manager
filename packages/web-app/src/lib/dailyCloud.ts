@@ -201,6 +201,26 @@ export async function fetchDailyBand(
   };
 }
 
+export async function fetchDailyEntrants(
+  dayKey: string,
+  bandKey: string,
+): Promise<DailyFighterSnapshot[]> {
+  if (!dailyCloudEnabled()) return [];
+  const snap = await getDocs(
+    collection(
+      getFirebaseFirestore(),
+      "dailyEvents",
+      dayKey,
+      "bands",
+      bandKey,
+      "entrants",
+    ),
+  );
+  return snap.docs
+    .map((d) => d.data().fighter as DailyFighterSnapshot | undefined)
+    .filter((f): f is DailyFighterSnapshot => Boolean(f?.boxerId));
+}
+
 export async function fetchDailyFight(input: {
   dayKey: string;
   bandKey: string;

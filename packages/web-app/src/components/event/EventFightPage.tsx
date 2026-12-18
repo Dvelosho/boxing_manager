@@ -10,8 +10,11 @@ import { BoxerFacePortrait } from "../boxers/BoxerFacePortrait";
 import { useManagerStore } from "../../stores/managerStore";
 import { useMatchStore } from "../../stores/matchStore";
 import { boutInputFor, fightEventResult } from "../../data/fightSetup";
-import { isFightReady } from "../../data/fightClock";
-import { eventDetailPath, eventLobbyPath } from "../../data/eventFlow";
+import {
+  dailyLobbyPathFromTournamentId,
+  eventDetailPath,
+  eventLobbyPath,
+} from "../../data/eventFlow";
 import { buildFightPlayback } from "../../utils/fightPlayback";
 import { EVENTS_PATH } from "../../data/navigation";
 
@@ -41,7 +44,7 @@ export function EventFightPage() {
   const finishEvent = useManagerStore((s) => s.finishEvent);
   const tutorial = useManagerStore((s) => s.tutorial);
   const gameDate = useManagerStore((s) => s.gameDate);
-  const gameTime = useManagerStore((s) => s.gameTime);
+  const isEventReady = useManagerStore((s) => s.isEventReady);
   const navigate = useNavigate();
   const [introDone, setIntroDone] = useState(false);
 
@@ -107,7 +110,7 @@ export function EventFightPage() {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
   }
   if (
-    !isFightReady(event, gameDate, gameTime) ||
+    !isEventReady(event.id) ||
     (!isTutorialEvent(tutorial, event.id) &&
       !canFight(player, event.date > gameDate ? event.date : gameDate))
   ) {
@@ -118,7 +121,8 @@ export function EventFightPage() {
       <Navigate
         to={
           event.preparation
-            ? eventLobbyPath(event.id)
+            ? (dailyLobbyPathFromTournamentId(event.tournamentId) ??
+              eventLobbyPath(event.id))
             : eventDetailPath(event.id)
         }
         replace

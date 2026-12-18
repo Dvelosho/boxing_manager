@@ -1,8 +1,11 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { isTutorialEvent } from "@boxing-manager/sim-core/tutorial";
 import { getEventConfig } from "@boxing-manager/sim-core/events";
 import { eventTime, formatFightWhen } from "../../data/fightClock";
 import {
+  dailyEventPhase,
+  dailyHubPath,
   dailyLobbyPath,
   hubPathForEvent,
   tournamentDetailPath,
@@ -20,12 +23,17 @@ export function MyEventsPage() {
   const gameDate = useManagerStore((s) => s.gameDate);
   const gameTime = useManagerStore((s) => s.gameTime);
   const cloud = useManagerStore((s) => s.cloudDailyEnrollment);
+  const syncCloudDailyBand = useManagerStore((s) => s.syncCloudDailyBand);
   const roster = useRoster();
   const rivals = useRivals();
   const server = useServerClock();
   const clock = serverClockEnforced()
     ? { dateIso: server.dateIso, hm: server.hm }
     : undefined;
+
+  useEffect(() => {
+    if (cloud) void syncCloudDailyBand();
+  }, [cloud, syncCloudDailyBand]);
 
   const openEvents = events.filter(
     (e) =>
@@ -34,7 +42,9 @@ export function MyEventsPage() {
       !isTutorialEvent(tutorial, e.id),
   );
   const openCups = tournaments.filter(
-    (t) => t.status === "open" || t.status === "in_progress",
+    (t) =>
+      (t.status === "open" || t.status === "in_progress") &&
+      !(cloud && t.id === `daily-${cloud.dayKey}-${cloud.bandKey}`),
   );
 
   return (
@@ -56,7 +66,15 @@ export function MyEventsPage() {
         {cloud && (
           <li>
             <Link
-              to={dailyLobbyPath(cloud.dayKey, cloud.bandKey)}
+              to={
+                dailyEventPhase({
+                  dayKey: cloud.dayKey,
+                  serverDate: server.dateIso,
+                  serverHm: server.hm,
+                }) === "detail"
+                  ? dailyHubPath(cloud.dayKey, cloud.bandKey)
+                  : dailyLobbyPath(cloud.dayKey, cloud.bandKey)
+              }
               className="block rounded-md border border-brand/40 bg-brand/10 p-3"
               data-testid="my-event-cloud-daily"
             >

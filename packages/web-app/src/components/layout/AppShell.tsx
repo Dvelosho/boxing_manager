@@ -192,6 +192,8 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const serverClock = useServerClock();
+  const cloudDailyEnrollment = useManagerStore((s) => s.cloudDailyEnrollment);
+  const syncCloudDailyBand = useManagerStore((s) => s.syncCloudDailyBand);
   const menuTitleId = useId();
   const allNavItems = tutorialNavItems();
   const bottomItems = BOTTOM_NAV_PATHS.map(
@@ -204,6 +206,15 @@ export function AppShell() {
       navigate(mailOnly ? "/correo" : "/", { replace: true });
     }
   }, [inTutorial, tutorial, location.pathname, navigate, mailOnly]);
+
+  useEffect(() => {
+    if (!cloudDailyEnrollment) return;
+    void syncCloudDailyBand();
+    const t = window.setInterval(() => {
+      void syncCloudDailyBand();
+    }, 15_000);
+    return () => window.clearInterval(t);
+  }, [cloudDailyEnrollment, syncCloudDailyBand]);
 
   useEffect(() => {
     setMenuOpen(false);

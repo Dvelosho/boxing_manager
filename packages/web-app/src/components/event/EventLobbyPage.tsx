@@ -66,7 +66,13 @@ export function EventLobbyPage() {
   }, [event, daily, phase]);
 
   const remaining = daily
-    ? secondsUntilHm(server.hm, fightHm, new Date(nowTick).getSeconds())
+    ? server.dateIso > (event?.date ?? "")
+      ? 0
+      : secondsUntilHm(
+          serverClockEnforced() ? server.hm : gameTime,
+          fightHm,
+          serverClockEnforced() ? new Date(nowTick).getSeconds() : 0,
+        )
     : phase === "lobby"
       ? secondsUntilHm(gameTime, fightHm, 0)
       : careerLeft;
