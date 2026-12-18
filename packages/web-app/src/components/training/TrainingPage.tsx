@@ -7,6 +7,7 @@ import {
   tutorialFreeTraining,
   tutorialRestCadenceTipPending,
   tutorialTrainingPending,
+  isTutorialEvent,
 } from "@boxing-manager/sim-core/tutorial";
 import {
   addDays,
@@ -310,6 +311,13 @@ export function TrainingPage() {
         food={report.food}
         scheduledDays={report.scheduledDays}
         fightEventId={fightToday?.id ?? null}
+        fightHref={
+          fightToday
+            ? isTutorialEvent(tutorial, fightToday.id)
+              ? `/evento/${fightToday.id}/prep`
+              : `/evento/${fightToday.id}`
+            : null
+        }
         onNextDay={canAddNextDay ? addNextDay : undefined}
         onAgain={() => {
           setReport(null);
@@ -463,7 +471,11 @@ export function TrainingPage() {
       });
       return;
     }
-    navigate(`/evento/${next.nextEventId}/prep`);
+    navigate(
+      isTutorialEvent(useManagerStore.getState().tutorial, next.nextEventId)
+        ? `/evento/${next.nextEventId}/prep`
+        : `/evento/${next.nextEventId}`,
+    );
   }
 
   function confirm() {
@@ -597,7 +609,11 @@ export function TrainingPage() {
           if (!dayChange) return;
           const id = dayChange.eventId;
           setDayChange(null);
-          navigate(`/evento/${id}/prep`);
+          navigate(
+            isTutorialEvent(useManagerStore.getState().tutorial, id)
+              ? `/evento/${id}/prep`
+              : `/evento/${id}`,
+          );
         }}
       />
 
@@ -759,10 +775,16 @@ export function TrainingPage() {
             >
               Hoy es día de pelea.{" "}
               <Link
-                to={`/evento/${fightToday.id}/prep`}
+                to={
+                  isTutorialEvent(tutorial, fightToday.id)
+                    ? `/evento/${fightToday.id}/prep`
+                    : `/evento/${fightToday.id}`
+                }
                 className="font-semibold text-brand-light underline"
               >
-                Ir a la preparación
+                {isTutorialEvent(tutorial, fightToday.id)
+                  ? "Ir a la preparación"
+                  : "Ver evento"}
               </Link>
             </div>
           )}

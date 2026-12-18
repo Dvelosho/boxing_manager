@@ -66,7 +66,7 @@ describe("Inicio agenda / calendario / Dev", () => {
     expect(screen.getByTestId("dev-advance-day")).toBeInTheDocument();
   });
 
-  it("Dev avanza un día y entra a prep si hay pelea ese día", async () => {
+  it("Dev avanza un día y abre el lobby si hay pelea ese día", async () => {
     const user = userEvent.setup();
     const b = seed();
     const rival = useManagerStore.getState().rivals()[0]!;
@@ -83,6 +83,10 @@ describe("Inicio agenda / calendario / Dev", () => {
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<HomePage />} />
+            <Route
+              path="/evento/:id/lobby"
+              element={<div data-testid="event-lobby-page" />}
+            />
             <Route path="/evento/:id/prep" element={<EventPrepPage />} />
           </Route>
         </Routes>
@@ -91,7 +95,7 @@ describe("Inicio agenda / calendario / Dev", () => {
     await user.click(screen.getByTestId("dev-advance-day"));
     expect(useManagerStore.getState().gameDate).toBe(tomorrow);
     expect(useManagerStore.getState().gameTime).toBe("21:00");
-    expect(screen.getByTestId("round-preparation")).toBeInTheDocument();
+    expect(screen.getByTestId("event-lobby-page")).toBeInTheDocument();
   });
 
   it("tap en un día pasado sin sesión muestra falta de entrenamiento del boxeador", async () => {

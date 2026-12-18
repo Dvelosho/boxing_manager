@@ -152,6 +152,25 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // --- eventLobbies/{lobbyId}/messages: chat de peleadores inscritos ---
+    match /eventLobbies/{lobbyId} {
+      allow read: if signedIn();
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'createdAt'])
+          && isStringMax(request.resource.data.name, 48)
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 200
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     // Deny everything else by default (explicit catch-all).
     match /{document=**} {
       allow read, write: if false;

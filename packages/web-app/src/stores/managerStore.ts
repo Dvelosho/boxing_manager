@@ -25,7 +25,10 @@ import {
   dailyCloudEnabled,
   dailyCloudErrorMessage,
   enrollDailyEventCallable,
+  fetchDailyBand,
+  fetchDailyEntrants,
   listPendingDailyRewards,
+  type DailyFighterSnapshot,
   type DailyRewardItem,
 } from "../lib/dailyCloud";
 import {
@@ -41,6 +44,7 @@ import {
 import {
   baseWeight,
   canChangeClass,
+  classLimitKg,
   defaultReach,
   feasibleClassChanges,
   weightClassLabel,
@@ -101,6 +105,7 @@ import {
   dailyFightsStarted,
 } from "@boxing-manager/sim-core/serverTime";
 import {
+  authoritativeServerDateIso,
   authoritativeServerHm,
   canUseServerClockForGates,
   getServerInstant,
@@ -678,6 +683,47 @@ function migrateOffice(
   };
   office = advanceOffice(office, gameDate, gameDate, ctx);
   return ctx.roster.length > 0 ? seedOffers(office, gameDate, ctx) : office;
+}
+
+function dailySnapshotToRival(
+  snap: DailyFighterSnapshot,
+  gameDate: string,
+): ManagerBoxer {
+  const limit = classLimitKg(snap.weightClass);
+  const heightCm = 175;
+  const complexion = "media";
+  const weightKg =
+    limit != null
+      ? Math.max(1, limit - 1)
+      : baseWeight(heightCm, complexion, snap.weightClass);
+  return withTrainingDefaults(
+    {
+      id: snap.boxerId,
+      name: snap.name,
+      nickname: snap.nickname,
+      weightClass: snap.weightClass,
+      heightCm,
+      reachCm: snap.reachCm ?? defaultReach(heightCm),
+      weightKg,
+      complexion,
+      age: 26,
+      fuerza: snap.primaries.fuerza,
+      agilidad: snap.primaries.agilidad,
+      vitalidad: snap.primaries.vitalidad,
+      style: snap.style,
+      learnedGuards: snap.learnedGuards,
+      skills: snap.skills,
+      combosSkill: snap.combosSkill,
+      learnedCombos: snap.learnedCombos,
+      popularity: 8,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      isRival: true,
+      createdAt: new Date().toISOString(),
+    },
+    gameDate,
+  );
 }
 
 /** A generated rival as a stored opponent (not part of the roster). */
@@ -1345,6 +1391,8 @@ type ManagerState = {
   ) => { ok: true; notice: string } | { ok: false; reason: string };
   /** Pending velada rewards from Firestore (cloud only). */
   pendingDailyRewards: DailyRewardItem[];
+  /** Pull the enrolled cloud velada band into local tournament/events. */
+  syncCloudDailyBand: () => Promise<void>;
   /** Refresh pending velada prize mails from the server. */
   syncDailyRewards: () => Promise<void>;
   /** Claim a velada prize (idempotent); applies cash/fame locally. */
@@ -1607,6 +1655,7 @@ function commit(
       | "lastDailyTrainMailOn"
       | "pendingTrainMail"
       | "social"
+      | "cloudDailyEnrollment"
     >
   >,
 ): boolean {
@@ -1630,6 +1679,7 @@ function commit(
     lastDailyTrainMailOn,
     pendingTrainMail,
     social,
+    cloudDailyEnrollment,
   } = get();
   // Without a uid, persist would write under a null key and leave React
   // state unchanged — callers (e.g. CreateGymPage) would look like a no-op.
@@ -1664,6 +1714,10 @@ function commit(
         ? patch.pendingTrainMail
         : pendingTrainMail,
     social: patch.social ?? social,
+    cloudDailyEnrollment:
+      patch.cloudDailyEnrollment !== undefined
+        ? patch.cloudDailyEnrollment
+        : cloudDailyEnrollment,
     mailbox: withAlertMail(
       patch.mailbox ?? mailbox,
       gymIdOf(nextGym),
@@ -1699,6 +1753,7 @@ function commit(
     lastDailyTrainMailOn: next.lastDailyTrainMailOn ?? null,
     pendingTrainMail: next.pendingTrainMail ?? null,
     social: next.social ?? emptySocialState(),
+    cloudDailyEnrollment: next.cloudDailyEnrollment ?? null,
   });
   return true;
 }
@@ -1771,6 +1826,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       pendingTrainMail,
       hydrated: true,
       saveConflict: null,
+      cloudDailyEnrollment: snap.cloudDailyEnrollment ?? null,
     });
     const { pendingTraining: _legacyPending, ...rest } = snap;
     void _legacyPending;
@@ -1785,6 +1841,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       playerTimezone,
       lastDailyTrainMailOn,
       pendingTrainMail,
+      cloudDailyEnrollment: snap.cloudDailyEnrollment ?? null,
     });
     // After hydrate, flush any digest waiting past local midnight.
     get().flushDailyTrainMail();
@@ -2614,7 +2671,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
               boxerId: boxer.id,
               fighter,
             });
-            set({
+            commit(set, get, {
               cloudDailyEnrollment: {
                 dayKey: remote.dayKey,
                 bandKey: remote.bandKey,
@@ -2764,6 +2821,59 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         ok: false,
         reason: err instanceof Error ? err.message : "No se pudo inscribir",
       };
+    }
+  },
+
+  syncCloudDailyBand: async () => {
+    const cloud = get().cloudDailyEnrollment;
+    if (!cloud || !dailyCloudEnabled() || !get().uid) return;
+    try {
+      const band = await fetchDailyBand(cloud.dayKey, cloud.bandKey);
+      if (!band?.tournament) return;
+      const humans = await fetchDailyEntrants(cloud.dayKey, cloud.bandKey);
+      const snapshots = [...humans, ...band.npcFill];
+      const existing = new Set(get().boxers.map((b) => b.id));
+      const rivals = snapshots
+        .filter((s) => s.boxerId !== cloud.boxerId && !existing.has(s.boxerId))
+        .map((s) => dailySnapshotToRival(s, get().gameDate));
+      const boxers = rivals.length > 0 ? [...get().boxers, ...rivals] : get().boxers;
+      const config = getDailyEventConfig();
+      if (!config) return;
+      let tournament = {
+        ...band.tournament,
+        id: `daily-${cloud.dayKey}-${cloud.bandKey}`,
+      };
+      let events = [...get().events];
+      if (
+        (band.status === "closed" || band.status === "settled") &&
+        tournament.matches.length > 0
+      ) {
+        const already = events.some(
+          (e) =>
+            e.tournamentId === tournament.id &&
+            e.boxerId === cloud.boxerId &&
+            e.status !== "done" &&
+            e.status !== "withdrawn",
+        );
+        if (!already) {
+          const made = materializePlayerMatches({
+            tournament,
+            config,
+            boxers,
+            gameDate: get().gameDate,
+            gameTime: get().gameTime,
+          });
+          tournament = made.tournament;
+          events = [...made.events, ...events];
+        }
+      }
+      const tournaments = [
+        tournament,
+        ...get().tournaments.filter((t) => t.id !== tournament.id),
+      ];
+      commit(set, get, { boxers, tournaments, events });
+    } catch {
+      /* keep previous local copy */
     }
   },
 
@@ -3285,8 +3395,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       ? getEventConfig(event.specialEventId)
       : undefined;
     if (config && isDailyEventConfig(config) && serverClockEnforced()) {
-      if (!isFightReady(event, get().gameDate, get().gameTime)) return false;
       if (!canUseServerClockForGates()) return false;
+      const serverDate = authoritativeServerDateIso();
+      if (serverDate < event.date) return false;
+      if (serverDate > event.date) return true;
       const startHm = config.eventStartTime ?? DAILY_EVENT_START_TIME;
       return dailyFightsStarted(authoritativeServerHm(), startHm);
     }

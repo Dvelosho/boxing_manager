@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { LoginPage } from "./components/auth/LoginPage";
+import { GameAudio } from "./components/common/GameAudio";
 import { RegisterPage } from "./components/auth/RegisterPage";
 import { PrivacyNoticePage } from "./components/legal/PrivacyNoticePage";
 import { AppShell } from "./components/layout/AppShell";
@@ -61,6 +62,31 @@ const TrainingPage = lazyWithRetry(() =>
     default: m.TrainingPage,
   })),
 );
+const MyEventsPage = lazyWithRetry(() =>
+  import("./components/event/MyEventsPage").then((m) => ({
+    default: m.MyEventsPage,
+  })),
+);
+const TournamentHubPage = lazyWithRetry(() =>
+  import("./components/event/TournamentHubPage").then((m) => ({
+    default: m.TournamentHubPage,
+  })),
+);
+const EventHubPage = lazyWithRetry(() =>
+  import("./components/event/EventHubPage").then((m) => ({
+    default: m.EventHubPage,
+  })),
+);
+const EventLobbyPage = lazyWithRetry(() =>
+  import("./components/event/EventLobbyPage").then((m) => ({
+    default: m.EventLobbyPage,
+  })),
+);
+const DailyLobbyPage = lazyWithRetry(() =>
+  import("./components/event/DailyLobbyPage").then((m) => ({
+    default: m.DailyLobbyPage,
+  })),
+);
 const EventPrepPage = lazyWithRetry(() =>
   import("./components/event/EventPrepPage").then((m) => ({
     default: m.EventPrepPage,
@@ -89,6 +115,11 @@ const EventReplayPage = lazyWithRetry(() =>
 const CloudDailyReplayPage = lazyWithRetry(() =>
   import("./components/event/CloudDailyReplayPage").then((m) => ({
     default: m.CloudDailyReplayPage,
+  })),
+);
+const DailyVeladaPage = lazyWithRetry(() =>
+  import("./components/event/DailyVeladaPage").then((m) => ({
+    default: m.DailyVeladaPage,
   })),
 );
 const SettingsPage = lazyWithRetry(() =>
@@ -138,6 +169,7 @@ export function App() {
     <BrowserRouter>
       <ErrorBoundary scope="app">
         <AuthProvider>
+          <GameAudio />
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -263,6 +295,54 @@ export function App() {
                 <Route
                   path="evento/nuevo"
                   element={<Navigate to={EVENTS_PATH} replace />}
+                />
+                <Route
+                  path="eventos/mios"
+                  element={
+                    <LazyPage>
+                      <MyEventsPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="torneo/:id"
+                  element={
+                    <LazyPage>
+                      <TournamentHubPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="evento/:id"
+                  element={
+                    <LazyPage>
+                      <EventHubPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="evento/:id/lobby"
+                  element={
+                    <LazyPage>
+                      <EventLobbyPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="velada/:dayKey/:bandKey"
+                  element={
+                    <LazyPage>
+                      <DailyVeladaPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="velada/:dayKey/:bandKey/lobby"
+                  element={
+                    <LazyPage>
+                      <DailyLobbyPage />
+                    </LazyPage>
+                  }
                 />
                 <Route
                   path="evento/:id/prep"

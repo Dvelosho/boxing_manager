@@ -23,6 +23,8 @@ import type {
 import { dayLogItemCopy } from "./dayReports";
 import { formatGameDate } from "./trainingLabels";
 import { eventTime } from "./fightClock";
+import { hubPathForEvent } from "./eventFlow";
+import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
 
 export type CalendarItemKind =
   | "fight"
@@ -173,6 +175,8 @@ export type CalendarInput = {
   roster?: readonly CalendarBoxer[];
   /** Mark today with T while the tutorial time bubble is active. */
   tutorialActive?: boolean;
+  gameTime?: string;
+  tutorial?: TutorialState;
 };
 
 /** Seven days with today as the third entry. */
@@ -201,16 +205,19 @@ export function weekCalendar(input: CalendarInput): CalendarDay[] {
         continue;
       }
       hasFight = true;
-      const ready = e.preparation && date <= input.gameDate;
+      const tutorial = input.tutorial;
       items.push({
         kind: "fight",
         label: `${fightLabel(e)} · ${eventTime(e)}`,
         detail: e.eventType,
-        href: ready
-          ? e.weightLimit && !e.weighIn
-            ? `/evento/${e.id}/pesaje`
-            : `/evento/${e.id}/pelea`
-          : `/evento/${e.id}/prep`,
+        href: tutorial
+          ? hubPathForEvent(
+              e,
+              tutorial,
+              input.gameDate,
+              input.gameTime ?? "08:00",
+            )
+          : `/evento/${e.id}`,
       });
     }
 

@@ -6,6 +6,7 @@ import { openOffers, type MailItem, type Mailbox } from "@boxing-manager/sim-cor
 import { openReports, type ScoutMission } from "@boxing-manager/sim-core/scouting";
 import type { StoryState } from "@boxing-manager/sim-core/storyEvents";
 import type { TutorialState } from "@boxing-manager/sim-core/tutorial";
+import { hubPathForEvent } from "./eventFlow";
 import { mailPath, mailSubject } from "./mailLabels";
 import { formatGameDate } from "./trainingLabels";
 import type { ManagerEvent } from "./types";
@@ -24,8 +25,9 @@ type NewsInput = {
   mailbox: Mailbox;
   missions: readonly ScoutMission[];
   story: Pick<StoryState, "mafiaStatus" | "mafia" | "gameOverReason">;
-  tutorial: Pick<TutorialState, "status" | "phase">;
+  tutorial: TutorialState;
   events: readonly ManagerEvent[];
+  gameTime?: string;
 };
 
 function fightHeadline(e: ManagerEvent): string {
@@ -146,11 +148,12 @@ export function buildHomeNews(input: NewsInput): HomeNewsItem[] {
       id: `news-fight-${e.id}`,
       title: fightHeadline(e),
       detail: `${formatGameDate(e.date)} · ${eventTime(e)}`,
-      href: e.preparation
-        ? e.date <= gameDate
-          ? `/evento/${e.id}/pelea`
-          : `/evento/${e.id}/prep`
-        : `/evento/${e.id}/prep`,
+      href: hubPathForEvent(
+        e,
+        input.tutorial,
+        gameDate,
+        input.gameTime ?? "08:00",
+      ),
     });
   }
 

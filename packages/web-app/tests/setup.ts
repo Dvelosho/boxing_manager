@@ -32,6 +32,13 @@ Object.defineProperty(window, "matchMedia", {
   }),
 });
 
+// Keep the first-launch intro from covering App-level UI in unrelated tests.
+try {
+  window.localStorage.setItem("bm.introSeen", "1");
+} catch {
+  /* ignore */
+}
+
 // IndexedDB is unavailable in jsdom — storage tests mock at unit level.
 class MemoryIDB {
   store = new Map<string, unknown>();

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { weighStatus, weighStatusText } from "../../data/nutritionLabels";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
-import { fightIndexOfEvent } from "@boxing-manager/sim-core/tutorial";
+import { fightIndexOfEvent, isTutorialEvent } from "@boxing-manager/sim-core/tutorial";
 import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
 import { fatigueSummary } from "../../data/boxerFatigue";
 import { RoundPreparation } from "../preparation/RoundPreparation";
@@ -19,7 +19,13 @@ import {
   type PrepTutorialOpts,
 } from "../../stores/preparationStore";
 import type { ManagerBoxer } from "../../data/types";
-import { eventTime, isFightReady } from "../../data/fightClock";
+import { eventTime } from "../../data/fightClock";
+import {
+  dailyLobbyPathFromTournamentId,
+  eventDetailPath,
+  eventLobbyPath,
+  fightEntryPath,
+} from "../../data/eventFlow";
 import { Button } from "../common/Button";
 import { EVENTS_PATH } from "../../data/navigation";
 
@@ -140,7 +146,7 @@ export function EventPrepPage() {
   const tutorial = useManagerStore((s) => s.tutorial);
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
   const gameDate = useManagerStore((s) => s.gameDate);
-  const gameTime = useManagerStore((s) => s.gameTime);
+  const isEventReady = useManagerStore((s) => s.isEventReady);
   const navigate = useNavigate();
   const configureMatch = usePreparationStore((s) => s.configureMatch);
   const configuredFor = useRef<string | null>(null);
@@ -149,7 +155,7 @@ export function EventPrepPage() {
   const player = event ? getBoxer(event.boxerId) : undefined;
   const rival = event ? getBoxer(event.rivalId) : undefined;
   const fightIndex = event ? fightIndexOfEvent(tutorial, event.id) : null;
-  const ready = event ? isFightReady(event, gameDate, gameTime) : false;
+  const ready = event ? isEventReady(event.id) : false;
 
   const setAvailablePresets = usePreparationStore((s) => s.setAvailablePresets);
 
@@ -318,15 +324,25 @@ export function EventPrepPage() {
               status: "prep",
               preparation,
             });
-            navigate("/");
+            navigate(
+              isTutorialEvent(tutorial, event.id)
+                ? "/"
+                : (dailyLobbyPathFromTournamentId(event.tournamentId) ??
+                  eventDetailPath(event.id)),
+            );
             return;
           }
           updateEvent(event.id, {
             status: "fight",
             preparation,
           });
+          if (isTutorialEvent(tutorial, event.id)) {
+            navigate(fightEntryPath(event));
+            return;
+          }
           navigate(
-            `/evento/${event.id}/${event.weightLimit && !event.weighIn ? "pesaje" : "pelea"}`,
+            dailyLobbyPathFromTournamentId(event.tournamentId) ??
+              eventLobbyPath(event.id),
           );
         }}
       />

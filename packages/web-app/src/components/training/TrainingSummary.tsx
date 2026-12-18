@@ -23,6 +23,7 @@ type Props = {
   departed: string[];
   food: BoxerFood[];
   fightEventId: string | null;
+  fightHref?: string | null;
   /** Extra plan days waiting for Dev / pass day. */
   scheduledDays?: number;
   /** Offered when the next day can still take training. */
@@ -81,6 +82,7 @@ export function TrainingSummary({
   departed,
   food,
   fightEventId,
+  fightHref,
   scheduledDays = 0,
   onNextDay,
   onAgain,
@@ -327,7 +329,7 @@ export function TrainingSummary({
       <div className="flex flex-col gap-2">
         {fightEventId && (
           <Link
-            to={`/evento/${fightEventId}/prep`}
+            to={fightHref ?? `/evento/${fightEventId}`}
             className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
           >
             Ir a la preparación de la pelea
