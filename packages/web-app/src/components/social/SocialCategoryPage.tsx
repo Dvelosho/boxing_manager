@@ -6,7 +6,9 @@ import {
   socialEventsPath,
   socialWeightClassLabel,
 } from "@boxing-manager/sim-core/social";
+import { tutorialActive } from "@boxing-manager/sim-core/tutorial";
 import { useRoster } from "../../hooks/useRoster";
+import { useManagerStore } from "../../stores/managerStore";
 import { EventsTab } from "../boxers/EventsTab";
 
 type Props = {
@@ -17,6 +19,8 @@ type Props = {
 export function SocialCategoryPage({ events = false }: Props) {
   const { weightClass = "" } = useParams();
   const roster = useRoster();
+  const tutorial = useManagerStore((s) => s.tutorial);
+  const inTutorial = tutorialActive(tutorial) && tutorial.phase !== "done";
   const open = openSocialWeightClasses();
   const [eventsBoxerId, setEventsBoxerId] = useState("");
 
@@ -28,10 +32,13 @@ export function SocialCategoryPage({ events = false }: Props) {
   );
 
   if (!allowed) {
-    return <Navigate to="/social" replace />;
+    return <Navigate to={inTutorial ? "/" : "/social"} replace />;
   }
   if (!canEnter) {
-    return <Navigate to="/social" replace />;
+    return <Navigate to={inTutorial ? "/" : "/social"} replace />;
+  }
+  if (inTutorial && !events) {
+    return <Navigate to={socialEventsPath(weightClass)} replace />;
   }
 
   const selectedId =
@@ -43,9 +50,13 @@ export function SocialCategoryPage({ events = false }: Props) {
     <section className="flex flex-col gap-6" data-testid="social-category">
       <header>
         <p className="text-xs text-[var(--color-muted)]">
-          <Link to="/social" className="text-brand-light underline">
-            Social
-          </Link>
+          {inTutorial ? (
+            "Tutorial"
+          ) : (
+            <Link to="/social" className="text-brand-light underline">
+              Social
+            </Link>
+          )}
           {" · "}
           {socialWeightClassLabel(weightClass)}
         </p>
@@ -59,6 +70,7 @@ export function SocialCategoryPage({ events = false }: Props) {
         </p>
       </header>
 
+      {!inTutorial && (
       <div
         className="flex gap-2 border-b border-white/10 pb-2"
         role="tablist"
@@ -87,6 +99,7 @@ export function SocialCategoryPage({ events = false }: Props) {
           Eventos
         </Link>
       </div>
+      )}
 
       {!events && (
         <div className="flex flex-col gap-3" data-testid="social-category-sala">

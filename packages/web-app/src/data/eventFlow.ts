@@ -146,7 +146,7 @@ export function hubPathForEvent(
   gameTime: string,
   server?: { dateIso: string; hm: string },
 ): string {
-  if (isTutorialEvent(tutorial, event.id)) return `/evento/${event.id}/prep`;
+  if (isTutorialEvent(tutorial, event.id)) return eventDetailPath(event.id);
   const phase = eventPhaseFor(event, gameDate, gameTime, server);
   if (phase === "lobby" || phase === "live") return eventLobbyPath(event.id);
   return eventDetailPath(event.id);

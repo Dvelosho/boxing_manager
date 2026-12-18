@@ -1,5 +1,9 @@
 import { Link, Navigate, useParams } from "react-router-dom";
 import { getEventConfig } from "@boxing-manager/sim-core/events";
+import {
+  TUTORIAL_TOURNAMENT_CONFIG_ID,
+  tutorialConfig,
+} from "@boxing-manager/sim-core/tutorial";
 import { useManagerStore } from "../../stores/managerStore";
 import { useRoster, useRivals } from "../../hooks/useRoster";
 import { TournamentBracketView } from "./TournamentBracketView";
@@ -19,6 +23,7 @@ export function TournamentHubPage() {
   );
   if (next) return <Navigate to={`/evento/${next.id}`} replace />;
 
+  const tutorialCup = cup.configId === TUTORIAL_TOURNAMENT_CONFIG_ID;
   const config = getEventConfig(cup.configId);
   const fighters = new Map(
     [...roster, ...rivals].map((b) => [
@@ -30,14 +35,22 @@ export function TournamentHubPage() {
   return (
     <section className="flex flex-col gap-4" data-testid="tournament-hub-page">
       <header>
-        <h1 className="font-display text-2xl">{config?.label ?? cup.configId}</h1>
+        <h1 className="font-display text-2xl">
+          {tutorialCup
+            ? tutorialConfig.tournamentLabel
+            : (config?.label ?? cup.configId)}
+        </h1>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          {config?.description ?? "Torneo con inscripción."}
+          {tutorialCup
+            ? "Torneo aislado del tutorial. Las siguientes peleas se abren dentro de esta inscripción."
+            : (config?.description ?? "Torneo con inscripción.")}
         </p>
         <p className="mt-1 text-xs text-[var(--color-muted)]">
-          {cup.status === "open"
-            ? `Inscripción abierta hasta ${cup.registrationDeadline}`
-            : "Inscripción cerrada"}
+          {tutorialCup
+            ? "Sigue el paso actual del tutorial: entrenamiento o la próxima pelea."
+            : cup.status === "open"
+              ? `Inscripción abierta hasta ${cup.registrationDeadline}`
+              : "Inscripción cerrada"}
         </p>
       </header>
       {cup.matches.length > 0 ? (

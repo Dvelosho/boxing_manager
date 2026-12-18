@@ -314,7 +314,7 @@ export function TrainingPage() {
         fightHref={
           fightToday
             ? isTutorialEvent(tutorial, fightToday.id)
-              ? `/evento/${fightToday.id}/prep`
+              ? `/evento/${fightToday.id}`
               : `/evento/${fightToday.id}`
             : null
         }
@@ -473,7 +473,7 @@ export function TrainingPage() {
     }
     navigate(
       isTutorialEvent(useManagerStore.getState().tutorial, next.nextEventId)
-        ? `/evento/${next.nextEventId}/prep`
+        ? `/evento/${next.nextEventId}`
         : `/evento/${next.nextEventId}`,
     );
   }
@@ -611,7 +611,7 @@ export function TrainingPage() {
           setDayChange(null);
           navigate(
             isTutorialEvent(useManagerStore.getState().tutorial, id)
-              ? `/evento/${id}/prep`
+              ? `/evento/${id}`
               : `/evento/${id}`,
           );
         }}
@@ -777,14 +777,12 @@ export function TrainingPage() {
               <Link
                 to={
                   isTutorialEvent(tutorial, fightToday.id)
-                    ? `/evento/${fightToday.id}/prep`
+                    ? `/evento/${fightToday.id}`
                     : `/evento/${fightToday.id}`
                 }
                 className="font-semibold text-brand-light underline"
               >
-                {isTutorialEvent(tutorial, fightToday.id)
-                  ? "Ir a la preparación"
-                  : "Ver evento"}
+                Ver evento
               </Link>
             </div>
           )}

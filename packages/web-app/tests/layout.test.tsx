@@ -294,7 +294,10 @@ describe("App layout mobile-first", () => {
     ).toHaveAttribute("href", "/configuracion");
     expect(screen.getByTestId("home-train")).toHaveAttribute("data-locked", "true");
     expect(screen.getByTestId("home-scout")).toHaveAttribute("data-locked", "true");
-    expect(screen.getByTestId("home-events")).toHaveAttribute("data-locked", "true");
+    expect(screen.getByTestId("home-events")).not.toHaveAttribute(
+      "data-locked",
+      "true",
+    );
   });
 
   it("redirige rutas bloqueadas del tutorial a Inicio", () => {
