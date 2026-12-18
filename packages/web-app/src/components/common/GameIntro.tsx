@@ -8,10 +8,12 @@ import { unlockAudio } from "../../utils/sfx";
 import { Button } from "./Button";
 
 export const INTRO_VIDEO_SRC = "/video/introduccion.mp4";
+export const INTRO_VIDEO_SRC_ALT = "/video/Introduccion.mp4";
 
 /** First-launch cinematic. Missing file or error → skip without blocking the app. */
 export function GameIntro() {
   const [open, setOpen] = useState(() => !hasSeenIntro());
+  const [src, setSrc] = useState(INTRO_VIDEO_SRC_ALT);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const close = useCallback(() => {
@@ -30,7 +32,13 @@ export function GameIntro() {
     if (!open) return;
     const video = videoRef.current;
     if (!video) return;
-    const fail = () => close();
+    const fail = () => {
+      if (src !== INTRO_VIDEO_SRC) {
+        setSrc(INTRO_VIDEO_SRC);
+        return;
+      }
+      close();
+    };
     video.addEventListener("error", fail);
     try {
       const playResult = video.play();
@@ -43,7 +51,7 @@ export function GameIntro() {
       /* jsdom / autoplay */
     }
     return () => video.removeEventListener("error", fail);
-  }, [open, close]);
+  }, [open, close, src]);
 
   if (!open) return null;
 
@@ -57,7 +65,7 @@ export function GameIntro() {
       <video
         ref={videoRef}
         className="h-full w-full object-contain"
-        src={INTRO_VIDEO_SRC}
+        src={src}
         playsInline
         controls={false}
         onEnded={close}

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { weighStatus, weighStatusText } from "../../data/nutritionLabels";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
-import { fightIndexOfEvent } from "@boxing-manager/sim-core/tutorial";
+import { fightIndexOfEvent, isTutorialEvent } from "@boxing-manager/sim-core/tutorial";
 import { fightRestBlock } from "@boxing-manager/sim-core/fightCooldown";
 import { fatigueSummary } from "../../data/boxerFatigue";
 import { RoundPreparation } from "../preparation/RoundPreparation";
@@ -20,6 +20,7 @@ import {
 } from "../../stores/preparationStore";
 import type { ManagerBoxer } from "../../data/types";
 import { eventTime, isFightReady } from "../../data/fightClock";
+import { eventDetailPath, eventLobbyPath, fightEntryPath } from "../../data/eventFlow";
 import { Button } from "../common/Button";
 import { EVENTS_PATH } from "../../data/navigation";
 
@@ -318,16 +319,22 @@ export function EventPrepPage() {
               status: "prep",
               preparation,
             });
-            navigate("/");
+            navigate(
+              isTutorialEvent(tutorial, event.id)
+                ? "/"
+                : eventDetailPath(event.id),
+            );
             return;
           }
           updateEvent(event.id, {
             status: "fight",
             preparation,
           });
-          navigate(
-            `/evento/${event.id}/${event.weightLimit && !event.weighIn ? "pesaje" : "pelea"}`,
-          );
+          if (isTutorialEvent(tutorial, event.id)) {
+            navigate(fightEntryPath(event));
+            return;
+          }
+          navigate(eventLobbyPath(event.id));
         }}
       />
     </>

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import {
+  isTutorialEvent,
   tutorialConfig,
   tutorialRouteAllowed,
 } from "@boxing-manager/sim-core/tutorial";
@@ -14,6 +15,7 @@ import { mailPath, mailSubject } from "../../data/mailLabels";
 import { weekCalendar } from "../../data/calendarEvents";
 import { buildHomeNews } from "../../data/homeNews";
 import { eventTime } from "../../data/fightClock";
+import { hubPathForEvent } from "../../data/eventFlow";
 import { useRoster } from "../../hooks/useRoster";
 import { Button } from "../common/Button";
 import { WeekCalendar } from "./WeekCalendar";
@@ -106,6 +108,8 @@ export function HomePage() {
     dayLog,
     trainingSchedule,
     roster,
+    gameTime,
+    tutorial,
     tutorialActive:
       tutorial.status === "active" || tutorial.status === "offered",
   });
@@ -118,6 +122,7 @@ export function HomePage() {
     story,
     tutorial,
     events,
+    gameTime,
   });
 
   function onDevAdvance() {
@@ -125,13 +130,25 @@ export function HomePage() {
     if (!res.ok || !res.fightEventId) return;
     const ev = useManagerStore.getState().getEvent(res.fightEventId);
     if (!ev) return;
-    if (ev.preparation) {
-      navigate(
-        `/evento/${ev.id}/${ev.weightLimit && !ev.weighIn ? "pesaje" : "pelea"}`,
-      );
-    } else {
-      navigate(`/evento/${ev.id}/prep`);
+    const tutorialNow = useManagerStore.getState().tutorial;
+    if (isTutorialEvent(tutorialNow, ev.id)) {
+      if (ev.preparation) {
+        navigate(
+          `/evento/${ev.id}/${ev.weightLimit && !ev.weighIn ? "pesaje" : "pelea"}`,
+        );
+      } else {
+        navigate(`/evento/${ev.id}/prep`);
+      }
+      return;
     }
+    navigate(
+      hubPathForEvent(
+        ev,
+        tutorialNow,
+        useManagerStore.getState().gameDate,
+        useManagerStore.getState().gameTime,
+      ),
+    );
   }
 
   return (
@@ -479,9 +496,9 @@ export function HomePage() {
           {events[0].status !== "done" && events[0].status !== "withdrawn" && (
             <Link
               className="mt-2 inline-block text-sm text-brand-light underline"
-              to={`/evento/${events[0].id}/prep`}
+              to={hubPathForEvent(events[0], tutorial, gameDate, gameTime)}
             >
-              Continuar preparación
+              Ver evento
             </Link>
           )}
           {events[0].status === "done" && (

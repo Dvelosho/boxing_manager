@@ -62,6 +62,31 @@ const TrainingPage = lazyWithRetry(() =>
     default: m.TrainingPage,
   })),
 );
+const MyEventsPage = lazyWithRetry(() =>
+  import("./components/event/MyEventsPage").then((m) => ({
+    default: m.MyEventsPage,
+  })),
+);
+const TournamentHubPage = lazyWithRetry(() =>
+  import("./components/event/TournamentHubPage").then((m) => ({
+    default: m.TournamentHubPage,
+  })),
+);
+const EventHubPage = lazyWithRetry(() =>
+  import("./components/event/EventHubPage").then((m) => ({
+    default: m.EventHubPage,
+  })),
+);
+const EventLobbyPage = lazyWithRetry(() =>
+  import("./components/event/EventLobbyPage").then((m) => ({
+    default: m.EventLobbyPage,
+  })),
+);
+const DailyLobbyPage = lazyWithRetry(() =>
+  import("./components/event/DailyLobbyPage").then((m) => ({
+    default: m.DailyLobbyPage,
+  })),
+);
 const EventPrepPage = lazyWithRetry(() =>
   import("./components/event/EventPrepPage").then((m) => ({
     default: m.EventPrepPage,
@@ -265,6 +290,46 @@ export function App() {
                 <Route
                   path="evento/nuevo"
                   element={<Navigate to={EVENTS_PATH} replace />}
+                />
+                <Route
+                  path="eventos/mios"
+                  element={
+                    <LazyPage>
+                      <MyEventsPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="torneo/:id"
+                  element={
+                    <LazyPage>
+                      <TournamentHubPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="evento/:id"
+                  element={
+                    <LazyPage>
+                      <EventHubPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="evento/:id/lobby"
+                  element={
+                    <LazyPage>
+                      <EventLobbyPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="velada/:dayKey/:bandKey/lobby"
+                  element={
+                    <LazyPage>
+                      <DailyLobbyPage />
+                    </LazyPage>
+                  }
                 />
                 <Route
                   path="evento/:id/prep"

@@ -11,6 +11,7 @@ import { useManagerStore } from "../../stores/managerStore";
 import { useMatchStore } from "../../stores/matchStore";
 import { boutInputFor, fightEventResult } from "../../data/fightSetup";
 import { isFightReady } from "../../data/fightClock";
+import { eventDetailPath, eventLobbyPath } from "../../data/eventFlow";
 import { buildFightPlayback } from "../../utils/fightPlayback";
 import { EVENTS_PATH } from "../../data/navigation";
 
@@ -110,7 +111,19 @@ export function EventFightPage() {
     (!isTutorialEvent(tutorial, event.id) &&
       !canFight(player, event.date > gameDate ? event.date : gameDate))
   ) {
-    return <Navigate to={`/evento/${event.id}/prep`} replace />;
+    if (isTutorialEvent(tutorial, event.id)) {
+      return <Navigate to={`/evento/${event.id}/prep`} replace />;
+    }
+    return (
+      <Navigate
+        to={
+          event.preparation
+            ? eventLobbyPath(event.id)
+            : eventDetailPath(event.id)
+        }
+        replace
+      />
+    );
   }
   if (event.weightLimit && (!event.weighIn || event.status === "withdrawn")) {
     return <Navigate to={`/evento/${event.id}/pesaje`} replace />;
