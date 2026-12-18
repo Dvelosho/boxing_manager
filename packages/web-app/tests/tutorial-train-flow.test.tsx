@@ -82,7 +82,7 @@ async function planEsquivaAndApply() {
   await user.click(screen.getByTestId("train-slot-1"));
   expect(screen.queryByTestId("train-category-stats")).not.toBeInTheDocument();
   expect(screen.queryByTestId("session-descanso")).not.toBeInTheDocument();
-  await user.click(screen.getByTestId("target-move-esquiva"));
+  await user.click(screen.getByTestId("target-move-footwork_out"));
   await confirmTraining(user);
 }
 
@@ -119,7 +119,7 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     expect(store().gameDate).toBe(DATE);
   });
 
-  it("train1 solo permite Esquivar (bloqueo total)", async () => {
+  it("train1 solo permite Salir (bloqueo total)", async () => {
     const user = userEvent.setup();
     const boxer = store().tutorial.boxerId!;
     renderTraining(`/entrenamiento?boxeador=${boxer}&tutorial=1`);
@@ -128,7 +128,7 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     expect(screen.getAllByTestId(/train-slot-/)).toHaveLength(1);
     await user.click(screen.getByTestId("train-slot-1"));
     expect(screen.queryByTestId("session-categories")).not.toBeInTheDocument();
-    expect(screen.getByTestId("target-move-esquiva")).toBeInTheDocument();
+    expect(screen.getByTestId("target-move-footwork_out")).toBeInTheDocument();
     expect(screen.queryByTestId("target-move-jab")).not.toBeInTheDocument();
   });
 
@@ -172,7 +172,7 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     expect(screen.queryByTestId("train-calendar")).not.toBeInTheDocument();
     expect(screen.getByTestId("tutorial-skill-unlock-popup")).toBeInTheDocument();
     expect(screen.getByTestId("tutorial-training-hint")).toHaveTextContent(
-      /Esquivar/i,
+      /Salir/i,
     );
   });
 
@@ -183,7 +183,7 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     expect(screen.getByTestId("tutorial-skill-unlock-ok")).toBeInTheDocument();
     await user.click(screen.getByTestId("tutorial-skill-unlock-ok"));
     await user.click(screen.getByTestId("train-slot-1"));
-    await user.click(screen.getByTestId("target-move-esquiva"));
+    await user.click(screen.getByTestId("target-move-footwork_out"));
     await confirmTraining(user);
     expect(await screen.findByTestId("tutorial-day-change")).toBeInTheDocument();
     await user.click(await screen.findByTestId("tutorial-day-change-continue"));

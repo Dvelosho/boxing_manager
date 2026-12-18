@@ -192,7 +192,9 @@ describe("tutorial pelea 1: edición por round guiada", () => {
     await user.click(screen.getByTestId("pick-jab"));
     await user.click(screen.getByTestId("offense-slot-2"));
     await user.click(screen.getByTestId("pick-cross"));
-    expect(screen.getByTestId("slot-locked-defense-1")).toBeInTheDocument();
+    expect(screen.getByTestId("defense-slot-1")).toBeInTheDocument();
+    await user.click(screen.getByTestId("defense-slot-1"));
+    await user.click(screen.getByTestId("pick-esquiva"));
     expect(guide()).toHaveAttribute("data-step", "review");
     expect(guide()).toHaveTextContent(tutorialConfig.copy.roundEditStepReview);
     expect(screen.getByTestId("round-next").className).toMatch(/animate-pulse/);

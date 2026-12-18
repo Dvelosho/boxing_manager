@@ -167,10 +167,21 @@ export function EventPrepPage() {
     const primary =
       presets.find((p) => p.id === player.primaryMovePresetId) ?? null;
     const playerCard = toPrepCard(player);
-    if (fightIndex === 2 || fightIndex === 3) {
+    if (fightIndex === 1 || fightIndex === 2 || fightIndex === 3) {
       const skills = { ...playerCard.skills };
-      for (const move of tutorialConfig.basicMoves) {
-        if (!(move in skills)) skills[move] = NOVICE_MOVE_SKILL;
+      if (fightIndex === 2 || fightIndex === 3) {
+        for (const move of tutorialConfig.basicMoves) {
+          if (!(move in skills)) skills[move] = NOVICE_MOVE_SKILL;
+        }
+      }
+      // Fight 1 already uses Esquivar; older saves created the boxer without it.
+      if (!(skills.esquiva > 0)) skills.esquiva = NOVICE_MOVE_SKILL;
+      // Fight 2+: Salir is available after the first tutorial training.
+      if (
+        (fightIndex === 2 || fightIndex === 3) &&
+        !(skills.footwork_out > 0)
+      ) {
+        skills.footwork_out = NOVICE_MOVE_SKILL;
       }
       playerCard.skills = skills;
     }
