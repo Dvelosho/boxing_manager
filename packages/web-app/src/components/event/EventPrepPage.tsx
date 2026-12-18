@@ -172,9 +172,6 @@ export function EventPrepPage() {
       for (const move of tutorialConfig.basicMoves) {
         if (!(move in skills)) skills[move] = NOVICE_MOVE_SKILL;
       }
-      if (!(tutorialConfig.forceTrainMove in skills)) {
-        skills[tutorialConfig.forceTrainMove] = NOVICE_MOVE_SKILL;
-      }
       playerCard.skills = skills;
     }
     const tutorialOpts = fightIndex

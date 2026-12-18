@@ -26,6 +26,7 @@ import {
   canSelectSouthpaw,
   createSelectableStances,
   defaultCreateSkills,
+  tutorialCreateSkills,
 } from "../src/data/boxerCreate";
 import { FACE_TEMPLATES, normalizeFaceSpec } from "../src/data/boxerFaces";
 import { radarStats } from "../src/data/boxerStats";
@@ -198,12 +199,14 @@ describe("BoxerFormPage create redesign", () => {
     expect(boxer.learnedStances).toEqual([...CREATE_DEFAULT_STANCES]);
     expect(boxer.face).toBeTruthy();
     expect(normalizeFaceSpec(boxer.face)).toEqual(boxer.face);
-    expect(Object.keys(boxer.skills).sort()).toEqual(EXPECTED_STARTER_SKILLS);
+    expect(Object.keys(boxer.skills).sort()).toEqual(
+      Object.keys(tutorialCreateSkills()).sort(),
+    );
     expect(boxer.skills.jab).toBe(NOVICE_MOVE_SKILL);
     expect(boxer.skills.cross).toBe(NOVICE_MOVE_SKILL);
     expect(boxer.skills.hook).toBe(NOVICE_MOVE_SKILL);
     expect(boxer.skills.uppercut).toBe(NOVICE_MOVE_SKILL);
-    expect(boxer.skills.esquiva).toBe(NOVICE_MOVE_SKILL);
+    expect(boxer.skills.esquiva).toBeUndefined();
     expect(useManagerStore.getState().tutorial.chosenMoves.sort()).toEqual(
       CREATE_MOVES.map((m) => m.id).sort(),
     );

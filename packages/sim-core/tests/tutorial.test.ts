@@ -52,9 +52,9 @@ describe("tutorial config v2", () => {
     expect(tutorialConfig.defaultTactic).toBe("defensiva");
   });
 
-  it("define slots pelea 1 (2+1), pelea 2 (4+2), pelea 3 + copy de táctica", () => {
+  it("define slots pelea 1 (2+0), pelea 2 (4+2), pelea 3 + copy de táctica", () => {
     expect(tutorialConfig.fight1ActiveOffenseSlots).toBe(2);
-    expect(tutorialConfig.fight1ActiveDefenseSlots).toBe(1);
+    expect(tutorialConfig.fight1ActiveDefenseSlots).toBe(0);
     expect(tutorialConfig.fight2ActiveSlots).toBe(4);
     expect(tutorialConfig.fight2ActiveDefenseSlots).toBe(2);
     expect(tutorialConfig.fight3ActiveSlots).toBe(4);
@@ -69,9 +69,8 @@ describe("tutorial config v2", () => {
       "Reparte tus puntos para mejorar Fuerza, Agilidad y Vitalidad.",
     );
     expect(tutorialConfig.copy.mailStepTip.length).toBeGreaterThan(10);
-    expect(tutorialConfig.copy.fight1PrepIntro).toBe(
-      "Excelente, ahora tendrás la preparación para tu primera pelea, elige los movimientos que quieres utilizar en cada round.",
-    );
+    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/Esquivar/i);
+    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/entrenamiento/i);
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/defensiva/i);
     expect(tutorialConfig.copy.fight2RivalPlanHint).toMatch(/ofensiva/i);
     expect(tutorialConfig.copy.fight3PrepIntro).toMatch(/uppercut/i);
@@ -227,7 +226,7 @@ describe("tutorial config v2", () => {
     const socialItem = items.find((i) => i.to === "/social")!;
     expect(socialItem.unlockWhen).toBe("never");
     const settingsItem = items.find((i) => i.to === "/configuracion")!;
-    expect(settingsItem.unlockWhen).toBe("never");
+    expect(settingsItem.unlockWhen).toBe("always");
 
     const inactive = emptyTutorialState();
     for (const item of items) {
@@ -303,9 +302,14 @@ describe("tutorialRouteAllowed", () => {
     expect(tutorialRouteAllowed(fight1, "/patrocinadores")).toBe(false);
     expect(tutorialRouteAllowed(fight1, "/social")).toBe(false);
     expect(tutorialRouteAllowed(fight1, "/social/categoria/welter/eventos")).toBe(
-      false,
+      true,
     );
-    expect(tutorialRouteAllowed(fight1, "/configuracion")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/social/categoria/welter")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/eventos/mios")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/torneo/tutorial-novatos")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/torneo/otro")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/configuracion")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/aviso-privacidad")).toBe(true);
   });
 
   it("entrenamiento tras pelea 1 y tras sponsor (train2)", () => {
@@ -322,6 +326,9 @@ describe("tutorialRouteAllowed", () => {
   it("offered permite la pantalla post-creación y el perfil", () => {
     const offered = { ...base, status: "offered" as const, phase: "offered" as const, fightIds: [] };
     expect(tutorialRouteAllowed(offered, "/boxeadores/nuevo?primer=1")).toBe(true);
+    expect(
+      tutorialRouteAllowed(offered, "/social/categoria/welter/eventos"),
+    ).toBe(true);
     expect(tutorialRouteAllowed(offered, "/boxeadores/b1/perfil")).toBe(true);
     expect(tutorialRouteAllowed({ ...base, phase: "fight1" as const }, "/boxeadores/nuevo")).toBe(false);
   });

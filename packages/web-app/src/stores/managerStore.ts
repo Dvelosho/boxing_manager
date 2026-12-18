@@ -231,6 +231,8 @@ import {
   emptyTutorialState,
   fightIndexOfEvent,
   isTutorialEvent,
+  TUTORIAL_TOURNAMENT_CONFIG_ID,
+  TUTORIAL_TOURNAMENT_ID,
   markRestCadenceTipShown,
   normalizeTutorialState,
   tournamentBonusAmount,
@@ -4035,9 +4037,17 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         nutritionLocked: false,
       });
     }
+    const tournamentsAfterTutorial =
+      tutorial.status === "completed"
+        ? tournaments.map((t) =>
+            t.id === TUTORIAL_TOURNAMENT_ID
+              ? { ...t, status: "done" as const }
+              : t,
+          )
+        : tournaments;
     commit(set, get, {
       events,
-      tournaments,
+      tournaments: tournamentsAfterTutorial,
       boxers: synced.boxers,
       gymState: synced.gymState,
       sponsorship: office.sponsorship,
@@ -4217,8 +4227,33 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       boxerId: boxer.id,
       rivalId: rival.id,
       specialEventId: ids[0],
+      tournamentId: TUTORIAL_TOURNAMENT_ID,
       status: "scheduled",
       createdAt: now,
+    };
+    const tutorialCup: TournamentInstance = {
+      id: TUTORIAL_TOURNAMENT_ID,
+      configId: TUTORIAL_TOURNAMENT_CONFIG_ID,
+      status: "in_progress",
+      openedOn: start,
+      registrationDeadline: start,
+      entrants: [
+        {
+          boxerId: boxer.id,
+          isNpc: false,
+          enrolledOn: start,
+          feePaid: 0,
+          status: "active",
+        },
+        {
+          boxerId: rival.id,
+          isNpc: true,
+          enrolledOn: start,
+          feePaid: 0,
+          status: "active",
+        },
+      ],
+      matches: [],
     };
     const mailbox = {
       items: get().mailbox.items.map((m) =>
@@ -4255,6 +4290,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       !commit(set, get, {
         boxers: boxersCleared,
         events: [event, ...get().events],
+        tournaments: [
+          tutorialCup,
+          ...get().tournaments.filter((t) => t.id !== TUTORIAL_TOURNAMENT_ID),
+        ],
         mailbox,
         tutorial,
       })
@@ -4294,6 +4333,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (
       !commit(set, get, {
         events,
+        tournaments: get().tournaments.map((t) =>
+          t.id === TUTORIAL_TOURNAMENT_ID ? { ...t, status: "done" as const } : t,
+        ),
         mailbox,
         tutorial: {
           ...tutorial,
@@ -4437,6 +4479,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       boxerId,
       rivalId: equalRival.id,
       specialEventId: ids[1],
+      tournamentId: TUTORIAL_TOURNAMENT_ID,
       status: "scheduled",
       createdAt: now,
       tutorialRivalPlans: tutorialFight2RivalPlans(
@@ -4545,6 +4588,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       boxerId,
       rivalId: rival.id,
       specialEventId: ids[2],
+      tournamentId: TUTORIAL_TOURNAMENT_ID,
       status: "scheduled",
       createdAt: now,
       tutorialRivalPlans: tutorialFight3RivalPlans(

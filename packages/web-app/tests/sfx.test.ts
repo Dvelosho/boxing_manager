@@ -47,12 +47,14 @@ describe("playSfx", () => {
 
   it("usa punchf, block y evasion con los paths correctos", () => {
     playSfx("punchf");
-    playSfx("block");
-    playSfx("evasion");
+    playSfx("block", 1);
+    playSfx("evasion", 1);
     expect(FakeAudio.instances).toHaveLength(3);
     expect(FakeAudio.instances[0]?.src).toBe(AUDIO_PATHS.punchf);
     expect(FakeAudio.instances[1]?.src).toBe(AUDIO_PATHS.block);
     expect(FakeAudio.instances[2]?.src).toBe(AUDIO_PATHS.evasion);
+    expect(FakeAudio.instances[1]?.volume).toBe(1);
+    expect(FakeAudio.instances[2]?.volume).toBe(1);
     expect(FakeAudio.instances[0]?.play).toHaveBeenCalled();
   });
 
@@ -69,7 +71,7 @@ describe("música e intro", () => {
     window.localStorage.clear();
   });
 
-  it("baja la música en rutas de pelea", () => {
+  it("detecta rutas de pelea para silenciar la música", () => {
     expect(isFightMusicRoute("/evento/abc/pelea")).toBe(true);
     expect(isFightMusicRoute("/evento/abc/repeticion")).toBe(true);
     expect(isFightMusicRoute("/entrenamiento")).toBe(false);

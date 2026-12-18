@@ -208,6 +208,30 @@ export const LOGO_SILHOUETTES: LogoSilhouette[] = [
       "M50 8 C70 8 84 18 84 36 L84 58 C84 78 68 90 50 96 C32 90 16 78 16 58 L16 36 C16 18 30 8 50 8 Z",
     ],
   },
+  {
+    id: "half-circle",
+    label: "Medio círculo",
+    layers: [1],
+    paths: ["M10 62 A40 40 0 0 1 90 62 Z"],
+  },
+  {
+    id: "triangle",
+    label: "Triángulo",
+    layers: [1],
+    paths: ["M50 8 L92 88 L8 88 Z"],
+  },
+  {
+    id: "triangle-down",
+    label: "Triángulo invertido",
+    layers: [1],
+    paths: ["M8 12 L92 12 L50 92 Z"],
+  },
+  {
+    id: "square",
+    label: "Cuadrado",
+    layers: [1],
+    paths: ["M16 16 H84 V84 H16 Z"],
+  },
   // —— Capa 2 · emblemas / patrones ——
   {
     id: "star",
@@ -307,6 +331,42 @@ export const LOGO_SILHOUETTES: LogoSilhouette[] = [
     paths: [
       "M50 18 A32 32 0 1 1 49.9 18 Z M50 28 A22 22 0 1 0 50.1 28 Z",
     ],
+  },
+  {
+    id: "chessboard",
+    label: "Tablero",
+    layers: [2],
+    paths: [
+      "M22 22 H36 V36 H22 Z M50 22 H64 V36 H50 Z M36 36 H50 V50 H36 Z M64 36 H78 V50 H64 Z M22 50 H36 V64 H22 Z M50 50 H64 V64 H50 Z M36 64 H50 V78 H36 Z M64 64 H78 V78 H64 Z",
+    ],
+  },
+  {
+    id: "lines-h",
+    label: "Líneas",
+    layers: [2],
+    paths: [
+      "M18 28 H82 V34 H18 Z M18 46 H82 V52 H18 Z M18 64 H82 V70 H18 Z",
+    ],
+  },
+  {
+    id: "lines-v",
+    label: "Líneas verticales",
+    layers: [2],
+    paths: [
+      "M28 18 H34 V82 H28 Z M46 18 H52 V82 H46 Z M64 18 H70 V82 H64 Z",
+    ],
+  },
+  {
+    id: "half-circle-emblem",
+    label: "Medio círculo",
+    layers: [2],
+    paths: ["M22 58 A28 28 0 0 1 78 58 Z"],
+  },
+  {
+    id: "triangle-emblem",
+    label: "Triángulo",
+    layers: [2],
+    paths: ["M50 18 L80 76 L20 76 Z"],
   },
   // —— Capa 3 · acentos de boxeo ——
   {

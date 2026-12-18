@@ -365,23 +365,20 @@ function MafiaBody({ mail }: { mail: MafiaMail }) {
 }
 
 function TutorialBody({ mail }: { mail: TutorialMail }) {
-  const acceptTutorial = useManagerStore((s) => s.acceptTutorial);
   const skipTutorial = useManagerStore((s) => s.skipTutorial);
+  const boxer = useManagerStore((s) =>
+    s.boxers.find((b) => b.id === mail.payload.boxerId),
+  );
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const variant = mail.payload.variant ?? "intro";
   const pending = mail.status === "pendiente" && variant === "intro";
   const [mailTipOpen, setMailTipOpen] = useState(variant === "intro");
   const prizes = tutorialConfig.prizes;
-
-  function accept() {
-    const res = acceptTutorial(mail.id);
-    if (!res.ok) {
-      setError(res.reason);
-      return;
-    }
-    navigate("/");
-  }
+  const eventsTo =
+    boxer?.weightClass != null
+      ? `/social/categoria/${boxer.weightClass}/eventos`
+      : "/social/categoria/welter/eventos";
 
   function skip() {
     const res = skipTutorial();
@@ -589,9 +586,13 @@ function TutorialBody({ mail }: { mail: TutorialMail }) {
             </p>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <Button onClick={accept} data-testid="tutorial-accept">
-              Continuar
-            </Button>
+            <Link
+              to={eventsTo}
+              className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+              data-testid="tutorial-accept"
+            >
+              Ir a eventos
+            </Link>
             <Button
               variant="secondary"
               onClick={skip}
@@ -609,7 +610,7 @@ function TutorialBody({ mail }: { mail: TutorialMail }) {
           {mail.status === "saltada"
             ? "Saltaste el tutorial."
             : variant === "intro"
-              ? "Sigue en Inicio: charla con tu boxeador."
+              ? "Ya estás inscrito. Sigue el torneo desde Eventos o Mis eventos."
               : "Correo del tutorial."}
         </p>
       )}

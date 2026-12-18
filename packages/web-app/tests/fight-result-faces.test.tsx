@@ -83,6 +83,9 @@ describe("EventResultPage caras y escudos", () => {
     );
     expect(screen.getByTestId("result-gym-player")).toBeInTheDocument();
     expect(screen.getByTestId("result-gym-rival")).toBeInTheDocument();
-    expect(screen.getByTestId("victory-confetti")).toBeInTheDocument();
+    const confetti = screen.getByTestId("victory-confetti");
+    expect(confetti).toBeInTheDocument();
+    expect(confetti.className).toMatch(/fixed/);
+    expect(confetti.className).toMatch(/inset-0/);
   });
 });

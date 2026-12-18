@@ -137,6 +137,7 @@ describe("tutorial v2 post-onboarding", () => {
     expect(tutorialConfig.fight2ActiveSlots).toBe(4);
     const before = store().getBoxer(boxer.id)!;
     expect(before.learnedCombos ?? []).toEqual([]);
+    expect(before.skills.esquiva).toBeUndefined();
     // Normal UI may call this after trainBoxer without forcing move picks.
     const train = store().runTutorialTraining();
     expect(train.ok).toBe(true);
@@ -145,6 +146,7 @@ describe("tutorial v2 post-onboarding", () => {
     expect(store().tutorial.phase).toBe("fight2");
     expect(store().tutorial.fightIds).toHaveLength(2);
     const after = store().getBoxer(boxer.id)!;
+    expect(after.skills.esquiva).toBeGreaterThan(0);
     expect(after.agilidad).toBe(
       before.agilidad + tutorialConfig.trainingPrimaryGain.agilidad,
     );

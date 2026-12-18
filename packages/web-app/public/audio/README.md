@@ -8,8 +8,8 @@ Background music is `src/utils/music.ts` (Configuración → Música).
 |------|-----|--------|
 | `punch.mp3` | Jab / light impact | Keep little or no leading silence |
 | `punchf.mp3` | Stronger impact | cross, hook, uppercut, counters, heavy damage |
-| `block.mp3` | Guard | |
-| `evasion.mp3` | Successful dodge | Either boxer. Rename from `evasion simple.mp3` (no spaces). |
+| `block.mp3` | Guard | Played at full cue volume so it cuts through punches |
+| `evasion.mp3` | Successful dodge | Either boxer. Source clip was very quiet; loudness raised to sit with punches. |
 | `bell.wav` | Round start | Rings should start immediately |
 | `base.mp3` | App music loop | Ducks during `/pelea` and `/repeticion` |
 

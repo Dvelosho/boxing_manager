@@ -220,10 +220,10 @@ describe("App layout mobile-first", () => {
       "/boxeadores/b1/perfil",
     );
     expect(
-      within(sideNav).queryByRole("link", { name: /Configuración/i }),
-    ).toBeNull();
+      within(sideNav).getByRole("link", { name: /Configuración/i }),
+    ).toHaveAttribute("href", "/configuracion");
     expect(screen.queryByTestId("nav-locked-B")).not.toBeInTheDocument();
-    expect(screen.getByTestId("nav-locked-A")).toBeInTheDocument();
+    expect(screen.queryByTestId("nav-locked-A")).not.toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-S")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
     expect(screen.getByTestId("nav-locked-F")).toBeInTheDocument();
@@ -285,10 +285,19 @@ describe("App layout mobile-first", () => {
     renderShell("/");
     expect(screen.getByTestId("nav-locked-E")).toBeInTheDocument();
     expect(screen.getByTestId("nav-bottom-locked-E")).toBeInTheDocument();
-    expect(screen.getByTestId("nav-locked-A")).toBeInTheDocument();
+    expect(screen.queryByTestId("nav-locked-A")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("navigation", { name: "Secciones" })).getByRole(
+        "link",
+        { name: /Configuración/i },
+      ),
+    ).toHaveAttribute("href", "/configuracion");
     expect(screen.getByTestId("home-train")).toHaveAttribute("data-locked", "true");
     expect(screen.getByTestId("home-scout")).toHaveAttribute("data-locked", "true");
-    expect(screen.getByTestId("home-events")).toHaveAttribute("data-locked", "true");
+    expect(screen.getByTestId("home-events")).not.toHaveAttribute(
+      "data-locked",
+      "true",
+    );
   });
 
   it("redirige rutas bloqueadas del tutorial a Inicio", () => {
@@ -324,25 +333,17 @@ describe("App layout mobile-first", () => {
     );
   });
 
-  it("barra superior muestra dinero (verde) y fama del gym (dorada) debajo", () => {
+  it("barra superior muestra dinero (verde), sin fama ni hora", () => {
     useManagerStore.setState((s) => ({
       gymState: { ...s.gymState, cash: 1500, popularity: 12.4 },
     }));
     renderShell("/");
     const header = screen.getByRole("banner");
     const cash = within(header).getByTestId("header-cash");
-    const fame = within(header).getByTestId("header-fame");
     expect(cash).toHaveTextContent("$1.500");
     expect(cash.className).toMatch(/text-emerald-400/);
-    expect(fame).toHaveAttribute("aria-label", "Fama 12");
-    expect(fame).toHaveAttribute("title", "Fama");
-    expect(fame).toHaveTextContent("F");
-    expect(fame).toHaveTextContent("12");
-    expect(fame.textContent).not.toMatch(/Fama/);
-    expect(fame.className).toMatch(/text-fame/);
-    expect(
-      cash.compareDocumentPosition(fame) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(within(header).queryByTestId("header-fame")).toBeNull();
+    expect(within(header).queryByTestId("header-server-clock")).toBeNull();
     expect(within(header).getByRole("button", { name: "Salir" })).toBeInTheDocument();
     expect(within(header).getByTestId("menu-toggle")).toBeInTheDocument();
   });

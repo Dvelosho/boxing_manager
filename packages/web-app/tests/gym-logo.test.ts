@@ -23,6 +23,11 @@ describe("gymLogo data", () => {
     expect(LOGO_SILHOUETTES.some((s) => s.id === "laurel")).toBe(true);
     expect(LOGO_SILHOUETTES.some((s) => s.id === "checkers")).toBe(true);
     expect(LOGO_SILHOUETTES.some((s) => s.id === "headgear")).toBe(true);
+    expect(LOGO_SILHOUETTES.some((s) => s.id === "half-circle")).toBe(true);
+    expect(LOGO_SILHOUETTES.some((s) => s.id === "triangle")).toBe(true);
+    expect(LOGO_SILHOUETTES.some((s) => s.id === "chessboard")).toBe(true);
+    expect(LOGO_SILHOUETTES.some((s) => s.id === "lines-h")).toBe(true);
+    expect(LOGO_SILHOUETTES.some((s) => s.id === "lines-v")).toBe(true);
   });
 
   it("incluye paletas de color reutilizables", () => {

@@ -1,16 +1,18 @@
 /**
- * Looping base track. Volume ducks on fight routes so punches stay audible.
- * Respects Configuración → Música.
+ * Looping base track. Stops on fight routes and during the intro video.
+ * Respects Configuración → Música and the music volume slider.
  */
-import { isMusicEnabled } from "./audioPrefs";
+import { getMusicVolume, isMusicEnabled } from "./audioPrefs";
 import { unlockAudio } from "./sfx";
 
 export const MUSIC_PATH = "/audio/base.mp3";
-export const MUSIC_VOLUME_APP = 0.32;
-export const MUSIC_VOLUME_FIGHT = 0.08;
+/** Quieter app mix; the settings slider scales this. */
+export const MUSIC_VOLUME_APP = 0.22;
 
 let el: HTMLAudioElement | null = null;
-let fightDuck = false;
+let fightSilent = false;
+let introSilent = false;
+let sessionReady = false;
 
 function ensureEl(): HTMLAudioElement | null {
   if (typeof window === "undefined" || typeof Audio === "undefined") return null;
@@ -24,23 +26,40 @@ function ensureEl(): HTMLAudioElement | null {
 
 function applyVolume(): void {
   if (!el) return;
-  el.volume = fightDuck ? MUSIC_VOLUME_FIGHT : MUSIC_VOLUME_APP;
+  el.volume = MUSIC_VOLUME_APP * getMusicVolume();
 }
 
-export function setMusicFightDuck(duck: boolean): void {
-  fightDuck = duck;
-  applyVolume();
+export function setMusicFightSilent(silent: boolean): void {
+  fightSilent = silent;
+}
+
+export function setMusicIntroSilent(silent: boolean): void {
+  introSilent = silent;
+}
+
+export function setMusicSessionReady(ready: boolean): void {
+  sessionReady = ready;
 }
 
 export function isFightMusicRoute(pathname: string): boolean {
   return pathname.includes("/pelea") || pathname.includes("/repeticion");
 }
 
+export function isGymCreateRoute(pathname: string): boolean {
+  return pathname === "/gimnasio/nuevo" || pathname.startsWith("/gimnasio/");
+}
+
 export async function syncMusicPlayback(): Promise<void> {
   const audio = ensureEl();
   if (!audio) return;
   applyVolume();
-  if (!isMusicEnabled()) {
+  if (
+    !sessionReady ||
+    !isMusicEnabled() ||
+    fightSilent ||
+    introSilent ||
+    getMusicVolume() <= 0
+  ) {
     audio.pause();
     return;
   }
