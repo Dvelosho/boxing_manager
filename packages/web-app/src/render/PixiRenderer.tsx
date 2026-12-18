@@ -227,8 +227,8 @@ export function PixiRenderer({
     } else {
       s.shake = Math.max(s.shake, cues.shake);
       if (optsRef.current.audible && !jumped) {
-        if (event.type === "punch_blocked") playSfx("block");
-        else if (event.data?.evaded === true) playSfx("evasion");
+        if (event.type === "punch_blocked") playSfx("block", 1);
+        else if (event.data?.evaded === true) playSfx("evasion", 1);
       }
     }
     if (event.type === "round_start" && optsRef.current.audible && !jumped) {

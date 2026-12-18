@@ -52,9 +52,9 @@ describe("tutorial config v2", () => {
     expect(tutorialConfig.defaultTactic).toBe("defensiva");
   });
 
-  it("define slots pelea 1 (2+1), pelea 2 (4+2), pelea 3 + copy de táctica", () => {
+  it("define slots pelea 1 (2+0), pelea 2 (4+2), pelea 3 + copy de táctica", () => {
     expect(tutorialConfig.fight1ActiveOffenseSlots).toBe(2);
-    expect(tutorialConfig.fight1ActiveDefenseSlots).toBe(1);
+    expect(tutorialConfig.fight1ActiveDefenseSlots).toBe(0);
     expect(tutorialConfig.fight2ActiveSlots).toBe(4);
     expect(tutorialConfig.fight2ActiveDefenseSlots).toBe(2);
     expect(tutorialConfig.fight3ActiveSlots).toBe(4);
@@ -69,9 +69,8 @@ describe("tutorial config v2", () => {
       "Reparte tus puntos para mejorar Fuerza, Agilidad y Vitalidad.",
     );
     expect(tutorialConfig.copy.mailStepTip.length).toBeGreaterThan(10);
-    expect(tutorialConfig.copy.fight1PrepIntro).toBe(
-      "Excelente, ahora tendrás la preparación para tu primera pelea, elige los movimientos que quieres utilizar en cada round.",
-    );
+    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/Esquivar/i);
+    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/entrenamiento/i);
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/defensiva/i);
     expect(tutorialConfig.copy.fight2RivalPlanHint).toMatch(/ofensiva/i);
     expect(tutorialConfig.copy.fight3PrepIntro).toMatch(/uppercut/i);
