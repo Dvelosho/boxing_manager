@@ -23,6 +23,7 @@ import {
   type CloudDailyBand,
 } from "../../lib/dailyCloud";
 import { serverClockEnforced } from "../../lib/serverClock";
+import { dailyHubPath } from "../../data/eventFlow";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { TournamentBracketView } from "../event/TournamentBracketView";
@@ -204,7 +205,10 @@ export function EventsTab({ boxerId }: Props) {
     if (res.tournamentId) {
       navigate(
         res.tournamentId.startsWith("daily-")
-          ? "/eventos/mios"
+          ? (() => {
+              const rest = res.tournamentId.slice("daily-".length);
+              return dailyHubPath(rest.slice(0, 10), rest.slice(11));
+            })()
           : `/torneo/${res.tournamentId}`,
       );
     }
@@ -434,12 +438,20 @@ export function EventsTab({ boxerId }: Props) {
                     </Button>
                     </>
                     ) : (
-                      <span
-                        className="rounded-md border border-white/10 px-2 py-1 text-xs text-[var(--color-muted)]"
+                      <Link
+                        to={
+                          cloudEnrollment
+                            ? dailyHubPath(
+                                cloudEnrollment.dayKey,
+                                cloudEnrollment.bandKey,
+                              )
+                            : "/eventos/mios"
+                        }
+                        className="text-center text-xs text-brand-light underline"
                         data-testid={`event-cloud-enrolled-${l.id}`}
                       >
-                        Inscrito (nube)
-                      </span>
+                        Ver velada
+                      </Link>
                     )
                   ) : (
                     <Button

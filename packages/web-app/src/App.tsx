@@ -117,6 +117,11 @@ const CloudDailyReplayPage = lazyWithRetry(() =>
     default: m.CloudDailyReplayPage,
   })),
 );
+const DailyVeladaPage = lazyWithRetry(() =>
+  import("./components/event/DailyVeladaPage").then((m) => ({
+    default: m.DailyVeladaPage,
+  })),
+);
 const SettingsPage = lazyWithRetry(() =>
   import("./components/settings/SettingsPage").then((m) => ({
     default: m.SettingsPage,
@@ -320,6 +325,14 @@ export function App() {
                   element={
                     <LazyPage>
                       <EventLobbyPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="velada/:dayKey/:bandKey"
+                  element={
+                    <LazyPage>
+                      <DailyVeladaPage />
                     </LazyPage>
                   }
                 />

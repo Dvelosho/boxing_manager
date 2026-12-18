@@ -2,7 +2,10 @@
  * Player-facing event flow (non-tutorial):
  * enroll → event card → detail (bracket / roster / prep) → lobby → fight.
  */
-import { DAILY_EVENT_START_TIME } from "@boxing-manager/sim-core/serverTime";
+import {
+  DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+  DAILY_EVENT_START_TIME,
+} from "@boxing-manager/sim-core/serverTime";
 import {
   getEventConfig,
   isDailyEventConfig,
@@ -56,17 +59,29 @@ export function careerEventPhase(
   return "detail";
 }
 
+export function dailyLobbyOpensHm(
+  closeHm: string = DAILY_EVENT_REGISTRATION_CLOSE_TIME,
+): string {
+  return closeHm;
+}
+
+export function dailyHubPath(dayKey: string, bandKey: string): string {
+  return `/velada/${dayKey}/${bandKey}`;
+}
+
 export function dailyEventPhase(input: {
   dayKey: string;
   serverDate: string;
   serverHm: string;
   fightHm?: string;
+  lobbyOpensHm?: string;
 }): EventPhase {
   const fight = input.fightHm ?? DAILY_EVENT_START_TIME;
+  const lobbyAt = input.lobbyOpensHm ?? dailyLobbyOpensHm();
   if (input.serverDate > input.dayKey) return "live";
   if (input.serverDate < input.dayKey) return "detail";
   if (input.serverHm >= fight) return "live";
-  if (input.serverHm >= lobbyOpensHm(fight)) return "lobby";
+  if (input.serverHm >= lobbyAt) return "lobby";
   return "detail";
 }
 
@@ -86,6 +101,16 @@ export function dailyLobbyPath(dayKey: string, bandKey: string): string {
   return `/velada/${dayKey}/${bandKey}/lobby`;
 }
 
+/** Parse `daily-YYYY-MM-DD-<bandKey>` into the cloud velada lobby path. */
+export function dailyLobbyPathFromTournamentId(
+  tournamentId: string | undefined,
+): string | null {
+  if (!tournamentId?.startsWith("daily-")) return null;
+  const rest = tournamentId.slice("daily-".length);
+  if (rest.length < 12) return null;
+  return dailyLobbyPath(rest.slice(0, 10), rest.slice(11));
+}
+
 export function fightEntryPath(event: ManagerEvent): string {
   if (event.weightLimit && !event.weighIn) return `/evento/${event.id}/pesaje`;
   return `/evento/${event.id}/pelea`;
@@ -97,12 +122,18 @@ export function eventPhaseFor(
   gameTime: string,
   server?: { dateIso: string; hm: string },
 ): EventPhase {
-  if (isDailyManagerEvent(event) && server) {
+  if (isDailyManagerEvent(event)) {
+    const config = event.specialEventId
+      ? getEventConfig(event.specialEventId)
+      : undefined;
+    const clock = server ?? { dateIso: gameDate, hm: gameTime };
     return dailyEventPhase({
       dayKey: event.date,
-      serverDate: server.dateIso,
-      serverHm: server.hm,
+      serverDate: clock.dateIso,
+      serverHm: clock.hm,
       fightHm: dailyFightHm(event),
+      lobbyOpensHm:
+        config?.registrationCloseTime ?? DAILY_EVENT_REGISTRATION_CLOSE_TIME,
     });
   }
   return careerEventPhase(event, gameDate, gameTime);

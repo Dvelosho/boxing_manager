@@ -5,6 +5,7 @@ import { formatFightWhen } from "../../data/fightClock";
 import {
   eventLobbyPath,
   eventPhaseFor,
+  isDailyManagerEvent,
 } from "../../data/eventFlow";
 import { useManagerStore } from "../../stores/managerStore";
 import { useRoster, useRivals } from "../../hooks/useRoster";
@@ -123,7 +124,9 @@ export function EventHubPage() {
         </Link>
         {event.preparation && (
           <p className="text-center text-sm text-[var(--color-muted)]">
-            Plan listo. El lobby abre una hora antes de la pelea.
+            {isDailyManagerEvent(event)
+              ? "Plan listo. El lobby abre a las 20:00, al cerrar la inscripción."
+              : "Plan listo. El lobby abre una hora antes de la pelea."}
           </p>
         )}
         <Link to="/eventos/mios" className="text-center text-sm text-brand-light underline">

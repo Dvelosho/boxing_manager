@@ -10,6 +10,7 @@ import {
 import { formatMoney } from "../../data/economyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
+import { dailyLobbyPathFromTournamentId } from "../../data/eventFlow";
 import { EVENTS_PATH } from "../../data/navigation";
 
 const LINK =
@@ -21,6 +22,7 @@ export function EventWeighInPage() {
   const boxer = useManagerStore((s) => (event ? s.getBoxer(event.boxerId) : undefined));
   const rival = useManagerStore((s) => (event ? s.getBoxer(event.rivalId) : undefined));
   const weighInEvent = useManagerStore((s) => s.weighInEvent);
+  const isEventReady = useManagerStore((s) => s.isEventReady);
 
   if (!event || !boxer || !rival) return <Navigate to={EVENTS_PATH} replace />;
   if (event.status === "done") {
@@ -93,8 +95,17 @@ export function EventWeighInPage() {
               Volver al inicio
             </Link>
           ) : (
-            <Link to={`/evento/${event.id}/pelea`} className={LINK} data-testid="weigh-in-fight">
-              Ir a la pelea
+            <Link
+              to={
+                isEventReady(event.id)
+                  ? `/evento/${event.id}/pelea`
+                  : (dailyLobbyPathFromTournamentId(event.tournamentId) ??
+                    `/evento/${event.id}/lobby`)
+              }
+              className={LINK}
+              data-testid="weigh-in-fight"
+            >
+              {isEventReady(event.id) ? "Ir a la pelea" : "Volver al lobby"}
             </Link>
           )}
         </>

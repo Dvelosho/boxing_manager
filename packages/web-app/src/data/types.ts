@@ -438,6 +438,15 @@ export type ManagerSnapshot = {
    * Social likes and NPC counters. Missing in older saves → empty social.
    */
   social?: SocialState;
+  /**
+   * Last cloud velada enrollment. Missing in older saves.
+   */
+  cloudDailyEnrollment?: {
+    dayKey: string;
+    bandKey: string;
+    boxerId: string;
+    gymId: string;
+  } | null;
   updatedAt: string;
 };
 
