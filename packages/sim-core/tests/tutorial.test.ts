@@ -52,14 +52,14 @@ describe("tutorial config v2", () => {
     expect(tutorialConfig.defaultTactic).toBe("defensiva");
   });
 
-  it("define slots pelea 1 (2+0), pelea 2 (4+2), pelea 3 + copy de táctica", () => {
+  it("define slots pelea 1 (2+1), pelea 2 (4+2), pelea 3 + copy de táctica", () => {
     expect(tutorialConfig.fight1ActiveOffenseSlots).toBe(2);
-    expect(tutorialConfig.fight1ActiveDefenseSlots).toBe(0);
+    expect(tutorialConfig.fight1ActiveDefenseSlots).toBe(1);
     expect(tutorialConfig.fight2ActiveSlots).toBe(4);
     expect(tutorialConfig.fight2ActiveDefenseSlots).toBe(2);
     expect(tutorialConfig.fight3ActiveSlots).toBe(4);
     expect(tutorialConfig.fight3ActiveDefenseSlots).toBe(2);
-    expect(tutorialConfig.forceTrainMove).toBe("esquiva");
+    expect(tutorialConfig.forceTrainMove).toBe("footwork_out");
     expect(tutorialConfig.specialEventIds.fight3).toBe("tutorial_pelea_3");
     expect(tutorialConfig.copy.unlockLaterHint).toMatch(/desbloquea/i);
     expect(tutorialConfig.copy.tacticRpsExplain).toMatch(/ofensiva/i);
@@ -70,6 +70,7 @@ describe("tutorial config v2", () => {
     );
     expect(tutorialConfig.copy.mailStepTip.length).toBeGreaterThan(10);
     expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/Esquivar/i);
+    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/Salir/i);
     expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/entrenamiento/i);
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/defensiva/i);
     expect(tutorialConfig.copy.fight2RivalPlanHint).toMatch(/ofensiva/i);

@@ -138,7 +138,7 @@ export type TutorialStatus =
  * manager_talk → pep talk before fight 1
  * fight1 → prep / pelea 1 (guardia colapsada)
  * post_fight1 → charla post pelea
- * train1 → forzar Esquivar + popup habilidades
+ * train1 → forzar Salir + popup habilidades
  * fight2 → prep completa + tip táctico
  * sponsor_mail → primer correo de patrocinio
  * train2 → entrenamiento libre (sin franja Ayer/Hoy/Mañ.)
@@ -389,7 +389,7 @@ export function tutorialActive(tutorial: TutorialState): boolean {
 }
 
 /**
- * Training is the next tutorial step: after fight 1 (train1 / Esquivar) or
+ * Training is the next tutorial step: after fight 1 (train1 / Salir) or
  * after accepting the sponsor (train2 / libre).
  */
 export function tutorialTrainingPending(tutorial: TutorialState): boolean {
@@ -401,7 +401,7 @@ export function tutorialTrainingPending(tutorial: TutorialState): boolean {
   );
 }
 
-/** First tutorial training: force Esquivar + skill-unlock teaching. */
+/** First tutorial training: force Salir + skill-unlock teaching. */
 export function tutorialForceEsquivaTraining(
   tutorial: TutorialState,
 ): boolean {

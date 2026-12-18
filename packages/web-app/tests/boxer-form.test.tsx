@@ -206,7 +206,8 @@ describe("BoxerFormPage create redesign", () => {
     expect(boxer.skills.cross).toBe(NOVICE_MOVE_SKILL);
     expect(boxer.skills.hook).toBe(NOVICE_MOVE_SKILL);
     expect(boxer.skills.uppercut).toBe(NOVICE_MOVE_SKILL);
-    expect(boxer.skills.esquiva).toBeUndefined();
+    expect(boxer.skills.esquiva).toBe(NOVICE_MOVE_SKILL);
+    expect(boxer.skills.footwork_out).toBeUndefined();
     expect(useManagerStore.getState().tutorial.chosenMoves.sort()).toEqual(
       CREATE_MOVES.map((m) => m.id).sort(),
     );

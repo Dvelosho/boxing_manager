@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 describe("tutorial prep lote B", () => {
-  it("pelea 1: 2 of + 0 def, táctica fija defensiva, combo bloqueado, sin estilo", async () => {
+  it("pelea 1: 2 of + Esquivar, táctica fija defensiva, combo bloqueado, sin estilo", async () => {
     const user = userEvent.setup();
     usePreparationStore.getState().configureMatch({
       matchId: "tut-1",
@@ -87,8 +87,12 @@ describe("tutorial prep lote B", () => {
     expect(screen.getByTestId("offense-slot-2")).toBeInTheDocument();
     expect(screen.getByTestId("slot-locked-offense-3")).toBeInTheDocument();
     expect(screen.getByTestId("slot-locked-offense-4")).toBeInTheDocument();
-    expect(screen.getByTestId("slot-locked-defense-1")).toBeInTheDocument();
+    expect(screen.getByTestId("defense-slot-1")).toBeInTheDocument();
     expect(screen.getByTestId("slot-locked-defense-2")).toBeInTheDocument();
+    await user.click(screen.getByTestId("defense-slot-1"));
+    expect(screen.getByTestId("pick-esquiva")).toBeInTheDocument();
+    expect(screen.queryByTestId("pick-footwork_out")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Cerrar/i }));
     expect(screen.queryByTestId("percent-round-controls")).not.toBeInTheDocument();
 
     expect(screen.getByTestId("combo-slot")).toBeDisabled();
@@ -151,11 +155,49 @@ describe("tutorial prep lote B", () => {
 
     await user.click(screen.getByTestId("defense-slot-1"));
     expect(screen.getByTestId("pick-esquiva")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Cerrar/i }));
   });
 
-  it("pelea 2: sin Esquivar entrenado no aparece en el picker defensivo", async () => {
+  it("pelea 2: con Salir entrenado aparece en el picker defensivo", async () => {
     const user = userEvent.setup();
-    const { esquiva: _esquiva, clinch: _clinch, ...offenseOnly } = playerBase.skills;
+    usePreparationStore.getState().configureMatch({
+      matchId: "tut-2-salir",
+      eventType: "friendly",
+      rounds: 3,
+      player: {
+        ...playerBase,
+        skills: { ...playerBase.skills, footwork_out: 28 },
+      },
+      rival: rivalBase,
+      tutorial: {
+        fightIndex: 2,
+        activeOffenseSlots: tutorialConfig.fight2ActiveSlots,
+        activeDefenseSlots: tutorialConfig.fight2ActiveDefenseSlots,
+        comboSlotEnabled: true,
+        visibleMoveIds: [...tutorialConfig.basicMoves],
+        introHint: tutorialConfig.copy.fight2SlotsHint,
+        guardStanceHint: tutorialConfig.copy.guardStanceExplain,
+        comboHint: tutorialConfig.copy.comboUnlockedHint,
+        tacticHint: tutorialConfig.copy.tacticRpsExplain,
+        percentsHint: tutorialConfig.copy.slotPercentsExplain,
+        percentsEnabled: true,
+        lockStanceGuard: false,
+        lockTactic: false,
+        fixedTactic: "normal",
+        defaultStance: tutorialConfig.defaultStance,
+        defaultGuard: tutorialConfig.defaultGuard,
+      },
+    });
+
+    render(<RoundPreparation />);
+    await user.click(screen.getByTestId("defense-slot-1"));
+    expect(screen.getByTestId("pick-esquiva")).toBeInTheDocument();
+    expect(screen.getByTestId("pick-footwork_out")).toBeInTheDocument();
+  });
+
+  it("pelea 2: sin Salir entrenado no aparece en el picker defensivo", async () => {
+    const user = userEvent.setup();
+    const { clinch: _clinch, ...offenseOnly } = playerBase.skills;
     usePreparationStore.getState().configureMatch({
       matchId: "tut-2-locked",
       eventType: "friendly",
@@ -184,6 +226,7 @@ describe("tutorial prep lote B", () => {
 
     render(<RoundPreparation />);
     await user.click(screen.getByTestId("defense-slot-1"));
-    expect(screen.queryByTestId("pick-esquiva")).not.toBeInTheDocument();
+    expect(screen.getByTestId("pick-esquiva")).toBeInTheDocument();
+    expect(screen.queryByTestId("pick-footwork_out")).not.toBeInTheDocument();
   });
 });

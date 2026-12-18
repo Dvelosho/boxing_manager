@@ -4018,7 +4018,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           fightPrizes,
           bonus: bonusPaid ? bonus : 0,
           skillsNote:
-            "Esquivar + combos + matchups de táctica/guardia del tutorial",
+            "Esquivar, Salir + combos + matchups de táctica/guardia del tutorial",
         },
       });
       synced = {
@@ -4419,7 +4419,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const boxerId = tutorial.boxerId;
     if (!boxerId) return { ok: false, reason: "Sin boxeador de tutorial" };
     const forceMove = tutorialConfig.forceTrainMove;
-    // Train1 lesson: only Esquivar (UI locks the picker). Basics stay novice
+    // Train1 lesson: only Salir (UI locks the picker). Basics stay novice
     // via applyTutorialSkillGains; do not auto-train other moves here.
     const ensureMoves = [forceMove];
     const fromDate = get().gameDate;
@@ -4437,7 +4437,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
           ...Object.fromEntries(
             ensureMoves.map((m) => [m, boxer.skills[m] ?? NOVICE_MOVE_SKILL]),
           ),
-          // Guarantee esquiva got a meaningful bump for the unlock lesson.
+          // Guarantee the unlock move got a meaningful bump for the lesson.
           [forceMove]: Math.min(
             100,
             Math.max(
