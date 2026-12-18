@@ -2,6 +2,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { playSfx } from "../src/utils/sfx";
 import { setSoundsEnabled } from "../src/utils/audioPrefs";
 import { AUDIO_PATHS } from "../src/render/sprites";
+import { isFightMusicRoute } from "../src/utils/music";
+import { hasSeenIntro, markIntroSeen } from "../src/utils/introPrefs";
 
 class FakeAudio {
   static instances: FakeAudio[] = [];
@@ -19,17 +21,22 @@ class FakeAudio {
 
 describe("playSfx", () => {
   const OriginalAudio = globalThis.Audio;
+  const originalCtx = globalThis.AudioContext;
 
   beforeEach(() => {
     window.localStorage.clear();
     FakeAudio.instances = [];
     // @ts-expect-error test stub
     globalThis.Audio = FakeAudio;
+    // Force the HTML fallback path used when Web Audio is missing.
+    // @ts-expect-error test stub
+    globalThis.AudioContext = undefined;
     setSoundsEnabled(true);
   });
 
   afterEach(() => {
     globalThis.Audio = OriginalAudio;
+    globalThis.AudioContext = originalCtx;
   });
 
   it("no reproduce si Sonidos está apagado", () => {
@@ -38,18 +45,39 @@ describe("playSfx", () => {
     expect(FakeAudio.instances).toHaveLength(0);
   });
 
-  it("usa punchf y block con los paths correctos", () => {
+  it("usa punchf, block y evasion con los paths correctos", () => {
     playSfx("punchf");
     playSfx("block");
-    expect(FakeAudio.instances).toHaveLength(2);
+    playSfx("evasion");
+    expect(FakeAudio.instances).toHaveLength(3);
     expect(FakeAudio.instances[0]?.src).toBe(AUDIO_PATHS.punchf);
     expect(FakeAudio.instances[1]?.src).toBe(AUDIO_PATHS.block);
+    expect(FakeAudio.instances[2]?.src).toBe(AUDIO_PATHS.evasion);
     expect(FakeAudio.instances[0]?.play).toHaveBeenCalled();
   });
 
-  it("expone punchf en AUDIO_PATHS", () => {
+  it("expone evasion y punchf en AUDIO_PATHS", () => {
     expect(AUDIO_PATHS.punchf).toBe("/audio/punchf.mp3");
     expect(AUDIO_PATHS.punch).toBe("/audio/punch.mp3");
     expect(AUDIO_PATHS.block).toBe("/audio/block.mp3");
+    expect(AUDIO_PATHS.evasion).toBe("/audio/evasion.mp3");
+  });
+});
+
+describe("música e intro", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("baja la música en rutas de pelea", () => {
+    expect(isFightMusicRoute("/evento/abc/pelea")).toBe(true);
+    expect(isFightMusicRoute("/evento/abc/repeticion")).toBe(true);
+    expect(isFightMusicRoute("/entrenamiento")).toBe(false);
+  });
+
+  it("marca la intro como vista", () => {
+    expect(hasSeenIntro()).toBe(false);
+    markIntroSeen();
+    expect(hasSeenIntro()).toBe(true);
   });
 });

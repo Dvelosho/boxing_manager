@@ -5,7 +5,7 @@
  */
 
 /**
- * Hash of /public/sprites and /public/audio, computed by vite.config.ts.
+ * Hash of /public/sprites, /public/audio and /public/video, computed by vite.config.ts.
  * Appended as `?v=` to art URLs and part of the service worker cache name, so
  * replacing a file under the same name reaches players.
  */
@@ -29,6 +29,8 @@ export const AUDIO_PATHS = {
   /** Stronger impact (cross / hook / uppercut, counters, heavy damage). */
   punchf: "/audio/punchf.mp3",
   block: "/audio/block.mp3",
+  /** Successful dodge by either boxer. Drop `public/audio/evasion.mp3`. */
+  evasion: "/audio/evasion.mp3",
   /** Round bell — `public/audio/bell.wav` (friendlyjoe / Freesound). */
   bell: "/audio/bell.wav",
 } as const;

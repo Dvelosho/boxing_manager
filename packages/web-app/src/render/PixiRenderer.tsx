@@ -62,6 +62,8 @@ type Props = {
   shake?: boolean;
   /** prefers-reduced-motion: no particles, no crowd bounce, poses snap. */
   reducedMotion?: boolean;
+  /** When false, combat SFX stay silent (paused / fight intro). */
+  audible?: boolean;
   className?: string;
 };
 
@@ -83,12 +85,13 @@ export function PixiRenderer({
   speed = 1,
   shake = true,
   reducedMotion = false,
+  audible = true,
   className = "",
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const artRef = useRef<CombatArt | null>(null);
-  const optsRef = useRef({ speed, shake, reducedMotion });
-  optsRef.current = { speed, shake, reducedMotion };
+  const optsRef = useRef({ speed, shake, reducedMotion, audible });
+  optsRef.current = { speed, shake, reducedMotion, audible };
   const stateRef = useRef<{
     a: FighterVisual;
     b: FighterVisual;
@@ -220,12 +223,17 @@ export function PixiRenderer({
         punch === "cross" ||
         punch === "hook" ||
         punch === "uppercut";
-      playSfx(heavy ? "punchf" : "punch");
+      if (optsRef.current.audible && !jumped) playSfx(heavy ? "punchf" : "punch");
     } else {
       s.shake = Math.max(s.shake, cues.shake);
-      if (event.type === "punch_blocked") playSfx("block");
+      if (optsRef.current.audible && !jumped) {
+        if (event.type === "punch_blocked") playSfx("block");
+        else if (event.data?.evaded === true) playSfx("evasion");
+      }
     }
-    if (event.type === "round_start") playSfx("bell", 0.75);
+    if (event.type === "round_start" && optsRef.current.audible && !jumped) {
+      playSfx("bell", 0.75);
+    }
     if (cues.shake >= 1) s.crowd = 1;
 
     if (event.type === "KO" || event.type === "TKO") {
@@ -237,9 +245,10 @@ export function PixiRenderer({
         s.crowd = 1;
       }
     }
-    // framesOf reads a ref; only a new event should re-run this.
+    // framesOf reads a ref; re-run on a new event or when playback becomes audible
+    // so the opening bell is not lost under the fight intro.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [event, eventKey]);
+  }, [event, eventKey, audible]);
 
   useEffect(() => {
     const host = hostRef.current;
