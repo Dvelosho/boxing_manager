@@ -227,7 +227,7 @@ describe("tutorial config v2", () => {
     const socialItem = items.find((i) => i.to === "/social")!;
     expect(socialItem.unlockWhen).toBe("never");
     const settingsItem = items.find((i) => i.to === "/configuracion")!;
-    expect(settingsItem.unlockWhen).toBe("never");
+    expect(settingsItem.unlockWhen).toBe("always");
 
     const inactive = emptyTutorialState();
     for (const item of items) {
@@ -305,7 +305,8 @@ describe("tutorialRouteAllowed", () => {
     expect(tutorialRouteAllowed(fight1, "/social/categoria/welter/eventos")).toBe(
       false,
     );
-    expect(tutorialRouteAllowed(fight1, "/configuracion")).toBe(false);
+    expect(tutorialRouteAllowed(fight1, "/configuracion")).toBe(true);
+    expect(tutorialRouteAllowed(fight1, "/aviso-privacidad")).toBe(true);
   });
 
   it("entrenamiento tras pelea 1 y tras sponsor (train2)", () => {

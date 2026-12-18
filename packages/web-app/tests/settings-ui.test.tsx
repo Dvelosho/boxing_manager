@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { SettingsPage } from "../src/components/settings/SettingsPage";
@@ -82,6 +82,18 @@ describe("Configuración", () => {
     expect(isMusicEnabled()).toBe(true);
     expect(isSoundsEnabled()).toBe(true);
     expect(screen.queryByText(/idioma|language|English/i)).not.toBeInTheDocument();
+  });
+
+  it("guarda el volumen de música y sonidos", () => {
+    renderSettings();
+    const music = screen.getByTestId("settings-music-volume-slider");
+    const sounds = screen.getByTestId("settings-sounds-volume-slider");
+    expect(music).toHaveValue("100");
+    expect(sounds).toHaveValue("100");
+    fireEvent.change(music, { target: { value: "40" } });
+    fireEvent.change(sounds, { target: { value: "25" } });
+    expect(window.localStorage.getItem("bm.musicVolume")).toBe("0.4");
+    expect(window.localStorage.getItem("bm.soundsVolume")).toBe("0.25");
   });
 
   it("persiste preferencias de Música y Sonidos en localStorage", async () => {

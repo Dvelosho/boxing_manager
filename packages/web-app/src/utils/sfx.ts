@@ -4,7 +4,7 @@
  * (unit tests). Respects Configuración → Sonidos.
  */
 import { AUDIO_PATHS, AUDIO_POOL_SIZE } from "../render/sprites";
-import { isSoundsEnabled } from "./audioPrefs";
+import { getSoundsVolume, isSoundsEnabled } from "./audioPrefs";
 
 export type SfxId = keyof typeof AUDIO_PATHS;
 
@@ -142,13 +142,15 @@ export function isAudioUnlocked(): boolean {
 export function playSfx(id: SfxId, volume = 0.9): void {
   if (!isSoundsEnabled()) return;
   if (!AUDIO_PATHS[id]) return;
+  const scaled = volume * getSoundsVolume();
+  if (scaled <= 0) return;
   if (!getCtx()) {
-    playHtml(id, volume);
+    playHtml(id, scaled);
     return;
   }
-  if (playBuffer(id, volume)) return;
+  if (playBuffer(id, scaled)) return;
   void unlockAudio().then(() => {
-    if (!playBuffer(id, volume)) playHtml(id, volume);
+    if (!playBuffer(id, scaled)) playHtml(id, scaled);
   });
 }
 

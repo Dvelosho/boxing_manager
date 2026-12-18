@@ -480,6 +480,9 @@ export function tutorialRouteAllowed(
   if (path === "/" || path === "/correo" || path.startsWith("/correo/")) {
     return true;
   }
+  if (path === "/configuracion" || path === "/aviso-privacidad") {
+    return true;
+  }
 
   if (path.startsWith("/boxeadores")) {
     // Saves without a linked boxer must not get stuck outside the roster.
@@ -556,7 +559,7 @@ export function tutorialNavItems(): {
       to: "/configuracion",
       label: "Configuración",
       mark: "A",
-      unlockWhen: "never",
+      unlockWhen: "always",
     },
   ];
 }

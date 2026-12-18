@@ -1,18 +1,25 @@
 const INTRO_SEEN_KEY = "bm.introSeen";
 export const INTRO_REPLAY_EVENT = "bm-replay-intro";
+export const INTRO_STATE_EVENT = "bm-intro-state";
 
-export function hasSeenIntro(): boolean {
+function seenKey(uid?: string | null): string {
+  return uid ? `${INTRO_SEEN_KEY}.${uid}` : INTRO_SEEN_KEY;
+}
+
+export function hasSeenIntro(uid?: string | null): boolean {
   if (typeof window === "undefined") return true;
   try {
+    if (uid && window.localStorage.getItem(seenKey(uid)) === "1") return true;
     return window.localStorage.getItem(INTRO_SEEN_KEY) === "1";
   } catch {
     return false;
   }
 }
 
-export function markIntroSeen(): void {
+export function markIntroSeen(uid?: string | null): void {
   if (typeof window === "undefined") return;
   try {
+    window.localStorage.setItem(seenKey(uid), "1");
     window.localStorage.setItem(INTRO_SEEN_KEY, "1");
   } catch {
     /* ignore quota / private mode */
@@ -23,4 +30,11 @@ export function markIntroSeen(): void {
 export function requestIntroReplay(): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(INTRO_REPLAY_EVENT));
+}
+
+export function notifyIntroState(open: boolean): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(INTRO_STATE_EVENT, { detail: { open } }),
+  );
 }

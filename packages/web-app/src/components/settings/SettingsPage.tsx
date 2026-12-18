@@ -5,10 +5,14 @@ import { useManagerStore } from "../../stores/managerStore";
 import { downloadManagerBackup } from "../../lib/saveBackup";
 import { cloudSavesEnabled } from "../../lib/cloudSave";
 import {
+  getMusicVolume,
+  getSoundsVolume,
   isMusicEnabled,
   isSoundsEnabled,
   setMusicEnabled,
+  setMusicVolume,
   setSoundsEnabled,
+  setSoundsVolume,
 } from "../../utils/audioPrefs";
 import { Button } from "../common/Button";
 import { requestIntroReplay } from "../../utils/introPrefs";
@@ -72,6 +76,12 @@ export function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [music, setMusic] = useState(isMusicEnabled);
   const [sounds, setSounds] = useState(isSoundsEnabled);
+  const [musicVolume, setMusicVolumeState] = useState(() =>
+    Math.round(getMusicVolume() * 100),
+  );
+  const [soundsVolume, setSoundsVolumeState] = useState(() =>
+    Math.round(getSoundsVolume() * 100),
+  );
   const [loggingOut, setLoggingOut] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
@@ -147,6 +157,48 @@ export function SettingsPage() {
             setSounds(next);
           }}
         />
+        <label
+          className="flex flex-col gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-3"
+          data-testid="settings-music-volume"
+        >
+          <span className="font-display text-base text-white">
+            Volumen de la música
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={musicVolume}
+            aria-label="Volumen de la música"
+            data-testid="settings-music-volume-slider"
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              setMusicVolumeState(next);
+              setMusicVolume(next / 100);
+            }}
+          />
+        </label>
+        <label
+          className="flex flex-col gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-3"
+          data-testid="settings-sounds-volume"
+        >
+          <span className="font-display text-base text-white">
+            Volumen de los sonidos
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={soundsVolume}
+            aria-label="Volumen de los sonidos"
+            data-testid="settings-sounds-volume-slider"
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              setSoundsVolumeState(next);
+              setSoundsVolume(next / 100);
+            }}
+          />
+        </label>
       </div>
 
       <div
@@ -204,7 +256,7 @@ export function SettingsPage() {
       <div className="mt-4 border-t border-white/10 pt-4" data-testid="settings-intro">
         <h2 className="font-display text-lg text-white">Introducción</h2>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          El video de inicio se muestra solo la primera vez.
+          El video se muestra una vez, después de crear la cuenta y antes del gimnasio.
         </p>
         <Button
           variant="secondary"
