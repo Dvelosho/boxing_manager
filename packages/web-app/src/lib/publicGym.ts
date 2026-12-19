@@ -94,7 +94,7 @@ export function buildPublicGymCosmetic(input: {
   if (!validated.ok) {
     throw new Error(validated.reason);
   }
-  const roster = input.boxers.filter((b) => !b.isRival);
+  const roster = input.boxers.filter((b) => !b.isRival && !b.isOnboardingDemo);
   const featured = featuredBoxers(
     roster.map(boxerToSocial),
     PUBLIC_FEATURED_BOXERS,
@@ -250,7 +250,7 @@ export function schedulePublicGymPublish(
   pendingPublish = {
     uid,
     gym,
-    boxers: boxers.filter((b) => !b.isRival),
+    boxers: boxers.filter((b) => !b.isRival && !b.isOnboardingDemo),
   };
   if (publishTimer) clearTimeout(publishTimer);
   publishTimer = setTimeout(() => {

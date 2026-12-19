@@ -181,6 +181,41 @@ export function tutorialEventDates(
     .filter((d): d is string => Boolean(d));
 }
 
+/**
+ * Fight 1: rival uses the opposite of the required player plan.
+ * Round 1 player is defensiva + Peek-a-Boo, so the rival is ofensiva + Philly Shell.
+ * Rounds 2 and 3 player are ofensiva + Philly Shell, so the rival is defensiva + Peek-a-Boo.
+ */
+export function tutorialFight1RivalPlans(rounds = 3): Record<string, RoundPlan> {
+  const out: Record<string, RoundPlan> = {};
+  for (let i = 1; i <= rounds; i++) {
+    const first = i === 1;
+    out[String(i)] = {
+      ...emptyRoundPlan(
+        tutorialConfig.defaultStance,
+        first ? "philly_shell" : "peek_a_boo",
+        first ? "ofensiva" : "defensiva",
+      ),
+      slot1: first ? "uppercut" : "jab",
+      slot2: first ? "hook" : "cross",
+      slot3: first ? "cross" : "hook",
+      slot4: first ? "jab" : "uppercut",
+      slot5: "esquiva",
+    };
+  }
+  return out;
+}
+
+/** Required fight-1 plan. Listo stays disabled until every round matches. */
+export const TUTORIAL_FIGHT1_REQUIRED: Record<
+  string,
+  { tactica: RoundPlan["tactica"]; guardia: string }
+> = {
+  "1": { tactica: "defensiva", guardia: "peek_a_boo" },
+  "2": { tactica: "ofensiva", guardia: "philly_shell" },
+  "3": { tactica: "ofensiva", guardia: "philly_shell" },
+};
+
 /** Fight 2: rival always ofensiva so defensiva + esquivar counters with equal stats. */
 export function tutorialFight2RivalPlans(rounds = 3): Record<string, RoundPlan> {
   const out: Record<string, RoundPlan> = {};

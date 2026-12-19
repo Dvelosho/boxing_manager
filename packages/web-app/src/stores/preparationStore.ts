@@ -184,6 +184,14 @@ export type PrepTutorialOpts = {
    * Must match `event.tutorialRivalPlans` used in the real bout.
    */
   rivalPlans?: Record<string, RoundPlan> | null;
+  /** Confirm stays disabled until each round matches this tactic and guard. */
+  requiredPlan?: Record<string, { tactica: RoundPlan["tactica"]; guardia: string }> | null;
+  /** Confirm button label. Defaults to Confirmar pelea. */
+  confirmLabel?: string | null;
+  /** Moves are already chosen and the slots cannot be changed. */
+  lockMoves?: boolean;
+  /** Guard ids offered in prep. Defaults to the four tutorial guards. */
+  guardIds?: string[] | null;
 };
 
 export type PrepSlotKind = "offense" | "defense" | "combo";
@@ -511,6 +519,37 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
     }
     const nextPlan = { ...prev, ...nextPatch };
     const nextMap = { ...plansByRound, [key]: nextPlan };
+    // Demo prep asks for the same tactic and guard in every round.
+    const required = tutorial?.requiredPlan;
+    const requiredRounds = required ? Object.values(required) : [];
+    const sameRequired =
+      requiredRounds.length > 1 &&
+      requiredRounds.every(
+        (need) =>
+          need.tactica === requiredRounds[0]?.tactica &&
+          need.guardia === requiredRounds[0]?.guardia,
+      );
+    if (
+      sameRequired &&
+      round === 1 &&
+      (nextPatch.tactica !== undefined || nextPatch.guardia !== undefined)
+    ) {
+      for (const [roundKey, roundPlan] of Object.entries(plansByRound)) {
+        if (roundKey === "1" || !roundPlan) continue;
+        const sameTactic = roundPlan.tactica === prev.tactica;
+        const sameGuard = roundPlan.guardia === prev.guardia;
+        if (!sameTactic || !sameGuard) continue;
+        nextMap[roundKey] = {
+          ...roundPlan,
+          ...(nextPatch.tactica !== undefined
+            ? { tactica: nextPlan.tactica }
+            : {}),
+          ...(nextPatch.guardia !== undefined
+            ? { guardia: nextPlan.guardia }
+            : {}),
+        };
+      }
+    }
     set({ plansByRound: nextMap, plan: nextPlan });
   },
 

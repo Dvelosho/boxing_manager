@@ -174,6 +174,8 @@ export type ManagerBoxer = BoxerTrainingFields & BoxerEconomyFields & BoxerBodyF
   draws: number;
   /** NPC rivals seeded locally; not editable as roster. */
   isRival: boolean;
+  /** Temporary boxers for the first-run demo fight. Not part of the roster. */
+  isOnboardingDemo?: boolean;
   /** Difficulty id (sim-core data/rivals.json) of a randomly generated rival. */
   difficulty?: string;
   /** Injury from the mafia special fight (or similar); blocks training until `untilDate`. */
@@ -447,6 +449,14 @@ export type ManagerSnapshot = {
     boxerId: string;
     gymId: string;
   } | null;
+  /**
+   * First-run steps after naming the gym. Missing on older saves: a career
+   * with a boxer is treated as finished; a gym with no boxer starts the demo.
+   */
+  onboarding?: {
+    demoFightDone: boolean;
+    logoDone: boolean;
+  };
   updatedAt: string;
 };
 

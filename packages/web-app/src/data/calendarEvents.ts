@@ -86,6 +86,7 @@ export type CalendarBoxer = {
   name: string;
   injury?: BoxerInjury | null;
   isRival?: boolean;
+  isOnboardingDemo?: boolean;
   face?: BoxerFaceSpec | null;
   faceId?: string | null;
 };
@@ -181,7 +182,9 @@ export type CalendarInput = {
 
 /** Seven days with today as the third entry. */
 export function weekCalendar(input: CalendarInput): CalendarDay[] {
-  const roster = (input.roster ?? []).filter((b) => !b.isRival);
+  const roster = (input.roster ?? []).filter(
+    (b) => !b.isRival && !b.isOnboardingDemo,
+  );
   const days: CalendarDay[] = [];
   for (let i = 0; i < 7; i++) {
     const date = addDays(input.gameDate, i - 2);
@@ -389,7 +392,7 @@ export function trainingGapsForDate(input: {
   /** Past days are view-only: gaps have no assign href. */
   linkable?: boolean;
 }): TrainingGapBoxer[] {
-  const roster = input.roster.filter((b) => !b.isRival);
+  const roster = input.roster.filter((b) => !b.isRival && !b.isOnboardingDemo);
   const gaps: TrainingGapBoxer[] = [];
   for (const b of roster) {
     if (

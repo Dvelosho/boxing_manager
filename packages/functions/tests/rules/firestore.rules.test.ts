@@ -199,6 +199,34 @@ describe("firestore.rules foundation", () => {
     );
   });
 
+  it("quick battle: signed-in read queue, participants read battle, nobody writes", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "quickBattleQueue/uid-a"), {
+        uid: "uid-a",
+        weightClass: "welter",
+      });
+      await setDoc(doc(ctx.firestore(), "quickBattles/qb-1"), {
+        id: "qb-1",
+        a: { uid: "uid-a" },
+        b: { uid: "uid-b" },
+      });
+      await setDoc(doc(ctx.firestore(), "quickBattlePlayers/uid-a"), {
+        battleId: "qb-1",
+      });
+    });
+    const a = testEnv.authenticatedContext("uid-a");
+    const c = testEnv.authenticatedContext("uid-c");
+    await assertSucceeds(getDoc(doc(a.firestore(), "quickBattleQueue/uid-a")));
+    await assertSucceeds(getDoc(doc(c.firestore(), "quickBattleQueue/uid-a")));
+    await assertSucceeds(getDoc(doc(a.firestore(), "quickBattles/qb-1")));
+    await assertFails(getDoc(doc(c.firestore(), "quickBattles/qb-1")));
+    await assertSucceeds(getDoc(doc(a.firestore(), "quickBattlePlayers/uid-a")));
+    await assertFails(getDoc(doc(c.firestore(), "quickBattlePlayers/uid-a")));
+    await assertFails(
+      setDoc(doc(a.firestore(), "quickBattleQueue/uid-a"), { uid: "uid-a" }),
+    );
+  });
+
   it("eventLobbies: signed-in fighters can post short chat", async () => {
     const user = testEnv.authenticatedContext("uid-a");
     const other = testEnv.authenticatedContext("uid-b");

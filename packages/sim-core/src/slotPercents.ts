@@ -71,6 +71,52 @@ function clampPct(n: number): number {
   return Math.max(0, Math.min(100, Math.round(n)));
 }
 
+/** A filled move slot cannot drop below this share. Empty slots stay at 0. */
+export const MIN_FILLED_SLOT_PERCENT = 10;
+
+/**
+ * Raise every positive share to at least 10, then restore a sum of 100
+ * without pushing a filled slot back under the floor. Zero slots stay 0.
+ */
+export function enforceFilledFloor(pcts: number[]): number[] {
+  const next = pcts.map((v) => clampPct(v));
+  const filled = next
+    .map((v, i) => (v > 0 ? i : -1))
+    .filter((i) => i >= 0);
+  if (filled.length === 1) {
+    const out = next.map(() => 0);
+    out[filled[0]!] = 100;
+    return out;
+  }
+  if (filled.length === 0) return next;
+  const maxOne = 100 - MIN_FILLED_SLOT_PERCENT * (filled.length - 1);
+  for (const i of filled) {
+    next[i] = Math.min(maxOne, Math.max(MIN_FILLED_SLOT_PERCENT, next[i]!));
+  }
+  let sum = filled.reduce((acc, i) => acc + next[i]!, 0);
+  let guard = 0;
+  while (sum > 100 && guard < 200) {
+    const donor = filled
+      .filter((i) => next[i]! > MIN_FILLED_SLOT_PERCENT)
+      .sort((a, b) => next[b]! - next[a]!)[0];
+    if (donor == null) break;
+    next[donor] = next[donor]! - 1;
+    sum -= 1;
+    guard += 1;
+  }
+  guard = 0;
+  while (sum < 100 && guard < 200) {
+    const receiver = filled
+      .filter((i) => next[i]! < maxOne)
+      .sort((a, b) => next[a]! - next[b]!)[0];
+    if (receiver == null) break;
+    next[receiver] = next[receiver]! + 1;
+    sum += 1;
+    guard += 1;
+  }
+  return next;
+}
+
 /** Split 100 into n nearly-equal integers (first leftovers get +1). */
 export function equalPercents(n: number): number[] {
   const count = Math.max(0, Math.floor(n));
@@ -117,24 +163,45 @@ function groupHasAnyPct(plan: RoundPlan, keys: readonly SlotPctKey[]): boolean {
   return keys.some((k) => readRawPct(plan, k) !== undefined);
 }
 
+function filledAction(id: string | null | undefined): boolean {
+  return Boolean(id && id !== "adaptativo");
+}
+
+/** Empty slots stay 0. Every filled slot starts at least at the 10% floor. */
+function floorFilledActions(
+  pcts: number[],
+  actions: Array<string | null | undefined>,
+): number[] {
+  const seeded = pcts.map((v, i) =>
+    filledAction(actions[i]) ? Math.max(clampPct(v), 1) : 0,
+  );
+  return enforceFilledFloor(seeded);
+}
+
 /** Resolved offense percents (length 4), always sum to 100. */
 export function resolveOffensePercents(plan: RoundPlan): number[] {
   const actions = OFFENSE_SLOT_KEYS.map((k) => plan[k]);
   if (!groupHasAnyPct(plan, OFFENSE_PCT_KEYS)) {
-    return equalPercentsForSlots(actions, OFFENSE_SLOT_COUNT);
+    return floorFilledActions(
+      equalPercentsForSlots(actions, OFFENSE_SLOT_COUNT),
+      actions,
+    );
   }
   const raw = OFFENSE_PCT_KEYS.map((k) => clampPct(readRawPct(plan, k) ?? 0));
-  return normalizeTo100(raw);
+  return floorFilledActions(normalizeTo100(raw), actions);
 }
 
 /** Resolved defense percents (length 2), always sum to 100. */
 export function resolveDefensePercents(plan: RoundPlan): number[] {
   const actions = DEFENSE_SLOT_KEYS.map((k) => plan[k]);
   if (!groupHasAnyPct(plan, DEFENSE_PCT_KEYS)) {
-    return equalPercentsForSlots(actions, DEFENSE_SLOT_COUNT);
+    return floorFilledActions(
+      equalPercentsForSlots(actions, DEFENSE_SLOT_COUNT),
+      actions,
+    );
   }
   const raw = DEFENSE_PCT_KEYS.map((k) => clampPct(readRawPct(plan, k) ?? 0));
-  return normalizeTo100(raw);
+  return floorFilledActions(normalizeTo100(raw), actions);
 }
 
 /** Force integer weights to sum exactly to 100 (largest remainder). */
@@ -171,21 +238,27 @@ export function rebalancePercents(
   if (n === 0) return [];
   if (n === 1) return [100];
   if (changedIndex < 0 || changedIndex >= n) return normalizeTo100(current);
-  const locked = clampPct(nextValue);
+  const filledCount = current.filter((v) => (v ?? 0) > 0).length;
+  const maxOne =
+    filledCount <= 1
+      ? 100
+      : 100 - MIN_FILLED_SLOT_PERCENT * (filledCount - 1);
+  const minOne = filledCount <= 1 ? 100 : MIN_FILLED_SLOT_PERCENT;
+  const locked = Math.max(minOne, Math.min(maxOne, clampPct(nextValue)));
   const remaining = Math.max(0, 100 - locked);
   const out = Array.from({ length: n }, () => 0);
   out[changedIndex] = locked;
-  if (remaining === 0) return out;
+  if (remaining === 0) return enforceFilledFloor(out);
 
   const otherIdxs = Array.from({ length: n }, (_, i) => i).filter(
-    (i) => i !== changedIndex,
+    (i) => i !== changedIndex && (current[i] ?? 0) > 0,
   );
   const otherWeights = otherIdxs.map((i) => Math.max(0, current[i] ?? 0));
   const scaled = normalizeGroupTo(otherWeights, remaining);
   otherIdxs.forEach((i, j) => {
     out[i] = scaled[j]!;
   });
-  return out;
+  return enforceFilledFloor(out);
 }
 
 /** Normalize positive weights so they sum to `target` (integers). */
@@ -316,17 +389,17 @@ export function percentsForPreset(
     const offScores = offActions.map((id) => scoreForPreset(id, preset));
     const defScores = defActions.map((id) => scoreForPreset(id, preset));
     // Only weight filled slots; empty stay 0 then normalize among filled.
-    const offFilled = offActions.map((id) =>
+    const offFilledLocal = offActions.map((id) =>
       id && id !== "adaptativo" ? 1 : 0,
     );
-    const defFilled = defActions.map((id) =>
+    const defFilledLocal = defActions.map((id) =>
       id && id !== "adaptativo" ? 1 : 0,
     );
     const offWeighted = offScores.map((s, i) =>
-      offFilled[i] ? s : 0,
+      offFilledLocal[i] ? s : 0,
     );
     const defWeighted = defScores.map((s, i) =>
-      defFilled[i] ? s : 0,
+      defFilledLocal[i] ? s : 0,
     );
     offense =
       offWeighted.some((w) => w > 0)
@@ -337,6 +410,14 @@ export function percentsForPreset(
         ? normalizeTo100(defWeighted)
         : equalPercents(DEFENSE_SLOT_COUNT);
   }
+  const offFilled = offActions.map((id) => (id && id !== "adaptativo" ? 1 : 0));
+  const defFilled = defActions.map((id) => (id && id !== "adaptativo" ? 1 : 0));
+  offense = enforceFilledFloor(
+    offense.map((v, i) => (offFilled[i] ? Math.max(v, 1) : 0)),
+  );
+  defense = enforceFilledFloor(
+    defense.map((v, i) => (defFilled[i] ? Math.max(v, 1) : 0)),
+  );
   return {
     pct1: offense[0] ?? 25,
     pct2: offense[1] ?? 25,

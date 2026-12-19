@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 describe("tutorial prep lote B", () => {
-  it("pelea 1: 2 of + Esquivar, táctica fija defensiva, combo bloqueado, sin estilo", async () => {
+  it("pelea 1: 4 golpes, guardia y táctica editables, combo bloqueado, sin estilo", async () => {
     const user = userEvent.setup();
     usePreparationStore.getState().configureMatch({
       matchId: "tut-1",
@@ -62,15 +62,15 @@ describe("tutorial prep lote B", () => {
         activeOffenseSlots: tutorialConfig.fight1ActiveOffenseSlots,
         activeDefenseSlots: tutorialConfig.fight1ActiveDefenseSlots,
         comboSlotEnabled: false,
-        visibleMoveIds: ["jab", "cross"],
+        visibleMoveIds: [...tutorialConfig.basicMoves],
         introHint: tutorialConfig.copy.fight1SlotsHint,
         guardStanceHint: tutorialConfig.copy.guardStanceExplain,
         comboHint: tutorialConfig.copy.comboSlotHint,
-        tacticHint: tutorialConfig.copy.tacticLockedHint,
-        percentsHint: null,
-        percentsEnabled: false,
-        lockStanceGuard: true,
-        lockTactic: true,
+        tacticHint: tutorialConfig.copy.tacticRpsExplain,
+        percentsHint: tutorialConfig.copy.slotPercentsExplain,
+        percentsEnabled: true,
+        lockStanceGuard: false,
+        lockTactic: false,
         fixedTactic: tutorialConfig.defaultTactic,
         defaultStance: tutorialConfig.defaultStance,
         defaultGuard: tutorialConfig.defaultGuard,
@@ -84,25 +84,19 @@ describe("tutorial prep lote B", () => {
     expect(screen.queryByText(/Estilo:/i)).not.toBeInTheDocument();
 
     expect(screen.getByTestId("offense-slot-1")).toBeInTheDocument();
-    expect(screen.getByTestId("offense-slot-2")).toBeInTheDocument();
-    expect(screen.getByTestId("slot-locked-offense-3")).toBeInTheDocument();
-    expect(screen.getByTestId("slot-locked-offense-4")).toBeInTheDocument();
+    expect(screen.getByTestId("offense-slot-4")).toBeInTheDocument();
+    expect(screen.queryByTestId("slot-locked-offense-3")).toBeNull();
     expect(screen.getByTestId("defense-slot-1")).toBeInTheDocument();
     expect(screen.getByTestId("slot-locked-defense-2")).toBeInTheDocument();
     await user.click(screen.getByTestId("defense-slot-1"));
     expect(screen.getByTestId("pick-esquiva")).toBeInTheDocument();
     expect(screen.queryByTestId("pick-footwork_out")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Cerrar/i }));
-    expect(screen.queryByTestId("percent-round-controls")).not.toBeInTheDocument();
+    expect(screen.getByTestId("percent-round-controls")).toBeInTheDocument();
 
     expect(screen.getByTestId("combo-slot")).toBeDisabled();
-    expect(screen.getByTestId("tactic-picker")).toHaveTextContent(
-      /se desbloquea después/i,
-    );
-    expect(usePreparationStore.getState().plan.tactica).toBe("defensiva");
-
     await user.click(screen.getByTestId("tactic-picker-ofensiva"));
-    expect(usePreparationStore.getState().plan.tactica).toBe("defensiva");
+    expect(usePreparationStore.getState().plan.tactica).toBe("ofensiva");
   });
 
   it("pelea 2: 4+2, táctica editable con tip RPS, combo on, sin estilo", async () => {
