@@ -4,6 +4,7 @@ import { simulateBout, type BoutInput } from "@boxing-manager/sim-core/bout";
 import { fetchDailyFight } from "../../lib/dailyCloud";
 import { buildFightPlayback } from "../../utils/fightPlayback";
 import { MatchPlayer } from "../match/MatchPlayer";
+import { FightBattleMusic } from "../match/FightBattleMusic";
 
 /**
  * On-demand replay of a server-resolved velada fight (same seed → same show).
@@ -67,6 +68,7 @@ export function CloudDailyReplayPage() {
 
   return (
     <div className="flex flex-col gap-2" data-testid="cloud-daily-replay">
+      <FightBattleMusic />
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="rounded bg-white/10 px-2 py-1 font-semibold uppercase tracking-wide">
           Replay velada · {dayKey}

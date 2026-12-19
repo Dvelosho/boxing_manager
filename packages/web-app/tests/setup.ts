@@ -17,6 +17,14 @@ for (const key of ["localStorage", "sessionStorage"] as const) {
   }
 }
 
+// jsdom defines media methods that throw "Not implemented" and spam stderr.
+HTMLMediaElement.prototype.pause = function pause() {
+  /* test stub */
+};
+HTMLMediaElement.prototype.play = function play() {
+  return Promise.resolve();
+};
+
 // Minimal matchMedia for prefers-reduced-motion checks
 Object.defineProperty(window, "matchMedia", {
   writable: true,

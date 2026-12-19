@@ -6,6 +6,7 @@ import { INTRO_STATE_EVENT } from "../../utils/introPrefs";
 import {
   isFightMusicRoute,
   isGymCreateRoute,
+  setBattleMusicActive,
   setMusicFightSilent,
   setMusicIntroSilent,
   setMusicSessionReady,
@@ -51,7 +52,9 @@ export function GameAudio() {
   useEffect(() => {
     const ready = Boolean(user) && (Boolean(gym) || isGymCreateRoute(pathname));
     setMusicSessionReady(ready);
-    setMusicFightSilent(isFightMusicRoute(pathname));
+    const fightRoute = isFightMusicRoute(pathname);
+    setMusicFightSilent(fightRoute);
+    if (!fightRoute) setBattleMusicActive(false);
     void syncMusicPlayback();
   }, [pathname, user, gym]);
 

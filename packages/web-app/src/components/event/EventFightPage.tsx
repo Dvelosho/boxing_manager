@@ -17,6 +17,7 @@ import {
 } from "../../data/eventFlow";
 import { buildFightPlayback } from "../../utils/fightPlayback";
 import { EVENTS_PATH } from "../../data/navigation";
+import { FightBattleMusic } from "../match/FightBattleMusic";
 
 /** Retry seeds until fighter1 (player) wins (tutorial forced win). */
 function simulateForcedPlayerWin(base: BoutInput) {
@@ -145,6 +146,7 @@ export function EventFightPage() {
    */
   return (
     <div className={`relative ${introDone ? "" : "min-h-[70vh]"}`} data-testid="event-fight-page">
+      <FightBattleMusic />
       <div
         className={introDone ? undefined : "invisible pointer-events-none"}
         aria-hidden={introDone ? undefined : true}
