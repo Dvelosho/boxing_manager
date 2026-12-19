@@ -325,16 +325,13 @@ export function defaultCreateSkills(
 }
 
 /**
- * First tutorial boxer: 4 offensive basics only.
- * Esquivar unlocks on the first tutorial training, then fight 2 can use it.
+ * First tutorial boxer: 4 offensive basics + Esquivar.
+ * Salir (footwork_out) unlocks on the first tutorial training, then fight 2 can use it.
  */
 export function tutorialCreateSkills(
   level = NOVICE_MOVE_SKILL,
 ): Record<string, number> {
-  return skillsFromMoves(
-    CREATE_MOVES.map((m) => m.id),
-    level,
-  );
+  return defaultCreateSkills(level);
 }
 
 export function togglePick<T extends string>(

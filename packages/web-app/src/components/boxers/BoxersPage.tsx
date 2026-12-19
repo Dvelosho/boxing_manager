@@ -7,7 +7,6 @@ import { defaultSocialEventsPath } from "@boxing-manager/sim-core/social";
 import { FatigueMeter } from "./FatigueMeter";
 import { bodyLine, complexionLabel, difficultyLabel, weightClassLabel } from "../../data/bodyLabels";
 import { styleDisplayLabel } from "../../data/boxerCreate";
-import { scoutNavStatus } from "../../data/scoutLabels";
 import { useRoster, useRivals } from "../../hooks/useRoster";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
@@ -22,7 +21,6 @@ export function BoxersPage() {
   const freeBoxerUsed = useManagerStore((s) => s.freeBoxerUsed());
   const gameDate = useManagerStore((s) => s.gameDate);
   const slots = useManagerStore((s) => boxerSlots(s.gymState));
-  const missions = useManagerStore((s) => s.scouting.missions);
   const navigate = useNavigate();
   const [fired, setFired] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
@@ -31,7 +29,6 @@ export function BoxersPage() {
     return <Navigate to={defaultSocialEventsPath(roster)} replace />;
   }
   const freeSlots = Math.max(0, slots - roster.length);
-  const scoutStatus = scoutNavStatus(missions.length);
   const eventsPath = defaultSocialEventsPath(roster);
 
   function fire(id: string, name: string) {
@@ -78,24 +75,8 @@ export function BoxersPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={false}
-          className="touch-target flex min-w-0 flex-1 flex-col items-center justify-center rounded-md bg-white/10 px-2 py-1.5 text-sm font-semibold"
-          onClick={() => navigate("/ojeador")}
-          data-testid="tab-ojeador"
-        >
-          <span>Ojeador</span>
-          <span
-            className="mt-0.5 text-[10px] font-normal leading-tight text-[var(--color-muted)]"
-            data-testid="tab-ojeador-status"
-          >
-            {scoutStatus}
-          </span>
-        </button>
-        <button
-          type="button"
-          role="tab"
           aria-selected
-          className="touch-target rounded-md bg-brand px-3 py-1.5 text-sm font-semibold text-white"
+          className="touch-target flex min-w-0 flex-1 items-center justify-center rounded-md bg-brand px-3 py-1.5 text-sm font-semibold text-white"
           data-testid="tab-plantilla"
         >
           Plantilla
@@ -104,7 +85,7 @@ export function BoxersPage() {
           type="button"
           role="tab"
           aria-selected={false}
-          className="touch-target rounded-md bg-white/10 px-3 py-1.5 text-sm font-semibold"
+          className="touch-target flex min-w-0 flex-1 items-center justify-center rounded-md bg-white/10 px-3 py-1.5 text-sm font-semibold"
           onClick={() => navigate(eventsPath)}
           data-testid="tab-eventos"
         >

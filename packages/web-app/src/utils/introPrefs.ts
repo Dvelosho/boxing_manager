@@ -9,7 +9,9 @@ function seenKey(uid?: string | null): string {
 export function hasSeenIntro(uid?: string | null): boolean {
   if (typeof window === "undefined") return true;
   try {
-    if (uid && window.localStorage.getItem(seenKey(uid)) === "1") return true;
+    // A logged-in account only counts its own flag. The old global key
+    // would hide the intro for a new Google account on the same browser.
+    if (uid) return window.localStorage.getItem(seenKey(uid)) === "1";
     return window.localStorage.getItem(INTRO_SEEN_KEY) === "1";
   } catch {
     return false;
@@ -20,7 +22,7 @@ export function markIntroSeen(uid?: string | null): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(seenKey(uid), "1");
-    window.localStorage.setItem(INTRO_SEEN_KEY, "1");
+    if (!uid) window.localStorage.setItem(INTRO_SEEN_KEY, "1");
   } catch {
     /* ignore quota / private mode */
   }

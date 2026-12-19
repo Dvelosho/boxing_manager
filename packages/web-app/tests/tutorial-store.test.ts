@@ -43,7 +43,7 @@ function firstBoxer() {
     style: "estilista",
     learnedGuards: ["alta", "philly_shell", "peek_a_boo", "cruzada"],
     learnedStances: ["orthodox", "southpaw"],
-    skills: { jab: 35, cross: 32 },
+    skills: { jab: 35, cross: 32, esquiva: 20 },
     age: 20,
     heightCm: 175,
     tutorialChosenMoves: ["jab", "cross"],
@@ -132,12 +132,13 @@ describe("tutorial v2 post-onboarding", () => {
 
     const needed = remainingBasicMoves(["jab", "cross"]);
     expect(needed).toEqual(["hook", "uppercut"]);
-    expect(tutorialConfig.copy.trainingExplain).toMatch(/Esquivar/i);
+    expect(tutorialConfig.copy.trainingExplain).toMatch(/Salir/i);
     expect(tutorialConfig.fight1ActiveOffenseSlots).toBe(2);
     expect(tutorialConfig.fight2ActiveSlots).toBe(4);
     const before = store().getBoxer(boxer.id)!;
     expect(before.learnedCombos ?? []).toEqual([]);
-    expect(before.skills.esquiva).toBeUndefined();
+    expect(before.skills.esquiva).toBeGreaterThan(0);
+    expect(before.skills.footwork_out).toBeUndefined();
     // Normal UI may call this after trainBoxer without forcing move picks.
     const train = store().runTutorialTraining();
     expect(train.ok).toBe(true);
@@ -147,6 +148,7 @@ describe("tutorial v2 post-onboarding", () => {
     expect(store().tutorial.fightIds).toHaveLength(2);
     const after = store().getBoxer(boxer.id)!;
     expect(after.skills.esquiva).toBeGreaterThan(0);
+    expect(after.skills.footwork_out).toBeGreaterThan(0);
     expect(after.agilidad).toBe(
       before.agilidad + tutorialConfig.trainingPrimaryGain.agilidad,
     );

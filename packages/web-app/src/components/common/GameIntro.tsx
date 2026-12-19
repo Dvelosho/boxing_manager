@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { useManagerStore } from "../../stores/managerStore";
 import {
@@ -17,21 +16,21 @@ export const INTRO_POSTER_SRC = "/video/Introduccion.jpg";
 
 function shouldOfferIntro(input: {
   uid: string | null;
-  gym: unknown;
-  pathname: string;
+  hasBoxer: boolean;
   replay: boolean;
 }): boolean {
+  if (!input.uid) return false;
   if (input.replay) return true;
-  if (!input.uid || input.gym) return false;
-  if (!input.pathname.startsWith("/gimnasio")) return false;
+  if (!input.hasBoxer) return false;
   return !hasSeenIntro(input.uid);
 }
 
-/** Cinematic after the account exists and before the gym is created. */
+/** Cinematic the first time this account has a boxer. */
 export function GameIntro() {
   const { user } = useAuth();
-  const gym = useManagerStore((s) => s.gym);
-  const { pathname } = useLocation();
+  const hasBoxer = useManagerStore((s) =>
+    s.boxers.some((boxer) => !boxer.isRival),
+  );
   const uid = user?.uid ?? null;
   const [replay, setReplay] = useState(false);
   const [open, setOpen] = useState(false);
@@ -56,10 +55,10 @@ export function GameIntro() {
   }, []);
 
   useEffect(() => {
-    const next = shouldOfferIntro({ uid, gym, pathname, replay });
+    const next = shouldOfferIntro({ uid, hasBoxer, replay });
     setOpen(next);
     notifyIntroState(next);
-  }, [uid, gym, pathname, replay]);
+  }, [uid, hasBoxer, replay]);
 
   const tryPlay = useCallback(async (withSound: boolean) => {
     const video = videoRef.current;

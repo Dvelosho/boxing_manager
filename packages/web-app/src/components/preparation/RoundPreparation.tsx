@@ -669,6 +669,7 @@ export function RoundPreparation({ onConfirm }: Props) {
       )
     : null;
   const percentsEnabled = tutorial ? tutorial.percentsEnabled : true;
+  const defenseSlotCount = tutorial?.activeDefenseSlots ?? DEFENSE_SLOT_KEYS.length;
   const offensePct = resolveOffensePercents(plan);
   const defensePct = resolveDefensePercents(plan);
   const roundSummary = summarizeRoundPercents(plan);
@@ -1045,7 +1046,7 @@ export function RoundPreparation({ onConfirm }: Props) {
             Defensivos
           </h2>
           <p className="mb-2 text-xs text-[var(--color-muted)]">
-            2 slots de evasión / clinch / juego de pies aprendidos.
+            {defenseSlotCount} slot{defenseSlotCount === 1 ? "" : "s"} de evasión / clinch / juego de pies aprendidos.
             {percentsEnabled
               ? " Los % suman 100 entre defensas."
               : ""}

@@ -153,17 +153,13 @@ describe("pantalla del ojeador", () => {
     expect(screen.getByTestId("scout-send-barrio")).toBeDisabled();
   });
 
-  it("hay accesos desde Boxeadores y desde el Inicio", async () => {
-    const user = userEvent.setup();
+  it("Boxeadores deja Plantilla y Eventos, sin el botón Ojeador", () => {
     renderAt("/boxeadores");
-    expect(screen.getByTestId("tab-ojeador")).toBeInTheDocument();
-    expect(screen.getByTestId("tab-ojeador-status")).toHaveTextContent(
-      /disponible para buscar/i,
-    );
+    expect(screen.queryByTestId("tab-ojeador")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tab-plantilla")).toBeInTheDocument();
+    expect(screen.getByTestId("tab-eventos")).toBeInTheDocument();
     expect(screen.queryByTestId("boxers-to-shop")).toBeNull();
     expect(screen.queryByTestId("boxers-to-shop-slot")).toBeNull();
-    await user.click(screen.getByTestId("tab-ojeador"));
-    expect(screen.getByTestId("scout-page")).toBeInTheDocument();
   });
 
   it("en la plantilla no aparece el botón Editar ni comprar cupo", () => {
@@ -186,8 +182,8 @@ describe("pantalla del ojeador", () => {
     await user.click(screen.getByTestId("scout-send-barrio"));
     expect(screen.queryByTestId("scout-empty-slot")).toBeNull();
     first.unmount();
-    renderAt("/boxeadores");
-    expect(screen.getByTestId("tab-ojeador-status")).toHaveTextContent(/en búsqueda/i);
+    renderAt("/");
+    expect(screen.getByTestId("home-scout")).toHaveTextContent(/en búsqueda|ojeador/i);
   });
 
   it("el Inicio avisa del prospecto por fichar", () => {
