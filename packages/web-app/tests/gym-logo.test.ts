@@ -16,9 +16,11 @@ describe("gymLogo data", () => {
     const layer1 = silhouettesForLayer(1).filter((s) => s.id !== "none");
     const layer2 = silhouettesForLayer(2).filter((s) => s.id !== "none");
     const layer3 = silhouettesForLayer(3).filter((s) => s.id !== "none");
-    expect(layer1.length).toBeGreaterThanOrEqual(8);
-    expect(layer2.length).toBeGreaterThanOrEqual(10);
-    expect(layer3.length).toBeGreaterThanOrEqual(6);
+    expect(layer1.length).toBeGreaterThanOrEqual(23);
+    expect(layer2.length).toBe(18);
+    expect(layer3.length).toBe(18);
+    expect(silhouettesForLayer(2)).toHaveLength(19);
+    expect(silhouettesForLayer(3)).toHaveLength(19);
     expect(LOGO_SILHOUETTES.some((s) => s.id === "diamond")).toBe(true);
     expect(LOGO_SILHOUETTES.some((s) => s.id === "laurel")).toBe(true);
     expect(LOGO_SILHOUETTES.some((s) => s.id === "checkers")).toBe(true);
@@ -28,6 +30,10 @@ describe("gymLogo data", () => {
     expect(LOGO_SILHOUETTES.some((s) => s.id === "chessboard")).toBe(true);
     expect(LOGO_SILHOUETTES.some((s) => s.id === "lines-h")).toBe(true);
     expect(LOGO_SILHOUETTES.some((s) => s.id === "lines-v")).toBe(true);
+    expect(LOGO_SILHOUETTES.some((s) => s.id === "squircle")).toBe(true);
+    expect(LOGO_SILHOUETTES.some((s) => s.id === "flame")).toBe(true);
+    expect(LOGO_SILHOUETTES.some((s) => s.id === "trophy")).toBe(true);
+    expect(LOGO_SILHOUETTES.some((s) => s.id === "mouthguard")).toBe(true);
   });
 
   it("incluye paletas de color reutilizables", () => {

@@ -114,7 +114,7 @@ describe("GymLogoComposer", () => {
     // Vuelve al final de la lista (circular).
     await user.click(screen.getByTestId("gym-logo-carousel-1-prev"));
     expect(screen.getByTestId("gym-logo-carousel-1-name")).toHaveTextContent(
-      "Cuadrado",
+      "Festón",
     );
 
     await user.click(screen.getByTestId("gym-logo-section-emblemas-toggle"));

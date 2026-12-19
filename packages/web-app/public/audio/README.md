@@ -12,6 +12,7 @@ Background music is `src/utils/music.ts` (Configuración → Música).
 | `evasion.mp3` | Successful dodge | Either boxer. Source clip was very quiet; loudness raised to sit with punches. |
 | `bell.wav` | Round start | Rings should start immediately |
 | `base.mp3` | App music loop | Ducks during `/pelea` and `/repeticion` |
+| `battle.mp3` | Fight theme | Starts with the boxer presentation on `/evento/:id/pelea`, loops through the fight, stops when the fight ends |
 
 Intro video: `packages/web-app/public/video/introduccion.mp4`
 
