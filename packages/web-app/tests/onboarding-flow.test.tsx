@@ -62,7 +62,7 @@ describe("onboarding demo fight", () => {
     expect(store.rosterFull()).toBe(false);
   });
 
-  it("Listo sigue apagado hasta ofensiva y guardia baja", async () => {
+  it("deja cambiar movimientos y confirma sin un plan obligatorio", async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={["/onboarding/pelea"]}>
@@ -77,27 +77,21 @@ describe("onboarding demo fight", () => {
     );
 
     expect(await screen.findByTestId("prep-orders-popup")).toHaveTextContent(
-      /ofensiva y guardia baja/i,
+      /cambiar movimientos/i,
     );
     await user.click(screen.getByTestId("prep-orders-ok"));
-    expect(screen.getByTestId("prep-confirm")).toBeDisabled();
-    expect(screen.getByTestId("slot-locked-offense-1")).toBeInTheDocument();
-
-    await user.click(screen.getByTestId("tactic-picker-ofensiva"));
-    expect(screen.getByTestId("prep-confirm")).toBeDisabled();
-    await user.click(screen.getByTestId("guard-picker-baja"));
+    expect(screen.queryByTestId("slot-locked-offense-1")).not.toBeInTheDocument();
     expect(screen.getByTestId("prep-confirm")).not.toBeDisabled();
 
     await user.click(screen.getByTestId("prep-confirm"));
     expect(await screen.findByTestId("demo-combat")).toBeInTheDocument();
     const event = useManagerStore.getState().getEvent(ONBOARDING_EVENT_ID);
     expect(event?.status).toBe("fight");
-    expect(event?.preparation?.plansByRound["1"]?.tactica).toBe("ofensiva");
-    expect(event?.preparation?.plansByRound["2"]?.guardia).toBe("baja");
+    expect(event?.rounds).toBe(2);
   });
 });
 
-describe("optional gym logo", () => {
+describe("first-run skips gym logo", () => {
   beforeEach(() => {
     seedGym();
     useManagerStore.getState().finishOnboardingFight({
@@ -109,8 +103,7 @@ describe("optional gym logo", () => {
     window.localStorage.setItem("bm.introSeen.uid-onboard", "1");
   });
 
-  it("se puede saltar y seguir al primer boxeador", async () => {
-    const user = userEvent.setup();
+  it("después de la pelea previa va al primer boxeador", async () => {
     render(
       <MemoryRouter initialEntries={["/gimnasio/logo"]}>
         <Routes>
@@ -125,9 +118,8 @@ describe("optional gym logo", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByTestId("gym-logo-composer")).toBeInTheDocument();
-    await user.click(screen.getByTestId("gym-logo-skip"));
     expect(await screen.findByTestId("first-boxer")).toBeInTheDocument();
+    expect(screen.queryByTestId("gym-logo-composer")).not.toBeInTheDocument();
     expect(useManagerStore.getState().onboarding.logoDone).toBe(true);
     expect(useManagerStore.getState().gym?.logo ?? null).toBeNull();
   });

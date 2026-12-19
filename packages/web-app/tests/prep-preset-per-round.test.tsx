@@ -114,11 +114,15 @@ describe("presets con cambios por round", () => {
     expect(restored.customRounds["3"]).toBe(true);
 
     // Round-1 edit should not overwrite custom rounds.
+    const round2Slot2 = restored.plansByRound["2"]?.slot2 ?? null;
+    const round3Slot2 = restored.plansByRound["3"]?.slot2 ?? null;
     restored.setRound(1);
-    assign(2, "offense", "cross");
+    assign(2, "offense", "hook");
     const after = usePreparationStore.getState();
-    expect(after.plansByRound["2"]?.slot2 ?? null).toBeNull();
-    expect(after.plansByRound["3"]?.slot2 ?? null).toBeNull();
+    expect(after.plansByRound["2"]?.slot2 ?? null).toBe(round2Slot2);
+    expect(after.plansByRound["3"]?.slot2 ?? null).toBe(round3Slot2);
+    expect(after.plansByRound["2"]?.slot1).toBe("hook");
+    expect(after.plansByRound["3"]?.slot1).toBe("cross");
   });
 
   it("configureMatch con preset principal multi-round restaura customRounds", () => {

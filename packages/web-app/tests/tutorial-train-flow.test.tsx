@@ -112,10 +112,7 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     expect(store().tutorial.restCadenceTipShown).toBe(true);
     await planEsquivaAndApply();
     expect(await screen.findByTestId("tutorial-day-change")).toBeInTheDocument();
-    expect(screen.getByTestId("tutorial-day-change-poster")).toHaveAttribute(
-      "src",
-      "/images/posters/victory.jpg",
-    );
+    expect(screen.queryByTestId("tutorial-day-change-poster")).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByTestId("tutorial-day-change-continue"));
     expect(await screen.findByTestId("event-hub-route")).toBeInTheDocument();
     expect(store().tutorial.phase).toBe("fight2");
@@ -215,10 +212,7 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     await pickSession(user, 1, "stats", "cuerda");
     await confirmTraining(user);
     expect(await screen.findByTestId("tutorial-day-change")).toBeInTheDocument();
-    expect(screen.getByTestId("tutorial-day-change-poster")).toHaveAttribute(
-      "src",
-      "/images/posters/poster2.jpg",
-    );
+    expect(screen.queryByTestId("tutorial-day-change-poster")).not.toBeInTheDocument();
     await user.click(screen.getByTestId("tutorial-day-change-continue"));
     expect(await screen.findByTestId("event-hub-route")).toBeInTheDocument();
     expect(store().tutorial.phase).toBe("fight3");
