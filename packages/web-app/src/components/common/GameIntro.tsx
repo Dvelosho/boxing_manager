@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { useManagerStore } from "../../stores/managerStore";
 import {
@@ -17,20 +18,26 @@ export const INTRO_POSTER_SRC = "/video/Introduccion.jpg";
 function shouldOfferIntro(input: {
   uid: string | null;
   hasBoxer: boolean;
+  demoFightDone: boolean;
   replay: boolean;
+  holdForResult: boolean;
 }): boolean {
   if (!input.uid) return false;
   if (input.replay) return true;
-  if (!input.hasBoxer) return false;
+  if (input.holdForResult) return false;
+  if (!input.hasBoxer && !input.demoFightDone) return false;
   return !hasSeenIntro(input.uid);
 }
 
-/** Cinematic the first time this account has a boxer. */
+/** Cinematic after the first-run prep fight, before the gym shield. */
 export function GameIntro() {
   const { user } = useAuth();
   const hasBoxer = useManagerStore((s) =>
-    s.boxers.some((boxer) => !boxer.isRival),
+    s.boxers.some((boxer) => !boxer.isRival && !boxer.isOnboardingDemo),
   );
+  const demoFightDone = useManagerStore((s) => s.onboarding.demoFightDone);
+  const location = useLocation();
+  const holdForResult = location.pathname.startsWith("/onboarding/pelea");
   const uid = user?.uid ?? null;
   const [replay, setReplay] = useState(false);
   const [open, setOpen] = useState(false);
@@ -55,10 +62,16 @@ export function GameIntro() {
   }, []);
 
   useEffect(() => {
-    const next = shouldOfferIntro({ uid, hasBoxer, replay });
+    const next = shouldOfferIntro({
+      uid,
+      hasBoxer,
+      demoFightDone,
+      replay,
+      holdForResult,
+    });
     setOpen(next);
     notifyIntroState(next);
-  }, [uid, hasBoxer, replay]);
+  }, [uid, hasBoxer, demoFightDone, replay, holdForResult]);
 
   const tryPlay = useCallback(async (withSound: boolean) => {
     const video = videoRef.current;

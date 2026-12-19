@@ -178,6 +178,22 @@ export function findRegion(
   return regionsForCountry(countryId).find((r) => r.id === regionId);
 }
 
+/** Every city of a country, for the gym form that only asks country and city. */
+export function citiesForCountry(countryId: string): LocationOption[] {
+  const data = countryLocations(countryId);
+  if (!data) return citiesFor(countryId);
+  const seen = new Set<string>();
+  const cities: LocationOption[] = [];
+  for (const region of data.regions) {
+    for (const city of region.cities) {
+      if (seen.has(city.id)) continue;
+      seen.add(city.id);
+      cities.push({ id: city.id, label: city.label });
+    }
+  }
+  return cities.sort((a, b) => a.label.localeCompare(b.label, "es"));
+}
+
 /** Cities for the city dropdown: region list when official data exists, else the minimal list. */
 export function citiesFor(
   countryId: string,

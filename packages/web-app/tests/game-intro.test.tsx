@@ -12,7 +12,8 @@ const authState = {
 };
 
 const storeState = {
-  boxers: [] as { id: string; isRival?: boolean }[],
+  boxers: [] as { id: string; isRival?: boolean; isOnboardingDemo?: boolean }[],
+  onboarding: { demoFightDone: false, logoDone: false },
 };
 
 vi.mock("../src/auth/AuthContext", () => ({
@@ -25,8 +26,11 @@ vi.mock("../src/auth/AuthContext", () => ({
 
 vi.mock("../src/stores/managerStore", () => ({
   useManagerStore: (
-    selector: (s: { boxers: { id: string; isRival?: boolean }[] }) => unknown,
-  ) => selector({ boxers: storeState.boxers }),
+    selector: (s: {
+      boxers: { id: string; isRival?: boolean; isOnboardingDemo?: boolean }[];
+      onboarding: { demoFightDone: boolean; logoDone: boolean };
+    }) => unknown,
+  ) => selector(storeState),
 }));
 
 function renderIntro(path = "/boxeadores") {
@@ -42,6 +46,7 @@ describe("GameIntro", () => {
     window.localStorage.clear();
     authState.user = { uid: "u1", email: "t@t.com", displayName: "Tester" };
     storeState.boxers = [{ id: "b1" }];
+    storeState.onboarding = { demoFightDone: true, logoDone: true };
     Object.defineProperty(HTMLMediaElement.prototype, "play", {
       configurable: true,
       writable: true,
@@ -66,9 +71,24 @@ describe("GameIntro", () => {
     expect(hasSeenIntro("u1")).toBe(true);
   });
 
-  it("no aparece antes de crear el primer boxeador", () => {
+  it("no aparece antes de la pelea de preparación", () => {
     storeState.boxers = [];
+    storeState.onboarding = { demoFightDone: false, logoDone: false };
     renderIntro("/gimnasio/nuevo");
+    expect(screen.queryByTestId("game-intro")).not.toBeInTheDocument();
+  });
+
+  it("aparece después de la pelea de preparación y antes del primer boxeador", () => {
+    storeState.boxers = [];
+    storeState.onboarding = { demoFightDone: true, logoDone: false };
+    renderIntro("/");
+    expect(screen.getByTestId("game-intro")).toBeInTheDocument();
+  });
+
+  it("espera a que el jugador salga del resultado de la pelea previa", () => {
+    storeState.boxers = [];
+    storeState.onboarding = { demoFightDone: true, logoDone: false };
+    renderIntro("/onboarding/pelea/resultado");
     expect(screen.queryByTestId("game-intro")).not.toBeInTheDocument();
   });
 

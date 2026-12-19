@@ -85,6 +85,8 @@ export {
   resolveDefensePercents,
   normalizeTo100,
   rebalancePercents,
+  enforceFilledFloor,
+  MIN_FILLED_SLOT_PERCENT,
   withResolvedPercents,
   copyPercents,
   summarizeRoundPercents,

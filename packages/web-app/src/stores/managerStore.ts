@@ -249,9 +249,20 @@ import {
   pickTutorialRivalId,
   rivalStyleWeakTo,
   specialIds,
+  tutorialFight1RivalPlans,
   tutorialFight2RivalPlans,
   tutorialFight3RivalPlans,
 } from "../data/tutorialFlow";
+import {
+  EMPTY_ONBOARDING,
+  ONBOARDING_EVENT_ID,
+  ONBOARDING_PLAYER_ID,
+  ONBOARDING_RIVAL_ID,
+  buildOnboardingEvent,
+  buildOnboardingFighters,
+  normalizeOnboarding,
+  type OnboardingState,
+} from "../data/onboarding";
 import {
   cancelContract as cancelSponsorContract,
   emptySponsorship,
@@ -422,6 +433,7 @@ function emptySnapshot(uid: string): ManagerSnapshot {
     story: emptyStoryState(),
     tutorial: emptyTutorialState(),
     tournaments: [],
+    onboarding: { ...EMPTY_ONBOARDING },
     playerTimezone: resolvePlayerTimezone({
       browserTz: detectBrowserTimezone(),
     }),
@@ -592,7 +604,7 @@ function syncStoryWorld(input: {
     gymId: input.gymId,
     date: input.date,
     gymState,
-    rosterSize: boxers.filter((b) => !b.isRival).length,
+    rosterSize: boxers.filter((b) => !b.isRival && !b.isOnboardingDemo).length,
   });
   return {
     story: offered.story,
@@ -604,14 +616,14 @@ function syncStoryWorld(input: {
 
 function rosterEntries(boxers: readonly ManagerBoxer[]): RosterEntry[] {
   return boxers
-    .filter((b) => !b.isRival)
+    .filter((b) => !b.isRival && !b.isOnboardingDemo)
     .map((b) => ({ id: b.id, name: b.name, popularity: b.popularity }));
 }
 
 /** What sponsors look at in each boxer of the gym. */
 function sponsorRoster(boxers: readonly ManagerBoxer[]): SponsorCandidate[] {
   return boxers
-    .filter((b) => !b.isRival)
+    .filter((b) => !b.isRival && !b.isOnboardingDemo)
     .map((b) => ({
       id: b.id,
       name: b.name,
@@ -981,6 +993,10 @@ function loadSnapshot(uid: string): ManagerSnapshot {
         normalizeTutorialState(remappedTutorial),
         office.mailbox,
       ),
+      onboarding: normalizeOnboarding(
+        parsed.onboarding,
+        normalized.some((b) => !b.isRival && !b.isOnboardingDemo),
+      ),
       tournaments: migrateTournaments(parsed.tournaments),
       social: normalizeSocialState(parsed.social),
     };
@@ -1030,7 +1046,9 @@ function materializePlayerMatches(input: {
   gameTime: string;
 }): { tournament: TournamentInstance; events: ManagerEvent[] } {
   const playerIds = new Set(
-    input.boxers.filter((b) => !b.isRival).map((b) => b.id),
+    input.boxers
+      .filter((b) => !b.isRival && !b.isOnboardingDemo)
+      .map((b) => b.id),
   );
   const events: ManagerEvent[] = [];
   const fightTime = isDailyEventConfig(input.config)
@@ -1097,7 +1115,9 @@ function materializeTournamentClose(input: {
   gameTime: string;
 }): { tournament: TournamentInstance; events: ManagerEvent[] } {
   const playerIds = new Set(
-    input.boxers.filter((b) => !b.isRival).map((b) => b.id),
+    input.boxers
+      .filter((b) => !b.isRival && !b.isOnboardingDemo)
+      .map((b) => b.id),
   );
   const playerScores = input.tournament.entrants
     .filter((e) => e.status === "registered" && playerIds.has(e.boxerId))
@@ -1235,6 +1255,8 @@ type ManagerState = {
   pendingTrainMail: PendingTrainMail | null;
   /** Skippable post-onboarding tutorial tournament. */
   tutorial: TutorialState;
+  /** First-run demo fight, intro and optional logo. */
+  onboarding: OnboardingState;
   /** Inscription tournaments (EventConfig instances). */
   tournaments: TournamentInstance[];
   /** Social likes and NPC gym counters. */
@@ -1270,6 +1292,12 @@ type ManagerState = {
   /** Flush pending cloud write + public gym denorm (logout / tests). */
   flushCloudSave: () => Promise<void>;
   clear: () => void;
+  /** Create the demo fighters and the opening fight if the career has no boxer yet. */
+  beginOnboardingDemo: () => void;
+  /** Store the demo result without touching the career calendar or money. */
+  finishOnboardingFight: (result: NonNullable<ManagerEvent["result"]>) => void;
+  /** Mark the logo step done, whether the player saved a shield or skipped it. */
+  finishOnboardingLogo: () => void;
   setGym: (input: {
     name: string;
     city: string;
@@ -1653,6 +1681,7 @@ function commit(
       | "story"
       | "tutorial"
       | "tournaments"
+      | "onboarding"
       | "playerTimezone"
       | "lastDailyTrainMailOn"
       | "pendingTrainMail"
@@ -1677,6 +1706,7 @@ function commit(
     story,
     tutorial,
     tournaments,
+    onboarding,
     playerTimezone,
     lastDailyTrainMailOn,
     pendingTrainMail,
@@ -1706,6 +1736,7 @@ function commit(
     story: patch.story ?? story,
     tutorial: patch.tutorial ?? tutorial,
     tournaments: patch.tournaments ?? tournaments,
+    onboarding: patch.onboarding ?? onboarding,
     playerTimezone: patch.playerTimezone ?? playerTimezone,
     lastDailyTrainMailOn:
       patch.lastDailyTrainMailOn !== undefined
@@ -1751,6 +1782,7 @@ function commit(
     story: next.story,
     tutorial: next.tutorial,
     tournaments: next.tournaments ?? [],
+    onboarding: next.onboarding ?? EMPTY_ONBOARDING,
     playerTimezone: next.playerTimezone ?? playerTimezone,
     lastDailyTrainMailOn: next.lastDailyTrainMailOn ?? null,
     pendingTrainMail: next.pendingTrainMail ?? null,
@@ -1776,6 +1808,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   story: emptyStoryState(),
   tutorial: emptyTutorialState(),
   tournaments: [],
+  onboarding: { ...EMPTY_ONBOARDING },
   social: emptySocialState(),
   playerTimezone: resolvePlayerTimezone({
     browserTz: detectBrowserTimezone(),
@@ -1821,6 +1854,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       scouting: snap.scouting ?? emptyScouting(),
       story: normalizeStoryState(snap.story),
       tutorial: normalizeTutorialState(snap.tutorial),
+      onboarding: normalizeOnboarding(
+        snap.onboarding,
+        snap.boxers.some((b) => !b.isRival && !b.isOnboardingDemo),
+      ),
       tournaments,
       social,
       playerTimezone,
@@ -1844,6 +1881,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       lastDailyTrainMailOn,
       pendingTrainMail,
       cloudDailyEnrollment: snap.cloudDailyEnrollment ?? null,
+      onboarding: normalizeOnboarding(
+        snap.onboarding,
+        snap.boxers.some((b) => !b.isRival && !b.isOnboardingDemo),
+      ),
     });
     // After hydrate, flush any digest waiting past local midnight.
     get().flushDailyTrainMail();
@@ -1957,6 +1998,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       story: emptyStoryState(),
       tutorial: emptyTutorialState(),
       tournaments: [],
+      onboarding: { ...EMPTY_ONBOARDING },
       social: emptySocialState(),
       playerTimezone: resolvePlayerTimezone({
         browserTz: detectBrowserTimezone(),
@@ -2145,7 +2187,52 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
             },
           };
     if (!commit(set, get, { gym, playerTimezone, ...rekeyed })) return null;
+    if (!get().boxers.some((b) => !b.isRival && !b.isOnboardingDemo)) {
+      get().beginOnboardingDemo();
+    }
     return gym;
+  },
+
+  beginOnboardingDemo: () => {
+    if (get().boxers.some((b) => !b.isRival && !b.isOnboardingDemo)) return;
+    if (get().onboarding.demoFightDone) return;
+    const existing = get().events.find((e) => e.id === ONBOARDING_EVENT_ID);
+    if (existing && get().boxers.some((b) => b.id === ONBOARDING_PLAYER_ID)) return;
+    const { player, rival } = buildOnboardingFighters(get().gameDate);
+    const boxers = [
+      ...get().boxers.filter(
+        (b) => b.id !== ONBOARDING_PLAYER_ID && b.id !== ONBOARDING_RIVAL_ID,
+      ),
+      player,
+      rival,
+    ];
+    const events = [
+      ...get().events.filter((e) => e.id !== ONBOARDING_EVENT_ID),
+      buildOnboardingEvent(get().gameDate),
+    ];
+    commit(set, get, {
+      boxers,
+      events,
+      onboarding: { ...get().onboarding, demoFightDone: false },
+    });
+  },
+
+  finishOnboardingFight: (result) => {
+    const events = get().events.map((e) =>
+      e.id === ONBOARDING_EVENT_ID
+        ? { ...e, status: "done" as const, result }
+        : e,
+    );
+    commit(set, get, {
+      events,
+      onboarding: { ...get().onboarding, demoFightDone: true },
+    });
+  },
+
+  finishOnboardingLogo: () => {
+    commit(set, get, {
+      onboarding: { ...get().onboarding, logoDone: true },
+    });
   },
 
   addBoxer: (input) => {
@@ -2181,7 +2268,16 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       },
       get().gameDate,
     );
-    const boxers = [...get().boxers, boxer];
+    const boxers = [
+      ...get().boxers.filter((b) => !firstRoster || !b.isOnboardingDemo),
+      boxer,
+    ];
+    const events = firstRoster
+      ? get().events.filter((e) => e.id !== ONBOARDING_EVENT_ID)
+      : get().events;
+    const onboarding = firstRoster
+      ? { demoFightDone: true, logoDone: true }
+      : get().onboarding;
     const gymId = gymIdOf(get().gym);
     const tutorial = get().tutorial;
     const chosen =
@@ -2202,6 +2298,8 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       });
       commit(set, get, {
         boxers,
+        events,
+        onboarding,
         mailbox: addMail(get().mailbox, [mail]),
         tutorial: {
           ...emptyTutorialState(),
@@ -2215,7 +2313,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
         },
       });
     } else {
-      commit(set, get, { boxers });
+      commit(set, get, { boxers, events, onboarding });
     }
     return boxer;
   },
@@ -3141,7 +3239,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
   foodSponsorToday: () => foodSponsor(get().sponsorship, gymIdOf(get().gym), get().gameDate),
 
   rosterFull: () =>
-    !canAddBoxer(get().gymState, get().boxers.filter((b) => !b.isRival).length),
+    !canAddBoxer(
+      get().gymState,
+      get().boxers.filter((b) => !b.isRival && !b.isOnboardingDemo).length,
+    ),
 
   buyGymSlot: () => {
     const res = buyExtraSlot(get().gymState, get().gameDate);
@@ -3415,7 +3516,9 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const fromDate = get().gameDate;
     const toDate = addDays(fromDate, 1);
     const gymId = gymIdOf(get().gym);
-    const rosterNow = get().boxers.filter((b) => !b.isRival);
+    const rosterNow = get().boxers.filter(
+      (b) => !b.isRival && !b.isOnboardingDemo,
+    );
 
     // Close today's report for every gym boxer (trained / idle / injured).
     let dayLog = mergeDayLog(get().dayLog, [
@@ -3458,7 +3561,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     const marketingUpdate = updateMarketingContracts(
       week.state.marketingContracts,
       toDate,
-      new Set(fed.boxers.filter((b) => !b.isRival).map((b) => b.id)),
+      new Set(
+        fed.boxers
+          .filter((b) => !b.isRival && !b.isOnboardingDemo)
+          .map((b) => b.id),
+      ),
     );
     const weekState = {
       ...week.state,
@@ -4217,6 +4324,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (!rival) {
       return { ok: false, reason: "No hay rival de circuito disponible" };
     }
+    const equalRival = equalizeTutorialRivalStats(rival, boxer);
     const special = getSpecialEvent(ids[0]!);
     const event: ManagerEvent = {
       id: newId("event"),
@@ -4225,11 +4333,14 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       eventType: special?.eventType ?? tutorialConfig.eventType,
       rounds: special?.rounds ?? tutorialConfig.rounds,
       boxerId: boxer.id,
-      rivalId: rival.id,
+      rivalId: equalRival.id,
       specialEventId: ids[0],
       tournamentId: TUTORIAL_TOURNAMENT_ID,
       status: "scheduled",
       createdAt: now,
+      tutorialRivalPlans: tutorialFight1RivalPlans(
+        special?.rounds ?? tutorialConfig.rounds,
+      ),
     };
     const tutorialCup: TournamentInstance = {
       id: TUTORIAL_TOURNAMENT_ID,
@@ -4283,9 +4394,11 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       calendarDiscovered: false,
       tutorialDay: 0,
     };
-    const boxersCleared = get().boxers.map((b) =>
-      b.id === boxer.id && !b.isRival ? clearTutorialCombos(b) : b,
-    );
+    const boxersCleared = get().boxers.map((b) => {
+      if (b.id === boxer.id && !b.isRival) return clearTutorialCombos(b);
+      if (b.id === equalRival.id) return equalRival;
+      return b;
+    });
     if (
       !commit(set, get, {
         boxers: boxersCleared,
@@ -5050,6 +5163,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
 
   getBoxer: (id) => get().boxers.find((b) => b.id === id),
   getEvent: (id) => get().events.find((e) => e.id === id),
-  roster: () => get().boxers.filter((b) => !b.isRival),
-  rivals: () => get().boxers.filter((b) => b.isRival),
+  roster: () => get().boxers.filter((b) => !b.isRival && !b.isOnboardingDemo),
+  rivals: () =>
+    get().boxers.filter((b) => b.isRival && !b.isOnboardingDemo),
 }));

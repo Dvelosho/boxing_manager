@@ -4,14 +4,12 @@ import { validateGymName } from "@boxing-manager/sim-core/moderation";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { useAuth } from "../../auth/AuthContext";
 import {
+  citiesForCountry,
   cityLabel,
-  citiesFor,
   countryLabel,
-  countryLocations,
-  GYM_COUNTRIES,
-  regionsForCountry,
+  regionOfCity,
 } from "../../data/gymLocations";
-import { emptyGymLogo, logoPreviewUrl, type GymLogoSpec } from "../../data/gymLogo";
+import { GYM_COUNTRIES } from "../../data/gymLocations";
 import {
   detectBrowserTimezone,
   resolvePlayerTimezone,
@@ -19,20 +17,15 @@ import {
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { AuthField } from "../auth/AuthForm";
-import { GymLogoComposer } from "./GymLogoComposer";
 import { Modal } from "../common/Modal";
 import { AppLogo } from "../common/AppLogo";
 
-const PLACEHOLDER_LOGO = "/sprites/icon-192.png";
 const SELECT_CLASS =
   "min-h-touch rounded-md border border-white/15 bg-black/30 px-3";
 
-function defaultCityId(countryId: string, regionId: string): string {
-  const region = countryLocations(countryId)?.regions.find(
-    (r) => r.id === regionId,
-  );
-  if (region) return region.defaultCityId;
-  return citiesFor(countryId, regionId)[0]?.id ?? "";
+function defaultCityId(countryId: string): string {
+  const cities = citiesForCountry(countryId);
+  return cities.find((c) => c.id === "santiago")?.id ?? cities[0]?.id ?? "";
 }
 
 export function CreateGymPage() {
@@ -43,18 +36,8 @@ export function CreateGymPage() {
 
   const [name, setName] = useState("");
   const [countryId, setCountryId] = useState(GYM_COUNTRIES[0]?.id ?? "CL");
-  const official = useMemo(() => countryLocations(countryId), [countryId]);
-  const regions = useMemo(() => regionsForCountry(countryId), [countryId]);
-  const [regionId, setRegionId] = useState(
-    () => countryLocations(countryId)?.defaultRegionId ?? "",
-  );
-  const [regionText, setRegionText] = useState("");
-  const cities = useMemo(
-    () => citiesFor(countryId, regionId),
-    [countryId, regionId],
-  );
-  const [cityId, setCityId] = useState(() => defaultCityId(countryId, regionId));
-  const [logo, setLogo] = useState<GymLogoSpec>(() => emptyGymLogo());
+  const cities = useMemo(() => citiesForCountry(countryId), [countryId]);
+  const [cityId, setCityId] = useState(() => defaultCityId(countryId));
   const [error, setError] = useState<string | null>(null);
   const [tipOpen, setTipOpen] = useState(true);
   const browserTz = useMemo(() => detectBrowserTimezone(), []);
@@ -70,15 +53,7 @@ export function CreateGymPage() {
 
   function onCountry(next: string) {
     setCountryId(next);
-    const nextRegion = countryLocations(next)?.defaultRegionId ?? "";
-    setRegionId(nextRegion);
-    setRegionText("");
-    setCityId(defaultCityId(next, nextRegion));
-  }
-
-  function onRegion(next: string) {
-    setRegionId(next);
-    setCityId(defaultCityId(countryId, next));
+    setCityId(defaultCityId(next));
   }
 
   function onSubmit(e: FormEvent) {
@@ -94,8 +69,8 @@ export function CreateGymPage() {
       setError(nameCheck.reason);
       return;
     }
-    if (!countryId || !cityId || (official && !regionId)) {
-      setError("País, región y ciudad son obligatorios.");
+    if (!countryId || !cityId) {
+      setError("País y ciudad son obligatorios.");
       return;
     }
 
@@ -109,19 +84,17 @@ export function CreateGymPage() {
         loadForUid(user.uid);
       }
 
-      const preview = logoPreviewUrl(logo) || PLACEHOLDER_LOGO;
+      const region = regionOfCity(countryId, cityId);
       const saved = setGym({
         name,
         city: cityLabel(countryId, cityId),
         country: countryLabel(countryId),
         countryId,
         cityId,
-        region: official
-          ? (regions.find((r) => r.id === regionId)?.label ?? null)
-          : regionText.trim() || null,
-        regionId: official ? regionId : null,
-        logoUrl: preview,
-        logo,
+        region: region?.label ?? null,
+        regionId: region?.id ?? null,
+        logoUrl: null,
+        logo: null,
         playerTimezone,
       });
 
@@ -130,8 +103,7 @@ export function CreateGymPage() {
         return;
       }
 
-      // Crear gym → directo a crear el primer boxeador.
-      navigate("/boxeadores/nuevo?primer=1", { replace: true });
+      navigate("/onboarding/pelea", { replace: true });
     } catch {
       setError("No se pudo guardar el gimnasio. Intenta de nuevo.");
     }
@@ -145,8 +117,7 @@ export function CreateGymPage() {
         className="mt-1 text-sm text-[var(--color-muted)]"
         data-testid="gym-create-welcome"
       >
-        Bienvenido a tu gym: ponle nombre y crea tu logo; al terminar crearás tu
-        primer boxeador.
+        Ponle nombre a tu gym y elige ciudad y país. Después viene una pelea corta.
       </p>
       <aside
         className="mt-3 rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-sm"
@@ -203,44 +174,8 @@ export function CreateGymPage() {
           </select>
         </label>
 
-        {official ? (
-          <label className="flex flex-col gap-1 text-sm" htmlFor="gym-region">
-            <span className="text-[var(--color-muted)]">Región</span>
-            <select
-              id="gym-region"
-              className={SELECT_CLASS}
-              value={regionId}
-              onChange={(e) => onRegion(e.target.value)}
-              data-testid="gym-region"
-            >
-              {regions.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <label className="flex flex-col gap-1 text-sm" htmlFor="gym-region-text">
-            <span className="text-[var(--color-muted)]">
-              Región / estado / provincia (opcional)
-            </span>
-            <input
-              id="gym-region-text"
-              className={SELECT_CLASS}
-              value={regionText}
-              onChange={(e) => setRegionText(e.target.value)}
-              placeholder="Escribe tu región"
-              maxLength={60}
-              data-testid="gym-region-text"
-            />
-          </label>
-        )}
-
         <label className="flex flex-col gap-1 text-sm" htmlFor="gym-city">
-          <span className="text-[var(--color-muted)]">
-            {official ? "Comuna / ciudad" : "Ciudad"}
-          </span>
+          <span className="text-[var(--color-muted)]">Ciudad</span>
           <select
             id="gym-city"
             className={SELECT_CLASS}
@@ -264,13 +199,8 @@ export function CreateGymPage() {
           <span className="font-semibold text-white">{playerTimezone}</span>
           {browserTz
             ? " (navegador + ubicación)."
-            : " (según país, región y ciudad)."}
+            : " (según país y ciudad)."}
         </p>
-
-        <div>
-          <p className="mb-2 text-sm text-[var(--color-muted)]">Escudo del gimnasio</p>
-          <GymLogoComposer value={logo} onChange={setLogo} />
-        </div>
 
         {error && (
           <p className="text-sm text-brand-light" role="alert">

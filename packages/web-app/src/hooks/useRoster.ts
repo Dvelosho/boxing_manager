@@ -4,12 +4,12 @@ import { useManagerStore } from "../stores/managerStore";
 
 /** Owned boxers (excludes generated rivals). */
 export function filterRoster(boxers: readonly ManagerBoxer[]): ManagerBoxer[] {
-  return boxers.filter((b) => !b.isRival);
+  return boxers.filter((b) => !b.isRival && !b.isOnboardingDemo);
 }
 
 /** Generated rivals only. */
 export function filterRivals(boxers: readonly ManagerBoxer[]): ManagerBoxer[] {
-  return boxers.filter((b) => b.isRival);
+  return boxers.filter((b) => b.isRival && !b.isOnboardingDemo);
 }
 
 /**
@@ -34,11 +34,16 @@ export function useRivals(): ManagerBoxer[] {
  */
 export function useRosterSize(): number {
   return useManagerStore((s) =>
-    s.boxers.reduce((n, b) => n + (b.isRival ? 0 : 1), 0),
+    s.boxers.reduce(
+      (n, b) => n + (b.isRival || b.isOnboardingDemo ? 0 : 1),
+      0,
+    ),
   );
 }
 
 /** True when there are no owned boxers. */
 export function useRosterEmpty(): boolean {
-  return useManagerStore((s) => s.boxers.every((b) => b.isRival));
+  return useManagerStore((s) =>
+    s.boxers.every((b) => b.isRival || b.isOnboardingDemo),
+  );
 }

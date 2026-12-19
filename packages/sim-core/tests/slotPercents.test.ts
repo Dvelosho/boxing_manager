@@ -43,9 +43,11 @@ describe("slot percent utils", () => {
     expect(next.slice(1)).toEqual([20, 20, 20]);
   });
 
-  it("rebalance to 100 zeroes the rest", () => {
+  it("rebalance cannot drop a filled slot under 10", () => {
     const next = rebalancePercents([40, 20, 20, 20], 0, 100);
-    expect(next).toEqual([100, 0, 0, 0]);
+    expect(next[0]).toBe(70);
+    expect(next.slice(1).every((v) => v >= 10)).toBe(true);
+    expect(next.reduce((a, b) => a + b, 0)).toBe(100);
   });
 
   it("normalizeTo100 handles zeros and floats", () => {
@@ -92,14 +94,14 @@ describe("DecisionEngine weighted percents", () => {
     expect(ENGINE_VERSION).toBe(5);
   });
 
-  it("selects the 100% offense slot almost always", () => {
+  it("selects the heaviest offense slot most often", () => {
     const fighter = initFighterState(BASE, "estilista", "orthodox", "media", "a");
     fighter.energy = fighter.energyMax;
     const plan = filledPlan({
-      pct1: 100,
-      pct2: 0,
-      pct3: 0,
-      pct4: 0,
+      pct1: 70,
+      pct2: 10,
+      pct3: 10,
+      pct4: 10,
       pct5: 50,
       pct6: 50,
       tactica: "ofensiva",
@@ -116,7 +118,7 @@ describe("DecisionEngine weighted percents", () => {
       });
       counts[a.id] = (counts[a.id] ?? 0) + 1;
     }
-    expect(counts.jab ?? 0).toBeGreaterThan(40);
+    expect(counts.jab ?? 0).toBeGreaterThan(30);
   });
 
   it("falls back to cheaper slot when heavy move is unaffordable", () => {
