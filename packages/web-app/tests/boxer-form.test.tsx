@@ -113,6 +113,10 @@ describe("BoxerFormPage create redesign", () => {
       city: "Santiago",
       country: "Chile",
     });
+    useManagerStore.setState({
+      onboarding: { demoFightDone: true, logoDone: true },
+    });
+    window.localStorage.setItem("bm.introSeen.uid-boxer", "1");
   });
 
   it("muestra editor de cara con plantillas, sin estilo ni complexión, y categoría welter fija", async () => {

@@ -11,7 +11,7 @@ import {
   NOVICE_MOVE_SKILL,
   skillsFromMoves,
 } from "../../data/boxerCreate";
-import { tutorialConfig } from "../../data/tutorialFlow";
+import { TUTORIAL_FIGHT1_REQUIRED, tutorialConfig } from "../../data/tutorialFlow";
 import { useManagerStore } from "../../stores/managerStore";
 import {
   usePreparationStore,
@@ -67,7 +67,7 @@ export function toPrepCard(
 
 function tutorialOptsFor(
   index: 1 | 2 | 3,
-  chosenMoves: readonly string[],
+  _chosenMoves: readonly string[],
 ): PrepTutorialOpts {
   const defaults = {
     guardStanceHint: tutorialConfig.copy.guardStanceExplain,
@@ -81,21 +81,20 @@ function tutorialOptsFor(
       activeOffenseSlots: tutorialConfig.fight1ActiveOffenseSlots,
       activeDefenseSlots: tutorialConfig.fight1ActiveDefenseSlots,
       comboSlotEnabled: false,
-      visibleMoveIds:
-        chosenMoves.length > 0
-          ? [...chosenMoves]
-          : [...tutorialConfig.basicMoves].slice(0, 2),
+      visibleMoveIds: [...tutorialConfig.basicMoves],
       introHint: tutorialConfig.copy.fight1SlotsHint,
       popupBody: tutorialConfig.copy.fight1PrepIntro,
-      guidedRoundEdit: true,
+      guidedRoundEdit: false,
       comboHint: tutorialConfig.copy.comboSlotHint,
-      tacticHint: tutorialConfig.copy.tacticLockedHint,
-      percentsHint: null,
-      percentsEnabled: false,
-      lockStanceGuard: true,
-      lockTactic: true,
-      collapseGuard: true,
-      rivalPlanHint: null,
+      tacticHint: tutorialConfig.copy.tacticRpsExplain,
+      percentsHint: tutorialConfig.copy.slotPercentsExplain,
+      percentsEnabled: true,
+      lockStanceGuard: false,
+      lockTactic: false,
+      collapseGuard: false,
+      rivalPlanHint: tutorialConfig.copy.fight1PrepIntro,
+      requiredPlan: TUTORIAL_FIGHT1_REQUIRED,
+      confirmLabel: "Listo",
       ...defaults,
     };
   }

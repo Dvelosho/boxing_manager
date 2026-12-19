@@ -456,7 +456,7 @@ function PercentSlider({
       </span>
       <input
         type="range"
-        min={0}
+        min={value > 0 ? 10 : 0}
         max={100}
         step={1}
         value={value}
@@ -515,7 +515,11 @@ export function RoundPreparation({ onConfirm }: Props) {
   const [tacticOpen, setTacticOpen] = useState(true);
   const [guardOpen, setGuardOpen] = useState(true);
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
+  const [ordersOpen, setOrdersOpen] = useState(false);
   const collapsedGuardFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (tutorial?.popupBody) setOrdersOpen(true);
+  }, [tutorial?.popupBody]);
   useEffect(() => {
     if (!tutorial?.collapseGuard) return;
     if (collapsedGuardFor.current === tutorial.fightIndex) return;
@@ -568,10 +572,12 @@ export function RoundPreparation({ onConfirm }: Props) {
     learnedCombos: player.learnedCombos,
   });
 
-  const guardAllow = new Set(CREATE_GUARDS.map((g) => g.id));
-  const guardOptions = player.learnedGuards.filter((id) =>
-    guardAllow.has(id as (typeof CREATE_GUARDS)[number]["id"]),
+  const guardAllow = new Set(
+    tutorial?.guardIds?.length
+      ? tutorial.guardIds
+      : CREATE_GUARDS.map((g) => g.id),
   );
+  const guardOptions = player.learnedGuards.filter((id) => guardAllow.has(id));
   const guardList =
     guardOptions.length > 0 ? guardOptions : player.learnedGuards;
 
@@ -669,6 +675,16 @@ export function RoundPreparation({ onConfirm }: Props) {
       )
     : null;
   const percentsEnabled = tutorial ? tutorial.percentsEnabled : true;
+  const plansByRoundNow = usePreparationStore((s) => s.plansByRound);
+  const requiredPlan = tutorial?.requiredPlan ?? null;
+  const planReady =
+    !requiredPlan ||
+    Object.entries(requiredPlan).every(([key, need]) => {
+      const roundPlan = plansByRoundNow[key];
+      return (
+        roundPlan?.tactica === need.tactica && roundPlan?.guardia === need.guardia
+      );
+    });
   const defenseSlotCount = tutorial?.activeDefenseSlots ?? DEFENSE_SLOT_KEYS.length;
   const offensePct = resolveOffensePercents(plan);
   const defensePct = resolveDefensePercents(plan);
@@ -684,6 +700,23 @@ export function RoundPreparation({ onConfirm }: Props) {
       className="flex flex-col gap-5 pb-36"
       data-testid="round-preparation"
     >
+      <Modal
+        open={ordersOpen && Boolean(tutorial?.popupBody)}
+        title="Órdenes"
+        onClose={() => setOrdersOpen(false)}
+      >
+        <p className="text-sm leading-relaxed" data-testid="prep-orders-popup">
+          {tutorial?.popupBody}
+        </p>
+        <Button
+          className="mt-4 w-full"
+          onClick={() => setOrdersOpen(false)}
+          data-testid="prep-orders-ok"
+        >
+          Entendido
+        </Button>
+      </Modal>
+
       <header className="flex items-end justify-between gap-2">
         <div>
           <h1 className="font-display text-2xl leading-none">Preparación</h1>
@@ -1007,7 +1040,8 @@ export function RoundPreparation({ onConfirm }: Props) {
           >
             {OFFENSE_SLOT_KEYS.map((key, i) => {
               const n = i + 1;
-              const locked = !isSlotInteractive(key, tutorial);
+              const locked =
+                Boolean(tutorial?.lockMoves) || !isSlotInteractive(key, tutorial);
               return (
                 <SlotButton
                   key={key}
@@ -1058,7 +1092,8 @@ export function RoundPreparation({ onConfirm }: Props) {
             {DEFENSE_SLOT_KEYS.map((key, i) => {
               const n = i + 1;
               const slotNumber = 5 + i;
-              const locked = !isSlotInteractive(key, tutorial);
+              const locked =
+                Boolean(tutorial?.lockMoves) || !isSlotInteractive(key, tutorial);
               return (
                 <SlotButton
                   key={key}
@@ -1137,9 +1172,19 @@ export function RoundPreparation({ onConfirm }: Props) {
         <Button
           className="h-16 w-full !min-h-[64px] text-base"
           onClick={confirm}
+          disabled={!planReady}
+          data-testid="prep-confirm"
         >
-          Confirmar pelea
+          {tutorial?.confirmLabel ?? "Confirmar pelea"}
         </Button>
+        {!planReady && (
+          <p
+            className="mt-2 text-center text-xs text-amber-200"
+            data-testid="prep-required-plan"
+          >
+            Completa la táctica y la guardia pedidas en cada round para continuar.
+          </p>
+        )}
       </div>
 
       <Modal

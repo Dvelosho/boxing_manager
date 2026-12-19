@@ -10,9 +10,11 @@ import { BoxerFacePortrait } from "../boxers/BoxerFacePortrait";
 import { GymLogoMark } from "../gym/GymLogoMark";
 import { VictoryConfetti } from "./VictoryConfetti";
 import { EVENTS_PATH } from "../../data/navigation";
+import { isOnboardingEvent } from "../../data/onboarding";
 
-export function EventResultPage() {
-  const { id } = useParams<{ id: string }>();
+export function EventResultPage({ eventId }: { eventId?: string } = {}) {
+  const params = useParams<{ id: string }>();
+  const id = eventId ?? params.id;
   const getEvent = useManagerStore((s) => s.getEvent);
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const gym = useManagerStore((s) => s.gym);
@@ -217,7 +219,16 @@ export function EventResultPage() {
       )}
 
       <div className="flex flex-col gap-2">
-        {!tutorialCta && (
+        {isOnboardingEvent(event.id) && (
+          <Link
+            to="/"
+            className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+            data-testid="onboarding-result-continue"
+          >
+            Continuar
+          </Link>
+        )}
+        {!tutorialCta && !isOnboardingEvent(event.id) && (
           <Link
             to={EVENTS_PATH}
             className="touch-target inline-flex items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
@@ -226,7 +237,7 @@ export function EventResultPage() {
             Buscar otro evento
           </Link>
         )}
-        {player && !player.isRival && (
+        {player && !player.isRival && !player.isOnboardingDemo && (
           <Link
             to={`/boxeadores/${player.id}/perfil#historial`}
             className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
@@ -235,12 +246,14 @@ export function EventResultPage() {
             Ver perfil e historial
           </Link>
         )}
-        <Link
-          to="/"
-          className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
-        >
-          Volver al inicio
-        </Link>
+        {!isOnboardingEvent(event.id) && (
+          <Link
+            to="/"
+            className="touch-target inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-semibold"
+          >
+            Volver al inicio
+          </Link>
+        )}
       </div>
     </section>
   );

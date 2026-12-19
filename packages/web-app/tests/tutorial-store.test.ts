@@ -133,7 +133,7 @@ describe("tutorial v2 post-onboarding", () => {
     const needed = remainingBasicMoves(["jab", "cross"]);
     expect(needed).toEqual(["hook", "uppercut"]);
     expect(tutorialConfig.copy.trainingExplain).toMatch(/Salir/i);
-    expect(tutorialConfig.fight1ActiveOffenseSlots).toBe(2);
+    expect(tutorialConfig.fight1ActiveOffenseSlots).toBe(4);
     expect(tutorialConfig.fight2ActiveSlots).toBe(4);
     const before = store().getBoxer(boxer.id)!;
     expect(before.learnedCombos ?? []).toEqual([]);

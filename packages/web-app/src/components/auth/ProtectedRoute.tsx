@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { useManagerStore } from "../../stores/managerStore";
+import { hasSeenIntro, INTRO_STATE_EVENT } from "../../utils/introPrefs";
 
 type Props = {
   /** When true, require a gym; otherwise redirect to gym onboarding. */
@@ -13,7 +15,15 @@ export function ProtectedRoute({ requireGym = true }: Props) {
   const hydrated = useManagerStore((s) => s.hydrated);
   const saveConflict = useManagerStore((s) => s.saveConflict);
   const freeBoxerUsed = useManagerStore((s) => s.freeBoxerUsed());
+  const onboarding = useManagerStore((s) => s.onboarding);
   const location = useLocation();
+  const [, setIntroTick] = useState(0);
+
+  useEffect(() => {
+    const onIntro = () => setIntroTick((n) => n + 1);
+    window.addEventListener(INTRO_STATE_EVENT, onIntro);
+    return () => window.removeEventListener(INTRO_STATE_EVENT, onIntro);
+  }, []);
 
   if (!configured) {
     return (
@@ -63,15 +73,35 @@ export function ProtectedRoute({ requireGym = true }: Props) {
     return <Navigate to="/gimnasio/nuevo" replace />;
   }
 
-  // After creating the gym, bounce off onboarding — straight to first boxer when
-  // the free roster slot is still open (Tutorial v2), otherwise home.
-  if (!requireGym && gym && location.pathname.startsWith("/gimnasio")) {
-    return (
-      <Navigate
-        to={freeBoxerUsed ? "/" : "/boxeadores/nuevo?primer=1"}
-        replace
-      />
-    );
+  function nextOnboardingPath(): string {
+    if (freeBoxerUsed) return "/";
+    if (!onboarding.demoFightDone) return "/onboarding/pelea";
+    if (!hasSeenIntro(user?.uid)) return "/";
+    if (!onboarding.logoDone) return "/gimnasio/logo";
+    return "/boxeadores/nuevo?primer=1";
+  }
+
+  // After creating the gym, leave the name form and continue the first-run steps.
+  if (!requireGym && gym && location.pathname.startsWith("/gimnasio/nuevo")) {
+    return <Navigate to={nextOnboardingPath()} replace />;
+  }
+
+  if (requireGym && gym && !freeBoxerUsed) {
+    const next = nextOnboardingPath();
+    const path = location.pathname;
+    const onStep =
+      path.startsWith("/onboarding") ||
+      path.startsWith("/gimnasio/logo") ||
+      path.startsWith("/boxeadores/nuevo");
+    if (!onStep && next !== path) {
+      return <Navigate to={next} replace />;
+    }
+    if (
+      path.startsWith("/boxeadores/nuevo") &&
+      (!onboarding.demoFightDone || !onboarding.logoDone)
+    ) {
+      return <Navigate to={next} replace />;
+    }
   }
 
   return <Outlet />;

@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { simulateBout, type BoutInput } from "@boxing-manager/sim-core/bout";
 import { weightClassLabel } from "@boxing-manager/sim-core/body";
 import { fightIndexOfEvent, isTutorialEvent } from "@boxing-manager/sim-core/tutorial";
+import { isOnboardingEvent } from "../../data/onboarding";
 import { canFight } from "@boxing-manager/sim-core/fightCooldown";
 import { MatchPlayer } from "../match/MatchPlayer";
 import { FightIntro } from "../match/FightIntro";
@@ -24,6 +25,20 @@ import { buildFightPlayback } from "../../utils/fightPlayback";
 import { EVENTS_PATH } from "../../data/navigation";
 import { FightBattleMusic } from "../match/FightBattleMusic";
 
+/** Retry seeds until fighter2 (rival) wins the opening demo fight. */
+function simulateForcedRivalWin(base: BoutInput) {
+  let input = base;
+  let result = simulateBout(input);
+  for (let i = 0; i < 64 && result.winner !== "fighter2"; i++) {
+    input = { ...input, seed: (input.seed ?? 1) + 1 + i };
+    result = simulateBout(input);
+  }
+  if (result.winner !== "fighter2") {
+    result = { ...result, winner: "fighter2" };
+  }
+  return { input, result };
+}
+
 /** Retry seeds until fighter1 (player) wins (tutorial forced win). */
 function simulateForcedPlayerWin(base: BoutInput) {
   let input = base;
@@ -43,11 +58,13 @@ function simulateForcedPlayerWin(base: BoutInput) {
   return { input, result };
 }
 
-export function EventFightPage() {
-  const { id } = useParams<{ id: string }>();
+export function EventFightPage({ eventId }: { eventId?: string } = {}) {
+  const params = useParams<{ id: string }>();
+  const id = eventId ?? params.id;
   const getEvent = useManagerStore((s) => s.getEvent);
   const getBoxer = useManagerStore((s) => s.getBoxer);
   const finishEvent = useManagerStore((s) => s.finishEvent);
+  const finishOnboardingFight = useManagerStore((s) => s.finishOnboardingFight);
   const tutorial = useManagerStore((s) => s.tutorial);
   const gameDate = useManagerStore((s) => s.gameDate);
   const isEventReady = useManagerStore((s) => s.isEventReady);
@@ -69,6 +86,14 @@ export function EventFightPage() {
     if (!event || !player || !rival) return null;
     const names = { a: player.name, b: rival.name };
     const base = boutInputFor(event, player, rival);
+    if (isOnboardingEvent(event.id)) {
+      const forced = simulateForcedRivalWin(base);
+      return {
+        names,
+        input: forced.input,
+        ...buildFightPlayback(forced.result, { names }),
+      };
+    }
     if (tutorialFight === 1 || tutorialFight === 2) {
       const forced = simulateForcedPlayerWin(base);
       return {
@@ -94,16 +119,23 @@ export function EventFightPage() {
 
   const onComplete = useCallback(() => {
     if (!event || !fight) return;
-    finishEvent(event.id, {
+    const result = {
       ...fightEventResult(fight.summary, fight.names, {
         input: fight.input,
         engineVersion: fight.engineVersion,
       }),
       finishedAt: new Date().toISOString(),
-    });
+    };
+    if (isOnboardingEvent(event.id)) {
+      finishOnboardingFight(result);
+      clearFightProgress(event.id);
+      navigate("/onboarding/pelea/resultado");
+      return;
+    }
+    finishEvent(event.id, result);
     clearFightProgress(event.id);
     navigate(`/evento/${event.id}/resultado`);
-  }, [event, fight, finishEvent, navigate]);
+  }, [event, fight, finishEvent, finishOnboardingFight, navigate]);
 
   const onIntroDone = useCallback(() => setIntroDone(true), []);
 
@@ -152,16 +184,34 @@ export function EventFightPage() {
   }, [event, fight, introDone]);
 
   if (!event || !player || !rival || !fight) {
-    return <Navigate to={EVENTS_PATH} replace />;
+    return (
+      <Navigate
+        to={isOnboardingEvent(id) ? "/onboarding/pelea" : EVENTS_PATH}
+        replace
+      />
+    );
+  }
+  if (isOnboardingEvent(event.id) && !event.preparation) {
+    return <Navigate to="/onboarding/pelea" replace />;
   }
 
   if (event.status === "done") {
-    return <Navigate to={`/evento/${event.id}/resultado`} replace />;
+    return (
+      <Navigate
+        to={
+          isOnboardingEvent(event.id)
+            ? "/onboarding/pelea/resultado"
+            : `/evento/${event.id}/resultado`
+        }
+        replace
+      />
+    );
   }
   if (
-    !isEventReady(event.id) ||
-    (!isTutorialEvent(tutorial, event.id) &&
-      !canFight(player, event.date > gameDate ? event.date : gameDate))
+    !isOnboardingEvent(event.id) &&
+    (!isEventReady(event.id) ||
+      (!isTutorialEvent(tutorial, event.id) &&
+        !canFight(player, event.date > gameDate ? event.date : gameDate)))
   ) {
     if (isTutorialEvent(tutorial, event.id)) {
       return <Navigate to={`/evento/${event.id}/prep`} replace />;

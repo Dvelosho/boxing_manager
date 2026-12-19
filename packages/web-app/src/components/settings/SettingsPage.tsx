@@ -256,7 +256,7 @@ export function SettingsPage() {
       <div className="mt-4 border-t border-white/10 pt-4" data-testid="settings-intro">
         <h2 className="font-display text-lg text-white">Introducción</h2>
         <p className="mt-1 text-sm text-[var(--color-muted)]">
-          El video se muestra una vez, después de crear la cuenta y antes del gimnasio.
+          El video se muestra una vez, después de la pelea de preparación y antes del escudo.
         </p>
         <Button
           variant="secondary"
