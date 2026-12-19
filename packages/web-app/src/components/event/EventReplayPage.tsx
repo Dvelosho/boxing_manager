@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { FightBattleMusic } from "../match/FightBattleMusic";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { simulateBout } from "@boxing-manager/sim-core/bout";
 import { MatchPlayer } from "../match/MatchPlayer";
@@ -29,6 +30,7 @@ export function EventReplayPage() {
 
   return (
     <div className="flex flex-col gap-2" data-testid="fight-replay-page">
+      <FightBattleMusic />
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="rounded bg-white/10 px-2 py-1 font-semibold uppercase tracking-wide">
           Repetición · {event.date}

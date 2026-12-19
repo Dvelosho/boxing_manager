@@ -114,7 +114,7 @@
     "trainAnimPlaceholder": "Animación de entrenamiento: próximamente.",
     "restCadenceTip": "Recomendación: entrena dos días y descansa uno. Descansar cada tres días ayuda a controlar la fatiga.",
     "trainingSkillUnlockPopup": "Al entrenar un movimiento subes su nivel. Cuando llega a 40 (variantes fuertes) o 50 (al cuerpo), se desbloquean nuevas habilidades del árbol. Hoy toca Salir.",
-    "trainingFreeExplain": "Entrena lo que quieras (stats, golpes o defensa). Al guardar pasamos al día siguiente y preparamos la última pelea del tutorial.",
+    "trainingFreeExplain": "Puedes entrenar lo que quieras y mejorar a tu boxeador. En el juego, lo ganado con el entrenamiento de ese día se ve en tu boxeador al finalizar el día. Lo que dejes preparado para después se verá en el boxeador el día que lo entrenes, no antes. En el tutorial el avance se aplica al tiro porque es un evento aislado.",
     "dayChangeTitle": "Nuevo día",
     "dayChangeBody": "Hoy es día de pelea. Vamos a la ficha del evento.",
     "dayChangeFight3Body": "Pasó un día. Vamos a la ficha de la última pelea del tutorial.",

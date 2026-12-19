@@ -6,6 +6,7 @@ import {
   dailyEventPhase,
   dailyHubPath,
   fightEntryPath,
+  fightInProgress,
   formatCountdown,
   secondsUntilHm,
 } from "../../data/eventFlow";
@@ -74,6 +75,10 @@ export function DailyLobbyPage() {
   );
 
   useEffect(() => {
+    if (myFight && fightInProgress(myFight)) {
+      navigate(fightEntryPath(myFight), { replace: true });
+      return;
+    }
     if (phase !== "live") return;
     if (myFight?.preparation) {
       navigate(fightEntryPath(myFight), { replace: true });

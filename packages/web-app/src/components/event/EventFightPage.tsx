@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { simulateBout, type BoutInput } from "@boxing-manager/sim-core/bout";
 import { weightClassLabel } from "@boxing-manager/sim-core/body";
@@ -11,12 +11,18 @@ import { useManagerStore } from "../../stores/managerStore";
 import { useMatchStore } from "../../stores/matchStore";
 import { boutInputFor, fightEventResult } from "../../data/fightSetup";
 import {
+  clearFightProgress,
+  readFightProgress,
+  writeFightProgress,
+} from "../../data/fightProgress";
+import {
   dailyLobbyPathFromTournamentId,
   eventDetailPath,
   eventLobbyPath,
 } from "../../data/eventFlow";
 import { buildFightPlayback } from "../../utils/fightPlayback";
 import { EVENTS_PATH } from "../../data/navigation";
+import { FightBattleMusic } from "../match/FightBattleMusic";
 
 /** Retry seeds until fighter1 (player) wins (tutorial forced win). */
 function simulateForcedPlayerWin(base: BoutInput) {
@@ -46,7 +52,10 @@ export function EventFightPage() {
   const gameDate = useManagerStore((s) => s.gameDate);
   const isEventReady = useManagerStore((s) => s.isEventReady);
   const navigate = useNavigate();
-  const [introDone, setIntroDone] = useState(false);
+  const [introDone, setIntroDone] = useState(
+    () => (id ? readFightProgress(id)?.introDone : false) ?? false,
+  );
+  const progressReady = useRef(false);
 
   const event = id ? getEvent(id) : undefined;
   const player = event ? getBoxer(event.boxerId) : undefined;
@@ -92,6 +101,7 @@ export function EventFightPage() {
       }),
       finishedAt: new Date().toISOString(),
     });
+    clearFightProgress(event.id);
     navigate(`/evento/${event.id}/resultado`);
   }, [event, fight, finishEvent, navigate]);
 
@@ -101,6 +111,45 @@ export function EventFightPage() {
   useEffect(() => {
     if (!introDone) useMatchStore.getState().setPlaying(false);
   }, [introDone]);
+
+  useEffect(() => {
+    if (!event || !fight || event.status === "done") return;
+    progressReady.current = false;
+    const saved = readFightProgress(event.id);
+    const frame = window.requestAnimationFrame(() => {
+      if (saved) {
+        const max = Math.max(0, fight.events.length - 1);
+        useMatchStore
+          .getState()
+          .setSeekIndex(Math.min(saved.seekIndex, max));
+      }
+      progressReady.current = true;
+      writeFightProgress({
+        eventId: event.id,
+        seekIndex: useMatchStore.getState().seekIndex,
+        introDone,
+      });
+    });
+    const unsub = useMatchStore.subscribe((state) => {
+      if (!progressReady.current) return;
+      writeFightProgress({
+        eventId: event.id,
+        seekIndex: state.seekIndex,
+        introDone,
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      unsub();
+      if (progressReady.current) {
+        writeFightProgress({
+          eventId: event.id,
+          seekIndex: useMatchStore.getState().seekIndex,
+          introDone,
+        });
+      }
+    };
+  }, [event, fight, introDone]);
 
   if (!event || !player || !rival || !fight) {
     return <Navigate to={EVENTS_PATH} replace />;
@@ -145,6 +194,7 @@ export function EventFightPage() {
    */
   return (
     <div className={`relative ${introDone ? "" : "min-h-[70vh]"}`} data-testid="event-fight-page">
+      <FightBattleMusic />
       <div
         className={introDone ? undefined : "invisible pointer-events-none"}
         aria-hidden={introDone ? undefined : true}

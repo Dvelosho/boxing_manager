@@ -40,7 +40,6 @@ const SIDE_NAV_LABELS = [
 ];
 
 const BOTTOM_NAV_LABELS = [
-  "Inicio",
   "Entrenamiento",
   "Boxeadores",
   "Finanzas",
@@ -93,8 +92,10 @@ describe("App layout mobile-first", () => {
     expect(header).not.toHaveTextContent("Santiago");
     expect(header).not.toHaveTextContent("Tester");
     expect(header).not.toHaveTextContent("t@t.com");
-    expect(within(header).getByTestId("header-cash")).toBeInTheDocument();
-    expect(within(header).getByRole("button", { name: "Salir" })).toBeInTheDocument();
+    expect(within(header).queryByTestId("header-cash")).toBeNull();
+    expect(within(header).queryByTestId("header-gym-logo")).toBeNull();
+    expect(within(header).queryByRole("button", { name: "Salir" })).toBeNull();
+    expect(within(header).getByTestId("header-home")).toHaveAttribute("href", "/");
     expect(screen.getByRole("heading", { name: "Inicio" })).toBeInTheDocument();
     expect(screen.getByTestId("menu-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("sidebar-toggle")).toBeInTheDocument();
@@ -135,11 +136,11 @@ describe("App layout mobile-first", () => {
       (a) => a.textContent ?? "",
     );
     expect(bottomLabels).toHaveLength(BOTTOM_NAV_LABELS.length);
-    expect(bottomLabels[0]).toMatch(/Inicio/);
-    expect(bottomLabels[1]).toMatch(/Entrenamiento/);
-    expect(bottomLabels[2]).toMatch(/Boxeadores/);
-    expect(bottomLabels[3]).toMatch(/Finanzas/);
-    expect(bottomLabels[4]).toMatch(/Tienda/);
+    expect(bottomLabels[0]).toMatch(/Entrenamiento/);
+    expect(bottomLabels[1]).toMatch(/Boxeadores/);
+    expect(bottomLabels[2]).toMatch(/Finanzas/);
+    expect(bottomLabels[3]).toMatch(/Tienda/);
+    expect(bottomNav).not.toHaveTextContent("Inicio");
     expect(bottomNav).not.toHaveTextContent("Pelea");
     expect(bottomNav.querySelector('a[href^="/evento"]')).toBeNull();
     expect(bottomNav).not.toHaveTextContent("Correo");
@@ -233,7 +234,8 @@ describe("App layout mobile-first", () => {
     expect(screen.getByTestId("tutorial-header-mail-tip")).toBeInTheDocument();
 
     const bottomNav = screen.getByRole("navigation", { name: "Principal" });
-    expect(within(bottomNav).getByRole("link", { name: /Inicio/i })).toBeInTheDocument();
+    expect(screen.getByTestId("header-home")).toHaveAttribute("href", "/");
+    expect(within(bottomNav).queryByRole("link", { name: /Inicio/i })).toBeNull();
     expect(within(bottomNav).getByRole("link", { name: /Boxeadores/i })).toHaveAttribute(
       "href",
       "/boxeadores/b1/perfil",
@@ -293,7 +295,7 @@ describe("App layout mobile-first", () => {
       ),
     ).toHaveAttribute("href", "/configuracion");
     expect(screen.getByTestId("home-train")).toHaveAttribute("data-locked", "true");
-    expect(screen.getByTestId("home-scout")).toHaveAttribute("data-locked", "true");
+    expect(screen.queryByTestId("home-scout")).toBeNull();
     expect(screen.getByTestId("home-events")).not.toHaveAttribute(
       "data-locked",
       "true",
@@ -333,18 +335,18 @@ describe("App layout mobile-first", () => {
     );
   });
 
-  it("barra superior muestra dinero (verde), sin fama ni hora", () => {
+  it("barra superior sin dinero, icono de club ni Salir", () => {
     useManagerStore.setState((s) => ({
       gymState: { ...s.gymState, cash: 1500, popularity: 12.4 },
     }));
     renderShell("/");
     const header = screen.getByRole("banner");
-    const cash = within(header).getByTestId("header-cash");
-    expect(cash).toHaveTextContent("$1.500");
-    expect(cash.className).toMatch(/text-emerald-400/);
+    expect(within(header).queryByTestId("header-cash")).toBeNull();
+    expect(within(header).queryByTestId("header-gym-logo")).toBeNull();
     expect(within(header).queryByTestId("header-fame")).toBeNull();
     expect(within(header).queryByTestId("header-server-clock")).toBeNull();
-    expect(within(header).getByRole("button", { name: "Salir" })).toBeInTheDocument();
+    expect(within(header).queryByRole("button", { name: "Salir" })).toBeNull();
+    expect(within(header).getByTestId("header-home")).toHaveAttribute("href", "/");
     expect(within(header).getByTestId("menu-toggle")).toBeInTheDocument();
   });
 

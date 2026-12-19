@@ -116,6 +116,27 @@ describe("pantalla de nutrición", () => {
     expect(screen.getByTestId("weight-chart")).toBeInTheDocument();
   });
 
+  it("antes de guardar, la línea de peso muestra el plan elegido", async () => {
+    const user = userEvent.setup();
+    const b = addBoxer("welter");
+    store().createEvent({
+      date: "2026-03-12",
+      eventType: "friendly",
+      boxerId: b.id,
+      rivalId: store().rivals()[0]!.id,
+      weightClass: "ligero",
+      allowWeightMiss: true,
+    });
+    renderAt(`/nutricion?boxeador=${b.id}`);
+    const chart = screen.getByTestId("weight-chart").querySelector("svg");
+    const savedEnd = chart?.getAttribute("aria-label");
+    await user.click(screen.getByTestId("plan-bajar"));
+    expect(store().getBoxer(b.id)!.nutrition.plan).not.toBe("bajar");
+    expect(screen.getByTestId("nutrition-preview-note")).toBeInTheDocument();
+    const preview = screen.getByTestId("weight-chart").querySelector("svg");
+    expect(preview?.getAttribute("aria-label")).not.toBe(savedEnd);
+  });
+
   it("el plan de bajar hace que se dé el peso a tiempo tras guardar", async () => {
     const user = userEvent.setup();
     const b = addBoxer("welter");

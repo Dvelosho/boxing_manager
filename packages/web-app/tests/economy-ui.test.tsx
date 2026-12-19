@@ -50,7 +50,7 @@ function renderAt(path: string) {
 }
 
 describe("Home", () => {
-  it("Inicio limpio: sin finanzas, fama/sueldos ni crear boxeador (caja va al header)", () => {
+  it("Inicio limpio: sin finanzas, fama/sueldos ni crear boxeador", () => {
     seed(250);
     renderAt("/");
     expect(screen.queryByTestId("home-cash")).not.toBeInTheDocument();

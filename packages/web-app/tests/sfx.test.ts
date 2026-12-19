@@ -2,7 +2,14 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { playSfx } from "../src/utils/sfx";
 import { setSoundsEnabled } from "../src/utils/audioPrefs";
 import { AUDIO_PATHS } from "../src/render/sprites";
-import { isFightMusicRoute } from "../src/utils/music";
+import {
+  BATTLE_MUSIC_PATH,
+  isFightMusicRoute,
+  setBattleMusicActive,
+  setMusicFightSilent,
+  setMusicSessionReady,
+  syncMusicPlayback,
+} from "../src/utils/music";
 import { hasSeenIntro, markIntroSeen } from "../src/utils/introPrefs";
 
 class FakeAudio {
@@ -11,10 +18,12 @@ class FakeAudio {
   volume = 1;
   currentTime = 0;
   preload = "";
+  loop = false;
   play = vi.fn(async () => undefined);
   pause = vi.fn();
 
-  constructor() {
+  constructor(src = "") {
+    this.src = src;
     FakeAudio.instances.push(this);
   }
 }
@@ -75,6 +84,28 @@ describe("música e intro", () => {
     expect(isFightMusicRoute("/evento/abc/pelea")).toBe(true);
     expect(isFightMusicRoute("/evento/abc/repeticion")).toBe(true);
     expect(isFightMusicRoute("/entrenamiento")).toBe(false);
+  });
+
+  it("reproduce battle.mp3 en la pelea y la detiene al terminar", async () => {
+    const OriginalAudio = globalThis.Audio;
+    FakeAudio.instances = [];
+    // @ts-expect-error test stub
+    globalThis.Audio = FakeAudio;
+    setMusicSessionReady(true);
+    setMusicFightSilent(true);
+    setBattleMusicActive(true);
+    await syncMusicPlayback();
+    const battle = FakeAudio.instances.find((a) => a.src === BATTLE_MUSIC_PATH);
+    expect(battle).toBeTruthy();
+    expect(battle?.loop).toBe(true);
+    expect(battle?.play).toHaveBeenCalled();
+    setBattleMusicActive(false);
+    await syncMusicPlayback();
+    expect(battle?.pause).toHaveBeenCalled();
+    expect(battle?.currentTime).toBe(0);
+    setMusicFightSilent(false);
+    setMusicSessionReady(false);
+    globalThis.Audio = OriginalAudio;
   });
 
   it("marca la intro como vista", () => {
