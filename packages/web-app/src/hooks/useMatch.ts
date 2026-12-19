@@ -41,7 +41,11 @@ export function useMatch(eventLog: GameEvent[], onComplete?: () => void) {
   const setEventLog = useMatchStore((s) => s.setEventLog);
   const playing = useMatchStore((s) => s.playing);
   const speed = useMatchStore((s) => s.speed);
-  const seekIndex = useMatchStore((s) => s.seekIndex);
+  const rawSeekIndex = useMatchStore((s) => s.seekIndex);
+  const seekIndex =
+    eventLog.length === 0
+      ? 0
+      : Math.min(Math.max(0, rawSeekIndex), eventLog.length - 1);
   const setSeekIndex = useMatchStore((s) => s.setSeekIndex);
   const completed = useRef(false);
   /** Keep latest callback without tearing down the rAF loop on identity churn. */

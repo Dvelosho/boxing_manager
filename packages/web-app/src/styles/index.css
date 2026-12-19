@@ -21,12 +21,21 @@
   html {
     @apply antialiased;
     font-size: 16px;
+    overscroll-behavior: none;
+    overscroll-behavior-y: none;
   }
 
   body {
     @apply bg-[var(--color-bg)] text-[var(--color-text)] font-body min-h-dvh;
     margin: 0;
     overscroll-behavior: none;
+    overscroll-behavior-y: none;
+  }
+
+  #root {
+    min-height: 100dvh;
+    overscroll-behavior: none;
+    overscroll-behavior-y: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -56,6 +65,8 @@
   .app-main {
     @apply flex-1 overflow-y-auto px-4 py-4;
     padding-bottom: calc(var(--nav-h) + 1rem);
+    overscroll-behavior: none;
+    overscroll-behavior-y: none;
   }
 
   .app-side-nav {

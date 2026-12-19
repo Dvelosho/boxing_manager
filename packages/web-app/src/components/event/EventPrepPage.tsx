@@ -25,6 +25,7 @@ import {
   eventDetailPath,
   eventLobbyPath,
   fightEntryPath,
+  fightInProgress,
 } from "../../data/eventFlow";
 import { Button } from "../common/Button";
 import { EVENTS_PATH } from "../../data/navigation";
@@ -226,6 +227,9 @@ export function EventPrepPage() {
   }
   if (event.status === "withdrawn") {
     return <Navigate to={`/evento/${event.id}/pesaje`} replace />;
+  }
+  if (fightInProgress(event)) {
+    return <Navigate to={fightEntryPath(event)} replace />;
   }
 
   const daysLeft = daysBetween(gameDate, event.date);

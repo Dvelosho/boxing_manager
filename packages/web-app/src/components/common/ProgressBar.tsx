@@ -6,6 +6,8 @@ type Props = {
   tone?: "hp" | "energy" | "eq" | string;
   blinkBelow?: number;
   className?: string;
+  /** Remaining trail of recently lost HP, shown in lead until it drains. */
+  trail?: number;
 };
 
 function toneColor(tone: string): string {
@@ -28,10 +30,16 @@ export function ProgressBar({
   tone = "hp",
   blinkBelow = 0.3,
   className = "",
+  trail,
 }: Props) {
   const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+  const trailRatio =
+    trail == null || max <= 0
+      ? ratio
+      : Math.min(1, Math.max(ratio, trail / max));
   const color = tone === "hp" ? hpGradient(ratio) : toneColor(tone);
   const blink = ratio < blinkBelow && (tone === "energy" || tone === "eq");
+  const showTrail = trailRatio > ratio + 0.001;
 
   return (
     <div className={`w-full ${className}`} role="group" aria-label={label}>
@@ -43,9 +51,17 @@ export function ProgressBar({
           </span>
         </div>
       ) : null}
-      <div className="h-2.5 w-full overflow-hidden rounded-sm bg-white/10">
+      <div className="relative h-2.5 w-full overflow-hidden rounded-sm bg-white/10">
+        {showTrail ? (
+          <div
+            className="absolute inset-y-0 left-0 bg-[#9e9e9e]"
+            style={{ width: `${trailRatio * 100}%` }}
+            data-testid="progress-trail"
+            aria-hidden
+          />
+        ) : null}
         <div
-          className={`h-full transition-[width] duration-150 ${blink ? "blink-low" : ""}`}
+          className={`absolute inset-y-0 left-0 transition-[width] duration-150 ${blink ? "blink-low" : ""}`}
           style={{ width: `${ratio * 100}%`, backgroundColor: color }}
           role="progressbar"
           aria-valuenow={Math.round(value)}

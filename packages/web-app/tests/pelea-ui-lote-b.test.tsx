@@ -42,6 +42,34 @@ describe("Lote B — pelea UI", () => {
     expect(within(hud).getAllByRole("group", { name: "Energía" })).toHaveLength(2);
   });
 
+  it("el daño deja el tramo perdido en plomo antes de drenar", () => {
+    const base = {
+      round: 1,
+      ticksRemaining: 300,
+      tickDurationMs: 100,
+      fighterA: { id: "fighter1", name: "Ana", ...side, hp: 100 },
+      fighterB: { id: "fighter2", name: "Beto", ...side, hp: 100 },
+    };
+    const { rerender } = render(<HUD hud={base} />);
+    expect(screen.queryByTestId("progress-trail")).toBeNull();
+    rerender(
+      <HUD
+        hud={{
+          ...base,
+          fighterA: { ...base.fighterA, hp: 80 },
+        }}
+      />,
+    );
+    const trail = screen.getByTestId("progress-trail");
+    expect(trail).toHaveStyle({ width: "100%" });
+    const pv = within(
+      within(screen.getByTestId("hud-side-blue")).getByRole("group", {
+        name: "PV",
+      }),
+    ).getByRole("progressbar");
+    expect(pv).toHaveStyle({ width: "80%" });
+  });
+
   it("el narrador vive bajo el ring, entre animación y stats (sin duplicar)", async () => {
     const events: GameEvent[] = [
       {

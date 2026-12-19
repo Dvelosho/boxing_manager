@@ -73,12 +73,6 @@ import { TrainingCalendar, type CalendarMark } from "./TrainingCalendar";
 import { TrainingConfirm } from "./TrainingConfirm";
 import type { BoxerFood } from "../../data/boxerNutrition";
 import { TrainingSummary } from "./TrainingSummary";
-import {
-  parseTrainingSection,
-  TrainingSectionBody,
-  TrainingSectionNav,
-  type TrainingSectionId,
-} from "./TrainingSections";
 import { DayChangePopup } from "../tutorial/DayChangePopup";
 
 type Slot = TrainingSession | null;
@@ -159,8 +153,8 @@ export function TrainingPage() {
     ? [tutorialConfig.forceTrainMove]
     : remainingBasicMoves(tutorial.chosenMoves);
   const [dayChange, setDayChange] = useState<{
-    eventId: string;
     body: string;
+    posterSrc: string;
   } | null>(null);
   const [skillUnlockOpen, setSkillUnlockOpen] = useState(forceEsquiva);
   const sponsorship = useManagerStore((s) => s.sponsorship);
@@ -175,19 +169,13 @@ export function TrainingPage() {
 
   const tab: TabId =
     TABS.find((t) => t.id === params.get("tab"))?.id ?? "plan";
-  const trainSection: TrainingSectionId = parseTrainingSection(
-    params.get("seccion"),
+
+  const queryBoxerId = params.get("boxeador");
+  const [boxerPicked, setBoxerPicked] = useState(
+    roster.length <= 1 || Boolean(queryBoxerId) || tutorialTraining,
   );
-
-  function setTrainSection(next: TrainingSectionId) {
-    const nextParams = new URLSearchParams(params);
-    if (next === "stats") nextParams.delete("seccion");
-    else nextParams.set("seccion", next);
-    setParams(nextParams, { replace: true });
-  }
-
   const [boxerId, setBoxerId] = useState<string>(
-    params.get("boxeador") ??
+    queryBoxerId ??
       (tutorialTraining ? tutorial.boxerId : null) ??
       roster[0]?.id ??
       "",
@@ -331,8 +319,10 @@ export function TrainingPage() {
   const stats = radarStats(boxer);
 
   const selectedLog = boxerLogOn(dayLog, selectedDate, activeId);
-  const trainedSelected = trainedOn(dayLog, selectedDate, activeId);
-  const inProgress = trainedOn(dayLog, gameDate, activeId);
+  // Train2 is a second tutorial session on the frozen calendar day after train1.
+  const trainedSelected =
+    !freeTutorialTrain && trainedOn(dayLog, selectedDate, activeId);
+  const inProgress = !freeTutorialTrain && trainedOn(dayLog, gameDate, activeId);
   const scheduled = scheduledOn(schedule, activeId, selectedDate);
   const forcedRest = isPreFightDay(selectedDate, fightDates);
   const injured = injuryBlocksTraining(boxer.injury, selectedDate);
@@ -456,21 +446,24 @@ export function TrainingPage() {
     setSelectedDate(date);
   }
 
+  function showTutorialDayChange() {
+    setDayChange({
+      body: freeTutorialTrain
+        ? tutorialConfig.copy.dayChangeFight3Body
+        : tutorialConfig.copy.dayChangeBody,
+      posterSrc: freeTutorialTrain
+        ? "/images/posters/poster2.jpg"
+        : "/images/posters/victory.jpg",
+    });
+  }
+
   function continueTutorial() {
     const next = runTutorialTraining(tutorialRemaining);
     if (!next.ok) {
       setError(next.reason);
       return;
     }
-    if (next.dayChange) {
-      setDayChange({
-        eventId: next.nextEventId,
-        body: next.fight3
-          ? tutorialConfig.copy.dayChangeFight3Body
-          : tutorialConfig.copy.dayChangeBody,
-      });
-      return;
-    }
+    setDayChange(null);
     navigate(
       isTutorialEvent(useManagerStore.getState().tutorial, next.nextEventId)
         ? `/evento/${next.nextEventId}`
@@ -514,7 +507,7 @@ export function TrainingPage() {
     }
     setError(null);
     if (tutorialMode) {
-      continueTutorial();
+      showTutorialDayChange();
       return;
     }
     setReport({
@@ -554,7 +547,7 @@ export function TrainingPage() {
               <p>{tutorialConfig.copy.trainingDoneContinue}</p>
               <Button
                 className="mt-3 w-full"
-                onClick={continueTutorial}
+                onClick={showTutorialDayChange}
                 data-testid="tutorial-continue-after-train"
               >
                 Seguir con el tutorial
@@ -605,15 +598,10 @@ export function TrainingPage() {
         open={Boolean(dayChange)}
         title={tutorialConfig.copy.dayChangeTitle}
         body={dayChange?.body ?? ""}
+        posterSrc={dayChange?.posterSrc ?? "/images/posters/victory.jpg"}
         onContinue={() => {
           if (!dayChange) return;
-          const id = dayChange.eventId;
-          setDayChange(null);
-          navigate(
-            isTutorialEvent(useManagerStore.getState().tutorial, id)
-              ? `/evento/${id}`
-              : `/evento/${id}`,
-          );
+          continueTutorial();
         }}
       />
 
@@ -674,25 +662,49 @@ export function TrainingPage() {
         ) : (
           <NutritionPage embedded />
         )
+      ) : !boxerPicked ? (
+        <div className="flex flex-col gap-2" data-testid="train-boxer-picker">
+          <p className="text-sm text-[var(--color-muted)]">
+            Elige el boxeador que vas a entrenar.
+          </p>
+          {roster.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              data-testid={`train-pick-${b.id}`}
+              className="flex min-h-[72px] flex-col items-start rounded-md border border-white/15 bg-white/5 px-3 py-3 text-left"
+              onClick={() => {
+                setBoxerId(b.id);
+                setBoxerPicked(true);
+                const next = new URLSearchParams(params);
+                next.set("boxeador", b.id);
+                setParams(next, { replace: true });
+              }}
+            >
+              <span className="font-display text-lg leading-tight">{b.name}</span>
+              <span className="text-xs text-[var(--color-muted)]">
+                {b.age} años · {weightClassLabel(b.weightClass)} · {bodyLine(b)}
+              </span>
+            </button>
+          ))}
+        </div>
       ) : (
         <>
           <div className="flex flex-col gap-3 rounded-md border border-white/10 p-3">
             {roster.length > 1 && (
-              <label className="flex flex-col gap-1.5 text-sm" htmlFor="train-boxer">
-                <span className="font-semibold">Boxeador</span>
-                <select
-                  id="train-boxer"
-                  className="min-h-touch rounded-md border border-white/15 bg-black/30 px-3"
-                  value={activeId}
-                  onChange={(e) => setBoxerId(e.target.value)}
-                >
-                  {roster.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <button
+                type="button"
+                className="self-start text-sm font-semibold text-brand-light underline"
+                data-testid="train-change-boxer"
+                onClick={() => {
+                  setBoxerPicked(false);
+                  const next = new URLSearchParams(params);
+                  next.delete("boxeador");
+                  setParams(next, { replace: true });
+                }}
+              >
+                Cambiar boxeador
+              </button>
             )}
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -877,7 +889,7 @@ export function TrainingPage() {
                     key={j}
                     type="button"
                     data-testid={`train-slot-${j + 1}`}
-                    className={`flex min-h-[52px] items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm ${
+                    className={`flex min-h-[88px] items-center justify-between gap-2 rounded-md border px-4 py-4 text-left text-sm ${
                       slot
                         ? "border-brand/60 bg-brand/15"
                         : "border-dashed border-white/25 bg-black/20 text-[var(--color-muted)]"
@@ -1002,13 +1014,6 @@ export function TrainingPage() {
 
           {!forceEsquiva && (
             <>
-              <TrainingSectionNav
-                section={trainSection}
-                onSectionChange={setTrainSection}
-              />
-
-              <TrainingSectionBody section={trainSection} profile={profile} />
-
               <section
                 aria-labelledby="train-radar-title"
                 className="rounded-md border border-white/10 p-3"

@@ -155,8 +155,16 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
     if (!boxer) return [];
     const until = event?.date ?? gameDate;
     const horizon = daysBetween(gameDate, until) > 0 ? until : gameDate;
-    return weightTrend(boxer, horizon);
-  }, [boxer, event, gameDate]);
+    const preview = {
+      ...boxer,
+      nutrition: {
+        ...boxer.nutrition,
+        plan: draftPlan ?? boxer.nutrition.plan,
+        quality: draftQuality ?? boxer.nutrition.quality,
+      },
+    };
+    return weightTrend(preview, horizon);
+  }, [boxer, event, gameDate, draftPlan, draftQuality]);
 
   if (!boxer) {
     return (
@@ -336,6 +344,15 @@ export function NutritionPage({ embedded = false }: NutritionPageProps) {
           limitKg={status?.limitKg ?? null}
           goalKg={nutrition.goalKg ?? null}
         />
+        {dirty ? (
+          <p
+            className="text-xs text-[var(--color-muted)]"
+            data-testid="nutrition-preview-note"
+          >
+            Vista previa del plan sin guardar. La línea de peso ya muestra cómo
+            cambiaría.
+          </p>
+        ) : null}
       </Card>
 
       <Card title="Plan diario" testId="nutrition-plan">

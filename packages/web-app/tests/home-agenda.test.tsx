@@ -45,7 +45,7 @@ function seed() {
 }
 
 describe("Inicio agenda / calendario / Dev", () => {
-  it("muestra caja en el header y calendario con marcadores", () => {
+  it("muestra calendario con marcadores y no pone la caja en el header", () => {
     seed();
     useManagerStore.setState({
       gymState: { ...useManagerStore.getState().gymState, cash: 750 },
@@ -59,7 +59,7 @@ describe("Inicio agenda / calendario / Dev", () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByTestId("header-cash")).toHaveTextContent("$750");
+    expect(screen.queryByTestId("header-cash")).toBeNull();
     expect(screen.queryByTestId("home-cash")).not.toBeInTheDocument();
     expect(screen.getByTestId("week-calendar")).toBeInTheDocument();
     expect(screen.getByTestId("calendar-marker-2")).toHaveTextContent("−");

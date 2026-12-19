@@ -1,9 +1,54 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ProgressBar } from "../common/ProgressBar";
 import { formatRoundClock } from "../../utils/formatTime";
 import type { MatchHudSnapshot } from "../../stores/matchStore";
 import { FIGHTER_CORNER, type Corner } from "../../config/corners";
 import { paletteFor } from "../../utils/corners";
+
+const TRAIL_HOLD_MS = 160;
+const TRAIL_DRAIN_MS = 520;
+
+/** Keep lost HP visible in lead, then drain the trail down to the remaining bar. */
+function useHpTrail(hp: number): number {
+  const [trail, setTrail] = useState(hp);
+  const trailRef = useRef(hp);
+  const hpRef = useRef(hp);
+
+  useEffect(() => {
+    if (hp >= hpRef.current) {
+      hpRef.current = hp;
+      trailRef.current = hp;
+      setTrail(hp);
+      return;
+    }
+    const from = Math.max(trailRef.current, hpRef.current);
+    hpRef.current = hp;
+    const started = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const elapsed = now - started;
+      if (elapsed < TRAIL_HOLD_MS) {
+        trailRef.current = from;
+        setTrail(from);
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      const p = Math.min(1, (elapsed - TRAIL_HOLD_MS) / TRAIL_DRAIN_MS);
+      const next = from + (hp - from) * p;
+      trailRef.current = next;
+      setTrail(next);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else {
+        trailRef.current = hp;
+        setTrail(hp);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [hp]);
+
+  return trail;
+}
 
 type Props = {
   hud: MatchHudSnapshot;
@@ -38,6 +83,7 @@ function Side({
   align: "left" | "right";
 }) {
   const palette = paletteFor(corner);
+  const hpTrail = useHpTrail(hp);
   return (
     <div
       className={`pointer-events-none flex w-[42%] flex-col gap-1 rounded-sm pt-1 ${align === "right" ? "items-end text-right" : "items-start"}`}
@@ -65,7 +111,14 @@ function Side({
           </span>
         </div>
       </div>
-      <ProgressBar value={hp} max={hpMax} label="PV" tone="hp" className="w-full" />
+      <ProgressBar
+        value={hp}
+        max={hpMax}
+        trail={hpTrail}
+        label="PV"
+        tone="hp"
+        className="w-full"
+      />
       <ProgressBar
         value={energy}
         max={energyMax}

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   isTutorialNavUnlocked,
   tutorialActive,
@@ -8,20 +8,16 @@ import {
   tutorialNavTarget,
   tutorialRouteAllowed,
 } from "@boxing-manager/sim-core/tutorial";
-import { useAuth } from "../../auth/AuthContext";
-import { formatMoney } from "../../data/economyLabels";
 import { scoutNavStatus } from "../../data/scoutLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { AppLogo } from "../common/AppLogo";
 import { Button } from "../common/Button";
-import { GymLogoMark } from "../gym/GymLogoMark";
 
 /**
  * Primary tabs on mobile. Full catalog stays in the drawer. No fight tab:
  * fights are only entered through Social → categoría → Eventos.
  */
 const BOTTOM_NAV_PATHS = [
-  "/",
   "/entrenamiento",
   "/boxeadores",
   "/finanzas",
@@ -175,9 +171,6 @@ function readSidebarCollapsed(): boolean {
 }
 
 export function AppShell() {
-  const { logout } = useAuth();
-  const cash = useManagerStore((s) => s.gymState.cash);
-  const gym = useManagerStore((s) => s.gym);
   const tutorial = useManagerStore((s) => s.tutorial);
   const unread = useManagerStore((s) => s.unreadMail());
   const scoutMissions = useManagerStore((s) => s.scouting.missions.length);
@@ -271,11 +264,18 @@ export function AppShell() {
           <MenuIcon open={!sidebarCollapsed} />
         </Button>
         <div className="min-w-0">
-          <AppLogo
-            variant="horizontal"
-            className={`block w-auto max-w-full ${mailOnly ? "h-5" : "h-7 sm:h-9"}`}
-          />
-          
+          <Link
+            to="/"
+            className="block min-w-0"
+            aria-label="Inicio"
+            data-testid="header-home"
+          >
+            <AppLogo
+              variant="horizontal"
+              className={`block w-auto max-w-full ${mailOnly ? "h-5" : "h-7 sm:h-9"}`}
+            />
+          </Link>
+
           {mailOnly && (
             <p
               className="mt-0.5 text-[11px] text-amber-200"
@@ -284,33 +284,6 @@ export function AppShell() {
               {tutorialConfig.copy.headerMailTip}
             </p>
           )}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {gym && (
-            <GymLogoMark
-              logo={gym.logo}
-              logoUrl={gym.logoUrl}
-              fallbackId={gym.id}
-              size="sm"
-              className="!h-8 !w-8"
-              testId="header-gym-logo"
-              label={gym.name}
-            />
-          )}
-          <p
-            className={`font-display text-sm tabular-nums ${cash < 0 ? "text-red-300" : "text-emerald-400"}`}
-            data-testid="header-cash"
-            title="Caja del manager"
-          >
-            {formatMoney(cash)}
-          </p>
-          <Button
-            variant="ghost"
-            className="min-h-touch px-2 text-xs"
-            onClick={() => void logout()}
-          >
-            Salir
-          </Button>
         </div>
       </header>
 

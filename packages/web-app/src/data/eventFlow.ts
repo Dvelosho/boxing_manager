@@ -116,6 +116,13 @@ export function fightEntryPath(event: ManagerEvent): string {
   return `/evento/${event.id}/pelea`;
 }
 
+/** Fight already confirmed: returning should resume the bout, not ask to prepare again. */
+export function fightInProgress(
+  event: Pick<ManagerEvent, "status" | "preparation">,
+): boolean {
+  return event.status === "fight" && Boolean(event.preparation);
+}
+
 export function eventPhaseFor(
   event: ManagerEvent,
   gameDate: string,
@@ -146,6 +153,7 @@ export function hubPathForEvent(
   gameTime: string,
   server?: { dateIso: string; hm: string },
 ): string {
+  if (fightInProgress(event)) return fightEntryPath(event);
   if (isTutorialEvent(tutorial, event.id)) return eventDetailPath(event.id);
   const phase = eventPhaseFor(event, gameDate, gameTime, server);
   if (phase === "lobby" || phase === "live") return eventLobbyPath(event.id);

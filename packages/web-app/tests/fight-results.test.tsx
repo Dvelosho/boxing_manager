@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENGINE_VERSION, simulateBout } from "@boxing-manager/sim-core/bout";
 import { fightSalary } from "@boxing-manager/sim-core/gym";
 import { EventFightPage } from "../src/components/event/EventFightPage";
+import { EventHubPage } from "../src/components/event/EventHubPage";
 import { EventPrepPage } from "../src/components/event/EventPrepPage";
 import { EventResultPage } from "../src/components/event/EventResultPage";
 import { EVENT_HOLD_MULTIPLIER, EVENT_INTERVAL_MS } from "../src/config/fightTiming";
@@ -185,6 +186,36 @@ describe("páginas de prep y pelea con la simulación real", () => {
     expect(saved.preparation!.playerStyle).toBe("estilista");
     expect(Object.keys(saved.preparation!.plansByRound)).toEqual(["1", "2", "3"]);
     expect(screen.getByText("lobby")).toBeInTheDocument();
+  });
+
+  it("si la pelea ya empezó, volver a la ficha reanuda el combate", () => {
+    const b = setup("uid-resume-fight");
+    const rival = state().rivals()[0]!;
+    const event = state().createEvent({
+      date: START,
+      eventType: "friendly",
+      boxerId: b.id,
+      rivalId: rival.id,
+    });
+    state().updateEvent(event.id, {
+      status: "fight",
+      preparation: {
+        playerStyle: "estilista",
+        plansByRound: { "1": { tactica: "equilibrada", guardia: "alta" } },
+      },
+    });
+    render(
+      <MemoryRouter initialEntries={[`/evento/${event.id}`]}>
+        <Routes>
+          <Route path="/evento/:id" element={<EventHubPage />} />
+          <Route path="/evento/:id/prep" element={<p>prep</p>} />
+          <Route path="/evento/:id/pelea" element={<p>pelea</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("pelea")).toBeInTheDocument();
+    expect(screen.queryByText("prep")).toBeNull();
+    expect(screen.queryByTestId("event-hub-prep")).toBeNull();
   });
 
   it("prep de pelea futura agenda el plan y no entra al combate", async () => {
