@@ -4804,7 +4804,10 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       return { ok: false, reason: "Agenda vacía" };
     }
     const already = get().dayLog.find((d) => d.date === fromDate);
+    const tutorialTrain2 =
+      get().tutorial.status === "active" && get().tutorial.phase === "train2";
     if (
+      !tutorialTrain2 &&
       already?.training.some(
         (t) => t.boxerId === boxerId && (t.status ?? "trained") === "trained",
       )

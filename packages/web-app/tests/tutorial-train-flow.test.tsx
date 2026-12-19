@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { TrainingPage } from "../src/components/training/TrainingPage";
 import { useManagerStore } from "../src/stores/managerStore";
-import { confirmTraining } from "./helpers/training";
+import { confirmTraining, pickSession } from "./helpers/training";
 
 const store = () => useManagerStore.getState();
 const DATE = "2026-04-01";
@@ -112,6 +112,10 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     expect(store().tutorial.restCadenceTipShown).toBe(true);
     await planEsquivaAndApply();
     expect(await screen.findByTestId("tutorial-day-change")).toBeInTheDocument();
+    expect(screen.getByTestId("tutorial-day-change-poster")).toHaveAttribute(
+      "src",
+      "/images/posters/victory.jpg",
+    );
     await userEvent.setup().click(screen.getByTestId("tutorial-day-change-continue"));
     expect(await screen.findByTestId("event-hub-route")).toBeInTheDocument();
     expect(store().tutorial.phase).toBe("fight2");
@@ -204,13 +208,25 @@ describe("tutorial: entrenar después de la pelea 1", () => {
     expect(store().acknowledgeTutorialSponsor().ok).toBe(true);
     expect(store().tutorial.phase).toBe("train2");
 
-    const train2 = store().runTutorialTraining();
-    expect(train2.ok).toBe(true);
-    if (!train2.ok) return;
+    renderTraining(`/entrenamiento?boxeador=${boxerId}&tutorial=1`);
+    expect(screen.getByTestId("tutorial-training-hint")).toHaveTextContent(
+      /finalizar el día|evento aislado/,
+    );
+    await pickSession(user, 1, "stats", "cuerda");
+    await confirmTraining(user);
+    expect(await screen.findByTestId("tutorial-day-change")).toBeInTheDocument();
+    expect(screen.getByTestId("tutorial-day-change-poster")).toHaveAttribute(
+      "src",
+      "/images/posters/poster2.jpg",
+    );
+    await user.click(screen.getByTestId("tutorial-day-change-continue"));
+    expect(await screen.findByTestId("event-hub-route")).toBeInTheDocument();
     expect(store().tutorial.phase).toBe("fight3");
     expect(store().gameDate).toBe("2026-04-02");
+    cleanup();
 
-    store().finishEvent(train2.nextEventId, {
+    const event3Id = store().tutorial.fightIds[2]!;
+    store().finishEvent(event3Id, {
       outcome: "win",
       method: "decision",
       summary: "Victoria tutorial 3",

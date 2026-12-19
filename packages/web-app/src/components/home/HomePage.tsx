@@ -10,12 +10,11 @@ import { formatGameDate } from "../../data/trainingLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { formatMoney } from "../../data/economyLabels";
 import { openOffers } from "@boxing-manager/sim-core/mail";
-import { openReports } from "@boxing-manager/sim-core/scouting";
 import { mailPath, mailSubject } from "../../data/mailLabels";
 import { weekCalendar } from "../../data/calendarEvents";
 import { buildHomeNews } from "../../data/homeNews";
 import { eventTime } from "../../data/fightClock";
-import { hubPathForEvent } from "../../data/eventFlow";
+import { fightEntryPath, fightInProgress, hubPathForEvent } from "../../data/eventFlow";
 import { useRoster } from "../../hooks/useRoster";
 import { Button } from "../common/Button";
 import { WeekCalendar } from "./WeekCalendar";
@@ -87,7 +86,6 @@ export function HomePage() {
   );
   const pendingOffers = openOffers(mailbox, gymId).length;
   const scouting = useManagerStore((s) => s.scouting);
-  const waitingProspects = openReports(mailbox, gymId).length;
   const nextFight = events
     .filter(
       (e) => e.status !== "done" && e.status !== "withdrawn" && e.date >= gameDate,
@@ -287,17 +285,54 @@ export function HomePage() {
       )}
 
       {tutorial.status === "active" &&
-        (tutorial.phase === "fight1" || tutorial.phase === "fight2") &&
-        tutorial.fightIds[tutorial.phase === "fight1" ? 0 : 1] && (
+        (tutorial.phase === "fight1" ||
+          tutorial.phase === "fight2" ||
+          tutorial.phase === "fight3") &&
+        tutorial.fightIds[
+          tutorial.phase === "fight1" ? 0 : tutorial.phase === "fight2" ? 1 : 2
+        ] && (
           <Link
-            to={`/evento/${tutorial.fightIds[tutorial.phase === "fight1" ? 0 : 1]}`}
+            to={(() => {
+              const id =
+                tutorial.fightIds[
+                  tutorial.phase === "fight1"
+                    ? 0
+                    : tutorial.phase === "fight2"
+                      ? 1
+                      : 2
+                ]!;
+              const ev = events.find((e) => e.id === id);
+              return ev && fightInProgress(ev)
+                ? fightEntryPath(ev)
+                : `/evento/${id}`;
+            })()}
             className="block rounded-md border border-amber-400/40 bg-amber-500/10 p-3"
             data-testid="home-tutorial-fight"
           >
             <p className="font-semibold">
-              Tutorial: pelea {tutorial.phase === "fight1" ? "1" : "2"}
+              Tutorial: pelea{" "}
+              {tutorial.phase === "fight1"
+                ? "1"
+                : tutorial.phase === "fight2"
+                  ? "2"
+                  : "3"}
             </p>
-            <p className="mt-0.5 text-xs text-white/80">Continúa la preparación</p>
+            <p className="mt-0.5 text-xs text-white/80">
+              {(() => {
+                const id =
+                  tutorial.fightIds[
+                    tutorial.phase === "fight1"
+                      ? 0
+                      : tutorial.phase === "fight2"
+                        ? 1
+                        : 2
+                  ];
+                const ev = events.find((e) => e.id === id);
+                return ev && fightInProgress(ev)
+                  ? "Continúa la pelea"
+                  : "Continúa la preparación";
+              })()}
+            </p>
           </Link>
         )}
 
@@ -448,24 +483,6 @@ export function HomePage() {
           ))}
         </Link>
       )}
-
-      <LockableLink
-        to="/ojeador"
-        locked={locked("/ojeador")}
-        className="block rounded-md border border-white/10 p-3"
-        testId="home-scout"
-      >
-        <p className="font-display text-lg">Ojeador</p>
-        <p className="mt-0.5 text-xs text-[var(--color-muted)]">
-          {scouting.missions.length > 0
-            ? `${scouting.missions.length} ${scouting.missions.length === 1 ? "ojeador buscando" : "ojeadores buscando"}`
-            : "Manda a buscar un boxeador con talento"}
-          {waitingProspects > 0
-            ? ` · ${waitingProspects} ${waitingProspects === 1 ? "prospecto por fichar" : "prospectos por fichar"}`
-            : ""}
-        </p>
-        <p className="mt-1 text-sm font-semibold text-brand-light">Ir al ojeador →</p>
-      </LockableLink>
 
       <div className="flex flex-col gap-2">
         <LockableLink

@@ -5,6 +5,8 @@ import { formatFightWhen } from "../../data/fightClock";
 import {
   eventLobbyPath,
   eventPhaseFor,
+  fightEntryPath,
+  fightInProgress,
   isDailyManagerEvent,
 } from "../../data/eventFlow";
 import { useManagerStore } from "../../stores/managerStore";
@@ -31,6 +33,9 @@ export function EventHubPage() {
   const tutorialFight = isTutorialEvent(tutorial, event.id);
   if (event.status === "done") {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
+  }
+  if (fightInProgress(event)) {
+    return <Navigate to={fightEntryPath(event)} replace />;
   }
 
   const phase = eventPhaseFor(

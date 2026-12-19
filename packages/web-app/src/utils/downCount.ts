@@ -176,7 +176,8 @@ export function isSlowMoAt(log: readonly GameEvent[], index: number): boolean {
   for (let back = 0; back < GETUP_SLOWMO_EVENTS; back++) {
     const i = index - back;
     if (i < 0) return false;
-    const ev = log[i]!;
+    const ev = log[i];
+    if (!ev) return false;
     if (ev.type === "round_start" || ev.type === "round_end") return false;
     if (isStand(ev)) return true;
   }

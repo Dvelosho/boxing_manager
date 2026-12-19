@@ -300,12 +300,30 @@ export function BoxerProfilePage() {
 
       {!boxer.isRival && (
         <div className="flex flex-col gap-4" data-testid="profile-training-skills">
-          <TrainingSectionBody section="movimientos" profile={toProfile(boxer)} />
-          <TrainingSectionBody section="guardia" profile={toProfile(boxer)} />
+          <section
+            className="rounded-md border border-white/10 p-3"
+            data-testid="profile-movimientos"
+          >
+            <TrainingSectionBody section="movimientos" profile={toProfile(boxer)} />
+          </section>
+          <section
+            className="rounded-md border border-white/10 p-3"
+            data-testid="profile-guardias"
+          >
+            <TrainingSectionBody section="guardia" profile={toProfile(boxer)} />
+          </section>
         </div>
       )}
 
-      {!boxer.isRival && <MovePresetsSection boxer={boxer} />}
+      {!boxer.isRival && (
+        <section
+          className="rounded-md border border-white/10 p-3"
+          data-testid="profile-move-presets"
+          aria-label="Preset de movimientos"
+        >
+          <MovePresetsSection boxer={boxer} />
+        </section>
+      )}
 
       {!boxer.isRival && (
         <section aria-labelledby="history-title" id="historial" className="scroll-mt-16">

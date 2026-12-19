@@ -175,67 +175,50 @@ describe("TrainingPage", () => {
     expect(screen.getByTestId("training-tab-nutricion")).toBeInTheDocument();
   });
 
-  it("subnav de entrada Stats / Movimientos / Guardia y árboles", async () => {
-    const user = userEvent.setup();
+  it("no lista movimientos ni guardias; deja el radar de stats", () => {
     seed(null);
     const b = useManagerStore.getState().roster()[0]!;
     renderPage(`/entrenamiento?boxeador=${b.id}`);
-
-    const subnav = screen.getByTestId("training-sections");
-    expect(subnav).toBeInTheDocument();
-    expect(within(subnav).getByRole("tab", { name: "Stats" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(
-      within(subnav).getByRole("tab", { name: "Movimientos" }),
-    ).toBeInTheDocument();
-    expect(
-      within(subnav).getByRole("tab", { name: "Guardia" }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("training-section-body-stats")).toBeInTheDocument();
-    expect(screen.getByTestId("stat-row-fuerza")).toBeInTheDocument();
-
-    await user.click(screen.getByTestId("training-section-movimientos"));
-    expect(screen.getByTestId("skill-trees-panel")).toBeInTheDocument();
-    expect(screen.getByTestId("skill-tree-jab")).toBeInTheDocument();
-    expect(screen.getByTestId("skill-tree-juegoPies")).toBeInTheDocument();
-    expect(screen.getByTestId("skill-node-jab")).toHaveAttribute(
-      "data-learned",
-      "1",
-    );
-    expect(screen.getByTestId("skill-node-jab_body")).toHaveAttribute(
-      "data-unlocked",
-      "0",
-    );
-    expect(screen.getByTestId("skill-progress-jab")).toHaveTextContent(/20\s*\/\s*100/);
-
-    await user.click(screen.getByTestId("training-section-guardia"));
-    expect(screen.getByTestId("training-section-body-guardia")).toBeInTheDocument();
-    expect(screen.queryByTestId("stance-row-orthodox")).not.toBeInTheDocument();
-    expect(screen.getByTestId("guard-row-alta")).toBeInTheDocument();
+    expect(screen.queryByTestId("training-sections")).toBeNull();
+    expect(screen.queryByTestId("training-section-body-movimientos")).toBeNull();
+    expect(screen.queryByTestId("training-section-body-guardia")).toBeNull();
+    expect(screen.queryByTestId("skill-trees-panel")).toBeNull();
+    expect(screen.queryByTestId("guard-row-alta")).toBeNull();
+    expect(screen.getByTestId("train-stat-radar")).toBeInTheDocument();
+    expect(screen.getByTestId("train-slot-1").className).toMatch(/min-h-\[88px\]/);
   });
 
-  it("abre Guardia desde ?seccion=guardia al entrar", () => {
+  it("con un solo boxeador entra directo a la ficha", () => {
     seed(null);
-    const b = useManagerStore.getState().roster()[0]!;
-    renderPage(`/entrenamiento?boxeador=${b.id}&seccion=guardia`);
-    expect(screen.getByTestId("training-section-guardia")).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByTestId("training-section-body-guardia")).toBeInTheDocument();
+    renderPage("/entrenamiento");
+    expect(screen.queryByTestId("train-boxer-picker")).toBeNull();
+    expect(screen.getByTestId("train-stats")).toBeInTheDocument();
   });
 
-  it("acepta el alias legacy ?seccion=postura → Guardia", () => {
+  it("con varios boxeadores pide elegir y luego muestra la ficha", async () => {
+    const user = userEvent.setup();
     seed(null);
-    const b = useManagerStore.getState().roster()[0]!;
-    renderPage(`/entrenamiento?boxeador=${b.id}&seccion=postura`);
-    expect(screen.getByTestId("training-section-guardia")).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    expect(screen.getByTestId("training-section-body-guardia")).toBeInTheDocument();
+    const first = useManagerStore.getState().roster()[0]!;
+    const second = useManagerStore.getState().addBoxer({
+      name: "Ana Rivas",
+      nickname: "La Zurda",
+      weightClass: "Ligero",
+      fuerza: 48,
+      agilidad: 52,
+      vitalidad: 50,
+      style: "estilista",
+      learnedGuards: ["alta", "baja"],
+      skills: { jab: 20, cross: 30 },
+      age: 23,
+    });
+    renderPage("/entrenamiento");
+    expect(screen.getByTestId("train-boxer-picker")).toBeInTheDocument();
+    expect(screen.queryByTestId("train-slot-1")).toBeNull();
+    await user.click(screen.getByTestId(`train-pick-${second.id}`));
+    expect(screen.queryByTestId("train-boxer-picker")).toBeNull();
+    expect(screen.getByText("Ana Rivas")).toBeInTheDocument();
+    expect(screen.getByTestId("train-change-boxer")).toBeInTheDocument();
+    expect(screen.queryByText(first.name)).toBeNull();
   });
 
   it("bloquea agregar sesiones si ya hay entrenamiento en curso hoy", async () => {

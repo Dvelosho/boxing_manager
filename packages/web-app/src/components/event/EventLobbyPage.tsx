@@ -8,6 +8,7 @@ import {
   eventDetailPath,
   eventPhaseFor,
   fightEntryPath,
+  fightInProgress,
   formatCountdown,
   isDailyManagerEvent,
   secondsUntilHm,
@@ -87,10 +88,16 @@ export function EventLobbyPage() {
 
   if (!event) return <Navigate to={EVENTS_PATH} replace />;
   if (isTutorialEvent(tutorial, event.id)) {
+    if (fightInProgress(event)) {
+      return <Navigate to={fightEntryPath(event)} replace />;
+    }
     return <Navigate to={`/evento/${event.id}`} replace />;
   }
   if (event.status === "done") {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
+  }
+  if (fightInProgress(event)) {
+    return <Navigate to={fightEntryPath(event)} replace />;
   }
   if (phase === "detail") {
     return <Navigate to={eventDetailPath(event.id)} replace />;

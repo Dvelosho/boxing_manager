@@ -183,13 +183,15 @@ describe("pantalla del ojeador", () => {
     expect(screen.queryByTestId("scout-empty-slot")).toBeNull();
     first.unmount();
     renderAt("/");
-    expect(screen.getByTestId("home-scout")).toHaveTextContent(/en búsqueda|ojeador/i);
+    expect(screen.queryByTestId("home-scout")).toBeNull();
+    expect(screen.getByTestId("nav-ojeador-status")).toHaveTextContent(/en búsqueda/i);
   });
 
-  it("el Inicio avisa del prospecto por fichar", () => {
+  it("el ojeador sigue avisando del prospecto por fichar fuera de Inicio", () => {
     reportMail();
-    renderAt("/");
-    expect(screen.getByTestId("home-scout")).toHaveTextContent(/1 prospecto por fichar/);
+    renderAt("/ojeador");
+    expect(screen.queryByTestId("home-scout")).toBeNull();
+    expect(screen.getByTestId("scout-waiting")).toBeInTheDocument();
   });
 });
 
