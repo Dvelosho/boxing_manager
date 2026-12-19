@@ -173,6 +173,7 @@ export function QuickBattlePrepPage() {
       <RoundPreparation
         confirmLabel="Listo"
         confirmDisabled={locked}
+        showPercents={false}
         onConfirm={(confirmed) => {
           const plans = plansFromConfirmed(confirmed.plansByRound, confirmed.rounds);
           setReadySent(true);

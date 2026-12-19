@@ -106,6 +106,8 @@ type Props = {
   confirmLabel?: string;
   /** Locks confirm after the player is ready and waiting for the rival. */
   confirmDisabled?: boolean;
+  /** Quick battle hides the per-move percentage controls. */
+  showPercents?: boolean;
 };
 
 function actionUnlock(
@@ -478,6 +480,7 @@ export function RoundPreparation({
   onConfirm,
   confirmLabel,
   confirmDisabled = false,
+  showPercents = true,
 }: Props) {
   const {
     plan,
@@ -682,7 +685,8 @@ export function RoundPreparation({
         roundNumbers.some((r) => roundOwn(r) && roundMovesDiffer(plansByRound, r)),
       )
     : null;
-  const percentsEnabled = tutorial ? tutorial.percentsEnabled : true;
+  const percentsEnabled =
+    showPercents && (tutorial ? tutorial.percentsEnabled : true);
   const plansByRoundNow = usePreparationStore((s) => s.plansByRound);
   const requiredPlan = tutorial?.requiredPlan ?? null;
   const planReady =

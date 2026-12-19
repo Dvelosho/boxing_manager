@@ -100,7 +100,14 @@ export function PrepUiDemoPage() {
           </button>
         ))}
       </div>
-      {section === "prep" && ready && <RoundPreparation />}
+      {section === "prep" && ready && (
+        <RoundPreparation
+          showPercents={
+            new URLSearchParams(window.location.search).get("sin-porcentajes") !==
+            "1"
+          }
+        />
+      )}
       {section === "face" && (
         <BoxerFaceEditor value={face} onChange={setFace} />
       )}
