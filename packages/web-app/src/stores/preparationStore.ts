@@ -24,6 +24,7 @@ import {
 import type { BoxerFaceSpec } from "../data/boxerFaces";
 import type { GymLogoSpec } from "../data/gymLogo";
 import type { MovePreset } from "../data/types";
+import { fillPlansWithDefaultMoves } from "../data/defaultFightMoves";
 
 export type PrepFighterCard = {
   id: string;
@@ -599,11 +600,25 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
     }
     if (!activeSlot || !activeSlotKind) return;
     const key = ROUND_PLAN_SLOT_KEYS[activeSlot - 1] as RoundPlanSlotKey;
-    if (!canPlaceActionInSlot(plan, key, actionId)) return;
+    const occupant =
+      actionId == null
+        ? null
+        : (ROUND_PLAN_SLOT_KEYS.find(
+            (slotKey) => slotKey !== key && plan[slotKey] === actionId,
+          ) ?? null);
+    const writeSlot = (current: RoundPlan): Partial<RoundPlan> => {
+      if (!occupant) return { [key]: actionId };
+      return { [key]: actionId, [occupant]: current[key] };
+    };
+    if (!occupant && !canPlaceActionInSlot(plan, key, actionId)) return;
     const targets = moveEditTargets(round, plansByRound, customRounds).filter(
-      (k) => canPlaceActionInSlot(plansByRound[k] ?? emptyRoundPlan(), key, actionId),
+      (k) => {
+        const target = plansByRound[k] ?? emptyRoundPlan();
+        if (!occupant) return canPlaceActionInSlot(target, key, actionId);
+        return target[occupant] === actionId;
+      },
     );
-    const nextMap = patchMoves(plansByRound, targets, () => ({ [key]: actionId }));
+    const nextMap = patchMoves(plansByRound, targets, (current) => writeSlot(current));
     set({
       plansByRound: nextMap,
       customRounds: markCustom(customRounds, round),
@@ -782,6 +797,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
       plansByRound = expanded.plansByRound;
       customRounds = expanded.customRounds;
     }
+    plansByRound = fillPlansWithDefaultMoves(plansByRound, player.skills);
     set({
       matchId,
       eventType,

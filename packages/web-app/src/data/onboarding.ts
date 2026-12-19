@@ -1,6 +1,6 @@
 /**
  * First-run flow after the gym is named: a prepared demo fight, then the
- * intro video, then an optional gym logo, then the first boxer.
+ * intro video, then the first boxer.
  */
 import { withTrainingDefaults } from "./boxerTraining";
 import { DAY_START_TIME } from "./fightClock";
@@ -138,7 +138,7 @@ function demoPlan(
   });
 }
 
-/** Moves already filled. Guard starts high and tactic starts normal so Listo stays off. */
+/** Moves already filled. The player can change moves, guard, tactic, and percents. */
 export function onboardingPlayerPlans(rounds: number): Record<string, RoundPlan> {
   const plan = demoPlan(
     "alta",
@@ -152,14 +152,14 @@ export function onboardingPlayerPlans(rounds: number): Record<string, RoundPlan>
   return out;
 }
 
-/** Rival counters the required offensive + low guard with defensive + high guard. */
+/** Rival starts even: same guard, normal tactic, and balanced percents. */
 export function onboardingRivalPlans(rounds: number): Record<string, RoundPlan> {
   const plan = demoPlan(
     "alta",
-    "defensiva",
-    ["uppercut", "hook", "cross", "jab"],
-    ["footwork_out", "esquiva"],
-    [40, 30, 20, 10],
+    "normal",
+    ["jab", "cross", "hook", "uppercut"],
+    ["esquiva", "footwork_out"],
+    [25, 25, 25, 25],
   );
   const out: Record<string, RoundPlan> = {};
   for (let r = 1; r <= rounds; r++) out[String(r)] = { ...plan };
@@ -172,11 +172,11 @@ export function buildOnboardingEvent(gameDate: string): ManagerEvent {
     date: gameDate,
     time: DAY_START_TIME,
     eventType: "friendly",
-    rounds: 3,
+    rounds: 2,
     boxerId: ONBOARDING_PLAYER_ID,
     rivalId: ONBOARDING_RIVAL_ID,
     status: "prep",
-    tutorialRivalPlans: onboardingRivalPlans(3),
+    tutorialRivalPlans: onboardingRivalPlans(2),
     createdAt: new Date().toISOString(),
   };
 }

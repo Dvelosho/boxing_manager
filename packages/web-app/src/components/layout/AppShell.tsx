@@ -12,6 +12,7 @@ import { scoutNavStatus } from "../../data/scoutLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { AppLogo } from "../common/AppLogo";
 import { Button } from "../common/Button";
+import { isMusicEnabled, setMusicEnabled } from "../../utils/audioPrefs";
 
 /**
  * Primary tabs on mobile. Full catalog stays in the drawer. No fight tab:
@@ -181,6 +182,13 @@ export function AppShell() {
   const mailOnly =
     tutorial.status === "offered" || tutorial.phase === "offered";
   const [menuOpen, setMenuOpen] = useState(false);
+  const [musicOn, setMusicOn] = useState(() => isMusicEnabled());
+
+  useEffect(() => {
+    const sync = () => setMusicOn(isMusicEnabled());
+    window.addEventListener("bm-audio-prefs", sync);
+    return () => window.removeEventListener("bm-audio-prefs", sync);
+  }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const cloudDailyEnrollment = useManagerStore((s) => s.cloudDailyEnrollment);
   const syncCloudDailyBand = useManagerStore((s) => s.syncCloudDailyBand);
@@ -285,6 +293,16 @@ export function AppShell() {
             </p>
           )}
         </div>
+        <Button
+          variant="ghost"
+          className="ml-auto !min-h-touch !min-w-touch shrink-0 px-2"
+          aria-label={musicOn ? "Desactivar música" : "Activar música"}
+          aria-pressed={musicOn}
+          data-testid="header-music-toggle"
+          onClick={() => setMusicEnabled(!musicOn)}
+        >
+          {musicOn ? "Música" : "Sin música"}
+        </Button>
       </header>
 
       {menuOpen && (

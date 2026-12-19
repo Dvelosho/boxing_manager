@@ -77,7 +77,6 @@ export function ProtectedRoute({ requireGym = true }: Props) {
     if (freeBoxerUsed) return "/";
     if (!onboarding.demoFightDone) return "/onboarding/pelea";
     if (!hasSeenIntro(user?.uid)) return "/";
-    if (!onboarding.logoDone) return "/gimnasio/logo";
     return "/boxeadores/nuevo?primer=1";
   }
 
@@ -98,7 +97,7 @@ export function ProtectedRoute({ requireGym = true }: Props) {
     }
     if (
       path.startsWith("/boxeadores/nuevo") &&
-      (!onboarding.demoFightDone || !onboarding.logoDone)
+      !onboarding.demoFightDone
     ) {
       return <Navigate to={next} replace />;
     }

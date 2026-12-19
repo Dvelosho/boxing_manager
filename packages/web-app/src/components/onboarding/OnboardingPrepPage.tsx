@@ -47,7 +47,7 @@ export function OnboardingPrepPage() {
         visibleMoveIds: null,
         introHint: null,
         popupBody:
-          "Pon táctica ofensiva y guardia baja en todos los rounds. Los movimientos ya están elegidos. Si quieres, cambia los porcentajes: ningún golpe baja de 10%. Listo se activa cuando esté así.",
+          "Esta pelea es solo para mostrar cómo se prepara un combate. Puedes cambiar movimientos, porcentajes, guardia y táctica.",
         guardStanceHint: null,
         comboHint: null,
         tacticHint: null,
@@ -58,13 +58,8 @@ export function OnboardingPrepPage() {
         defaultStance: "orthodox",
         defaultGuard: "alta",
         fixedTactic: "normal",
-        lockMoves: true,
+        lockMoves: false,
         guardIds: ["alta", "baja", "philly_shell", "peek_a_boo", "cruzada"],
-        requiredPlan: {
-          "1": { tactica: "ofensiva", guardia: "baja" },
-          "2": { tactica: "ofensiva", guardia: "baja" },
-          "3": { tactica: "ofensiva", guardia: "baja" },
-        },
         confirmLabel: "Listo",
         rivalPlans: onboardingRivalPlans(event.rounds),
       },
@@ -79,7 +74,7 @@ export function OnboardingPrepPage() {
     return <Navigate to="/" replace />;
   }
   if (event?.status === "done") {
-    return <Navigate to="/onboarding/pelea/resultado" replace />;
+    return <Navigate to="/" replace />;
   }
   if (event?.status === "fight") {
     return <Navigate to="/onboarding/pelea/combate" replace />;

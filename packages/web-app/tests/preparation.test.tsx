@@ -187,7 +187,7 @@ describe("RoundPreparation", () => {
     expect(within(defDialog).queryByTestId("pick-jab")).not.toBeInTheDocument();
   });
 
-  it("impide repetir el mismo movimiento; jab y jab fuerte sí; combo de desbloqueados", async () => {
+  it("intercambia un movimiento ya puesto; jab y jab fuerte sí; combo de desbloqueados", async () => {
     const user = userEvent.setup();
     usePreparationStore.getState().configureMatch({
       matchId: "uniq-1",
@@ -235,7 +235,14 @@ describe("RoundPreparation", () => {
     await user.click(
       screen.getByRole("button", { name: /Elegir golpe ofensivo slot 2/i }),
     );
-    expect(screen.getByTestId("pick-jab")).toBeDisabled();
+    expect(screen.getByTestId("pick-jab")).not.toBeDisabled();
+    await user.click(screen.getByTestId("pick-jab"));
+    expect(usePreparationStore.getState().plan.slot1).toBe("jab_fuerte");
+    expect(usePreparationStore.getState().plan.slot2).toBe("jab");
+
+    await user.click(
+      screen.getByRole("button", { name: /Elegir golpe ofensivo slot 2/i }),
+    );
     await user.click(screen.getByTestId("pick-jab_fuerte"));
     expect(usePreparationStore.getState().plan.slot2).toBe("jab_fuerte");
 

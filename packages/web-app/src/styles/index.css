@@ -21,6 +21,7 @@
   html {
     @apply antialiased;
     font-size: 16px;
+    height: 100%;
     overscroll-behavior: none;
     overscroll-behavior-y: none;
   }
@@ -55,7 +56,7 @@
   }
 
   .app-shell {
-    @apply flex min-h-dvh flex-col;
+    @apply flex h-dvh flex-col overflow-hidden;
   }
 
   .app-header {
@@ -63,10 +64,11 @@
   }
 
   .app-main {
-    @apply flex-1 overflow-y-auto px-4 py-4;
+    @apply min-h-0 flex-1 overflow-y-auto px-4 py-4;
     padding-bottom: calc(var(--nav-h) + 1rem);
-    overscroll-behavior: none;
-    overscroll-behavior-y: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    overscroll-behavior-y: contain;
   }
 
   .app-side-nav {

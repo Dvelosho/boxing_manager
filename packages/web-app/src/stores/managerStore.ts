@@ -2225,7 +2225,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     );
     commit(set, get, {
       events,
-      onboarding: { ...get().onboarding, demoFightDone: true },
+      onboarding: { demoFightDone: true, logoDone: true },
     });
   },
 

@@ -109,10 +109,10 @@ describe("prep: golpes editables por round", () => {
 
     // Later round-1 edits skip the customised round.
     usePreparationStore.getState().setRound(1);
-    assign(2, "offense", "cross");
+    assign(2, "offense", "uppercut");
     s = usePreparationStore.getState();
-    expect(s.plansByRound["2"]?.slot2).toBeNull();
-    expect(s.plansByRound["3"]?.slot2).toBe("cross");
+    expect(s.plansByRound["2"]?.slot2).toBe("cross");
+    expect(s.plansByRound["3"]?.slot2).toBe("uppercut");
   });
 
   it("igualar al round 1 y copiar a todos", () => {

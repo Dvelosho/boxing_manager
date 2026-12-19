@@ -7,18 +7,17 @@ type Props = {
   open: boolean;
   title: string;
   body: string;
-  posterSrc: string;
+  posterSrc?: string;
   onContinue: () => void;
 };
 
 /**
- * Day-change pause: darkened screen, poster, tap to continue or auto-close.
+ * Day-change pause: darkened screen, tap to continue or auto-close.
  */
 export function DayChangePopup({
   open,
   title,
   body,
-  posterSrc,
   onContinue,
 }: Props) {
   const continueRef = useRef(onContinue);
@@ -52,17 +51,11 @@ export function DayChangePopup({
       data-testid="tutorial-day-change"
       onClick={dismiss}
     >
-      <div className="flex w-full max-w-sm flex-col gap-3">
-        <img
-          src={posterSrc}
-          alt=""
-          className="max-h-[62vh] w-full rounded-lg object-contain shadow-xl"
-          data-testid="tutorial-day-change-poster"
-        />
-        <h2 id="day-change-title" className="sr-only">
+      <div className="flex w-full max-w-sm flex-col gap-3 rounded-lg border border-white/10 bg-[var(--color-surface)] p-4">
+        <h2 id="day-change-title" className="font-display text-xl">
           {title}
         </h2>
-        <p className="sr-only" data-testid="tutorial-day-change-body">
+        <p className="text-sm text-white/80" data-testid="tutorial-day-change-body">
           {body}
         </p>
         <Button
