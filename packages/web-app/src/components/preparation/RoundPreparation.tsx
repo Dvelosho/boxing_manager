@@ -102,6 +102,10 @@ const GUARD_BLURBS: Record<string, string> = {
 
 type Props = {
   onConfirm?: (confirmed: ConfirmedPreparation) => void;
+  /** Overrides the confirm button. Quick battle uses Listo. */
+  confirmLabel?: string;
+  /** Locks confirm after the player is ready and waiting for the rival. */
+  confirmDisabled?: boolean;
 };
 
 function actionUnlock(
@@ -470,7 +474,11 @@ function PercentSlider({
 }
 
 /** Mobile fight-prep ficha: dual profiles + per-round tactic/guard + 4+2+combo. */
-export function RoundPreparation({ onConfirm }: Props) {
+export function RoundPreparation({
+  onConfirm,
+  confirmLabel,
+  confirmDisabled = false,
+}: Props) {
   const {
     plan,
     round,
@@ -1172,10 +1180,10 @@ export function RoundPreparation({ onConfirm }: Props) {
         <Button
           className="h-16 w-full !min-h-[64px] text-base"
           onClick={confirm}
-          disabled={!planReady}
+          disabled={!planReady || confirmDisabled}
           data-testid="prep-confirm"
         >
-          {tutorial?.confirmLabel ?? "Confirmar pelea"}
+          {confirmLabel ?? tutorial?.confirmLabel ?? "Confirmar pelea"}
         </Button>
         {!planReady && (
           <p

@@ -32,9 +32,9 @@ Hosting (SPA) sigue el workflow existente hacia `main` / preview.
 
 | Pieza | Notas |
 |-------|--------|
-| `firestore.rules` | Saves privados; gyms cosméticos dueño; likes/dailyEvents/reports/rateLimits solo Admin |
+| `firestore.rules` | Saves privados; gyms cosméticos dueño; likes/dailyEvents/quick battle/reports/rateLimits solo Admin |
 | `firestore.indexes.json` | Índices de `gyms` (fama / owner) |
-| Callables `us-central1` | `ping`, `getServerNow`, `likeGym`, `enrollDailyEvent`, `claimDailyReward`, `reportGym`, `validateGymNameCallable` |
+| Callables `us-central1` | `ping`, `getServerNow`, `likeGym`, `enrollDailyEvent`, `claimDailyReward`, `reportGym`, `validateGymNameCallable`, `quickBattleJoin`, `quickBattleLeave`, `quickBattleChallenge`, `quickBattleHeartbeat`, `quickBattleTick`, `quickBattleDraft`, `quickBattleReady`, `quickBattleCancel`, `quickBattleClear` |
 | Schedulers | `closeDailyRegistration` `0 20 * * *` · `resolveDailyEvents` `0 22 * * *` · TZ Chile |
 
 Detalle de schedulers: `packages/functions/README.md`.

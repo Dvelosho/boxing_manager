@@ -162,6 +162,10 @@
       "types": "./dist/slotPercents.d.ts",
       "import": "./dist/slotPercents.js"
     },
+    "./quickBattle": {
+      "types": "./dist/quickBattle.d.ts",
+      "import": "./dist/quickBattle.js"
+    },
     "./winProbability": {
       "types": "./dist/winProbability.d.ts",
       "import": "./dist/winProbability.js"
