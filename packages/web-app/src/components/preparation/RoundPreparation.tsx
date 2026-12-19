@@ -33,6 +33,7 @@ import type { TacticId } from "@boxing-manager/sim-core/types";
 import {
   DEFENSE_SLOT_KEYS,
   OFFENSE_SLOT_KEYS,
+  ROUND_PLAN_SLOT_KEYS,
 } from "@boxing-manager/sim-core/types";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { actionPreview } from "@boxing-manager/sim-core/actionPreview";
@@ -1274,7 +1275,11 @@ export function RoundPreparation({
                   action={a}
                   disabled={
                     activeKey != null &&
-                    !canPlaceActionInSlot(plan, activeKey, a.id)
+                    plan[activeKey] !== a.id &&
+                    !canPlaceActionInSlot(plan, activeKey, a.id) &&
+                    !ROUND_PLAN_SLOT_KEYS.some(
+                      (slotKey) => slotKey !== activeKey && plan[slotKey] === a.id,
+                    )
                   }
                   onPick={() => assignSlot(a.id)}
                 />

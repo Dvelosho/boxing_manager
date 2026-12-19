@@ -29,7 +29,7 @@ function shouldOfferIntro(input: {
   return !hasSeenIntro(input.uid);
 }
 
-/** Cinematic after the first-run prep fight, before the gym shield. */
+/** Cinematic after the first-run prep fight, before the first boxer. */
 export function GameIntro() {
   const { user } = useAuth();
   const hasBoxer = useManagerStore((s) =>

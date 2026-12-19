@@ -25,18 +25,27 @@ import { buildFightPlayback } from "../../utils/fightPlayback";
 import { EVENTS_PATH } from "../../data/navigation";
 import { FightBattleMusic } from "../match/FightBattleMusic";
 
-/** Retry seeds until fighter2 (rival) wins the opening demo fight. */
-function simulateForcedRivalWin(base: BoutInput) {
-  let input = base;
-  let result = simulateBout(input);
-  for (let i = 0; i < 64 && result.winner !== "fighter2"; i++) {
-    input = { ...input, seed: (input.seed ?? 1) + 1 + i };
-    result = simulateBout(input);
+/**
+ * Opening demo: even boxers, either side can win. Prefer a stoppage in round 2
+ * so the showing ends before a full decision when the sim allows it.
+ */
+function simulateOnboardingBout(base: BoutInput) {
+  const rounds = 2;
+  let fallbackInput = { ...base, rounds };
+  let fallback = simulateBout(fallbackInput);
+  for (let i = 0; i < 80; i++) {
+    const input = { ...base, rounds, seed: (base.seed ?? 1) + i };
+    const result = simulateBout(input);
+    const endedRound = result.roundStats.length;
+    if (endedRound === 2 && result.method !== "decision") {
+      return { input, result };
+    }
+    if (i === 0) {
+      fallbackInput = input;
+      fallback = result;
+    }
   }
-  if (result.winner !== "fighter2") {
-    result = { ...result, winner: "fighter2" };
-  }
-  return { input, result };
+  return { input: fallbackInput, result: fallback };
 }
 
 /** Retry seeds until fighter1 (player) wins (tutorial forced win). */
@@ -87,11 +96,11 @@ export function EventFightPage({ eventId }: { eventId?: string } = {}) {
     const names = { a: player.name, b: rival.name };
     const base = boutInputFor(event, player, rival);
     if (isOnboardingEvent(event.id)) {
-      const forced = simulateForcedRivalWin(base);
+      const demo = simulateOnboardingBout(base);
       return {
         names,
-        input: forced.input,
-        ...buildFightPlayback(forced.result, { names }),
+        input: demo.input,
+        ...buildFightPlayback(demo.result, { names }),
       };
     }
     if (tutorialFight === 1 || tutorialFight === 2) {
@@ -129,7 +138,7 @@ export function EventFightPage({ eventId }: { eventId?: string } = {}) {
     if (isOnboardingEvent(event.id)) {
       finishOnboardingFight(result);
       clearFightProgress(event.id);
-      navigate("/onboarding/pelea/resultado");
+      navigate("/", { replace: true });
       return;
     }
     finishEvent(event.id, result);
@@ -200,7 +209,7 @@ export function EventFightPage({ eventId }: { eventId?: string } = {}) {
       <Navigate
         to={
           isOnboardingEvent(event.id)
-            ? "/onboarding/pelea/resultado"
+            ? "/"
             : `/evento/${event.id}/resultado`
         }
         replace
