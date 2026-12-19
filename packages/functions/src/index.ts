@@ -17,6 +17,17 @@ export { validateGymNameCallable } from "./callables/validateGymName.js";
 export { closeDailyRegistration } from "./scheduled/closeDailyRegistration.js";
 export { resolveDailyEvents } from "./scheduled/resolveDailyEvents.js";
 export {
+  quickBattleJoin,
+  quickBattleLeave,
+  quickBattleChallenge,
+  quickBattleHeartbeat,
+  quickBattleTick,
+  quickBattleDraft,
+  quickBattleReady,
+  quickBattleCancel,
+  quickBattleClear,
+} from "./callables/quickBattle.js";
+export {
   cloudEngineVersion,
   ensureMetaServer,
   META_SERVER_PATH,

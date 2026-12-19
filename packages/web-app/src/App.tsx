@@ -127,6 +127,26 @@ const CloudDailyReplayPage = lazyWithRetry(() =>
     default: m.CloudDailyReplayPage,
   })),
 );
+const QuickBattleLobbyPage = lazyWithRetry(() =>
+  import("./components/quickBattle/QuickBattleLobbyPage").then((m) => ({
+    default: m.QuickBattleLobbyPage,
+  })),
+);
+const QuickBattlePrepPage = lazyWithRetry(() =>
+  import("./components/quickBattle/QuickBattlePrepPage").then((m) => ({
+    default: m.QuickBattlePrepPage,
+  })),
+);
+const QuickBattleFightPage = lazyWithRetry(() =>
+  import("./components/quickBattle/QuickBattleFightPage").then((m) => ({
+    default: m.QuickBattleFightPage,
+  })),
+);
+const QuickBattleResultPage = lazyWithRetry(() =>
+  import("./components/quickBattle/QuickBattleResultPage").then((m) => ({
+    default: m.QuickBattleResultPage,
+  })),
+);
 const DailyVeladaPage = lazyWithRetry(() =>
   import("./components/event/DailyVeladaPage").then((m) => ({
     default: m.DailyVeladaPage,
@@ -423,6 +443,38 @@ export function App() {
                   element={
                     <LazyPage>
                       <EventReplayPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="batalla-rapida"
+                  element={
+                    <LazyPage>
+                      <QuickBattleLobbyPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="batalla-rapida/:id/prep"
+                  element={
+                    <LazyPage>
+                      <QuickBattlePrepPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="batalla-rapida/:id/pelea"
+                  element={
+                    <LazyPage>
+                      <QuickBattleFightPage />
+                    </LazyPage>
+                  }
+                />
+                <Route
+                  path="batalla-rapida/:id/resultado"
+                  element={
+                    <LazyPage>
+                      <QuickBattleResultPage />
                     </LazyPage>
                   }
                 />

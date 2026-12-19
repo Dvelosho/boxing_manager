@@ -171,6 +171,24 @@ service cloud.firestore {
       }
     }
 
+    // --- quick battle: lectura autenticada; escritura solo Functions ---
+    match /quickBattleQueue/{uid} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /quickBattlePlayers/{uid} {
+      allow read: if isUser(uid);
+      allow write: if false;
+    }
+
+    match /quickBattles/{battleId} {
+      allow read: if signedIn()
+        && (resource.data.a.uid == request.auth.uid
+          || resource.data.b.uid == request.auth.uid);
+      allow write: if false;
+    }
+
     // Deny everything else by default (explicit catch-all).
     match /{document=**} {
       allow read, write: if false;

@@ -493,6 +493,16 @@ export function HomePage() {
         >
           Buscar eventos
         </LockableLink>
+        {roster.length > 0 && (
+          <LockableLink
+            to="/batalla-rapida"
+            locked={locked("/batalla-rapida")}
+            className="touch-target inline-flex w-full items-center justify-center rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white"
+            testId="home-quick-battle"
+          >
+            Batalla rápida
+          </LockableLink>
+        )}
       </div>
 
       {events[0] && (
