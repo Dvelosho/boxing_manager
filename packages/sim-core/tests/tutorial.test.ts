@@ -69,12 +69,15 @@ describe("tutorial config v2", () => {
       "Reparte tus puntos para mejorar Fuerza, Agilidad y Vitalidad.",
     );
     expect(tutorialConfig.copy.mailStepTip.length).toBeGreaterThan(10);
-    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/Peek-a-Boo/i);
-    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/Philly Shell/i);
-    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/defensiva/i);
+    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/táctica/i);
+    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/guardia/i);
+    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/sube el % de victoria/i);
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/defensiva/i);
+    expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/guardia/i);
     expect(tutorialConfig.copy.fight2RivalPlanHint).toMatch(/ofensiva/i);
-    expect(tutorialConfig.copy.fight3PrepIntro).toMatch(/uppercut/i);
+    expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/sube el % de victoria/i);
+    expect(tutorialConfig.copy.fight3PrepIntro).toMatch(/sube el % de victoria/i);
+    expect(tutorialConfig.copy.fight3PrepIntro).not.toMatch(/táctica ofensiva en esos rounds/i);
     expect(tutorialConfig.copy.dayChangeBody).toMatch(/pelea/i);
     expect(tutorialConfig.copy.completeTitle.length).toBeGreaterThan(5);
     expect(tutorialConfig.copy.completeBody.length).toBeGreaterThan(20);

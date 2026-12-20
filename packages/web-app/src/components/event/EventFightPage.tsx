@@ -20,6 +20,7 @@ import {
   dailyLobbyPathFromTournamentId,
   eventDetailPath,
   eventLobbyPath,
+  eventNeedsWeighIn,
 } from "../../data/eventFlow";
 import { buildFightPlayback } from "../../utils/fightPlayback";
 import { EVENTS_PATH } from "../../data/navigation";
@@ -237,7 +238,10 @@ export function EventFightPage({ eventId }: { eventId?: string } = {}) {
       />
     );
   }
-  if (event.weightLimit && (!event.weighIn || event.status === "withdrawn")) {
+  if (
+    eventNeedsWeighIn(event) ||
+    (event.status === "withdrawn" && event.weightLimit)
+  ) {
     return <Navigate to={`/evento/${event.id}/pesaje`} replace />;
   }
 

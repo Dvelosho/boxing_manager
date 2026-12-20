@@ -27,6 +27,7 @@ import {
   quickBattleEnabled,
   readyQuickBattle,
 } from "../../lib/quickBattleCloud";
+import { quickBattleWasWatched } from "../../lib/quickBattleWatch";
 import { Button } from "../common/Button";
 
 function cardFromSide(side: QuickBattleSide): PrepFighterCard {
@@ -126,6 +127,10 @@ export function QuickBattlePrepPage() {
       return;
     }
     if (battle.status === "fight") {
+      if (quickBattleWasWatched(battle.id)) {
+        navigate("/batalla-rapida", { replace: true });
+        return;
+      }
       navigate(`/batalla-rapida/${battle.id}/pelea`, { replace: true });
     }
   }, [battle, navigate]);
@@ -173,6 +178,7 @@ export function QuickBattlePrepPage() {
       <RoundPreparation
         confirmLabel="Listo"
         confirmDisabled={locked}
+        showPercents={false}
         onConfirm={(confirmed) => {
           const plans = plansFromConfirmed(confirmed.plansByRound, confirmed.rounds);
           setReadySent(true);

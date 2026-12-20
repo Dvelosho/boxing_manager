@@ -191,17 +191,16 @@ export function resolveOffensePercents(plan: RoundPlan): number[] {
   return floorFilledActions(normalizeTo100(raw), actions);
 }
 
-/** Resolved defense percents (length 2), always sum to 100. */
+/**
+ * Defense frequency is always an equal split among filled defense slots.
+ * Players only set percentages on offensive moves.
+ */
 export function resolveDefensePercents(plan: RoundPlan): number[] {
   const actions = DEFENSE_SLOT_KEYS.map((k) => plan[k]);
-  if (!groupHasAnyPct(plan, DEFENSE_PCT_KEYS)) {
-    return floorFilledActions(
-      equalPercentsForSlots(actions, DEFENSE_SLOT_COUNT),
-      actions,
-    );
-  }
-  const raw = DEFENSE_PCT_KEYS.map((k) => clampPct(readRawPct(plan, k) ?? 0));
-  return floorFilledActions(normalizeTo100(raw), actions);
+  return floorFilledActions(
+    equalPercentsForSlots(actions, DEFENSE_SLOT_COUNT),
+    actions,
+  );
 }
 
 /** Force integer weights to sum exactly to 100 (largest remainder). */

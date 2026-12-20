@@ -14,6 +14,7 @@ import {
   championshipsConfig,
   defaultEnrollmentLeadDays,
   enrollmentFightDate,
+  enrollmentWeightLimit,
   listEventsForBoxer,
 } from "../src/championships.js";
 
@@ -126,5 +127,23 @@ describe("eventWeight gate", () => {
     expect(needs?.status).toBe("needs_plan");
     const date = enrollmentFightDate("circuit", FROM, needs);
     expect(date > FROM).toBe(true);
+  });
+
+  it("la velada diaria no pide pesaje; ranking y torneos sí", () => {
+    expect(
+      enrollmentWeightLimit(
+        { eventType: "friendly", specialEventId: "evento_diario" },
+        "welter",
+      ),
+    ).toBeUndefined();
+    expect(
+      enrollmentWeightLimit({ eventType: "ranking" }, "welter"),
+    ).toEqual({ classId: "welter", rule: "fine" });
+    expect(
+      enrollmentWeightLimit(
+        { eventType: "friendly", specialEventId: "torneo_novatos" },
+        "ligero",
+      ),
+    ).toEqual({ classId: "ligero", rule: "strict" });
   });
 });

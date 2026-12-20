@@ -7,12 +7,19 @@ import { FightIntro } from "../match/FightIntro";
 import { FightBattleMusic } from "../match/FightBattleMusic";
 import { buildFightPlayback } from "../../utils/fightPlayback";
 import { listenQuickBattle, quickBattleEnabled } from "../../lib/quickBattleCloud";
+import {
+  markQuickBattleWatched,
+  quickBattleWasWatched,
+} from "../../lib/quickBattleWatch";
 
 /** Plays the server bout so both corners see the same fight. */
 export function QuickBattleFightPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const [battle, setBattle] = useState<QuickBattleDoc | null>(null);
+  const [frozenBout, setFrozenBout] = useState<{ key: string; input: BoutInput } | null>(
+    null,
+  );
   const [introDone, setIntroDone] = useState(false);
   const cloud = quickBattleEnabled();
 
@@ -21,7 +28,14 @@ export function QuickBattleFightPage() {
     return listenQuickBattle(id, setBattle);
   }, [cloud, id]);
 
-  const input = (battle?.boutInput ?? null) as BoutInput | null;
+  useEffect(() => {
+    if (!battle?.boutInput) return;
+    const key = `${battle.id}:${battle.seed}`;
+    const input = battle.boutInput as BoutInput;
+    setFrozenBout((prev) => (prev?.key === key ? prev : { key, input }));
+  }, [battle]);
+
+  const input = frozenBout?.input ?? null;
   const names = useMemo(
     () => ({
       a: battle?.a.nickname
@@ -31,7 +45,7 @@ export function QuickBattleFightPage() {
         ? `${battle.b.name} «${battle.b.nickname}»`
         : (battle?.b.name ?? "Esquina roja"),
     }),
-    [battle],
+    [battle?.a.name, battle?.a.nickname, battle?.b.name, battle?.b.nickname],
   );
 
   const fight = useMemo(() => {
@@ -40,10 +54,19 @@ export function QuickBattleFightPage() {
   }, [input, names]);
 
   const onComplete = useCallback(() => {
+    markQuickBattleWatched(id);
     navigate(`/batalla-rapida/${id}/resultado`);
   }, [id, navigate]);
 
+  useEffect(() => {
+    if (!id || !quickBattleWasWatched(id)) return;
+    navigate(`/batalla-rapida/${id}/resultado`, { replace: true });
+  }, [id, navigate]);
+
   if (!cloud) return <Navigate to="/batalla-rapida" replace />;
+  if (id && quickBattleWasWatched(id)) {
+    return <Navigate to={`/batalla-rapida/${id}/resultado`} replace />;
+  }
   if (battle?.status === "cancelled") {
     return <Navigate to="/batalla-rapida" replace />;
   }
@@ -69,6 +92,7 @@ export function QuickBattleFightPage() {
           fighterBName={names.b}
           onComplete={onComplete}
           autoPlay={introDone}
+          allowSkip={false}
         />
       </div>
       {!introDone ? (

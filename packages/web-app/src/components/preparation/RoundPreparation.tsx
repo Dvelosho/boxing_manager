@@ -19,7 +19,6 @@ import {
   tacticLabel,
 } from "@boxing-manager/sim-core/tactics";
 import {
-  resolveDefensePercents,
   resolveOffensePercents,
   summarizeRoundPercents,
   type SlotPctPreset,
@@ -107,6 +106,8 @@ type Props = {
   confirmLabel?: string;
   /** Locks confirm after the player is ready and waiting for the rival. */
   confirmDisabled?: boolean;
+  /** Quick battle hides the per-move percentage controls. */
+  showPercents?: boolean;
 };
 
 function actionUnlock(
@@ -479,6 +480,7 @@ export function RoundPreparation({
   onConfirm,
   confirmLabel,
   confirmDisabled = false,
+  showPercents = true,
 }: Props) {
   const {
     plan,
@@ -649,6 +651,7 @@ export function RoundPreparation({
         return false;
       }
       if (tutorial?.visibleMoveIds && pickerKind === "offense") return true;
+      if ((player.skills[a.id] ?? 0) > 0) return true;
       const unlock = actionUnlock(a.id, profile, player.skills);
       return unlock.status === "learned";
     },
@@ -683,7 +686,8 @@ export function RoundPreparation({
         roundNumbers.some((r) => roundOwn(r) && roundMovesDiffer(plansByRound, r)),
       )
     : null;
-  const percentsEnabled = tutorial ? tutorial.percentsEnabled : true;
+  const percentsEnabled =
+    showPercents && (tutorial ? tutorial.percentsEnabled : true);
   const plansByRoundNow = usePreparationStore((s) => s.plansByRound);
   const requiredPlan = tutorial?.requiredPlan ?? null;
   const planReady =
@@ -696,7 +700,6 @@ export function RoundPreparation({
     });
   const defenseSlotCount = tutorial?.activeDefenseSlots ?? DEFENSE_SLOT_KEYS.length;
   const offensePct = resolveOffensePercents(plan);
-  const defensePct = resolveDefensePercents(plan);
   const roundSummary = summarizeRoundPercents(plan);
   const percentPresets: Array<{ id: SlotPctPreset; label: string }> = [
     { id: "equilibrado", label: "Equilibrado" },
@@ -1090,9 +1093,7 @@ export function RoundPreparation({
           </h2>
           <p className="mb-2 text-xs text-[var(--color-muted)]">
             {defenseSlotCount} slot{defenseSlotCount === 1 ? "" : "s"} de evasión / clinch / juego de pies aprendidos.
-            {percentsEnabled
-              ? " Los % suman 100 entre defensas."
-              : ""}
+            {percentsEnabled ? " Las defensas se usan en partes iguales." : ""}
           </p>
           <div
             className="flex gap-2 overflow-x-auto pb-1"
@@ -1118,22 +1119,6 @@ export function RoundPreparation({
               );
             })}
           </div>
-          {percentsEnabled && (
-            <div
-              className="mt-2 flex gap-2 overflow-x-auto pb-1"
-              data-testid="defense-percent-sliders"
-            >
-              {DEFENSE_SLOT_KEYS.map((key, i) => (
-                <PercentSlider
-                  key={`pct-def-${key}`}
-                  label={plan[key] ? actionLabel(plan[key]!) : `D${i + 1}`}
-                  value={defensePct[i] ?? 0}
-                  onChange={(v) => setSlotPercent("defense", i, v)}
-                  testId={`defense-pct-${i + 1}`}
-                />
-              ))}
-            </div>
-          )}
         </div>
 
         <div>

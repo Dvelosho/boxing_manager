@@ -3437,11 +3437,16 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
     if (restBlock) throw new Error(restBlock);
     const rounds =
       input.rounds ?? special?.rounds ?? roundsForEventType(eventType);
-    const weightLimit = weightLimitFor({
-      eventType,
-      ...(special ? { specialEventId: special.id } : {}),
-      ...(input.weightClass ? { weightClass: input.weightClass } : {}),
-    });
+    const specialConfig = input.specialEventId
+      ? getEventConfig(input.specialEventId)
+      : undefined;
+    const weightLimit = specialConfig?.skipWeighIn
+      ? undefined
+      : weightLimitFor({
+          eventType,
+          ...(special ? { specialEventId: special.id } : {}),
+          ...(input.weightClass ? { weightClass: input.weightClass } : {}),
+        });
     if (weightLimit && boxer && !boxer.isRival && !input.allowWeightMiss) {
       const gameDate = get().gameDate;
       const daysAvailable = Math.max(0, daysBetween(gameDate, input.date));
@@ -4340,6 +4345,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       createdAt: now,
       tutorialRivalPlans: tutorialFight1RivalPlans(
         special?.rounds ?? tutorialConfig.rounds,
+        equalRival,
       ),
     };
     const tutorialCup: TournamentInstance = {
@@ -4597,6 +4603,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       createdAt: now,
       tutorialRivalPlans: tutorialFight2RivalPlans(
         special?.rounds ?? tutorialConfig.rounds,
+        equalRival,
       ),
     };
     const comboNote =

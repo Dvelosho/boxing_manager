@@ -4,12 +4,14 @@ import { validateGymName } from "@boxing-manager/sim-core/moderation";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { useAuth } from "../../auth/AuthContext";
 import {
-  citiesForCountry,
+  citiesFor,
   cityLabel,
   countryLabel,
-  regionOfCity,
+  countryLocations,
+  GYM_COUNTRIES,
+  regionLabel,
+  regionsForCountry,
 } from "../../data/gymLocations";
-import { GYM_COUNTRIES } from "../../data/gymLocations";
 import {
   detectBrowserTimezone,
   resolvePlayerTimezone,
@@ -23,9 +25,20 @@ import { AppLogo } from "../common/AppLogo";
 const SELECT_CLASS =
   "min-h-touch rounded-md border border-white/15 bg-black/30 px-3";
 
-function defaultCityId(countryId: string): string {
-  const cities = citiesForCountry(countryId);
-  return cities.find((c) => c.id === "santiago")?.id ?? cities[0]?.id ?? "";
+function defaultRegionId(countryId: string): string {
+  return countryLocations(countryId)?.defaultRegionId ?? "";
+}
+
+function defaultCityId(countryId: string, regionId: string): string {
+  const cities = citiesFor(countryId, regionId);
+  if (countryId === "CL" && regionId === "metropolitana") {
+    return cities.find((city) => city.id === "santiago")?.id ?? cities[0]?.id ?? "";
+  }
+  const region = countryLocations(countryId)?.regions.find(
+    (item) => item.id === regionId,
+  );
+  if (region) return region.defaultCityId;
+  return cities[0]?.id ?? "";
 }
 
 export function CreateGymPage() {
@@ -36,8 +49,17 @@ export function CreateGymPage() {
 
   const [name, setName] = useState("");
   const [countryId, setCountryId] = useState(GYM_COUNTRIES[0]?.id ?? "CL");
-  const cities = useMemo(() => citiesForCountry(countryId), [countryId]);
-  const [cityId, setCityId] = useState(() => defaultCityId(countryId));
+  const official = useMemo(() => countryLocations(countryId), [countryId]);
+  const regions = useMemo(() => regionsForCountry(countryId), [countryId]);
+  const [regionId, setRegionId] = useState(() => defaultRegionId(countryId));
+  const [regionText, setRegionText] = useState("");
+  const cities = useMemo(
+    () => citiesFor(countryId, regionId),
+    [countryId, regionId],
+  );
+  const [cityId, setCityId] = useState(() =>
+    defaultCityId(countryId, defaultRegionId(countryId)),
+  );
   const [error, setError] = useState<string | null>(null);
   const [tipOpen, setTipOpen] = useState(true);
   const browserTz = useMemo(() => detectBrowserTimezone(), []);
@@ -53,7 +75,15 @@ export function CreateGymPage() {
 
   function onCountry(next: string) {
     setCountryId(next);
-    setCityId(defaultCityId(next));
+    const nextRegion = defaultRegionId(next);
+    setRegionId(nextRegion);
+    setRegionText("");
+    setCityId(defaultCityId(next, nextRegion));
+  }
+
+  function onRegion(next: string) {
+    setRegionId(next);
+    setCityId(defaultCityId(countryId, next));
   }
 
   function onSubmit(e: FormEvent) {
@@ -69,8 +99,8 @@ export function CreateGymPage() {
       setError(nameCheck.reason);
       return;
     }
-    if (!countryId || !cityId) {
-      setError("País y ciudad son obligatorios.");
+    if (!countryId || !cityId || (official && !regionId)) {
+      setError("País, región y ciudad son obligatorios.");
       return;
     }
 
@@ -84,15 +114,16 @@ export function CreateGymPage() {
         loadForUid(user.uid);
       }
 
-      const region = regionOfCity(countryId, cityId);
       const saved = setGym({
         name,
         city: cityLabel(countryId, cityId),
         country: countryLabel(countryId),
         countryId,
         cityId,
-        region: region?.label ?? null,
-        regionId: region?.id ?? null,
+        region: official
+          ? regionLabel(countryId, regionId)
+          : regionText.trim() || null,
+        regionId: official ? regionId : null,
         logoUrl: null,
         logo: null,
         playerTimezone,
@@ -117,7 +148,8 @@ export function CreateGymPage() {
         className="mt-1 text-sm text-[var(--color-muted)]"
         data-testid="gym-create-welcome"
       >
-        Ponle nombre a tu gym y elige ciudad y país. Después viene una pelea corta.
+        Ponle nombre a tu gym y elige país, región y ciudad. Después viene una
+        pelea corta.
       </p>
       <aside
         className="mt-3 rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-sm"
@@ -174,8 +206,47 @@ export function CreateGymPage() {
           </select>
         </label>
 
+        {official ? (
+          <label className="flex flex-col gap-1 text-sm" htmlFor="gym-region">
+            <span className="text-[var(--color-muted)]">Región</span>
+            <select
+              id="gym-region"
+              className={SELECT_CLASS}
+              value={regionId}
+              onChange={(e) => onRegion(e.target.value)}
+              data-testid="gym-region"
+            >
+              {regions.map((region) => (
+                <option key={region.id} value={region.id}>
+                  {region.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label
+            className="flex flex-col gap-1 text-sm"
+            htmlFor="gym-region-text"
+          >
+            <span className="text-[var(--color-muted)]">
+              Región / estado / provincia (opcional)
+            </span>
+            <input
+              id="gym-region-text"
+              className={SELECT_CLASS}
+              value={regionText}
+              onChange={(e) => setRegionText(e.target.value)}
+              placeholder="Escribe tu región"
+              maxLength={60}
+              data-testid="gym-region-text"
+            />
+          </label>
+        )}
+
         <label className="flex flex-col gap-1 text-sm" htmlFor="gym-city">
-          <span className="text-[var(--color-muted)]">Ciudad</span>
+          <span className="text-[var(--color-muted)]">
+            {official ? "Comuna / ciudad" : "Ciudad"}
+          </span>
           <select
             id="gym-city"
             className={SELECT_CLASS}
@@ -199,7 +270,7 @@ export function CreateGymPage() {
           <span className="font-semibold text-white">{playerTimezone}</span>
           {browserTz
             ? " (navegador + ubicación)."
-            : " (según país y ciudad)."}
+            : " (según país, región y ciudad)."}
         </p>
 
         {error && (

@@ -10,6 +10,7 @@ import {
 import { daysBetween } from "@boxing-manager/sim-core/training";
 import { weighInConfig } from "@boxing-manager/sim-core/weighIn";
 import { formatKg } from "./bodyLabels";
+import { eventNeedsWeighIn } from "./eventFlow";
 import type { ManagerBoxer, ManagerEvent } from "./types";
 
 export function formatKcal(kcal: number): string {
@@ -60,7 +61,7 @@ export function nextWeighIn(
     .filter(
       (e) =>
         e.boxerId === boxerId &&
-        e.weightLimit !== undefined &&
+        eventNeedsWeighIn(e) &&
         e.weighIn === undefined &&
         (e.status === "scheduled" || e.status === "prep" || e.status === "fight") &&
         e.date >= gameDate,

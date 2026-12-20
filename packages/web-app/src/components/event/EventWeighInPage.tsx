@@ -10,7 +10,11 @@ import {
 import { formatMoney } from "../../data/economyLabels";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
-import { dailyLobbyPathFromTournamentId } from "../../data/eventFlow";
+import {
+  dailyLobbyPathFromTournamentId,
+  eventNeedsWeighIn,
+  fightEntryPath,
+} from "../../data/eventFlow";
 import { EVENTS_PATH } from "../../data/navigation";
 
 const LINK =
@@ -29,7 +33,9 @@ export function EventWeighInPage() {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
   }
   const limit = event.weightLimit;
-  if (!limit) return <Navigate to={`/evento/${event.id}/pelea`} replace />;
+  if (!limit || !eventNeedsWeighIn({ ...event, weighIn: undefined })) {
+    return <Navigate to={fightEntryPath({ ...event, weighIn: event.weighIn })} replace />;
+  }
 
   const result = event.weighIn;
   const weight = weightOnDay(boxer, event.date);

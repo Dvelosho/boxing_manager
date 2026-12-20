@@ -111,8 +111,21 @@ export function dailyLobbyPathFromTournamentId(
   return dailyLobbyPath(rest.slice(0, 10), rest.slice(11));
 }
 
+/** Daily velada skips the scale. Ranking fights and other tournaments keep it. */
+export function eventNeedsWeighIn(
+  event: Pick<ManagerEvent, "weightLimit" | "weighIn" | "specialEventId">,
+): boolean {
+  if (!event.weightLimit || event.weighIn) return false;
+  if (isDailyManagerEvent(event)) return false;
+  const config = event.specialEventId
+    ? getEventConfig(event.specialEventId)
+    : undefined;
+  if (config?.skipWeighIn) return false;
+  return true;
+}
+
 export function fightEntryPath(event: ManagerEvent): string {
-  if (event.weightLimit && !event.weighIn) return `/evento/${event.id}/pesaje`;
+  if (eventNeedsWeighIn(event)) return `/evento/${event.id}/pesaje`;
   return `/evento/${event.id}/pelea`;
 }
 

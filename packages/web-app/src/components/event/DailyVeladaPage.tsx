@@ -105,14 +105,6 @@ export function DailyVeladaPage() {
           Preparar pelea
         </Link>
       )}
-      {myFight?.preparation && myFight.weightLimit && !myFight.weighIn && (
-        <p className="text-sm text-[var(--color-muted)]">
-          El pesaje se hace antes de la pelea, cuando abra el lobby.
-        </p>
-      )}
-      {myFight?.weighIn && (
-        <p className="text-xs text-[var(--color-muted)]">Pesaje listo.</p>
-      )}
       <Link to="/eventos/mios" className="text-sm text-brand-light underline">
         Volver a Mis eventos
       </Link>

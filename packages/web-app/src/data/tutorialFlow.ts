@@ -12,8 +12,14 @@ import {
   tutorialConfig,
   type TutorialState,
 } from "@boxing-manager/sim-core/tutorial";
+import {
+  guardVsStyleRelation,
+  recommendedGuardsAgainst,
+} from "@boxing-manager/sim-core/guardStyleMatchups";
+import { withResolvedPercents } from "@boxing-manager/sim-core/slotPercents";
 import type { RoundPlan } from "@boxing-manager/sim-core/types";
 import { emptyRoundPlan } from "../stores/preparationStore";
+import { PREP_DEFENSE_IDS, PREP_OFFENSE_IDS } from "./prepActions";
 import { pickCircuitRivalId } from "./rivals";
 import type { ManagerBoxer, ManagerEvent } from "./types";
 
@@ -181,52 +187,304 @@ export function tutorialEventDates(
     .filter((d): d is string => Boolean(d));
 }
 
+const GUARD_HINT_LABELS: Record<string, string> = {
+  alta: "guardia alta",
+  philly_shell: "Philly Shell",
+  peek_a_boo: "Peek-a-Boo",
+  cruzada: "guardia cruzada",
+};
+
+const STYLE_HINT_LABELS: Record<string, string> = {
+  estilista: "estilista",
+  fajador: "fajador",
+  contragolpeador: "contragolpeador",
+  presionador: "presionador",
+  movil: "móvil",
+};
+
+const TACTIC_HINT_LABELS: Record<string, string> = {
+  ofensiva: "ofensiva",
+  normal: "normal",
+  defensiva: "defensiva",
+};
+
+/** Tactic that beats the rival tactic: defensiva > ofensiva > normal > defensiva. */
+export function counterTactic(
+  rivalTactic: RoundPlan["tactica"] | string | undefined,
+): NonNullable<RoundPlan["tactica"]> {
+  if (rivalTactic === "ofensiva") return "defensiva";
+  if (rivalTactic === "defensiva") return "normal";
+  return "ofensiva";
+}
+
+/** Tactic that loses to the rival tactic. */
+export function losingTactic(
+  rivalTactic: RoundPlan["tactica"] | string | undefined,
+): NonNullable<RoundPlan["tactica"]> {
+  if (rivalTactic === "ofensiva") return "normal";
+  if (rivalTactic === "normal") return "defensiva";
+  return "ofensiva";
+}
+
+export function guardHintLabel(guardId: string): string {
+  return GUARD_HINT_LABELS[guardId] ?? guardId;
+}
+
+export function styleHintLabel(style: string): string {
+  return STYLE_HINT_LABELS[style] ?? style;
+}
+
 /**
- * Fight 1: rival uses the opposite of the required player plan.
- * Round 1 player is defensiva + Peek-a-Boo, so the rival is ofensiva + Philly Shell.
- * Rounds 2 and 3 player are ofensiva + Philly Shell, so the rival is defensiva + Peek-a-Boo.
+ * Guard the tutorial boxer can actually use against this rival style.
+ * Prefers a learned advantage guard, then a learned guard that is not a disadvantage.
  */
-export function tutorialFight1RivalPlans(rounds = 3): Record<string, RoundPlan> {
+export function tutorialRecommendedGuard(
+  rivalStyle: string,
+  learnedGuards: readonly string[],
+): string {
+  const pool = learnedGuards.length > 0 ? [...learnedGuards] : ["alta"];
+  const preferred = recommendedGuardsAgainst(rivalStyle).find((guard) =>
+    pool.includes(guard),
+  );
+  if (preferred) return preferred;
+  const safe = pool.find(
+    (guard) => guardVsStyleRelation(guard, rivalStyle) !== "disadvantage",
+  );
+  return safe ?? pool[0] ?? "alta";
+}
+
+/** A learned guard that scores worse than the recommendation, if the boxer has one. */
+export function tutorialContrastGuard(
+  rivalStyle: string,
+  learnedGuards: readonly string[],
+  recommended: string,
+): string | null {
+  const pool = (learnedGuards.length > 0 ? [...learnedGuards] : ["alta"]).filter(
+    (guard) => guard !== recommended,
+  );
+  const worse = pool.find(
+    (guard) => guardVsStyleRelation(guard, rivalStyle) === "disadvantage",
+  );
+  return worse ?? pool[0] ?? null;
+}
+
+function tacticLabel(tactic: RoundPlan["tactica"] | string | undefined): string {
+  return TACTIC_HINT_LABELS[tactic ?? "normal"] ?? "normal";
+}
+
+function learnedSlots(
+  ids: readonly string[],
+  skills: Record<string, number> | undefined,
+  count: number,
+  fallback: readonly string[],
+): string[] {
+  const learned = ids.filter((id) => (skills?.[id] ?? 0) > 0);
+  const source = learned.length > 0 ? learned : [...fallback];
+  return source.slice(0, count);
+}
+
+function tutorialPlan(input: {
+  guardia: string;
+  tactica: RoundPlan["tactica"];
+  offense: readonly string[];
+  defense: readonly string[];
+}): RoundPlan {
+  return withResolvedPercents({
+    postura: tutorialConfig.defaultStance,
+    guardia: input.guardia,
+    tactica: input.tactica,
+    slot1: input.offense[0] ?? null,
+    slot2: input.offense[1] ?? null,
+    slot3: input.offense[2] ?? null,
+    slot4: input.offense[3] ?? null,
+    slot5: input.defense[0] ?? null,
+    slot6: input.defense[1] ?? null,
+    slot7: null,
+    combo: null,
+  });
+}
+
+function rivalMoves(rival: Pick<ManagerBoxer, "skills"> | undefined): {
+  offense: string[];
+  defense: string[];
+} {
+  return {
+    offense: learnedSlots(PREP_OFFENSE_IDS, rival?.skills, 4, tutorialConfig.basicMoves),
+    defense: learnedSlots(PREP_DEFENSE_IDS, rival?.skills, 2, ["esquiva"]),
+  };
+}
+
+/** Fight-1 rival tactics, so each recommended player tactic has a real counter. */
+export function tutorialFight1RivalTactic(
+  round: number,
+): NonNullable<RoundPlan["tactica"]> {
+  if (round <= 1) return "ofensiva";
+  if (round === 2) return "normal";
+  return "defensiva";
+}
+
+/**
+ * Fight 1 rival plan. Round 1 is ofensiva, round 2 normal, round 3 defensiva.
+ * The player recommendation is the tactic that beats each of those.
+ */
+export function tutorialFight1RivalPlans(
+  rounds = 3,
+  rival?: Pick<ManagerBoxer, "skills" | "learnedGuards">,
+): Record<string, RoundPlan> {
+  const moves = rivalMoves(rival);
+  const guardia = rival?.learnedGuards?.[0] ?? tutorialConfig.defaultGuard;
   const out: Record<string, RoundPlan> = {};
   for (let i = 1; i <= rounds; i++) {
-    const first = i === 1;
-    out[String(i)] = {
-      ...emptyRoundPlan(
-        tutorialConfig.defaultStance,
-        first ? "philly_shell" : "peek_a_boo",
-        first ? "ofensiva" : "defensiva",
-      ),
-      slot1: first ? "uppercut" : "jab",
-      slot2: first ? "hook" : "cross",
-      slot3: first ? "cross" : "hook",
-      slot4: first ? "jab" : "uppercut",
-      slot5: "esquiva",
-    };
+    out[String(i)] = tutorialPlan({
+      guardia,
+      tactica: tutorialFight1RivalTactic(i),
+      offense: moves.offense,
+      defense: moves.defense,
+    });
   }
   return out;
 }
 
 /** Required fight-1 plan. Listo stays disabled until every round matches. */
-export const TUTORIAL_FIGHT1_REQUIRED: Record<
-  string,
-  { tactica: RoundPlan["tactica"]; guardia: string }
-> = {
-  "1": { tactica: "defensiva", guardia: "peek_a_boo" },
-  "2": { tactica: "ofensiva", guardia: "philly_shell" },
-  "3": { tactica: "ofensiva", guardia: "philly_shell" },
-};
-
-/** Fight 2: rival always ofensiva so defensiva + esquivar counters with equal stats. */
-export function tutorialFight2RivalPlans(rounds = 3): Record<string, RoundPlan> {
-  const out: Record<string, RoundPlan> = {};
+export function tutorialFight1RequiredPlan(
+  rivalStyle: string,
+  learnedGuards: readonly string[],
+  rounds = 3,
+): Record<string, { tactica: RoundPlan["tactica"]; guardia: string }> {
+  const guardia = tutorialRecommendedGuard(rivalStyle, learnedGuards);
+  const out: Record<string, { tactica: RoundPlan["tactica"]; guardia: string }> =
+    {};
   for (let i = 1; i <= rounds; i++) {
-    out[String(i)] = emptyRoundPlan(
-      tutorialConfig.defaultStance,
-      tutorialConfig.defaultGuard,
-      "ofensiva",
-    );
+    out[String(i)] = {
+      tactica: counterTactic(tutorialFight1RivalTactic(i)),
+      guardia,
+    };
   }
   return out;
+}
+
+/** @deprecated Use tutorialFight1RequiredPlan with the actual rival. */
+export const TUTORIAL_FIGHT1_REQUIRED = tutorialFight1RequiredPlan(
+  "fajador",
+  ["alta", "philly_shell", "peek_a_boo", "cruzada"],
+);
+
+export function tutorialFight1PrepCopy(input: {
+  rivalStyle: string;
+  learnedGuards: readonly string[];
+  rounds?: number;
+}): { intro: string; slotsHint: string } {
+  const rounds = input.rounds ?? 3;
+  const required = tutorialFight1RequiredPlan(
+    input.rivalStyle,
+    input.learnedGuards,
+    rounds,
+  );
+  const recommended = required["1"]?.guardia ?? "alta";
+  const guard = guardHintLabel(recommended);
+  const contrast = tutorialContrastGuard(
+    input.rivalStyle,
+    input.learnedGuards,
+    recommended,
+  );
+  const contrastLabel = contrast ? guardHintLabel(contrast) : null;
+  const style = styleHintLabel(input.rivalStyle);
+  const lines = Object.entries(required).map(([round, need]) => {
+    const rivalTactic = tutorialFight1RivalTactic(Number(round));
+    const weak = tacticLabel(losingTactic(rivalTactic));
+    const strong = tacticLabel(need.tactica);
+    const weakGuard = contrastLabel ?? guard;
+    return `Round ${round}: el rival usará táctica ${tacticLabel(rivalTactic)}. Primero pon táctica ${weak} y ${weakGuard}. Después, en ese round, usa táctica ${strong} y ${guard}.`;
+  });
+  const intro = `Contra un rival ${style}, ${guard} es la guardia que mejor le responde. ${lines.join(" ")} Verás cómo sube el % de victoria. Listo se activa cuando el plan de cada round coincida.`;
+  return {
+    intro,
+    slotsHint: `Pelea 1: 4 golpes, Esquivar, guardia y táctica. ${guard} contra ${style}. Cada movimiento ofensivo usa al menos 10%.`,
+  };
+}
+
+/** Fight 2: rival always ofensiva so defensiva counters with equal stats. */
+export function tutorialFight2RivalPlans(
+  rounds = 3,
+  rival?: Pick<ManagerBoxer, "skills" | "learnedGuards">,
+): Record<string, RoundPlan> {
+  const moves = rivalMoves(rival);
+  const guardia = rival?.learnedGuards?.[0] ?? tutorialConfig.defaultGuard;
+  const out: Record<string, RoundPlan> = {};
+  for (let i = 1; i <= rounds; i++) {
+    out[String(i)] = tutorialPlan({
+      guardia,
+      tactica: "ofensiva",
+      offense: moves.offense,
+      defense: moves.defense,
+    });
+  }
+  return out;
+}
+
+export function tutorialFight2PrepCopy(input: {
+  rivalStyle: string;
+  learnedGuards: readonly string[];
+}): { intro: string; rivalHint: string } {
+  const recommended = tutorialRecommendedGuard(
+    input.rivalStyle,
+    input.learnedGuards,
+  );
+  const guard = guardHintLabel(recommended);
+  const contrast = tutorialContrastGuard(
+    input.rivalStyle,
+    input.learnedGuards,
+    recommended,
+  );
+  const contrastLabel = contrast ? guardHintLabel(contrast) : guard;
+  const style = styleHintLabel(input.rivalStyle);
+  const intro = `Pelea 2: el rival tiene stats iguales y usará táctica ofensiva en los 3 rounds. Primero pon táctica normal y ${contrastLabel}. Después, en esos rounds, usa táctica defensiva y ${guard} contra su estilo ${style}: verás cómo sube el % de victoria.`;
+  return {
+    intro,
+    rivalHint: `Plan del rival (fijo): táctica ofensiva en los 3 rounds. Primero prueba táctica normal y ${contrastLabel}; después usa táctica defensiva y ${guard}.`,
+  };
+}
+
+/** Fight 3: counter the rival tactic each round, then the recommended guard. */
+export function tutorialFight3PrepCopy(input: {
+  rivalStyle: string;
+  learnedGuards: readonly string[];
+  rounds?: number;
+}): { intro: string; slotsHint: string; rivalHint: string } {
+  const rounds = input.rounds ?? 3;
+  const rivalPlans = tutorialFight3RivalPlans(rounds);
+  const recommended = tutorialRecommendedGuard(
+    input.rivalStyle,
+    input.learnedGuards,
+  );
+  const guard = guardHintLabel(recommended);
+  const contrast = tutorialContrastGuard(
+    input.rivalStyle,
+    input.learnedGuards,
+    recommended,
+  );
+  const contrastLabel = contrast ? guardHintLabel(contrast) : guard;
+  const favoriteRounds = Math.min(rounds, tutorialConfig.fight3GuardRounds);
+  const otherRound = favoriteRounds < rounds ? favoriteRounds + 1 : null;
+  const favoriteTactic = rivalPlans["1"]?.tactica ?? "defensiva";
+  const otherTactic =
+    otherRound != null ? (rivalPlans[String(otherRound)]?.tactica ?? "normal") : null;
+  const intro = [
+    `Pelea 3: en ${favoriteRounds} rounds el rival usará guardia alta y táctica ${tacticLabel(favoriteTactic)}.`,
+    `Primero pon táctica ${tacticLabel(losingTactic(favoriteTactic))} y ${contrastLabel}.`,
+    `Después, en esos rounds, usa táctica ${tacticLabel(counterTactic(favoriteTactic))} y ${guard}: verás cómo sube el % de victoria.`,
+    otherRound != null && otherTactic
+      ? `En el round ${otherRound} el rival usará táctica ${tacticLabel(otherTactic)}; responde con táctica ${tacticLabel(counterTactic(otherTactic))} y ${guard}.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return {
+    intro,
+    slotsHint:
+      "Pelea 3: prep libre. Compara la táctica y la guardia: el % de victoria tiene que subir con el plan recomendado.",
+    rivalHint: intro,
+  };
 }
 
 /**

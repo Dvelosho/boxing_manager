@@ -7,6 +7,7 @@ import {
   listenQuickBattle,
   quickBattleEnabled,
 } from "../../lib/quickBattleCloud";
+import { markQuickBattleWatched } from "../../lib/quickBattleWatch";
 import { Button } from "../common/Button";
 
 const METHOD: Record<string, string> = {
@@ -26,6 +27,11 @@ export function QuickBattleResultPage() {
     if (!cloud || !id) return;
     return listenQuickBattle(id, setBattle);
   }, [cloud, id]);
+
+  useEffect(() => {
+    if (!id) return;
+    markQuickBattleWatched(id);
+  }, [id]);
 
   useEffect(() => {
     if (!cloud) return;

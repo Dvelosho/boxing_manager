@@ -63,6 +63,7 @@ describe("prep slot percents", () => {
     expect(screen.getByTestId("percent-round-controls")).toBeInTheDocument();
     expect(screen.getByTestId("round-energy-summary")).toBeInTheDocument();
     expect(screen.getByTestId("offense-pct-1")).toHaveTextContent(/%/);
+    expect(screen.queryByTestId("defense-percent-sliders")).not.toBeInTheDocument();
 
     usePreparationStore.getState().setSlotPercent("offense", 0, 70);
 
@@ -95,6 +96,14 @@ describe("prep slot percents", () => {
     expect(r2.pct1).toBe(afterPreset.pct1);
     expect(r2.pct2).toBe(afterPreset.pct2);
     void r1;
+  });
+
+  it("hides percent controls when the prep asks for it", () => {
+    render(<RoundPreparation showPercents={false} />);
+    expect(screen.queryByTestId("percent-round-controls")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("offense-percent-sliders")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("defense-percent-sliders")).not.toBeInTheDocument();
+    expect(screen.getByTestId("offense-slot-1")).toBeInTheDocument();
   });
 
   it("syncs move slots across rounds but keeps percents per round", () => {

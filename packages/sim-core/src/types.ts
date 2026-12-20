@@ -396,8 +396,8 @@ export const DEFAULT_ROUND_PLAN_POSTURA = "orthodox";
  * slot1…slot4 = offense; slot5…slot6 = defense; slot7 = unused (legacy).
  * `combo` = preferred combo id from unlocked learnedCombos (null → AI chooses).
  * `tactica` = ofensiva | normal | defensiva (default normal).
- * `pct1`…`pct4` sum to 100 (offense frequency); `pct5`…`pct6` sum to 100
- * (defense frequency). Omitted percents → equal share among filled slots.
+ * `pct1`…`pct4` sum to 100 (offense frequency). `pct5`…`pct6` are an equal
+ * split among filled defense slots. Omitted offense percents → equal share.
  * Slots 4–7 and combo default to null so legacy 3-slot plans still parse.
  * Postura is always orthodox (no longer a player choice). Legacy slot ids
  * `directo`/`gancho` are rewritten to `cross`/`hook` on parse / normalize.
@@ -465,7 +465,6 @@ export function normalizeRoundPlan(
     plan.pct2 !== undefined ||
     plan.pct3 !== undefined ||
     plan.pct4 !== undefined;
-  const hasDef = plan.pct5 !== undefined || plan.pct6 !== undefined;
   const off = hasOff
     ? [
         plan.pct1 ?? 0,
@@ -474,9 +473,8 @@ export function normalizeRoundPlan(
         plan.pct4 ?? 0,
       ]
     : equalPctFill([slot1, slot2, slot3, slot4], 4);
-  const def = hasDef
-    ? [plan.pct5 ?? 0, plan.pct6 ?? 0]
-    : equalPctFill([slot5, slot6], 2);
+  // Defense percents are not player-controlled: always split filled slots evenly.
+  const def = equalPctFill([slot5, slot6], 2);
   return {
     postura: DEFAULT_ROUND_PLAN_POSTURA,
     guardia: plan.guardia,

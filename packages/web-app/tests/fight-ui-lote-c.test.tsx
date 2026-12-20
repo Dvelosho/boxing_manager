@@ -127,6 +127,13 @@ describe("Lote C — controles y combo UI", () => {
     expect(screen.getByTestId("skip-fight")).toHaveTextContent("Adelantar pelea");
   });
 
+  it("la batalla rápida oculta Adelantar round y Adelantar pelea", () => {
+    render(<MatchPlayer eventLog={roundLog()} totalRounds={2} allowSkip={false} />);
+    expect(screen.queryByTestId("skip-round")).toBeNull();
+    expect(screen.queryByTestId("skip-fight")).toBeNull();
+    expect(screen.getByRole("button", { name: "×1" })).toBeInTheDocument();
+  });
+
   it("Adelantar round salta al inicio del siguiente asalto", async () => {
     const user = userEvent.setup();
     const log = roundLog();
