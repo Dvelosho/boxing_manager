@@ -4340,6 +4340,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       createdAt: now,
       tutorialRivalPlans: tutorialFight1RivalPlans(
         special?.rounds ?? tutorialConfig.rounds,
+        equalRival,
       ),
     };
     const tutorialCup: TournamentInstance = {
@@ -4597,6 +4598,7 @@ export const useManagerStore = create<ManagerState>((set, get) => ({
       createdAt: now,
       tutorialRivalPlans: tutorialFight2RivalPlans(
         special?.rounds ?? tutorialConfig.rounds,
+        equalRival,
       ),
     };
     const comboNote =

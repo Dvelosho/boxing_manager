@@ -77,10 +77,16 @@ describe("onboarding demo fight", () => {
     );
 
     expect(await screen.findByTestId("prep-orders-popup")).toHaveTextContent(
-      /cambiar movimientos/i,
+      /movimientos que ya tienes desbloqueados/i,
     );
     await user.click(screen.getByTestId("prep-orders-ok"));
     expect(screen.queryByTestId("slot-locked-offense-1")).not.toBeInTheDocument();
+    expect(screen.getByTestId("offense-percent-sliders")).toBeInTheDocument();
+    expect(screen.queryByTestId("defense-percent-sliders")).not.toBeInTheDocument();
+    await user.click(screen.getByTestId("offense-slot-1"));
+    expect(screen.getByTestId("pick-jab_body")).toBeInTheDocument();
+    await user.click(screen.getByTestId("pick-jab_body"));
+    expect(screen.getByTestId("offense-slot-1")).toHaveTextContent(/jab/i);
     expect(screen.getByTestId("prep-confirm")).not.toBeDisabled();
 
     await user.click(screen.getByTestId("prep-confirm"));
