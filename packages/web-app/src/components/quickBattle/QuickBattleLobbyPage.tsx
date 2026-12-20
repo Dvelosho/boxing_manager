@@ -21,6 +21,7 @@ import {
   type QuickBattleEntry,
   type QuickQueueCard,
 } from "../../lib/quickBattleCloud";
+import { quickBattleShouldResumeFight } from "../../lib/quickBattleWatch";
 import { Button } from "../common/Button";
 
 function entryFor(
@@ -103,7 +104,13 @@ export function QuickBattleLobbyPage() {
       return;
     }
     if (battle.status === "fight") {
-      navigate(`/batalla-rapida/${battle.id}/pelea`);
+      if (quickBattleShouldResumeFight(battle.status, battle.id)) {
+        navigate(`/batalla-rapida/${battle.id}/pelea`);
+        return;
+      }
+      setQueued(false);
+      setBattle(null);
+      void clearQuickBattle().catch(() => undefined);
       return;
     }
     if (

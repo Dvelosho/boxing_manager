@@ -5,6 +5,7 @@ import { getDailyEventConfig } from "@boxing-manager/sim-core/events";
 import {
   dailyEventPhase,
   dailyHubPath,
+  eventNeedsWeighIn,
   fightEntryPath,
   fightInProgress,
   formatCountdown,
@@ -16,7 +17,7 @@ import { useServerClock } from "../../hooks/useServerClock";
 import { LobbyChatPanel } from "./LobbyChatPanel";
 import { TournamentBracketView } from "./TournamentBracketView";
 
-/** Cloud velada lobby: bracket, chat, pesaje y cuenta atrás a las 22:00. */
+/** Cloud velada lobby: bracket, chat y cuenta atrás a las 22:00. */
 export function DailyLobbyPage() {
   const { dayKey = "", bandKey = "" } = useParams();
   const navigate = useNavigate();
@@ -128,7 +129,7 @@ export function DailyLobbyPage() {
           </Link>
         </p>
       )}
-      {myFight?.weightLimit && !myFight.weighIn && (
+      {myFight && eventNeedsWeighIn(myFight) && (
         <p className="rounded-md border border-white/15 bg-white/5 p-3 text-sm">
           El pesaje es antes de la pelea.{" "}
           <Link to={`/evento/${myFight.id}/pesaje`} className="underline">

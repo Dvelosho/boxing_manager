@@ -20,9 +20,18 @@ import { Modal } from "../common/Modal";
 import { TrainingSectionBody } from "../training/TrainingSections";
 import { BoxerFaceEditor } from "./BoxerFaceEditor";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
+import { BoxerMovesBoard } from "./BoxerMovesBoard";
 import { FatigueMeter } from "./FatigueMeter";
 import { MovePresetsSection } from "./MovePresetsSection";
 import { StatRadar } from "./StatRadar";
+
+type ProfileSection = "ficha" | "movimientos" | "presets";
+
+function profileSectionFromHash(hash: string): ProfileSection {
+  if (hash === "#movimientos") return "movimientos";
+  if (hash === "#presets") return "presets";
+  return "ficha";
+}
 
 const OUTCOME_TONE: Record<FightHistoryEntry["outcome"], string> = {
   win: "bg-emerald-500/20 text-emerald-200",
@@ -133,8 +142,16 @@ export function BoxerProfilePage() {
 
   const { hash } = useLocation();
   const hasBoxer = boxer !== undefined;
+  const [section, setSection] = useState<ProfileSection>(() =>
+    profileSectionFromHash(hash),
+  );
   useEffect(() => {
-    if (hasBoxer && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+    setSection(profileSectionFromHash(hash));
+  }, [hash]);
+  useEffect(() => {
+    if (hasBoxer && hash === "#historial") {
+      document.getElementById("historial")?.scrollIntoView();
+    }
   }, [hasBoxer, hash]);
 
   if (!boxer || !face) return <Navigate to="/boxeadores" replace />;
@@ -268,6 +285,39 @@ export function BoxerProfilePage() {
         {Math.floor(boxer.vitalidad)}
       </p>
 
+      {!boxer.isRival && (
+        <div
+          role="tablist"
+          aria-label="Secciones del perfil"
+          className="grid grid-cols-3 gap-1 rounded-md border border-white/10 bg-white/5 p-1"
+          data-testid="profile-sections"
+        >
+          {(
+            [
+              ["ficha", "Ficha"],
+              ["movimientos", "Movimientos"],
+              ["presets", "Presets"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={section === id}
+              data-testid={`profile-section-${id}`}
+              className={`touch-target rounded px-1 text-xs font-semibold sm:text-sm ${
+                section === id ? "bg-brand text-white" : "text-white/70 hover:bg-white/10"
+              }`}
+              onClick={() => setSection(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {(boxer.isRival || section === "ficha") && (
+      <>
       <section aria-labelledby="radar-title" className="rounded-md border border-white/10 p-3">
         <h2 id="radar-title" className="font-display text-lg">
           Stats de combate
@@ -299,29 +349,11 @@ export function BoxerProfilePage() {
       </section>
 
       {!boxer.isRival && (
-        <div className="flex flex-col gap-4" data-testid="profile-training-skills">
-          <section
-            className="rounded-md border border-white/10 p-3"
-            data-testid="profile-movimientos"
-          >
-            <TrainingSectionBody section="movimientos" profile={toProfile(boxer)} />
-          </section>
-          <section
-            className="rounded-md border border-white/10 p-3"
-            data-testid="profile-guardias"
-          >
-            <TrainingSectionBody section="guardia" profile={toProfile(boxer)} />
-          </section>
-        </div>
-      )}
-
-      {!boxer.isRival && (
         <section
           className="rounded-md border border-white/10 p-3"
-          data-testid="profile-move-presets"
-          aria-label="Preset de movimientos"
+          data-testid="profile-guardias"
         >
-          <MovePresetsSection boxer={boxer} />
+          <TrainingSectionBody section="guardia" profile={toProfile(boxer)} />
         </section>
       )}
 
@@ -341,6 +373,24 @@ export function BoxerProfilePage() {
               ))}
             </ul>
           )}
+        </section>
+      )}
+      </>
+      )}
+
+      {!boxer.isRival && section === "movimientos" && (
+        <div data-testid="profile-movimientos">
+          <BoxerMovesBoard skills={boxer.skills ?? {}} />
+        </div>
+      )}
+
+      {!boxer.isRival && section === "presets" && (
+        <section
+          className="rounded-md border border-white/10 p-3"
+          data-testid="profile-move-presets"
+          aria-label="Preset de movimientos"
+        >
+          <MovePresetsSection boxer={boxer} />
         </section>
       )}
     </section>

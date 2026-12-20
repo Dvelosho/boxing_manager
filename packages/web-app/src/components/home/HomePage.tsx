@@ -131,9 +131,7 @@ export function HomePage() {
     const tutorialNow = useManagerStore.getState().tutorial;
     if (isTutorialEvent(tutorialNow, ev.id)) {
       if (ev.preparation) {
-        navigate(
-          `/evento/${ev.id}/${ev.weightLimit && !ev.weighIn ? "pesaje" : "pelea"}`,
-        );
+        navigate(fightEntryPath(ev));
       } else {
         navigate(`/evento/${ev.id}`);
       }
