@@ -69,6 +69,7 @@ export function QuickBattleFightPage() {
           fighterBName={names.b}
           onComplete={onComplete}
           autoPlay={introDone}
+          allowSkip={false}
         />
       </div>
       {!introDone ? (
