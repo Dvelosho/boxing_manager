@@ -71,7 +71,7 @@ describe("evento diario", () => {
     expect(config.entryFee).toBe(0);
     expect(config.entryMode).toBe("valor");
     expect(config.fatigueApplies).toBe(false);
-    expect(config.skipWeighIn).toBe(false);
+    expect(config.skipWeighIn).toBe(true);
     expect(config.intraEventCooldownExempt).toBe(true);
     expect(eventFightTime(config)).toBe("22:00");
     expect(prizeForRound(config, 0).cash).toBeGreaterThan(0);

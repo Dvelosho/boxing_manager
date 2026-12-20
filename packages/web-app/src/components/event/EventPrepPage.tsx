@@ -32,6 +32,7 @@ import {
   dailyLobbyPathFromTournamentId,
   eventDetailPath,
   eventLobbyPath,
+  eventNeedsWeighIn,
   fightEntryPath,
   fightInProgress,
 } from "../../data/eventFlow";
@@ -270,7 +271,7 @@ export function EventPrepPage() {
   if (event.status === "done") {
     return <Navigate to={`/evento/${event.id}/resultado`} replace />;
   }
-  if (event.status === "withdrawn") {
+  if (event.status === "withdrawn" && event.weightLimit) {
     return <Navigate to={`/evento/${event.id}/pesaje`} replace />;
   }
   if (fightInProgress(event)) {
@@ -278,7 +279,9 @@ export function EventPrepPage() {
   }
 
   const daysLeft = daysBetween(gameDate, event.date);
-  const weigh = !event.weighIn ? weighStatus(player, event, gameDate) : null;
+  const weigh = eventNeedsWeighIn(event)
+    ? weighStatus(player, event, gameDate)
+    : null;
   const restBlock = fightIndex
     ? null
     : fightRestBlock(player, event.date > gameDate ? event.date : gameDate);

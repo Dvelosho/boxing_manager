@@ -10,7 +10,8 @@
  * the 3-day fight rest applies to *entering* the daily event; matches inside
  * the same daily bracket are exempt (`intraEventCooldownExempt`) so quarters /
  * semis / final can share the same calendar day. Fatigue and weigh-in are off
- * when configured (`fatigueApplies: false`). Daily velada includes weigh-in.
+ * when configured (`fatigueApplies: false`, `skipWeighIn: true`). Ranking
+ * fights and the other tournaments keep the weigh-in.
  *
  * ENGINE_VERSION: no bump. Bracket / desertion / NPC fill do not change
  * how the fight engine resolves a bout from the same seed + inputs.

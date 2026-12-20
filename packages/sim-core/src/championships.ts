@@ -335,6 +335,10 @@ export function enrollmentWeightLimit(
   listing: Pick<EventListing, "eventType" | "specialEventId">,
   boxerWeightClass: string,
 ): WeightLimit | undefined {
+  if (listing.specialEventId) {
+    const config = getEventConfig(listing.specialEventId);
+    if (config?.skipWeighIn) return undefined;
+  }
   return weightLimitFor({
     eventType: listing.eventType,
     ...(listing.specialEventId ? { specialEventId: listing.specialEventId } : {}),
