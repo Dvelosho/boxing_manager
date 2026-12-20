@@ -52,6 +52,8 @@ type Props = {
   /** Face shown in the HUD next to each fighter's name. */
   fighterAPortrait?: ReactNode;
   fighterBPortrait?: ReactNode;
+  /** Quick battles hide skip controls so both corners watch the same playback. */
+  allowSkip?: boolean;
 };
 
 const SPEEDS: readonly PlaybackSpeed[] = PLAYBACK_SPEEDS;
@@ -88,6 +90,7 @@ export function MatchPlayer({
   autoPlay = false,
   fighterAPortrait,
   fighterBPortrait,
+  allowSkip = true,
 }: Props) {
   const { playing, speed, seekIndex, currentEvent, progress, rest, skipRest, skipToNextRound, skipToFightEnd, down, slowMo } =
     useMatch(eventLog, onComplete);
@@ -256,28 +259,32 @@ export function MatchPlayer({
             </Button>
           ))}
         </div>
-        <Button
-          variant="secondary"
-          className="!min-h-touch px-3 text-sm"
-          data-testid="skip-round"
-          onClick={() => {
-            haptic("tap");
-            skipToNextRound();
-          }}
-        >
-          Adelantar round
-        </Button>
-        <Button
-          variant="secondary"
-          className="!min-h-touch px-3 text-sm"
-          data-testid="skip-fight"
-          onClick={() => {
-            haptic("tap");
-            skipToFightEnd();
-          }}
-        >
-          Adelantar pelea
-        </Button>
+        {allowSkip ? (
+          <>
+            <Button
+              variant="secondary"
+              className="!min-h-touch px-3 text-sm"
+              data-testid="skip-round"
+              onClick={() => {
+                haptic("tap");
+                skipToNextRound();
+              }}
+            >
+              Adelantar round
+            </Button>
+            <Button
+              variant="secondary"
+              className="!min-h-touch px-3 text-sm"
+              data-testid="skip-fight"
+              onClick={() => {
+                haptic("tap");
+                skipToFightEnd();
+              }}
+            >
+              Adelantar pelea
+            </Button>
+          </>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2">

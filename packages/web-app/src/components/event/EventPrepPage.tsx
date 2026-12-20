@@ -18,6 +18,7 @@ import {
   tutorialFight1RivalPlans,
   tutorialFight2PrepCopy,
   tutorialFight2RivalPlans,
+  tutorialFight3PrepCopy,
 } from "../../data/tutorialFlow";
 import { useManagerStore } from "../../stores/managerStore";
 import {
@@ -118,14 +119,19 @@ function tutorialOptsFor(
     };
   }
   if (index === 3) {
+    const copy = tutorialFight3PrepCopy({
+      rivalStyle: rival.style ?? "",
+      learnedGuards: player.learnedGuards ?? [],
+      rounds,
+    });
     return {
       fightIndex: 3,
       activeOffenseSlots: tutorialConfig.fight3ActiveSlots,
       activeDefenseSlots: tutorialConfig.fight3ActiveDefenseSlots,
       comboSlotEnabled: true,
       visibleMoveIds: null,
-      introHint: tutorialConfig.copy.fight3SlotsHint,
-      popupBody: tutorialConfig.copy.fight3PrepIntro,
+      introHint: copy.slotsHint,
+      popupBody: copy.intro,
       comboHint: tutorialConfig.copy.comboUnlockedHint,
       tacticHint: tutorialConfig.copy.tacticRpsExplain,
       percentsHint: tutorialConfig.copy.slotPercentsExplain,
@@ -133,7 +139,7 @@ function tutorialOptsFor(
       lockStanceGuard: false,
       lockTactic: false,
       collapseGuard: false,
-      rivalPlanHint: tutorialConfig.copy.fight3RivalPlanHint,
+      rivalPlanHint: copy.rivalHint,
       ...defaults,
     };
   }
