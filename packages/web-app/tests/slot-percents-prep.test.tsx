@@ -63,6 +63,7 @@ describe("prep slot percents", () => {
     expect(screen.getByTestId("percent-round-controls")).toBeInTheDocument();
     expect(screen.getByTestId("round-energy-summary")).toBeInTheDocument();
     expect(screen.getByTestId("offense-pct-1")).toHaveTextContent(/%/);
+    expect(screen.queryByTestId("defense-percent-sliders")).not.toBeInTheDocument();
 
     usePreparationStore.getState().setSlotPercent("offense", 0, 70);
 

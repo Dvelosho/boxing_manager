@@ -11,7 +11,14 @@ import {
   NOVICE_MOVE_SKILL,
   skillsFromMoves,
 } from "../../data/boxerCreate";
-import { TUTORIAL_FIGHT1_REQUIRED, tutorialConfig } from "../../data/tutorialFlow";
+import {
+  tutorialConfig,
+  tutorialFight1PrepCopy,
+  tutorialFight1RequiredPlan,
+  tutorialFight1RivalPlans,
+  tutorialFight2PrepCopy,
+  tutorialFight2RivalPlans,
+} from "../../data/tutorialFlow";
 import { useManagerStore } from "../../stores/managerStore";
 import {
   usePreparationStore,
@@ -68,6 +75,9 @@ export function toPrepCard(
 function tutorialOptsFor(
   index: 1 | 2 | 3,
   _chosenMoves: readonly string[],
+  player: ManagerBoxer,
+  rival: ManagerBoxer,
+  rounds: number,
 ): PrepTutorialOpts {
   const defaults = {
     guardStanceHint: tutorialConfig.copy.guardStanceExplain,
@@ -76,14 +86,19 @@ function tutorialOptsFor(
     fixedTactic: tutorialConfig.defaultTactic,
   };
   if (index === 1) {
+    const copy = tutorialFight1PrepCopy({
+      rivalStyle: rival.style ?? "",
+      learnedGuards: player.learnedGuards ?? [],
+      rounds,
+    });
     return {
       fightIndex: 1,
       activeOffenseSlots: tutorialConfig.fight1ActiveOffenseSlots,
       activeDefenseSlots: tutorialConfig.fight1ActiveDefenseSlots,
       comboSlotEnabled: false,
       visibleMoveIds: [...tutorialConfig.basicMoves],
-      introHint: tutorialConfig.copy.fight1SlotsHint,
-      popupBody: tutorialConfig.copy.fight1PrepIntro,
+      introHint: copy.slotsHint,
+      popupBody: copy.intro,
       guidedRoundEdit: false,
       comboHint: tutorialConfig.copy.comboSlotHint,
       tacticHint: tutorialConfig.copy.tacticRpsExplain,
@@ -92,8 +107,12 @@ function tutorialOptsFor(
       lockStanceGuard: false,
       lockTactic: false,
       collapseGuard: false,
-      rivalPlanHint: tutorialConfig.copy.fight1PrepIntro,
-      requiredPlan: TUTORIAL_FIGHT1_REQUIRED,
+      rivalPlanHint: copy.intro,
+      requiredPlan: tutorialFight1RequiredPlan(
+        rival.style ?? "",
+        player.learnedGuards ?? [],
+        rounds,
+      ),
       confirmLabel: "Listo",
       ...defaults,
     };
@@ -118,14 +137,18 @@ function tutorialOptsFor(
       ...defaults,
     };
   }
+  const fight2Copy = tutorialFight2PrepCopy({
+    rivalStyle: rival.style ?? "",
+    learnedGuards: player.learnedGuards ?? [],
+  });
   return {
     fightIndex: 2,
     activeOffenseSlots: tutorialConfig.fight2ActiveSlots,
     activeDefenseSlots: tutorialConfig.fight2ActiveDefenseSlots,
     comboSlotEnabled: true,
     visibleMoveIds: null,
-    introHint: tutorialConfig.copy.fight2PrepIntro,
-    popupBody: tutorialConfig.copy.fight2PrepIntro,
+    introHint: fight2Copy.intro,
+    popupBody: fight2Copy.intro,
     comboHint: tutorialConfig.copy.comboUnlockedHint,
     tacticHint: tutorialConfig.copy.tacticRpsExplain,
     percentsHint: tutorialConfig.copy.slotPercentsExplain,
@@ -133,7 +156,7 @@ function tutorialOptsFor(
     lockStanceGuard: false,
     lockTactic: false,
     collapseGuard: false,
-    rivalPlanHint: tutorialConfig.copy.fight2RivalPlanHint,
+    rivalPlanHint: fight2Copy.rivalHint,
     ...defaults,
   };
 }
@@ -186,8 +209,20 @@ export function EventPrepPage() {
       playerCard.skills = skills;
     }
     const tutorialOpts = fightIndex
-      ? tutorialOptsFor(fightIndex, tutorial.chosenMoves)
+      ? tutorialOptsFor(
+          fightIndex,
+          tutorial.chosenMoves,
+          player,
+          rival,
+          event.rounds,
+        )
       : null;
+    const rivalPlans =
+      fightIndex === 1
+        ? tutorialFight1RivalPlans(event.rounds, rival)
+        : fightIndex === 2
+          ? tutorialFight2RivalPlans(event.rounds, rival)
+          : (event.tutorialRivalPlans ?? null);
     configureMatch({
       matchId: event.id,
       eventType: event.eventType,
@@ -198,12 +233,17 @@ export function EventPrepPage() {
       tutorial: tutorialOpts
         ? {
             ...tutorialOpts,
-            rivalPlans: event.tutorialRivalPlans ?? null,
+            rivalPlans,
           }
         : null,
     });
     setAvailablePresets(presets);
-    if (event.status === "scheduled") {
+    if (fightIndex === 1 || fightIndex === 2) {
+      updateEvent(event.id, {
+        tutorialRivalPlans: rivalPlans ?? undefined,
+        ...(event.status === "scheduled" ? { status: "prep" as const } : {}),
+      });
+    } else if (event.status === "scheduled") {
       updateEvent(event.id, { status: "prep" });
     }
   }, [

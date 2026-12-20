@@ -42,7 +42,8 @@ const fight1Tutorial: PrepTutorialOpts = {
   comboSlotEnabled: false,
   visibleMoveIds: [...tutorialConfig.basicMoves],
   introHint: tutorialConfig.copy.fight1SlotsHint,
-  popupBody: tutorialConfig.copy.fight1PrepIntro,
+  popupBody:
+    "Round 1: el rival usa ofensiva; responde con defensiva y Philly Shell.",
   guidedRoundEdit: false,
   guardStanceHint: null,
   comboHint: null,
@@ -55,9 +56,9 @@ const fight1Tutorial: PrepTutorialOpts = {
   defaultStance: "orthodox",
   defaultGuard: "alta",
   requiredPlan: {
-    "1": { tactica: "defensiva", guardia: "peek_a_boo" },
+    "1": { tactica: "defensiva", guardia: "philly_shell" },
     "2": { tactica: "ofensiva", guardia: "philly_shell" },
-    "3": { tactica: "ofensiva", guardia: "philly_shell" },
+    "3": { tactica: "normal", guardia: "philly_shell" },
   },
   confirmLabel: "Listo",
 };
@@ -183,25 +184,27 @@ describe("prep: golpes editables por round", () => {
 });
 
 describe("tutorial pelea 1: plan pedido por round", () => {
-  it("Listo queda apagado hasta defensiva + Peek-a-Boo y luego ofensiva + Philly Shell", async () => {
+  it("Listo queda apagado hasta la táctica que contrarresta cada round y la guardia recomendada", async () => {
     const user = userEvent.setup();
     configure(fight1Tutorial);
     render(<RoundPreparation />);
 
-    expect(screen.getByTestId("prep-orders-popup")).toHaveTextContent(/Peek-a-Boo/i);
+    expect(screen.getByTestId("prep-orders-popup")).toHaveTextContent(
+      /Philly Shell/i,
+    );
     await user.click(screen.getByTestId("prep-orders-ok"));
     expect(screen.getByTestId("prep-confirm")).toBeDisabled();
     expect(screen.getByTestId("prep-confirm")).toHaveTextContent("Listo");
 
     await user.click(screen.getByTestId("tactic-picker-defensiva"));
-    await user.click(screen.getByTestId("guard-picker-peek_a_boo"));
+    await user.click(screen.getByTestId("guard-picker-philly_shell"));
     expect(screen.getByTestId("prep-confirm")).toBeDisabled();
 
     await user.click(screen.getByTestId("round-chip-2"));
     await user.click(screen.getByTestId("tactic-picker-ofensiva"));
     await user.click(screen.getByTestId("guard-picker-philly_shell"));
     await user.click(screen.getByTestId("round-chip-3"));
-    await user.click(screen.getByTestId("tactic-picker-ofensiva"));
+    await user.click(screen.getByTestId("tactic-picker-normal"));
     await user.click(screen.getByTestId("guard-picker-philly_shell"));
 
     expect(screen.getByTestId("prep-confirm")).not.toBeDisabled();

@@ -47,7 +47,7 @@ export function OnboardingPrepPage() {
         visibleMoveIds: null,
         introHint: null,
         popupBody:
-          "Esta pelea es solo para mostrar cómo se prepara un combate. Puedes cambiar movimientos, porcentajes, guardia y táctica.",
+          "Esta pelea es solo para mostrar cómo se prepara un combate. Puedes elegir los movimientos que ya tienes desbloqueados, y cambiar porcentajes ofensivos, guardia y táctica.",
         guardStanceHint: null,
         comboHint: null,
         tacticHint: null,
