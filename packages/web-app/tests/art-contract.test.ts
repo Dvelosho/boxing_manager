@@ -30,6 +30,29 @@ describe("contrato del arte de combate", () => {
     for (const file of Object.values(manifest!.ring)) expect(existsSync(join(fighters, file!))).toBe(true);
   });
 
+  it("el demo pixel trae los estados que el pack incluye, en fotogramas de 68×61", () => {
+    const demoDir = join(fighters, "pixel-demo");
+    const demo = parseManifest(readJson(join(demoDir, "fighters.json")));
+    expect(demo).not.toBeNull();
+    expect(demo!.placeholder).toBe(false);
+    expect(demo!.frameSize).toEqual([68, 61]);
+    expect(demo!.layers).toEqual([{ name: "boxer", tint: "none", atlas: "boxer.json" }]);
+    const atlas = readJson(join(demoDir, "boxer.json")) as {
+      frames: Record<string, { frame: { w: number; h: number } }>;
+      meta: { image: string };
+    };
+    expect(existsSync(join(demoDir, atlas.meta.image))).toBe(true);
+    const anims = atlasAnimations(atlas);
+    for (const anim of ["idle", "jab", "cross", "block", "stagger", "kd", "getup", "ko", "walk"] as const) {
+      expect(anims[anim]?.length, anim).toBeGreaterThan(0);
+    }
+    expect(anims.kd).toHaveLength(4);
+    expect(anims.getup).toHaveLength(2);
+    expect(anims.hook).toBeUndefined();
+    expect(anims.uppercut).toBeUndefined();
+    for (const f of Object.values(atlas.frames)) expect([f.frame.w, f.frame.h]).toEqual([68, 61]);
+  });
+
   it("cada atlas trae todos los estados obligatorios con fotogramas de 256×256", () => {
     for (const layer of manifest!.layers) {
       const atlas = readJson(join(fighters, layer.atlas)) as {

@@ -1,0 +1,30 @@
+{
+  "contract": 1,
+  "placeholder": false,
+  "frameSize": [
+    68,
+    61
+  ],
+  "pivot": [
+    0.5,
+    0.92
+  ],
+  "figureHeight": 40,
+  "head": [
+    30,
+    23
+  ],
+  "layers": [
+    {
+      "name": "boxer",
+      "tint": "none",
+      "atlas": "boxer.json"
+    }
+  ],
+  "ring": {
+    "fondo": "/sprites/fighters/ring/ring-fondo.png",
+    "publico": "/sprites/fighters/ring/ring-publico.png",
+    "lona": "/sprites/fighters/ring/ring-lona.png",
+    "cuerdas": "/sprites/fighters/ring/ring-cuerdas.png"
+  }
+}

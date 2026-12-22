@@ -16,6 +16,10 @@ import {
 } from "../../utils/audioPrefs";
 import { Button } from "../common/Button";
 import { requestIntroReplay } from "../../utils/introPrefs";
+import {
+  isPixelDemoGraphicsEnabled,
+  setPixelDemoGraphicsEnabled,
+} from "../../utils/fightGraphicsPrefs";
 
 type PrefToggleProps = {
   id: string;
@@ -76,6 +80,7 @@ export function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [music, setMusic] = useState(isMusicEnabled);
   const [sounds, setSounds] = useState(isSoundsEnabled);
+  const [pixelDemo, setPixelDemo] = useState(isPixelDemoGraphicsEnabled);
   const [musicVolume, setMusicVolumeState] = useState(() =>
     Math.round(getMusicVolume() * 100),
   );
@@ -155,6 +160,17 @@ export function SettingsPage() {
           onChange={(next) => {
             setSoundsEnabled(next);
             setSounds(next);
+          }}
+        />
+        <PrefToggle
+          id="pref-pixel-demo"
+          label="Gráficos pixel"
+          description="Usa el demo de boxeador pixel en la pelea. Los dos boxeadores se ven del mismo color. Gancho, uppercut y esquiva usan el golpe o la guardia más cercanos."
+          checked={pixelDemo}
+          testId="settings-pixel-demo"
+          onChange={(next) => {
+            setPixelDemoGraphicsEnabled(next);
+            setPixelDemo(next);
           }}
         />
         <label

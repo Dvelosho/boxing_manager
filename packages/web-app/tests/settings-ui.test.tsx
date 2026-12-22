@@ -7,6 +7,7 @@ import {
   isMusicEnabled,
   isSoundsEnabled,
 } from "../src/utils/audioPrefs";
+import { isPixelDemoGraphicsEnabled } from "../src/utils/fightGraphicsPrefs";
 
 const logout = vi.fn(async () => undefined);
 const exportSnapshot = vi.fn(() => ({
@@ -81,6 +82,11 @@ describe("Configuración", () => {
     expect(sounds).toHaveAttribute("aria-checked", "true");
     expect(isMusicEnabled()).toBe(true);
     expect(isSoundsEnabled()).toBe(true);
+    expect(screen.getByTestId("settings-pixel-demo-switch")).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    expect(isPixelDemoGraphicsEnabled()).toBe(false);
     expect(screen.queryByText(/idioma|language|English/i)).not.toBeInTheDocument();
   });
 
@@ -119,6 +125,14 @@ describe("Configuración", () => {
     await user.click(screen.getByTestId("settings-music-switch"));
     expect(window.localStorage.getItem("bm.musicEnabled")).toBe("1");
     expect(isMusicEnabled()).toBe(true);
+
+    await user.click(screen.getByTestId("settings-pixel-demo-switch"));
+    expect(screen.getByTestId("settings-pixel-demo-switch")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(window.localStorage.getItem("bm.fightPixelDemo")).toBe("1");
+    expect(isPixelDemoGraphicsEnabled()).toBe(true);
   });
 
   it("enlaza al aviso de privacidad", () => {
