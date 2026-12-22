@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 describe("tutorial prep lote B", () => {
-  it("pelea 1: 4 golpes, guardia y táctica editables, combo bloqueado, sin estilo", async () => {
+  it("pelea 1: táctica editable, golpes y guardia fijos, combo bloqueado, sin estilo", async () => {
     const user = userEvent.setup();
     usePreparationStore.getState().configureMatch({
       matchId: "tut-1",
@@ -67,13 +67,16 @@ describe("tutorial prep lote B", () => {
         guardStanceHint: tutorialConfig.copy.guardStanceExplain,
         comboHint: tutorialConfig.copy.comboSlotHint,
         tacticHint: tutorialConfig.copy.tacticRpsExplain,
-        percentsHint: tutorialConfig.copy.slotPercentsExplain,
-        percentsEnabled: true,
-        lockStanceGuard: false,
+        percentsHint: null,
+        percentsEnabled: false,
+        lockStanceGuard: true,
         lockTactic: false,
+        lockMoves: true,
         fixedTactic: tutorialConfig.defaultTactic,
         defaultStance: tutorialConfig.defaultStance,
         defaultGuard: tutorialConfig.defaultGuard,
+        gateByWinPercent: true,
+        tacticsOnlyPreview: true,
       },
     });
 
@@ -83,20 +86,17 @@ describe("tutorial prep lote B", () => {
     expect(screen.queryByTestId("player-style-picker")).not.toBeInTheDocument();
     expect(screen.queryByText(/Estilo:/i)).not.toBeInTheDocument();
 
-    expect(screen.getByTestId("offense-slot-1")).toBeInTheDocument();
-    expect(screen.getByTestId("offense-slot-4")).toBeInTheDocument();
-    expect(screen.queryByTestId("slot-locked-offense-3")).toBeNull();
-    expect(screen.getByTestId("defense-slot-1")).toBeInTheDocument();
-    expect(screen.getByTestId("slot-locked-defense-2")).toBeInTheDocument();
-    await user.click(screen.getByTestId("defense-slot-1"));
-    expect(screen.getByTestId("pick-esquiva")).toBeInTheDocument();
-    expect(screen.queryByTestId("pick-footwork_out")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Cerrar/i }));
-    expect(screen.getByTestId("percent-round-controls")).toBeInTheDocument();
+    expect(screen.queryByTestId("offense-slots")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("defense-slots")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("percent-round-controls")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tutorial-tactic-guide")).toBeInTheDocument();
+    expect(screen.queryByTestId("tutorial-guard-guide")).not.toBeInTheDocument();
+    expect(screen.getByTestId("round-chip-1")).toHaveTextContent("Normal");
 
-    expect(screen.getByTestId("combo-slot")).toBeDisabled();
+    expect(screen.queryByTestId("combo-slot")).not.toBeInTheDocument();
     await user.click(screen.getByTestId("tactic-picker-ofensiva"));
     expect(usePreparationStore.getState().plan.tactica).toBe("ofensiva");
+    expect(screen.getByTestId("guard-picker-philly_shell")).toBeDisabled();
   });
 
   it("pelea 2: 4+2, táctica editable con tip RPS, combo on, sin estilo", async () => {
@@ -128,6 +128,8 @@ describe("tutorial prep lote B", () => {
     });
 
     render(<RoundPreparation />);
+    expect(screen.getByTestId("tutorial-tactic-guide")).toBeInTheDocument();
+    expect(screen.getByTestId("tutorial-guard-guide")).toBeInTheDocument();
     expect(screen.queryByTestId("tutorial-tactic-hint")).not.toBeInTheDocument();
     expect(screen.queryByTestId("tutorial-prep-hint")).not.toBeInTheDocument();
     expect(screen.queryByTestId("tutorial-prep-popup")).not.toBeInTheDocument();

@@ -217,6 +217,24 @@ export function counterTactic(
   return "ofensiva";
 }
 
+/** Fight 1 starts on the tactic that loses, so each round asks for a change. */
+export function tutorialFight1StartingTactic(
+  round: number,
+): NonNullable<RoundPlan["tactica"]> {
+  return losingTactic(tutorialFight1RivalTactic(round));
+}
+
+/** Fight 2 starts off the recommended guard, so the guard choice has to raise the %. */
+export function tutorialFight2StartingGuard(
+  rivalStyle: string,
+  learnedGuards: readonly string[],
+): string {
+  const recommended = tutorialRecommendedGuard(rivalStyle, learnedGuards);
+  return (
+    tutorialContrastGuard(rivalStyle, learnedGuards, recommended) ?? recommended
+  );
+}
+
 /** Tactic that loses to the rival tactic. */
 export function losingTactic(
   rivalTactic: RoundPlan["tactica"] | string | undefined,
@@ -345,20 +363,29 @@ export function tutorialFight1RivalPlans(
   return out;
 }
 
-/** Required fight-1 plan. Listo stays disabled until every round matches. */
+/** Tactic that beats the rival in each fight-1 round. Guard stays out of this lesson. */
+export function tutorialFight1RequiredTactics(
+  rounds = 3,
+): Record<string, NonNullable<RoundPlan["tactica"]>> {
+  const out: Record<string, NonNullable<RoundPlan["tactica"]>> = {};
+  for (let i = 1; i <= rounds; i++) {
+    out[String(i)] = counterTactic(tutorialFight1RivalTactic(i));
+  }
+  return out;
+}
+
+/** @deprecated Fight 1 now teaches tactics only. Kept for older imports. */
 export function tutorialFight1RequiredPlan(
   rivalStyle: string,
   learnedGuards: readonly string[],
   rounds = 3,
 ): Record<string, { tactica: RoundPlan["tactica"]; guardia: string }> {
   const guardia = tutorialRecommendedGuard(rivalStyle, learnedGuards);
+  const tactics = tutorialFight1RequiredTactics(rounds);
   const out: Record<string, { tactica: RoundPlan["tactica"]; guardia: string }> =
     {};
-  for (let i = 1; i <= rounds; i++) {
-    out[String(i)] = {
-      tactica: counterTactic(tutorialFight1RivalTactic(i)),
-      guardia,
-    };
+  for (const [round, tactica] of Object.entries(tactics)) {
+    out[round] = { tactica, guardia };
   }
   return out;
 }
@@ -374,32 +401,19 @@ export function tutorialFight1PrepCopy(input: {
   learnedGuards: readonly string[];
   rounds?: number;
 }): { intro: string; slotsHint: string } {
+  void input.rivalStyle;
+  void input.learnedGuards;
   const rounds = input.rounds ?? 3;
-  const required = tutorialFight1RequiredPlan(
-    input.rivalStyle,
-    input.learnedGuards,
-    rounds,
-  );
-  const recommended = required["1"]?.guardia ?? "alta";
-  const guard = guardHintLabel(recommended);
-  const contrast = tutorialContrastGuard(
-    input.rivalStyle,
-    input.learnedGuards,
-    recommended,
-  );
-  const contrastLabel = contrast ? guardHintLabel(contrast) : null;
-  const style = styleHintLabel(input.rivalStyle);
-  const lines = Object.entries(required).map(([round, need]) => {
-    const rivalTactic = tutorialFight1RivalTactic(Number(round));
-    const weak = tacticLabel(losingTactic(rivalTactic));
-    const strong = tacticLabel(need.tactica);
-    const weakGuard = contrastLabel ?? guard;
-    return `Round ${round}: el rival usará táctica ${tacticLabel(rivalTactic)}. Primero pon táctica ${weak} y ${weakGuard}. Después, en ese round, usa táctica ${strong} y ${guard}.`;
+  const lines = Array.from({ length: rounds }, (_, i) => {
+    const round = i + 1;
+    const rivalTactic = tutorialFight1RivalTactic(round);
+    return `Round ${round}: el rival usa táctica ${tacticLabel(rivalTactic)}.`;
   });
-  const intro = `Contra un rival ${style}, ${guard} es la guardia que mejor le responde. ${lines.join(" ")} Verás cómo sube el % de victoria. Listo se activa cuando el plan de cada round coincida.`;
+  const intro = `Esta pelea se decide por la táctica. ${lines.join(" ")} Elige en cada round la táctica que le gana a la del rival: cuando aciertas, sube el % de victoria. Listo se activa al pasar ese porcentaje.`;
   return {
     intro,
-    slotsHint: `Pelea 1: 4 golpes, Esquivar, guardia y táctica. ${guard} contra ${style}. Cada movimiento ofensivo usa al menos 10%.`,
+    slotsHint:
+      "Pelea 1: solo eliges la táctica. Los golpes y la guardia quedan fijos.",
   };
 }
 
@@ -431,17 +445,11 @@ export function tutorialFight2PrepCopy(input: {
     input.learnedGuards,
   );
   const guard = guardHintLabel(recommended);
-  const contrast = tutorialContrastGuard(
-    input.rivalStyle,
-    input.learnedGuards,
-    recommended,
-  );
-  const contrastLabel = contrast ? guardHintLabel(contrast) : guard;
   const style = styleHintLabel(input.rivalStyle);
-  const intro = `Pelea 2: el rival tiene stats iguales y usará táctica ofensiva en los 3 rounds. Primero pon táctica normal y ${contrastLabel}. Después, en esos rounds, usa táctica defensiva y ${guard} contra su estilo ${style}: verás cómo sube el % de victoria.`;
+  const intro = `Pelea 2: además de la táctica, ahora cuenta la guardia. El rival usa táctica ofensiva en los 3 rounds, así que le gana la defensiva. Cada guardia cubre distinto y algunas le responden mejor a su estilo ${style}. Con táctica defensiva y ${guard}, sube el % de victoria. Listo se activa al pasar ese porcentaje.`;
   return {
     intro,
-    rivalHint: `Plan del rival (fijo): táctica ofensiva en los 3 rounds. Primero prueba táctica normal y ${contrastLabel}; después usa táctica defensiva y ${guard}.`,
+    rivalHint: `Plan del rival (fijo): táctica ofensiva en los 3 rounds. Usa táctica defensiva y ${guard}.`,
   };
 }
 

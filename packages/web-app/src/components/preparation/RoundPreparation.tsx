@@ -65,6 +65,16 @@ import {
   prepRoundTintBackground,
   prepRoundTintToken,
 } from "../../data/prepRoundTint";
+import {
+  counterTactic,
+  tutorialRecommendedGuard,
+} from "../../data/tutorialFlow";
+import {
+  GUARD_TONES,
+  GuardLessonGuide,
+  TACTIC_TONES,
+  TacticCycleGuide,
+} from "./TutorialPrepGuides";
 
 const TACTIC_LABELS: Record<TacticId, string> = {
   ofensiva: tacticLabel("ofensiva"),
@@ -292,6 +302,7 @@ function OptionGrid({
   lockedSuffix = "fija (tutorial)",
   testId,
   hideLabel,
+  tones,
 }: {
   label: string;
   options: string[];
@@ -303,6 +314,7 @@ function OptionGrid({
   lockedSuffix?: string;
   testId?: string;
   hideLabel?: boolean;
+  tones?: Record<string, { border: string; background: string }>;
 }) {
   return (
     <div data-testid={testId}>
@@ -320,6 +332,7 @@ function OptionGrid({
       <div className="grid grid-cols-2 gap-2">
         {options.map((id) => {
           const selected = id === value;
+          const tone = tones?.[id];
           return (
             <button
               key={id}
@@ -327,10 +340,21 @@ function OptionGrid({
               disabled={locked && !selected}
               onClick={() => onPick(id)}
               className={`min-h-touch rounded-md border px-3 py-2 text-left ${
-                selected
-                  ? "border-brand bg-brand/20"
-                  : "border-white/15 bg-black/20"
+                tone
+                  ? ""
+                  : selected
+                    ? "border-brand bg-brand/20"
+                    : "border-white/15 bg-black/20"
               } ${locked && !selected ? "opacity-40" : ""}`}
+              style={
+                tone
+                  ? {
+                      borderColor: tone.border,
+                      background: selected ? tone.background : "rgba(0,0,0,0.2)",
+                      boxShadow: selected ? `inset 0 0 0 1px ${tone.border}` : undefined,
+                    }
+                  : undefined
+              }
               data-testid={`${testId}-${id}`}
             >
               <span className="block text-sm font-semibold">
@@ -615,24 +639,46 @@ export function RoundPreparation({
       rival.style,
     );
   })();
+  const previewPlayerStyle = tutorial?.tacticsOnlyPreview ? "" : player.style;
+  const previewRivalStyle = tutorial?.tacticsOnlyPreview ? "" : rival.style;
+  const previewFighter = {
+    fuerza: player.fuerza,
+    agilidad: player.agilidad,
+    vitalidad: player.vitalidad,
+    skills: player.skills,
+  };
+  const previewRival = {
+    fuerza: rival.fuerza,
+    agilidad: rival.agilidad,
+    vitalidad: rival.vitalidad,
+    skills: rival.skills,
+  };
   const winPreview = estimateWinProbability(
-    {
-      fuerza: player.fuerza,
-      agilidad: player.agilidad,
-      vitalidad: player.vitalidad,
-      skills: player.skills,
-      style: player.style,
-      plans: playerPlans,
-    },
-    {
-      fuerza: rival.fuerza,
-      agilidad: rival.agilidad,
-      vitalidad: rival.vitalidad,
-      skills: rival.skills,
-      style: rival.style,
-      plans: rivalPlans,
-    },
+    { ...previewFighter, style: previewPlayerStyle, plans: playerPlans },
+    { ...previewRival, style: previewRivalStyle, plans: rivalPlans },
   );
+  const lessonPlans =
+    tutorial?.gateByWinPercent && tutorial.fightIndex === 1
+      ? playerPlans.map((plan, i) => ({
+          ...plan,
+          tactica: counterTactic(rivalPlans[i]?.tactica),
+        }))
+      : tutorial?.gateByWinPercent && tutorial.fightIndex === 2
+        ? playerPlans.map((plan) => ({
+            ...plan,
+            tactica: "defensiva" as const,
+            guardia: tutorialRecommendedGuard(
+              rival.style,
+              player.learnedGuards,
+            ),
+          }))
+        : null;
+  const lessonWinPercent = lessonPlans
+    ? estimateWinProbability(
+        { ...previewFighter, style: previewPlayerStyle, plans: lessonPlans },
+        { ...previewRival, style: previewRivalStyle, plans: rivalPlans },
+      ).winPercent
+    : null;
 
   const pickerKind =
     activeSlotKind === "defense"
@@ -690,14 +736,17 @@ export function RoundPreparation({
     showPercents && (tutorial ? tutorial.percentsEnabled : true);
   const plansByRoundNow = usePreparationStore((s) => s.plansByRound);
   const requiredPlan = tutorial?.requiredPlan ?? null;
-  const planReady =
-    !requiredPlan ||
-    Object.entries(requiredPlan).every(([key, need]) => {
-      const roundPlan = plansByRoundNow[key];
-      return (
-        roundPlan?.tactica === need.tactica && roundPlan?.guardia === need.guardia
-      );
-    });
+  const planReady = tutorial?.gateByWinPercent
+    ? lessonWinPercent != null &&
+      winPreview.winPercent + 0.05 >= lessonWinPercent
+    : !requiredPlan ||
+      Object.entries(requiredPlan).every(([key, need]) => {
+        const roundPlan = plansByRoundNow[key];
+        return (
+          roundPlan?.tactica === need.tactica &&
+          roundPlan?.guardia === need.guardia
+        );
+      });
   const defenseSlotCount = tutorial?.activeDefenseSlots ?? DEFENSE_SLOT_KEYS.length;
   const offensePct = resolveOffensePercents(plan);
   const roundSummary = summarizeRoundPercents(plan);
@@ -756,6 +805,17 @@ export function RoundPreparation({
           {tutorial.rivalPlanHint}
         </aside>
       )}
+
+      {tutorial?.fightIndex === 1 || tutorial?.fightIndex === 2 ? (
+        <TacticCycleGuide rivalTactic={rivalPlans[round - 1]?.tactica} />
+      ) : null}
+
+      {tutorial?.fightIndex === 2 ? (
+        <GuardLessonGuide
+          rivalStyle={rival.style}
+          learnedGuards={guardList}
+        />
+      ) : null}
 
       <FighterStrip
         fighter={player}
@@ -842,6 +902,7 @@ export function RoundPreparation({
                 })
               }
               testId="tactic-picker"
+              tones={TACTIC_TONES}
             />
           </CollapsiblePrepSection>
           <CollapsiblePrepSection
@@ -872,12 +933,19 @@ export function RoundPreparation({
               labels={GUARD_LABELS}
               blurbs={GUARD_BLURBS}
               locked={Boolean(tutorial?.lockStanceGuard)}
+              lockedSuffix={
+                tutorial?.fightIndex === 1
+                  ? "fija en esta pelea · la guardia se enseña en la pelea 2"
+                  : "fija (tutorial)"
+              }
               onPick={(id) => patchCurrentPlan({ guardia: id })}
               testId="guard-picker"
+              tones={tutorial?.fightIndex === 2 ? GUARD_TONES : undefined}
             />
           </CollapsiblePrepSection>
         </div>
 
+        {!tutorial?.lockMoves && (
         <div className="flex flex-wrap gap-2" data-testid="preset-actions">
           {availablePresets.map((p) => (
             <Button
@@ -906,6 +974,7 @@ export function RoundPreparation({
             Reiniciar a vacío
           </Button>
         </div>
+        )}
         {presetNotice && (
           <p className="text-xs text-brand-light" role="status" data-testid="prep-preset-notice">
             {presetNotice}
@@ -993,8 +1062,26 @@ export function RoundPreparation({
                   <span className="font-display text-sm">R{r}</span>
                   <span
                     className={`text-[10px] ${own ? "text-amber-200" : "text-[var(--color-muted)]"}`}
+                    style={
+                      tutorial?.fightIndex === 1 || tutorial?.fightIndex === 2
+                        ? {
+                            color:
+                              TACTIC_TONES[
+                                plansByRound[String(r)]?.tactica ?? "normal"
+                              ]?.border,
+                          }
+                        : undefined
+                    }
                   >
-                    {r === 1 ? "Base" : own ? "Propio" : "Igual a R1"}
+                    {tutorial?.fightIndex === 1 || tutorial?.fightIndex === 2
+                      ? (TACTIC_TONES[
+                          plansByRound[String(r)]?.tactica ?? "normal"
+                        ]?.label ?? "Normal")
+                      : r === 1
+                        ? "Base"
+                        : own
+                          ? "Propio"
+                          : "Igual a R1"}
                   </span>
                 </button>
               );
@@ -1004,15 +1091,17 @@ export function RoundPreparation({
             className="text-xs text-[var(--color-muted)]"
             data-testid="round-moves-status"
           >
-            {round === 1
-              ? totalRounds > 1
-                ? "Los golpes del round 1 se copian a los rounds que no edites por separado."
-                : "Elige los golpes de este round."
-              : currentOwn
-                ? `El round ${round} tiene sus propios golpes.`
-                : `El round ${round} usa los golpes del round 1. Si cambias uno aquí, solo cambia este round.`}
+            {tutorial?.fightIndex === 1
+              ? `Round ${round}: elige la táctica de este round.`
+              : round === 1
+                ? totalRounds > 1
+                  ? "Los golpes del round 1 se copian a los rounds que no edites por separado."
+                  : "Elige los golpes de este round."
+                : currentOwn
+                  ? `El round ${round} tiene sus propios golpes.`
+                  : `El round ${round} usa los golpes del round 1. Si cambias uno aquí, solo cambia este round.`}
           </p>
-          {totalRounds > 1 && (
+          {totalRounds > 1 && !tutorial?.lockMoves && (
             <div className="flex flex-wrap gap-2">
               {currentOwn && (
                 <Button
@@ -1036,6 +1125,8 @@ export function RoundPreparation({
           )}
         </div>
 
+        {!tutorial?.lockMoves && (
+        <>
         <div>
           <h2 className="mb-2 font-display text-base tracking-wide">
             Ofensivos
@@ -1151,6 +1242,8 @@ export function RoundPreparation({
             </button>
           </div>
         </div>
+        </>
+        )}
       </div>
 
       <div className="fixed bottom-nav left-0 right-0 z-30 border-t border-white/10 bg-[var(--color-surface)] p-3 lg:static lg:border-0 lg:bg-transparent lg:p-0">
@@ -1176,7 +1269,9 @@ export function RoundPreparation({
             className="mt-2 text-center text-xs text-amber-200"
             data-testid="prep-required-plan"
           >
-            Completa la táctica y la guardia pedidas en cada round para continuar.
+            {tutorial?.gateByWinPercent && lessonWinPercent != null
+              ? `Listo se activa cuando la victoria estimada llegue a ${lessonWinPercent.toFixed(0)}%.`
+              : "Completa la táctica y la guardia pedidas en cada round para continuar."}
           </p>
         )}
       </div>

@@ -187,6 +187,15 @@ export type PrepTutorialOpts = {
   rivalPlans?: Record<string, RoundPlan> | null;
   /** Confirm stays disabled until each round matches this tactic and guard. */
   requiredPlan?: Record<string, { tactica: RoundPlan["tactica"]; guardia: string }> | null;
+  /**
+   * Tutorial fights 1 and 2: Listo unlocks when the estimated win % reaches
+   * the plan this lesson is teaching.
+   */
+  gateByWinPercent?: boolean;
+  /** Fight 1 preview ignores style and guard so the % follows the tactic. */
+  tacticsOnlyPreview?: boolean;
+  /** Copy round-1 tactic and guard onto later rounds that still match round 1. */
+  syncRoundChoices?: boolean;
   /** Confirm button label. Defaults to Confirmar pelea. */
   confirmLabel?: string | null;
   /** Moves are already chosen and the slots cannot be changed. */
@@ -531,7 +540,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
           need.guardia === requiredRounds[0]?.guardia,
       );
     if (
-      sameRequired &&
+      (sameRequired || tutorial?.syncRoundChoices) &&
       round === 1 &&
       (nextPatch.tactica !== undefined || nextPatch.guardia !== undefined)
     ) {
@@ -563,6 +572,7 @@ export const usePreparationStore = create<PreparationStore>((set, get) => ({
   openSlotModal: (slot, kind) => {
     if (slot < 1 || slot > ROUND_PLAN_SLOT_COUNT) return;
     const key = ROUND_PLAN_SLOT_KEYS[slot - 1] as RoundPlanSlotKey;
+    if (get().tutorial?.lockMoves) return;
     if (!isSlotInteractive(key, get().tutorial)) return;
     if (kind === "offense" && !(OFFENSE_SLOT_KEYS as readonly string[]).includes(key)) {
       return;
