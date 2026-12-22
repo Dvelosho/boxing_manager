@@ -3,7 +3,7 @@
  * PixiJS. Everything is optional: a missing manifest, layer, state or ring
  * image just leaves the procedural drawing in its place.
  */
-import { Assets, Spritesheet, Texture } from "pixi.js";
+import { Assets, SCALE_MODES, Spritesheet, Texture } from "pixi.js";
 import { FIGHTER_ANIMS, resolveAnim, type FighterAnim, type ResolvedAnim } from "./animStates";
 import {
   artUrl,
@@ -59,6 +59,10 @@ async function loadLayer(
   const image = data.meta?.image ?? spec.atlas.replace(/\.json$/, ".png");
   const atlasDir = spec.atlas.includes("/") ? spec.atlas.slice(0, spec.atlas.lastIndexOf("/") + 1) : "";
   const texture = await loadTexture(artUrl(base, `${atlasDir}${image}`, version));
+  // Small demo frames stay sharp when the ring scales them up.
+  if (texture.width > 0 && texture.width <= 1024) {
+    texture.baseTexture.scaleMode = SCALE_MODES.NEAREST;
+  }
   const sheet = new Spritesheet({
     texture,
     data: data as ConstructorParameters<typeof Spritesheet>[1],
@@ -93,16 +97,18 @@ export function buildFighterArt(manifest: ArtManifest, layers: LoadedLayer[]): F
   };
 }
 
-let pending: Promise<CombatArt> | null = null;
+const pending = new Map<string, Promise<CombatArt>>();
 
-/** Loads (once per page) the combat art; never rejects. */
+/** Loads (once per page and art pack) the combat art; never rejects. */
 export function loadCombatArt(
   base = FIGHTER_ART_BASE,
   manifestFile = FIGHTER_ART_MANIFEST,
   version = ASSETS_VERSION,
 ): Promise<CombatArt> {
-  if (pending) return pending;
-  pending = (async (): Promise<CombatArt> => {
+  const cacheKey = `${base}|${manifestFile}|${version}`;
+  const cached = pending.get(cacheKey);
+  if (cached) return cached;
+  const load = (async (): Promise<CombatArt> => {
     const empty: CombatArt = { fighter: null, ring: {} };
     let manifest: ArtManifest | null = null;
     try {
@@ -130,15 +136,17 @@ export function loadCombatArt(
     );
     return { fighter: buildFighterArt(m, layers), ring };
   })();
-  const current = pending;
-  void current.then((art) => {
+  pending.set(cacheKey, load);
+  void load.then((art) => {
     // Nothing usable (offline, missing files): let the next fight try again.
-    if (!art.fighter && Object.keys(art.ring).length === 0 && pending === current) pending = null;
+    if (!art.fighter && Object.keys(art.ring).length === 0 && pending.get(cacheKey) === load) {
+      pending.delete(cacheKey);
+    }
   });
-  return current;
+  return load;
 }
 
 /** Test hook: forget the cached load. */
 export function resetCombatArtCache(): void {
-  pending = null;
+  pending.clear();
 }
