@@ -35,6 +35,20 @@ const rival: PrepFighterCard = {
   learnedCombos: [],
 };
 
+const fight1RivalPlan = (tactica: "ofensiva" | "normal" | "defensiva") => ({
+  postura: "orthodox" as const,
+  guardia: "alta",
+  tactica,
+  slot1: "jab",
+  slot2: "cross",
+  slot3: "hook",
+  slot4: "uppercut",
+  slot5: "esquiva",
+  slot6: null,
+  slot7: null,
+  combo: null,
+});
+
 const fight1Tutorial: PrepTutorialOpts = {
   fightIndex: 1,
   activeOffenseSlots: tutorialConfig.fight1ActiveOffenseSlots,
@@ -43,22 +57,25 @@ const fight1Tutorial: PrepTutorialOpts = {
   visibleMoveIds: [...tutorialConfig.basicMoves],
   introHint: tutorialConfig.copy.fight1SlotsHint,
   popupBody:
-    "Round 1: el rival usa ofensiva; responde con defensiva y Philly Shell.",
+    "Esta pelea se decide por la táctica. Elige la táctica que le gana a la del rival.",
   guidedRoundEdit: false,
   guardStanceHint: null,
   comboHint: null,
   tacticHint: tutorialConfig.copy.tacticRpsExplain,
-  percentsHint: tutorialConfig.copy.slotPercentsExplain,
-  percentsEnabled: true,
-  lockStanceGuard: false,
+  percentsHint: null,
+  percentsEnabled: false,
+  lockStanceGuard: true,
   lockTactic: false,
+  lockMoves: true,
   fixedTactic: "defensiva",
   defaultStance: "orthodox",
   defaultGuard: "alta",
-  requiredPlan: {
-    "1": { tactica: "defensiva", guardia: "philly_shell" },
-    "2": { tactica: "ofensiva", guardia: "philly_shell" },
-    "3": { tactica: "normal", guardia: "philly_shell" },
+  gateByWinPercent: true,
+  tacticsOnlyPreview: true,
+  rivalPlans: {
+    "1": fight1RivalPlan("ofensiva"),
+    "2": fight1RivalPlan("normal"),
+    "3": fight1RivalPlan("defensiva"),
   },
   confirmLabel: "Listo",
 };
@@ -184,29 +201,56 @@ describe("prep: golpes editables por round", () => {
 });
 
 describe("tutorial pelea 1: plan pedido por round", () => {
-  it("Listo queda apagado hasta la táctica que contrarresta cada round y la guardia recomendada", async () => {
+  it("Listo queda apagado hasta que la táctica de cada round sube el % de victoria", async () => {
     const user = userEvent.setup();
     configure(fight1Tutorial);
     render(<RoundPreparation />);
 
     expect(screen.getByTestId("prep-orders-popup")).toHaveTextContent(
-      /Philly Shell/i,
+      /se decide por la táctica/i,
     );
     await user.click(screen.getByTestId("prep-orders-ok"));
+    expect(screen.getByTestId("tutorial-tactic-guide")).toBeInTheDocument();
     expect(screen.getByTestId("prep-confirm")).toBeDisabled();
     expect(screen.getByTestId("prep-confirm")).toHaveTextContent("Listo");
+    expect(screen.getByTestId("prep-required-plan")).toHaveTextContent(
+      /victoria estimada llegue a/i,
+    );
 
     await user.click(screen.getByTestId("tactic-picker-defensiva"));
-    await user.click(screen.getByTestId("guard-picker-philly_shell"));
     expect(screen.getByTestId("prep-confirm")).toBeDisabled();
 
     await user.click(screen.getByTestId("round-chip-2"));
     await user.click(screen.getByTestId("tactic-picker-ofensiva"));
-    await user.click(screen.getByTestId("guard-picker-philly_shell"));
     await user.click(screen.getByTestId("round-chip-3"));
     await user.click(screen.getByTestId("tactic-picker-normal"));
-    await user.click(screen.getByTestId("guard-picker-philly_shell"));
 
+    expect(screen.getByTestId("prep-confirm")).not.toBeDisabled();
+  });
+
+  it("pelea 2: Listo se activa con táctica defensiva y la guardia que sube el %", async () => {
+    const user = userEvent.setup();
+    const rivalPlan = fight1RivalPlan("ofensiva");
+    configure({
+      ...fight1Tutorial,
+      fightIndex: 2,
+      lockStanceGuard: false,
+      lockMoves: false,
+      percentsEnabled: true,
+      gateByWinPercent: true,
+      tacticsOnlyPreview: false,
+      syncRoundChoices: true,
+      popupBody: "Pelea 2: además de la táctica, ahora cuenta la guardia.",
+      rivalPlans: { "1": rivalPlan, "2": rivalPlan, "3": rivalPlan },
+    });
+    render(<RoundPreparation />);
+    await user.click(screen.getByTestId("prep-orders-ok"));
+    expect(screen.getByTestId("tutorial-guard-guide")).toBeInTheDocument();
+    expect(screen.getByTestId("prep-confirm")).toBeDisabled();
+
+    await user.click(screen.getByTestId("tactic-picker-defensiva"));
+    expect(screen.getByTestId("prep-confirm")).toBeDisabled();
+    await user.click(screen.getByTestId("guard-picker-philly_shell"));
     expect(screen.getByTestId("prep-confirm")).not.toBeDisabled();
   });
 
