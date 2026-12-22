@@ -55,6 +55,15 @@ Opcionales en placeholders (JUE-198): `down_loop`, `hit_body`, `dodge_slip_l`,
 fallback del contrato (`down_loop` → último fotograma de `kd`, `wobble` →
 `stagger`, `guard_up` → `block`, el resto → `idle`).
 
+### Demo pixel (evaluación)
+
+El pack de prueba vive en `art-src/pixel-art-boxer-demo/`. El atlas que usa la
+pelea se regenera con `python3 scripts/build-pixel-demo-art.py` y queda en
+`pixel-demo/`. En la pelea, el botón **Gráficos pixel** (también en
+Configuración) cambia entre el rig cómic y ese demo. El demo no trae gancho,
+uppercut ni esquiva: esos estados usan el respaldo del contrato. Los dos
+boxeadores se ven del mismo color.
+
 ### Cómo meter el arte pixel final
 
 1. Reemplazá los PNG/JSON de cada capa (mismos nombres de frame `<estado>_NN`).

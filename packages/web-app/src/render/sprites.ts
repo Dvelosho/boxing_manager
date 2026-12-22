@@ -14,6 +14,8 @@ export const ASSETS_VERSION: string =
 
 export const FIGHTER_ART_BASE = "/sprites/fighters/";
 export const FIGHTER_ART_MANIFEST = "fighters.json";
+/** Demo pixel pack sliced from art-src. Same-color boxers; not the layered contract. */
+export const FIGHTER_PIXEL_DEMO_BASE = "/sprites/fighters/pixel-demo/";
 
 export const SPRITE_PATHS = {
   fighterManifest: `${FIGHTER_ART_BASE}${FIGHTER_ART_MANIFEST}`,

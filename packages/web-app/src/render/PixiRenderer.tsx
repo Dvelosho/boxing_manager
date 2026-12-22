@@ -12,6 +12,7 @@ import {
 } from "./animations";
 import { ANIM_STATES, DOWN_ANIMS, type FighterAnim } from "./animStates";
 import { loadCombatArt, type CombatArt } from "./artLoader";
+import { FIGHTER_ART_BASE, FIGHTER_PIXEL_DEMO_BASE } from "./sprites";
 import { drawProceduralFighter, proceduralHead, proceduralPose } from "./proceduralFighter";
 import { cornerColor, DEFAULT_SKIN, layerTint, towardsWhite } from "./fighterTints";
 import {
@@ -64,6 +65,8 @@ type Props = {
   reducedMotion?: boolean;
   /** When false, combat SFX stay silent (paused / fight intro). */
   audible?: boolean;
+  /** Demo pixel boxer instead of the comic rig. */
+  pixelDemo?: boolean;
   className?: string;
 };
 
@@ -86,6 +89,7 @@ export function PixiRenderer({
   shake = true,
   reducedMotion = false,
   audible = true,
+  pixelDemo = false,
   className = "",
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -399,7 +403,7 @@ export function PixiRenderer({
         if (!fighter) node.procedural.visible = true;
       }
     };
-    void loadCombatArt().then((art) => {
+    void loadCombatArt(pixelDemo ? FIGHTER_PIXEL_DEMO_BASE : FIGHTER_ART_BASE).then((art) => {
       if (!destroyed) attachArt(art);
     });
 
@@ -659,9 +663,10 @@ export function PixiRenderer({
         host.removeChild(canvas);
       }
     };
-    // The Pixi app lives for the whole fight; props reach it through refs.
+    // pixelDemo remounts the canvas so the other art pack can load.
+    // Other props reach the running app through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [pixelDemo]);
 
   return (
     <div

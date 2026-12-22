@@ -14,6 +14,10 @@ import {
   setFightFxEnabled,
   setFightShakeEnabled,
 } from "../../utils/fightFxPrefs";
+import {
+  isPixelDemoGraphicsEnabled,
+  setPixelDemoGraphicsEnabled,
+} from "../../utils/fightGraphicsPrefs";
 import { GETUP_SLOWMO_FACTOR, PLAYBACK_SPEEDS } from "../../config/fightTiming";
 import { roundAt } from "../../utils/playbackTiming";
 import { ritmoAt } from "../../utils/ritmo";
@@ -98,6 +102,7 @@ export function MatchPlayer({
   const [vibration, setVibration] = useState(() => !isReduceVibration());
   const [fightShake, setFightShake] = useState(() => isFightShakeEnabled());
   const [fightFx, setFightFx] = useState(() => isFightFxEnabled());
+  const [pixelDemo, setPixelDemo] = useState(() => isPixelDemoGraphicsEnabled());
   const canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
   /** OS reduced-motion or in-app “efectos de pelea: no”. */
   const reduced = prefersReduced || !fightFx;
@@ -184,6 +189,7 @@ export function MatchPlayer({
                     shake={shakeOn}
                     reducedMotion={reduced}
                     audible={playing && !rest}
+                    pixelDemo={pixelDemo}
                   />
                 </Suspense>
               </ErrorBoundary>
@@ -314,6 +320,19 @@ export function MatchPlayer({
           }}
         >
           Temblor de pantalla: {fightShake && fightFx ? "sí" : "no"}
+        </Button>
+        <Button
+          variant="secondary"
+          className="!min-h-touch px-4 text-sm"
+          data-testid="toggle-fight-graphics"
+          aria-pressed={pixelDemo}
+          onClick={() => {
+            const next = !pixelDemo;
+            setPixelDemoGraphicsEnabled(next);
+            setPixelDemo(next);
+          }}
+        >
+          Gráficos pixel: {pixelDemo ? "sí" : "no"}
         </Button>
         {canVibrate ? (
           <Button

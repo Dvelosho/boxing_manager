@@ -127,6 +127,17 @@ describe("Lote C — controles y combo UI", () => {
     expect(screen.getByTestId("skip-fight")).toHaveTextContent("Adelantar pelea");
   });
 
+  it("deja cambiar a los gráficos pixel del demo", async () => {
+    window.localStorage.removeItem("bm.fightPixelDemo");
+    const user = userEvent.setup();
+    render(<MatchPlayer eventLog={roundLog()} totalRounds={2} />);
+    const toggle = screen.getByTestId("toggle-fight-graphics");
+    expect(toggle).toHaveTextContent("Gráficos pixel: no");
+    await user.click(toggle);
+    expect(toggle).toHaveTextContent("Gráficos pixel: sí");
+    expect(window.localStorage.getItem("bm.fightPixelDemo")).toBe("1");
+  });
+
   it("la batalla rápida oculta Adelantar round y Adelantar pelea", () => {
     render(<MatchPlayer eventLog={roundLog()} totalRounds={2} allowSkip={false} />);
     expect(screen.queryByTestId("skip-round")).toBeNull();
