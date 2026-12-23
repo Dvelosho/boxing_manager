@@ -8,6 +8,8 @@ export type MatchHudSnapshot = {
   round: number;
   ticksRemaining: number;
   tickDurationMs: number;
+  /** Shared ring distance after the current event. Older logs omit it. */
+  distance?: "close" | "mid" | "long";
   fighterA: {
     id: string;
     name: string;

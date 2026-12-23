@@ -27,6 +27,7 @@ export type HudFrame = {
   round: number;
   ticksRemaining: number;
   tickDurationMs: number;
+  distance?: CombatDistance;
   a: HudFighterFrame;
   b: HudFighterFrame;
 };
@@ -323,6 +324,7 @@ export function buildFightPlayback(
       round,
       ticksRemaining: Math.max(0, ticksPerRound - roundTick),
       tickDurationMs,
+      distance,
       a: { ...max.a, ...vitals.a, punchesLanded: landed.a },
       b: { ...max.b, ...vitals.b, punchesLanded: landed.b },
     };
@@ -364,6 +366,7 @@ export function hudAt(
       round: frame.round,
       ticksRemaining: frame.ticksRemaining,
       tickDurationMs: frame.tickDurationMs,
+      distance: frame.distance ?? ringDistanceOf(log[i]),
       fighterA: { id: ids.a, name: names.a, ...frame.a },
       fighterB: { id: ids.b, name: names.b, ...frame.b },
     };

@@ -36,6 +36,7 @@ import {
 } from "@boxing-manager/sim-core/types";
 import { tutorialConfig } from "@boxing-manager/sim-core/tutorial";
 import { actionPreview } from "@boxing-manager/sim-core/actionPreview";
+import { distanceRangeLabel } from "../../data/distanceLabels";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 import { BoxerFacePortrait } from "../boxers/BoxerFacePortrait";
@@ -439,7 +440,7 @@ function SlotButton({
     <button
       type="button"
       disabled={locked}
-      className="flex min-h-[72px] w-[76px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 px-1 py-1.5 text-xs font-semibold active:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35"
+      className="flex min-h-[88px] w-[76px] shrink-0 flex-col items-center justify-center rounded-md border border-white/15 bg-white/5 px-1 py-1.5 text-xs font-semibold active:bg-white/10 disabled:cursor-not-allowed disabled:opacity-35"
       onClick={onClick}
       aria-label={ariaLabel}
       data-testid={testId}
@@ -456,6 +457,10 @@ function SlotButton({
           {preview.damage != null ? `Daño ${preview.damage}` : "Defensa"}
           <br />
           Energía {preview.energy}
+          <br />
+          <span data-testid={`${testId}-distance`}>
+            {distanceRangeLabel(preview.validDistances)}
+          </span>
         </span>
       )}
     </button>
@@ -1135,7 +1140,8 @@ export function RoundPreparation({
             4 slots de golpes aprendidos. Cada movimiento como máximo una vez.
             {percentsEnabled
               ? " Los % suman 100 y marcan la frecuencia de cada golpe."
-              : ""}
+              : ""}{" "}
+            Cada round empieza a distancia media. Un golpe fuera de su distancia no conecta.
           </p>
           <div
             className="flex gap-2 overflow-x-auto pb-1"
@@ -1184,7 +1190,8 @@ export function RoundPreparation({
           </h2>
           <p className="mb-2 text-xs text-[var(--color-muted)]">
             {defenseSlotCount} slot{defenseSlotCount === 1 ? "" : "s"} de evasión / clinch / juego de pies aprendidos.
-            {percentsEnabled ? " Las defensas se usan en partes iguales." : ""}
+            {percentsEnabled ? " Las defensas se usan en partes iguales." : ""}{" "}
+            Entrar acerca y Salir aleja.
           </p>
           <div
             className="flex gap-2 overflow-x-auto pb-1"
@@ -1239,6 +1246,14 @@ export function RoundPreparation({
                       ? "Sin combos"
                       : "—"}
               </span>
+              {plan.combo && getCombo(plan.combo) ? (
+                <span
+                  className="mt-0.5 text-[9px] font-normal text-[var(--color-muted)]"
+                  data-testid="combo-slot-distance"
+                >
+                  {distanceRangeLabel(getCombo(plan.combo)!.validDistances)}
+                </span>
+              ) : null}
             </button>
           </div>
         </div>
@@ -1345,6 +1360,8 @@ export function RoundPreparation({
                     <span className="font-semibold">{c.name}</span>
                     <span className="text-xs text-[var(--color-muted)]">
                       {c.punches.map(actionLabel).join(" → ")}
+                      {" · "}
+                      {distanceRangeLabel(c.validDistances)}
                     </span>
                   </button>
                 </li>
@@ -1402,6 +1419,7 @@ function ActionPickRow({
           {action.damage != null
             ? ` · dmg ${action.damage} / ene ${action.energy}`
             : ` · ene ${action.energy}`}
+          {` · ${distanceRangeLabel(action.validDistances)}`}
         </span>
       </button>
     </li>

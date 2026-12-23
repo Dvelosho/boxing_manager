@@ -4,6 +4,7 @@ import { formatRoundClock } from "../../utils/formatTime";
 import type { MatchHudSnapshot } from "../../stores/matchStore";
 import { FIGHTER_CORNER, type Corner } from "../../config/corners";
 import { paletteFor } from "../../utils/corners";
+import { distanceLabel } from "../../data/distanceLabels";
 
 const TRAIL_HOLD_MS = 160;
 const TRAIL_DRAIN_MS = 520;
@@ -170,6 +171,12 @@ export function HUD({ hud, portraitA, portraitB }: Props) {
         </div>
         <div className="mt-1 text-[11px] uppercase text-[var(--color-muted)]">
           R{hud.round}
+        </div>
+        <div
+          className="mt-1 text-[11px] font-semibold text-white"
+          data-testid="hud-distance"
+        >
+          {distanceLabel(hud.distance)}
         </div>
       </div>
       <Side
