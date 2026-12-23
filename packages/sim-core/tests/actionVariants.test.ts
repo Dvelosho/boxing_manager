@@ -59,6 +59,9 @@ describe("strong / defense action variants", () => {
     expect(preview.formula).toMatch(/ritmo \+2/);
     expect(preview.damage).toBe(16);
     expect(preview.energy).toBe(7);
+    expect(actionPreview("jab")!.validDistances).toEqual(["mid", "long"]);
+    expect(actionPreview("hook")!.validDistances).toEqual(["close", "mid"]);
+    expect(actionPreview("footwork_in")!.distanceDelta).toBe(-1);
   });
 
   it("does not require ENGINE_VERSION bump for new action ids alone", () => {

@@ -41,6 +41,14 @@ describe("RoundPreparation", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Cerrar/i }));
 
+    await user.click(
+      screen.getByRole("button", { name: /Elegir golpe ofensivo slot 1/i }),
+    );
+    await user.click(screen.getByTestId("pick-jab"));
+    expect(screen.getByTestId("offense-slot-1-distance")).toHaveTextContent(
+      "Media · Lejos",
+    );
+
     await user.click(screen.getByRole("button", { name: /Confirmar pelea/i }));
     expect(onConfirm).toHaveBeenCalled();
     const confirmed = onConfirm.mock.calls[0]![0];
@@ -157,6 +165,12 @@ describe("RoundPreparation", () => {
     expect(within(dialog).getByTestId("pick-hook")).toBeInTheDocument();
     expect(within(dialog).getByTestId("formula-jab")).toHaveTextContent(
       /daño|energía/i,
+    );
+    expect(within(dialog).getByTestId("formula-jab")).toHaveTextContent(
+      "Media · Lejos",
+    );
+    expect(within(dialog).getByTestId("formula-hook")).toHaveTextContent(
+      "Cerca · Media",
     );
     expect(within(dialog).queryByTestId("pick-cross")).not.toBeInTheDocument();
     expect(

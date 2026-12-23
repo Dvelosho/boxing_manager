@@ -203,6 +203,7 @@ describe("adaptación del log al reproductor", () => {
     const end = events[events.length - 1]!;
     expect(end.data).toMatchObject({ method: "ko", winner: "fighter1", round: playback.summary.round });
     expect(hudAt(events, events.length - 1, NAMES)?.round).toBe(playback.summary.round);
+    expect(hudAt(events, events.length - 1, NAMES)?.distance).toMatch(/close|mid|long/);
   });
 
   it("TKO: tres caídas en el round y el árbitro detiene", () => {
