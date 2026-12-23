@@ -13,11 +13,10 @@ import {
   type FightHistoryEntry,
 } from "../../data/fightHistory";
 import { potentialLabel } from "../../data/scoutLabels";
-import { boxerValor, toProfile } from "../../data/boxerTraining";
+import { boxerValor } from "../../data/boxerTraining";
 import { useManagerStore } from "../../stores/managerStore";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
-import { TrainingSectionBody } from "../training/TrainingSections";
 import { BoxerFaceEditor } from "./BoxerFaceEditor";
 import { BoxerFacePortrait } from "./BoxerFacePortrait";
 import { BoxerMovesBoard } from "./BoxerMovesBoard";
@@ -349,12 +348,9 @@ export function BoxerProfilePage() {
       </section>
 
       {!boxer.isRival && (
-        <section
-          className="rounded-md border border-white/10 p-3"
-          data-testid="profile-guardias"
-        >
-          <TrainingSectionBody section="guardia" profile={toProfile(boxer)} />
-        </section>
+        <div data-testid="profile-ficha-movimientos">
+          <BoxerMovesBoard skills={boxer.skills ?? {}} />
+        </div>
       )}
 
       {!boxer.isRival && (
