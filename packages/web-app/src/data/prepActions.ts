@@ -22,6 +22,8 @@ export type PrepActionOption = {
   formula: string;
   damage: number | null;
   energy: number;
+  /** Distances where the move works. Empty means every distance. */
+  validDistances: string[];
 };
 
 const INTERMEDIATE_IDS = new Set([
@@ -77,6 +79,7 @@ export function prepActionOption(id: string): PrepActionOption | null {
     formula: preview.formula,
     damage: preview.damage,
     energy: preview.energy,
+    validDistances: preview.validDistances,
   };
 }
 

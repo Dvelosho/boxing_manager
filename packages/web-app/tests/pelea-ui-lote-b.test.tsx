@@ -40,6 +40,7 @@ describe("Lote B — pelea UI", () => {
     expect(within(hud).queryByRole("group", { name: "Eq" })).toBeNull();
     expect(within(hud).getAllByRole("group", { name: "PV" })).toHaveLength(2);
     expect(within(hud).getAllByRole("group", { name: "Energía" })).toHaveLength(2);
+    expect(within(hud).getByTestId("hud-distance")).toHaveTextContent("Media");
   });
 
   it("el daño deja el tramo perdido en plomo antes de drenar", () => {

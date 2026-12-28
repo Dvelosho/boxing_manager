@@ -70,7 +70,7 @@ describe("tutorial config v2", () => {
     );
     expect(tutorialConfig.copy.mailStepTip.length).toBeGreaterThan(10);
     expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/táctica/i);
-    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/guardia/i);
+    expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/se decide por la táctica/i);
     expect(tutorialConfig.copy.fight1PrepIntro).toMatch(/sube el % de victoria/i);
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/defensiva/i);
     expect(tutorialConfig.copy.fight2PrepIntro).toMatch(/guardia/i);

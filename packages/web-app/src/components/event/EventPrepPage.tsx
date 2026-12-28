@@ -14,10 +14,11 @@ import {
 import {
   tutorialConfig,
   tutorialFight1PrepCopy,
-  tutorialFight1RequiredPlan,
   tutorialFight1RivalPlans,
+  tutorialFight1StartingTactic,
   tutorialFight2PrepCopy,
   tutorialFight2RivalPlans,
+  tutorialFight2StartingGuard,
   tutorialFight3PrepCopy,
 } from "../../data/tutorialFlow";
 import { useManagerStore } from "../../stores/managerStore";
@@ -104,17 +105,15 @@ function tutorialOptsFor(
       guidedRoundEdit: false,
       comboHint: tutorialConfig.copy.comboSlotHint,
       tacticHint: tutorialConfig.copy.tacticRpsExplain,
-      percentsHint: tutorialConfig.copy.slotPercentsExplain,
-      percentsEnabled: true,
-      lockStanceGuard: false,
+      percentsHint: null,
+      percentsEnabled: false,
+      lockStanceGuard: true,
       lockTactic: false,
-      collapseGuard: false,
+      lockMoves: true,
+      collapseGuard: true,
       rivalPlanHint: copy.intro,
-      requiredPlan: tutorialFight1RequiredPlan(
-        rival.style ?? "",
-        player.learnedGuards ?? [],
-        rounds,
-      ),
+      gateByWinPercent: true,
+      tacticsOnlyPreview: true,
       confirmLabel: "Listo",
       ...defaults,
     };
@@ -164,6 +163,9 @@ function tutorialOptsFor(
     lockTactic: false,
     collapseGuard: false,
     rivalPlanHint: fight2Copy.rivalHint,
+    gateByWinPercent: true,
+    syncRoundChoices: true,
+    confirmLabel: "Listo",
     ...defaults,
   };
 }
@@ -244,6 +246,25 @@ export function EventPrepPage() {
           }
         : null,
     });
+    const prep = usePreparationStore.getState();
+    if (fightIndex === 1) {
+      for (let round = 1; round <= event.rounds; round++) {
+        prep.setRound(round);
+        prep.patchCurrentPlan({
+          tactica: tutorialFight1StartingTactic(round),
+        });
+      }
+      prep.setRound(1);
+    }
+    if (fightIndex === 2) {
+      prep.setRound(1);
+      prep.patchCurrentPlan({
+        guardia: tutorialFight2StartingGuard(
+          rival.style ?? "",
+          player.learnedGuards ?? [],
+        ),
+      });
+    }
     setAvailablePresets(presets);
     if (fightIndex === 1 || fightIndex === 2) {
       updateEvent(event.id, {

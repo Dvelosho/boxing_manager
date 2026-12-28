@@ -7,8 +7,11 @@ import {
   tutorialContrastGuard,
   tutorialFight1PrepCopy,
   tutorialFight1RequiredPlan,
+  tutorialFight1RequiredTactics,
   tutorialFight1RivalPlans,
+  tutorialFight1StartingTactic,
   tutorialFight2PrepCopy,
+  tutorialFight2StartingGuard,
   tutorialFight2RivalPlans,
   tutorialFight3PrepCopy,
   tutorialFight3RivalPlans,
@@ -71,14 +74,19 @@ function estimate(
 
 describe("tutorial fight recommendations", () => {
   it.each(["estilista", "fajador", "contragolpeador"] as const)(
-    "pelea 1: seguir la recomendación sube la victoria estimada contra %s",
+    "pelea 1: la táctica que contrarresta sube la victoria estimada contra %s",
     (style) => {
       const rival = {
         skills,
         learnedGuards: ["alta"],
       };
       const rivalPlans = tutorialFight1RivalPlans(3, rival);
-      const required = tutorialFight1RequiredPlan(style, learnedGuards, 3);
+      const tactics = tutorialFight1RequiredTactics(3);
+      const required = {
+        "1": { tactica: tactics["1"], guardia: "alta" },
+        "2": { tactica: tactics["2"], guardia: "alta" },
+        "3": { tactica: tactics["3"], guardia: "alta" },
+      };
       const recommended = estimate(playerPlans(required), rivalPlans, style);
       const wrong = estimate(
         playerPlans({
@@ -91,6 +99,7 @@ describe("tutorial fight recommendations", () => {
       );
       expect(recommended).toBeGreaterThan(wrong);
       expect(recommended).toBeGreaterThan(50);
+      void style;
     },
   );
 
@@ -124,13 +133,13 @@ describe("tutorial fight recommendations", () => {
     expect(recommended).toBeGreaterThan(50);
   });
 
-  it("el texto de la pelea 2 nombra el plan flojo y el que sube el %", () => {
+  it("el texto de la pelea 2 enseña la guardia y el plan que sube el %", () => {
     const copy = tutorialFight2PrepCopy({
       rivalStyle: "estilista",
       learnedGuards,
     });
+    expect(copy.intro).toMatch(/cuenta la guardia/);
     expect(copy.intro).toMatch(/táctica ofensiva en los 3 rounds/);
-    expect(copy.intro).toMatch(/Primero pon táctica normal/);
     expect(copy.intro).toMatch(/táctica defensiva y guardia alta/);
     expect(copy.intro).toMatch(/sube el % de victoria/);
   });
@@ -204,14 +213,29 @@ describe("tutorial fight recommendations", () => {
     expect(recommended).toBeGreaterThan(oldTip);
   });
 
-  it("pelea 1: el mensaje pide comparar y después usar el plan que sube el %", () => {
+  it("pelea 1: el mensaje dice que la pelea se decide por la táctica", () => {
     const copy = tutorialFight1PrepCopy({
       rivalStyle: "fajador",
       learnedGuards,
       rounds: 3,
     });
-    expect(copy.intro).toMatch(/Primero pon táctica/);
+    expect(copy.intro).toMatch(/se decide por la táctica/);
     expect(copy.intro).toMatch(/sube el % de victoria/);
-    expect(copy.intro).toMatch(/Philly Shell|guardia cruzada/);
+    expect(copy.intro).not.toMatch(/guardia/i);
+    expect(tutorialFight1RequiredPlan("fajador", learnedGuards, 3)["1"]?.tactica).toBe(
+      "defensiva",
+    );
+    expect(tutorialFight1StartingTactic(1)).toBe("normal");
+    expect(tutorialFight1StartingTactic(2)).toBe("defensiva");
+    expect(tutorialFight1StartingTactic(3)).toBe("ofensiva");
+  });
+
+  it("pelea 2: empieza con una guardia distinta a la recomendada", () => {
+    expect(tutorialFight2StartingGuard("estilista", learnedGuards)).toBe(
+      "philly_shell",
+    );
+    expect(tutorialFight2StartingGuard("estilista", learnedGuards)).not.toBe(
+      tutorialRecommendedGuard("estilista", learnedGuards),
+    );
   });
 });

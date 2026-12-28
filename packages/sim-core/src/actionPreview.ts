@@ -3,6 +3,7 @@
  * Pure catalog read — no fighter stats (those vary per boxer).
  */
 import { getCatalogAction, type CatalogAction } from "./catalog.js";
+import type { CombatDistance } from "./distance.js";
 
 export type ActionPreview = {
   id: string;
@@ -11,6 +12,8 @@ export type ActionPreview = {
   kFue: number | null;
   ritmoBonus: number;
   distanceDelta: number;
+  /** Distances where the move can be used. Empty means every distance. */
+  validDistances: CombatDistance[];
   formula: string;
 };
 
@@ -24,6 +27,7 @@ function previewFromEntry(entry: CatalogAction): ActionPreview {
     entry.type === "offensive" && entry.kFue !== undefined ? entry.kFue : null;
   const ritmoBonus = entry.ritmoBonus ?? 0;
   const distanceDelta = entry.distanceDelta ?? 0;
+  const validDistances = [...(entry.validDistances ?? [])];
 
   let formula: string;
   if (entry.type === "offensive") {
@@ -57,6 +61,7 @@ function previewFromEntry(entry: CatalogAction): ActionPreview {
     kFue,
     ritmoBonus,
     distanceDelta,
+    validDistances,
     formula,
   };
 }

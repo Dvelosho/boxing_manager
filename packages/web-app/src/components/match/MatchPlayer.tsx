@@ -79,6 +79,7 @@ function emptyHud(names: { a: string; b: string }, round: number): MatchHudSnaps
     round,
     ticksRemaining: 0,
     tickDurationMs: 100,
+    distance: "mid",
     fighterA: side(DEFAULT_FIGHTER_IDS.a, names.a),
     fighterB: side(DEFAULT_FIGHTER_IDS.b, names.b),
   };

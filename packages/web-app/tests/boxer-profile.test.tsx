@@ -153,15 +153,15 @@ describe("radar de stats", () => {
     expect(screen.getByTestId("fight-history-empty")).toBeInTheDocument();
   });
 
-  it("deja guardias en la ficha y mueve movimientos y presets a otras secciones", () => {
+  it("deja movimientos en la ficha y presets en su sección", () => {
     const b = setup();
     renderProfile(b.id);
-    expect(screen.getByTestId("profile-guardias")).toBeInTheDocument();
-    expect(screen.getByTestId("training-section-body-guardia")).toBeInTheDocument();
-    expect(screen.getByTestId("guard-row-alta")).toBeInTheDocument();
-    expect(screen.getByTestId("guard-row-alta")).toHaveTextContent(/\/ 100|Sin aprender/);
+    expect(screen.queryByTestId("profile-guardias")).toBeNull();
+    expect(screen.queryByTestId("guard-row-alta")).toBeNull();
+    expect(screen.getByTestId("profile-ficha-movimientos")).toBeInTheDocument();
+    expect(screen.getByTestId("boxer-moves-board")).toBeInTheDocument();
+    expect(screen.getByTestId("skill-node-jab")).toBeInTheDocument();
     expect(screen.queryByTestId("profile-movimientos")).toBeNull();
-    expect(screen.queryByTestId("skill-node-jab")).toBeNull();
     expect(screen.queryByTestId("profile-move-presets")).toBeNull();
 
     fireEvent.click(screen.getByTestId("profile-section-movimientos"));
@@ -170,6 +170,7 @@ describe("radar de stats", () => {
     expect(screen.getByTestId("skill-node-jab")).toBeInTheDocument();
     expect(screen.getByTestId("skill-progress-jab")).toHaveTextContent("20 / 100");
     expect(screen.queryByTestId("stat-radar")).toBeNull();
+    expect(screen.queryByTestId("profile-ficha-movimientos")).toBeNull();
 
     fireEvent.click(screen.getByTestId("profile-section-presets"));
     expect(screen.getByTestId("profile-move-presets")).toBeInTheDocument();
